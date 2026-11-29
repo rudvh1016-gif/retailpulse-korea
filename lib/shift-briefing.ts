@@ -54,6 +54,8 @@ export interface ShiftCurrent {
   total: number | null;
   /** Count of evidenced flights even when a full-scope count cannot be claimed. */
   confirmed: number | null;
+  /** Airport-wide published detail rows minus the verified scan total. */
+  airportDetailDifference?: number;
   unverified: number;
   unknownBuilding: number;
   peak: ShiftPeak | null;
@@ -178,6 +180,19 @@ function fullScanMatches(input: ShiftBriefingInput, rows: readonly MapFlightRow[
     && Date.parse(snapshot.retrievedAt) === at;
 }
 
+/** The exact scan certifies all-day terminal totals, not retained rows, time bins or gates. */
+function witnessedWholeTerminalTotal(input: ShiftBriefingInput, window: ShiftWindow, at: number, now: number) {
+  const { day, terminal, weekReference: reference } = input;
+  const snapshot = reference?.selectedCardSnapshot;
+  if (!window.wholeDay || input.side !== null || input.day !== kstDayOf(input.nowIso)
+    || input.flights?.basis !== 'COLLECTED_FLIGHT_RECORDS' || reference?.day !== day
+    || reference.previousDay !== shiftKstDay(day, -7) || snapshot?.day !== day || snapshot.provisional !== true
+    || !Number.isFinite(at) || at > now || Date.parse(snapshot.retrievedAt) !== at || kstDayOf(snapshot.retrievedAt) !== day) return null;
+  const { all, T1, T2, CONCOURSE } = snapshot.totals ?? {};
+  if (!count(all) || !count(T1) || !count(T2) || !count(CONCOURSE) || all === 0 || all > 1200 || all !== T1 + T2 + CONCOURSE) return null;
+  return { terminal: terminal === 'T1' ? T1 + CONCOURSE : T2, all };
+}
+
 function currentShift(input: ShiftBriefingInput, window: ShiftWindow | null): ShiftCurrent {
   const now = Date.parse(input.nowIso), payload = input.flights;
   if (!window || !Number.isFinite(now)) return unavailableCurrent('INVALID_SELECTION');
@@ -212,6 +227,10 @@ function currentShift(input: ShiftBriefingInput, window: ShiftWindow | null): Sh
     selected.push(row);
   }
   const complete = witnessed && unverified === 0 && unknownBuilding === 0;
+  const exact = !complete && unknownBuilding === 0 ? witnessedWholeTerminalTotal(input, window, at, now) : null;
+  const exactTotal = exact?.terminal ?? null;
+  const aggregateOnly = exactTotal !== null;
+  const total = complete ? selected.length : exactTotal;
   const hours = new Map<number, number>();
   for (const row of selected) {
     const hour = Math.floor((Date.parse(String(row.scheduledAt)) - Date.parse(`${input.day}T00:00:00+09:00`)) / 3_600_000);
@@ -225,11 +244,12 @@ function currentShift(input: ShiftBriefingInput, window: ShiftWindow | null): Sh
     endAt: kstNowIsoOf(new Date(Math.min(end, dayStart + (peakHour + 1) * 3_600_000)).toISOString()),
     count: maximum, ties: peakHours.length,
   } : null;
-  return { status: complete ? 'READY' : 'PARTIAL', reason: complete ? null : unverified || unknownBuilding ? 'UNVERIFIED_LOCATION' : 'CURRENT_UNVERIFIED',
-    total: complete ? selected.length : null, confirmed: selected.length, unverified, unknownBuilding, peak,
-    destinations: destinationCounts(selected, complete),
+  return { status: complete ? 'READY' : 'PARTIAL', reason: complete || aggregateOnly ? null : unverified || unknownBuilding ? 'UNVERIFIED_LOCATION' : 'CURRENT_UNVERIFIED',
+    total, confirmed: exactTotal ?? selected.length,
+    ...(exact ? { airportDetailDifference: rows.length - exact.all } : {}), unverified, unknownBuilding, peak,
+    destinations: aggregateOnly && exactTotal !== selected.length ? null : destinationCounts(selected, complete),
     retrievedAt: payload.retrievedAt!, checkedAt, basis: payload.basis as ShiftCurrent['basis'],
-    provisional: input.day >= kstDayOf(input.nowIso), comparisonEligible: complete };
+    provisional: input.day >= kstDayOf(input.nowIso), comparisonEligible: total !== null };
 }
 
 function historicalCount(value: TerminalDay | undefined, day: string, window: ShiftWindow): number | null {
@@ -305,7 +325,7 @@ export function shiftBriefingSignature(value: ShiftBriefing): string {
   const current = value.current;
   return JSON.stringify({ day: value.day, scope: value.scope, window: value.window,
     current: { status: current.status, reason: current.reason, total: current.total,
-      confirmed: current.confirmed, unverified: current.unverified, unknownBuilding: current.unknownBuilding,
+      confirmed: current.confirmed, airportDetailDifference: current.airportDetailDifference, unverified: current.unverified, unknownBuilding: current.unknownBuilding,
       peak: current.peak, destinations: current.destinations, basis: current.basis, provisional: current.provisional,
       comparisonEligible: current.comparisonEligible },
     comparisons: value.comparisons, status: value.status });
