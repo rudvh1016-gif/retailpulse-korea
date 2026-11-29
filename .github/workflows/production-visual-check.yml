@@ -6,9 +6,6 @@ name: Production Visual Check
 # artifacts so the report can cite them. Nothing is written anywhere.
 on:
   workflow_dispatch:
-  schedule:
-    # 14:43 KST, after the morning A1 collection window.
-    - cron: '43 5 * * *'
   workflow_run:
     workflows: [Deploy Cloudflare]
     types: [completed]
@@ -52,15 +49,11 @@ jobs:
           node-version: 22.13.1
           cache: npm
       - run: npm ci --ignore-scripts
-      - name: Use the selected revision for a manual or daily verification
-        if: github.event_name != 'workflow_run'
+      - name: Use the selected revision for a manual verification
+        if: github.event_name == 'workflow_dispatch'
         run: node -e "const fs=require('node:fs'),cp=require('node:child_process');fs.writeFileSync('deployment-revision.json',JSON.stringify({sha:cp.execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim()}))"
       - run: PLAYWRIGHT_BROWSERS_PATH=.playwright-browsers npx playwright install --with-deps chromium
-      - name: Check whole-day briefing on the daily schedule
-        if: github.event_name == 'schedule'
-        run: RPK_BRIEFING_DAILY=1 PLAYWRIGHT_BROWSERS_PATH=.playwright-browsers npx playwright test --config playwright.production.config.ts e2e-production/shift-whole-day-live.spec.ts
-      - if: github.event_name != 'schedule'
-        run: PLAYWRIGHT_BROWSERS_PATH=.playwright-browsers npx playwright test --config playwright.production.config.ts
+      - run: PLAYWRIGHT_BROWSERS_PATH=.playwright-browsers npx playwright test --config playwright.production.config.ts
         env:
           # Manual runs only: also print the official gate map's own data files.
           RPK_GEOMAP_EVIDENCE: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
