@@ -77,6 +77,9 @@ const copy={
  minuteMissing:row('30분 비교자료 미확인','Half-hour history unverified','半小时比较资料未确认','30分単位の比較資料が未確認'),
  baselineMissing:row('해당 날짜 자료 없음','No data for those dates','对应日期暂无资料','該当日の資料なし'),
  baselineInvalid:row('과거 자료 검증 필요','Historical data needs verification','历史资料需验证','過去資料の検証が必要'),
+ detailMissing:row('공항 전체 상세 목록 {n}편 부족','Airport-wide detailed list: {n} flights missing','机场详细列表少 {n} 班','空港全体の詳細一覧：{n}便不足'),
+ detailExtra:row('공항 전체 상세 목록에 {n}편 더 있음','Airport-wide detailed list: {n} extra flights','机场详细列表多 {n} 班','空港全体の詳細一覧：{n}便多い'),
+ aggregateOnly:row('하루 전체 편수는 확인됐어요. 시간대별 집중 구간은 확인 전이에요','Whole-day total verified; peak hours are not yet verified','全天总航班数已确认，繁忙时段尚未确认','全日の総便数は確認済み、混雑時間帯は未確認です'),
  currentUnverified:row('선택일 전체 자료 확인 전','Selected-day coverage unverified','所选日期完整资料未确认','選択日の全体資料が未確認'),
  minuteBasis:row('확인된 30분 단위 과거 자료가 없어 정확한 비교를 보류합니다.','Exact comparison is withheld without verified half-hour history.','尚无已确认的半小时历史资料，暂不进行精确比较。','確認できた30分単位の履歴がないため、正確な比較は保留します。'),
  baseline:row('비교 기준','Baseline','比较基准','比較基準'),
@@ -175,6 +178,9 @@ export function ShiftBriefingView({lang,day,preferences,industry,configured,resu
  const destinationFallback=!result||current?.status==='LOADING'?copy.loading[lang]:copy.destinationEmpty[lang];
  const actions=buildShiftStoreChecks(industry,lang);
  const count=current?.total??current?.confirmed??null;
+ const difference=current?.airportDetailDifference??0;
+ const detailNote=difference===0?null:(difference<0?copy.detailMissing[lang]:copy.detailExtra[lang]).replace('{n}',format(Math.abs(difference)));
+ const partialNote=current?.status==='PARTIAL'&&current.total!==null?copy.aggregateOnly[lang]:copy.partial[lang];
  const lastUnchanged=previousCheck?.unchanged===true&&current?.status==='READY';
  const condition=`${scopeLabel(preferences,lang)} · ${hoursText(preferences,lang)} · ${industry?industryLabels[industry][lang]:copy.unselected[lang]}`;
  const mainScope=`${preferences.terminal} ${copy.all[lang]} · ${hoursText(preferences,lang)}`;
@@ -185,7 +191,7 @@ export function ShiftBriefingView({lang,day,preferences,industry,configured,resu
   {kind:'note',text:mainScope},
   {kind:'item',text:count===null?copy.unavailable[lang]:`${current?.total!==null?copy.current[lang]:copy.confirmed[lang]} ${format(count)}${copy.flights[lang]}`},
   ...(peak?[{kind:'item' as const,text:`${copy.peak[lang]} ${time(peak.startAt)}–${time(peak.endAt)} · ${peak.count}${copy.flights[lang]}`}]:[]),
-  ...(current?.status==='PARTIAL'?[{kind:'note' as const,text:copy.partial[lang]}]:[]),
+  ...(current?.status==='PARTIAL'?[{kind:'note' as const,text:detailNote?`${partialNote} · ${detailNote}`:partialNote}]:[]),
   ...(lastUnchanged?[{kind:'note' as const,text:copy.unchanged[lang]}]:[]),
   {kind:'heading',text:copy.destinations[lang]},
   ...leading.map(item=>({kind:'item' as const,text:`${destinationName(item.country,lang)} ${format(item.flights)}${copy.flights[lang]}`})),
@@ -210,10 +216,10 @@ export function ShiftBriefingView({lang,day,preferences,industry,configured,resu
    {lastUnchanged?<p className="shift-unchanged" role="status"><strong>{copy.unchanged[lang]}</strong><small>{copy.checked[lang]} {time(previousCheck?.checkedAt)} KST</small></p>:result?.status==='NO_CHANGE'?<p className="shift-unchanged">{copy.comparisonSame[lang]}</p>:null}
    <div className="shift-data">
     <div className="shift-current">
-     <h3>{current?.status==='PARTIAL'?copy.confirmed[lang]:copy.current[lang]} · {preferences.terminal} {copy.all[lang]}</h3>
+     <h3>{current?.status==='PARTIAL'&&current.total===null?copy.confirmed[lang]:copy.current[lang]} · {preferences.terminal} {copy.all[lang]}</h3>
      <p className="shift-count" data-testid="shift-count" data-empty={count===null}>{count===null?<span className="shift-no-value">{current?.status==='LOADING'||!result?copy.loading[lang]:copy.unavailable[lang]}</span>:<><strong>{format(count)}</strong><span>{copy.flights[lang]}</span></>}</p>
      <small>{copy.scheduled[lang]}{preferences.terminal==='T1'?` · ${copy.t1[lang]}`:''}</small>
-     {current?.status==='PARTIAL'&&<p className="shift-data-note">{copy.partial[lang]}{current.unknownBuilding>0&&<> {copy.unplaced[lang]} <b>{current.unknownBuilding}{copy.flights[lang]}</b></>}</p>}
+     {current?.status==='PARTIAL'&&<p className="shift-data-note" data-testid="shift-coverage-note">{partialNote}{detailNote&&<> · {detailNote}</>}{current.unknownBuilding>0&&<> {copy.unplaced[lang]} <b>{current.unknownBuilding}{copy.flights[lang]}</b></>}</p>}
      {current?.reason==='UNSUPPORTED_OVERNIGHT'&&<p className="shift-data-note">{copy.overnight[lang]}</p>}
      {peak&&<div className="shift-peak"><p>{copy.peak[lang]}</p><strong><span>{time(peak.startAt)}–{time(peak.endAt)}</span><span className="shift-peak-count">· {peak.count}{copy.flights[lang]}</span></strong>{peak.ties>1&&<small>{copy.tie[lang]}</small>}</div>}
     </div>

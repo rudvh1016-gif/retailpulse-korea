@@ -286,3 +286,37 @@ test('last-check signature detects a destination change with unchanged flight co
   value.flights!.flights[1].airportCode = null;
   assert.notEqual(shiftBriefingSignature(buildShiftBriefing(value)), shiftBriefingSignature(changed));
 });
+
+test('whole-terminal all-day comparisons use a verified exact scan even when retained rows include a stale other-terminal flight', () => {
+  const value = withFlights([row('a', '07:00'), row('b', '08:00'), row('retained', '09:00', 'CONCOURSE', '110')], { hours: null });
+  value.weekReference!.selectedFlights = null;
+  delete value.weekReference!.selectedFlightSnapshot;
+  value.weekReference!.selectedCardSnapshot = { day, retrievedAt: at, provisional: true, totals: { all: 2, T1: 0, T2: 2, CONCOURSE: 0 } };
+  const result = buildShiftBriefing(value);
+  assert.equal(result.current.total, 2);
+  assert.equal(result.comparisons.week.baseline, 2);
+  assert.equal(result.comparisons.month.baseline, 2);
+  assert.equal(result.current.peak, null);
+  assert.equal(result.current.destinations?.complete, false);
+
+  for (const changed of [
+    { ...value, hours: { open: '07:30', close: '15:30' } },
+    { ...value, side: 'EAST' as const },
+    { ...value, flights: { ...value.flights!, truncated: true } },
+    { ...value, weekReference: { ...value.weekReference!, selectedCardSnapshot: { ...value.weekReference!.selectedCardSnapshot!, retrievedAt: `${day}T06:01:00+09:00` } } },
+    { ...value, weekReference: { ...value.weekReference!, selectedCardSnapshot: { ...value.weekReference!.selectedCardSnapshot!, totals: { all: 3, T1: 0, T2: 2, CONCOURSE: 0 } } } },
+  ]) {
+    const excluded = buildShiftBriefing(changed);
+    assert.equal(excluded.current.total, null);
+    assert.equal(excluded.comparisons.week.delta, null);
+  }
+  const sameTerminalMismatch = withFlights([row('a', '07:00'), row('b', '08:00'), row('extra', '09:00')], { ...value, terminal: 'T2' });
+  const aggregate = buildShiftBriefing(sameTerminalMismatch).current;
+  assert.equal(aggregate.total, 2);
+  assert.equal(aggregate.destinations, null);
+  assert.equal(aggregate.airportDetailDifference, 1);
+  const missingDetail = withFlights([row('a', '07:00')], value);
+  assert.equal(buildShiftBriefing(missingDetail).current.airportDetailDifference, -1);
+  assert.equal(buildShiftBriefing(missingDetail).current.total, 2);
+  assert.equal(aggregate.peak, null);
+});
