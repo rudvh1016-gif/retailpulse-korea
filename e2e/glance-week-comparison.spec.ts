@@ -191,3 +191,40 @@ for(const reason of ['exact scan','non-LIVE health','a different collection gene
   await expect(flight.locator('.focus-metric-total')).not.toHaveAttribute('title',/최근 전체 수집/);
  }
 });
+
+for(const when of ['16:59','17:00'] as const) {
+ test(`tomorrow transfer status uses KST at ${when} for T1 and T2 without publishing a partial total`,async({page})=>{
+  await fixtures(page);
+  const now=new Date(`2026-10-18T${when}:00+09:00`);
+  await page.clock.setFixedTime(now);
+  await page.route('**/api/live/summary*',route=>route.fulfill({json:{...summary,todayKst:'2026-10-18',dayRelation:'FUTURE',generatedAt:now.toISOString(),airport:{...summary.airport,transferForecast:[]}}}));
+  await page.goto(`/ko?date=${day}`,{waitUntil:'domcontentloaded'});
+  const status=page.getByTestId('tomorrow-transfer-status');
+  await expect(status).toBeVisible();
+  for(const terminal of ['T1','T2']){
+   await page.getByRole('button',{name:terminal,exact:true}).first().click();
+   await expect(page.getByRole('button',{name:terminal,exact:true}).first()).toHaveAttribute('aria-pressed','true');
+   await expect(status).toContainText(when==='16:59'?'오늘 17시 공식 갱신 예정':'아직 수집되지 않음');
+   await expect(page.locator('.focus-passenger-total')).toHaveText('확인 중');
+   await expect(page.locator('.focus-passenger-parts').first()).not.toContainText('환승 0명');
+   if(when==='17:00')await expect(status.getByRole('link',{name:'공항 원문 보기'})).toHaveAttribute('href','https://www.airport.kr/ap_ko/883/subview.do');
+  }
+ });
+}
+
+test('tomorrow verified zero and positive transfers stay numeric by terminal',async({page})=>{
+ await fixtures(page);
+ const now=new Date('2026-10-18T18:00:00+09:00');
+ await page.clock.setFixedTime(now);
+ const rows=summary.airport.transferForecast.map(row=>({...row,expectedTransferPassengers:row.terminal==='T1'?0:15}));
+ await page.route('**/api/live/summary*',route=>route.fulfill({json:{...summary,todayKst:'2026-10-18',dayRelation:'FUTURE',generatedAt:now.toISOString(),airport:{...summary.airport,transferForecast:rows}}}));
+ await page.goto(`/ko?date=${day}`,{waitUntil:'domcontentloaded'});
+ await expect(page.locator('.focus-passenger-parts').first()).toContainText('환승 15명');
+ for(const terminal of ['T1','T2']){
+  await page.getByRole('button',{name:terminal,exact:true}).first().click();
+  await expect(page.getByRole('button',{name:terminal,exact:true}).first()).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('.focus-passenger-parts').first()).toContainText(terminal==='T1'?'환승 0명':'환승 15명');
+  await expect(page.getByTestId('tomorrow-transfer-status')).toHaveCount(0);
+  await expect(page.locator('.focus-passenger-total')).not.toHaveText('확인 중');
+ }
+});
