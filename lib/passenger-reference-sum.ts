@@ -1,3 +1,5 @@
+import {kstDayOf, shiftKstDay} from './kst';
+
 /** Exact selected-date official transfer-security forecast; missing is never zero. */
 export function transferForecastTotal(date: string, terminal: 'all' | 'T1' | 'T2',
   rows: {terminal: string; serviceDate: string; expectedTransferPassengers: number}[] = []) {
@@ -18,4 +20,14 @@ export function passengerReferenceSum(hall: number | null | undefined, coverage:
   const transfer = transferForecastTotal(date, terminal, rows);
   if (transfer === null || !Number.isSafeInteger(hall + transfer)) return null;
   return {hall, transfer, total: hall + transfer};
+}
+
+/** The airport publishes the next KST day's transfer forecast at 17:00 KST.
+ * A verified count (including zero) wins over the publication schedule.
+ */
+export function tomorrowTransferStatus(day: string, now: number, count: number | null, summarySettled: boolean) {
+  if (count !== null || !summarySettled || !Number.isFinite(now)) return null;
+  const today = kstDayOf(new Date(now).toISOString());
+  if (day !== shiftKstDay(today, 1)) return null;
+  return now < Date.parse(`${today}T17:00:00+09:00`) ? 'scheduled' : 'missing';
 }
