@@ -84,3 +84,32 @@ for(const width of [320,390,1440])test(`preparation month grid and preserved det
  const action=page.getByRole('link',{name:'도착국 반입 면세한도 확인하기',exact:false});await expect(action).toHaveAttribute('href','#arrival-allowances');await expect(action.locator('.preparation-arrival-icon')).toHaveCSS('animation-name','none');
  await action.click();await expect(page.locator('#arrival-allowances')).toBeInViewport();expect(errors).toEqual([]);
 });
+
+test('opening an event keeps both flags fixed beside their titles',async({page})=>{
+ await page.setViewportSize({width:1440,height:1000});
+ const date='2026-12-02';
+ await page.route('**/api/live/summary*',route=>route.fulfill({json:{mode:'live-summary',todayKst:date,serviceDateKst:date,generatedAt:`${date}T00:00:00Z`,dayRelation:'TODAY',areas:{},airport:{},sources:[]}}));
+ await page.route('**/api/airport/calendar',route=>route.fulfill({json:{status:'PARTIAL',events:calendar.events,calendarReplacementScopes:[],sources:[],checkedAt:null}}));
+ await page.goto('/ko/airport-prepare',{waitUntil:'domcontentloaded'});
+ const row=page.locator('.focus-holiday-list > li').nth(0);
+ const neighbor=page.locator('.focus-holiday-list > li').nth(1);
+ await row.scrollIntoViewIfNeeded();
+ const measure=(card:typeof row)=>card.evaluate(el=>{
+  const item=el.getBoundingClientRect();
+  const flag=el.querySelector('img, .focus-country-code')!.getBoundingClientRect();
+  return {top:item.top,left:item.left,flagTop:flag.top-item.top,flagHeight:flag.height,height:item.height};
+ });
+ const left=await measure(row),right=await measure(neighbor);
+ expect(right.left).toBeGreaterThan(left.left);
+ expect(right.top).toBe(left.top);
+ const disclosure=row.locator('details summary');
+ await disclosure.click();
+ await expect(row.locator('details')).toHaveAttribute('open','');
+ await expect(neighbor.locator('details')).not.toHaveAttribute('open','');
+ const openedLeft=await measure(row),openedRight=await measure(neighbor);
+ expect(openedLeft.height).toBeGreaterThan(left.height);
+ expect(openedRight.flagTop).toBeCloseTo(right.flagTop,0);
+ expect(openedRight.flagHeight).toBeCloseTo(right.flagHeight,0);
+ expect(openedLeft.flagTop).toBeCloseTo(left.flagTop,0);
+ expect(openedLeft.flagHeight).toBeCloseTo(left.flagHeight,0);
+});
