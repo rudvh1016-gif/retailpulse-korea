@@ -933,7 +933,7 @@
   --type-view: clamp(36px, 4.1vw, 54px);
   --type-section: clamp(17px, 1.8vw, 22px);
   --type-body: 14px;
-  --font-ui: "KORETAIL Sans Variable", system-ui, sans-serif;
+  --font-ui: "Pretendard Variable", "KORETAIL Sans Variable", system-ui, sans-serif;
   --weight-regular: 400;
   --weight-strong: 600;
 }
@@ -1462,8 +1462,8 @@ nav.bottom-nav { display: none; }
   .airport-context-nav { top: calc(60px + var(--safe-area-top)); }
   html { scroll-padding-top: calc(72px + var(--safe-area-top)); }
 }
-.app.lang-ja { --font-ui: "Noto Sans JP Variable", system-ui, sans-serif; }
-.app.lang-zh { --font-ui: "Noto Sans SC Variable", system-ui, sans-serif; }
+.app.lang-ja { --font-ui: "Pretendard Variable", "Noto Sans JP Variable", system-ui, sans-serif; }
+.app.lang-zh { --font-ui: "Pretendard Variable", "Noto Sans SC Variable", system-ui, sans-serif; }
 h1, h2, h3, strong, b { font-weight: var(--weight-strong); }
 .brand { font-weight: var(--weight-strong); }
 .eyebrow, .official-label, .area-tabs button, .terminal-selector button, .history-controls button, .business-mode button, .bottom-nav span { font-weight: var(--weight-strong); }
@@ -1806,8 +1806,8 @@ h1, h2, h3, strong, b { font-weight: var(--weight-strong); }
 .facility-card-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 18px; }
 .facility-card h3 { margin: 0; font-size: 15px; font-weight: var(--weight-strong); letter-spacing: -.015em; overflow-wrap: anywhere; }
 .airport-provider-text:lang(ko) { font-family: "Pretendard Variable", "KORETAIL Sans Variable", "Noto Sans SC Variable", "Noto Sans JP Variable", system-ui, sans-serif; }
-.airport-provider-text:lang(zh) { font-family: "Noto Sans SC Variable", "Noto Sans JP Variable", "Pretendard Variable", "KORETAIL Sans Variable", system-ui, sans-serif; }
-.airport-provider-text:lang(ja) { font-family: "Noto Sans JP Variable", "Noto Sans SC Variable", "Pretendard Variable", "KORETAIL Sans Variable", system-ui, sans-serif; }
+.airport-provider-text:lang(zh) { font-family: "Pretendard Variable", "Noto Sans SC Variable", "Noto Sans JP Variable", "KORETAIL Sans Variable", system-ui, sans-serif; }
+.airport-provider-text:lang(ja) { font-family: "Pretendard Variable", "Noto Sans JP Variable", "Noto Sans SC Variable", "KORETAIL Sans Variable", system-ui, sans-serif; }
 .facility-badges { display: flex; flex-wrap: wrap; gap: 0 12px; margin: 0; color: var(--muted); font-size: 10px; font-weight: var(--weight-strong); letter-spacing: .04em; }
 .facility-details { margin: 10px 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 26px; }
 .facility-details > div { min-width: 0; }
@@ -2241,10 +2241,10 @@ h1, h2, h3, strong, b { font-weight: var(--weight-strong); }
  * subset so 中文/日本語 never become missing-glyph boxes; official Korean names
  * inside a foreign-language sheet switch back to Pretendard via `lang="ko"`.
  */
-.tourism-visitor-show:lang(zh), .tourism-visitor-show :lang(zh) { font-family: "Noto Sans SC Variable", system-ui, sans-serif; }
-.tourism-visitor-show:lang(ja), .tourism-visitor-show :lang(ja) { font-family: "Noto Sans JP Variable", system-ui, sans-serif; }
+.tourism-visitor-show:lang(zh), .tourism-visitor-show :lang(zh) { font-family: "Pretendard Variable", "Noto Sans SC Variable", system-ui, sans-serif; }
+.tourism-visitor-show:lang(ja), .tourism-visitor-show :lang(ja) { font-family: "Pretendard Variable", "Noto Sans JP Variable", system-ui, sans-serif; }
 .tourism-desk :lang(ko),
-.tourism-visitor-show :lang(ko) { font-family: "KORETAIL Sans Variable", system-ui, sans-serif; }
+.tourism-visitor-show :lang(ko) { font-family: "Pretendard Variable", "KORETAIL Sans Variable", system-ui, sans-serif; }
 .tourism-official-ko { font-family: "Pretendard Variable", "KORETAIL Sans Variable", "Noto Sans SC Variable", "Noto Sans JP Variable", system-ui, sans-serif; }
 .tourism-desk .tourism-official-ko,
 .tourism-visitor-show .tourism-official-ko { font-family: "Pretendard Variable", "KORETAIL Sans Variable", "Noto Sans SC Variable", "Noto Sans JP Variable", system-ui, sans-serif; }
@@ -2377,7 +2377,7 @@ h1, h2, h3, strong, b { font-weight: var(--weight-strong); }
 }
 
 /* Complete Korean glyph coverage keeps new operational copy consistent. */
-.lang-ko { --font-ui: "KORETAIL Sans Variable", system-ui, sans-serif; }
+.lang-ko { --font-ui: "Pretendard Variable", "KORETAIL Sans Variable", system-ui, sans-serif; }
 .commercial-status { margin: 10px 0; font-size: 14px; line-height: 1.6; }
 .period-comparison { margin: 6px 0; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
 
@@ -2483,7 +2483,7 @@ h1, h2, h3, strong, b { font-weight: var(--weight-strong); }
  * place. Provider-issued Korean names are a different case and keep the full
  * face above (`.airport-provider-text:lang(ko)`, `.tourism-official-ko`),
  * because an official place name must never become a missing-glyph box. */
-.lang-ko .personal-home { --font-ui: "KORETAIL Sans Variable", "Pretendard Variable", system-ui, sans-serif; }
+.lang-ko .personal-home { --font-ui: "Pretendard Variable", "KORETAIL Sans Variable", system-ui, sans-serif; }
 .personal-home { font-family: var(--font-ui); font-size: .9375rem; line-height: 1.6; }
 .personal-home h2 { font-size: clamp(1.375rem, 2.7vw, 1.75rem); }
 .personal-home h3, .personal-place { font-size: .9375rem; }
@@ -2752,7 +2752,7 @@ h1, h2, h3, strong, b { font-weight: var(--weight-strong); }
  * build, /ko fetched it (2,009 KB) and used NOT ONE glyph from it, while /en
  * fetched none of it. Provider-issued Korean names still get the full face,
  * on their own selectors above, where a missing glyph is a real risk. */
-.lang-ko { --font-ui: "KORETAIL Sans Variable", system-ui, sans-serif; }
+.lang-ko { --font-ui: "Pretendard Variable", "KORETAIL Sans Variable", system-ui, sans-serif; }
 .period-outlook-link { display: inline-flex; align-items: center; min-height: 44px; font-size: 13px; padding: 0 12px; color: var(--muted); }
 .prediction-view .section-head { margin-bottom: 12px; }
 .outlook-grid article { border-top: 1px solid var(--line); }
@@ -2979,3 +2979,6 @@ h1, h2, h3, strong, b { font-weight: var(--weight-strong); }
 .app .airport-view .date-nav .date-nav-shortcuts button:is(.active,[aria-pressed="true"]):hover { background:rgb(255 255 255 / 96%); }
 .airport-view .stored-date-picker > summary { min-height:44px; display:list-item; align-content:center; }
 .airport-view .stored-date-picker > summary:focus-visible { outline:2px solid var(--ink); outline-offset:3px; }
+
+/* Native controls use the same localized text face as their content. */
+:where(button, input, select, textarea) { font-family: inherit; }

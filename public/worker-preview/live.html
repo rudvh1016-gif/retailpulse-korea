@@ -5,7 +5,7 @@
 <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#f8fafb">
 <title>근무 브리핑 · KORETAIL</title>
 <link rel="stylesheet" href="./live.css">
-<script defer src="./worker-data.js"></script><script defer src="./live.js"></script>
+<script defer src="./operating-content.js"></script><script defer src="./resources.js"></script><script defer src="./worker-data.js"></script><script defer src="./live.js"></script>
 </head>
 <body>
 <div class="shell">
@@ -20,8 +20,8 @@
 <section id="forecast" aria-label="출국객 예보"><div class="brief"><div class="scopebar"><span id="scope"></span><span id="range-note"></span></div><p class="kicker" id="metric">시간대별 예상 출국객</p><h2 id="peak">근무지를 선택해 주세요</h2><p id="summary">선택한 근무지의 예보를 볼 수 있어요</p><figure id="chart" hidden><div id="bars" aria-hidden="true"></div><figcaption id="axis"></figcaption></figure><div class="foot"><p class="source" id="source"></p><a id="to-hours" href="#airport" hidden>시간대별 표 →</a></div></div>
 <p id="state" aria-live="polite"></p><button id="retry" hidden>다시 불러오기</button><aside id="checkpoint" hidden><h3>출국장 대기</h3><p id="wait-line"></p><a id="wait-official" class="row">공항 공식 대기 안내 <span>↗</span></a></aside>
 </section>
-<section id="airport" hidden><h2>시간대별 예상 출국객</h2><p id="table-caption" class="muted"></p><button id="retry-airport" hidden>다시 불러오기</button><table id="hours" hidden><caption class="sr-only">선택한 근무시간의 터미널별 예상 출국객</caption><thead><tr><th scope="col">시간대</th><th scope="col">예상 인원</th></tr></thead><tbody></tbody></table><a class="row" id="more-airport" href="/ko/airport">출국장 대기·출발 예정편 <span>↗</span></a></section>
-<section id="guide" hidden><p class="muted">고객이 출국하는 나라의 기준을 확인하세요</p><div class="links"><a class="row" href="/ko/airport-prepare#arrival-allowances">도착국 반입 한도 <span>→</span></a><a class="row" href="https://www.shilladfs.com/estore/kr/ko/">신라 인터넷면세점 환율 <span>↗</span></a><a class="row" href="/ko/airport-news">관세·면세 공식 소식 <span>→</span></a></div></section>
+<section id="airport" hidden><h2>시간대별 예상 출국객</h2><p id="table-caption" class="muted"></p><button id="retry-airport" hidden>다시 불러오기</button><table id="hours" hidden><caption class="sr-only">선택한 근무시간의 터미널별 예상 출국객</caption><thead><tr><th scope="col">시간대</th><th scope="col">예상 인원</th></tr></thead><tbody></tbody></table><a class="row" id="more-airport" href="/ko/airport">출국장 대기·출발 예정편 <span>↗</span></a><div id="airport-resources"></div></section>
+<section id="guide" hidden><p class="muted">고객이 출국하는 나라의 기준을 확인하세요</p><div class="links"><a class="row" href="/ko/airport-prepare#arrival-allowances">도착국 반입 한도 <span>→</span></a><a class="row" href="https://www.shilladfs.com/estore/kr/ko/">신라 인터넷면세점 환율 <span>↗</span></a><a class="row" href="/ko/airport-news">관세·면세 공식 소식 <span>→</span></a></div><div id="guide-resources"></div></section>
 <details id="notice"><summary>자료와 시안 안내</summary><p>인천공항 출국객 예보를 사용합니다. 탑승동과 T1 본관은 같은 T1 출국객 예보를 공유해요. 자료 기준은 한국시간입니다.</p><a href="./index.html">예시 자료로 화면 둘러보기 →</a><a href="./usability.html">직원 과업 테스트 열기 →</a></details>
 </main>
 <nav aria-label="주요 메뉴"><a href="#work" data-tab="work" aria-current="page"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="15" rx="2"/><path d="M8 6V4h8v2M3 11h18M10 11v2h4v-2"/></svg>내 근무</a><a href="#airport" data-tab="airport"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 20h18M5 16v-5m5 5V5m5 11V8m5 8v-5"/></svg>공항 현황</a><a href="#guide" data-tab="guide"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5c3-1 6-1 9 1 3-2 6-2 9-1v14c-3-1-6-1-9 1-3-2-6-2-9-1zM12 6v14"/></svg>고객 안내</a></nav>

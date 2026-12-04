@@ -13,7 +13,7 @@ test('offline preview serves its primed live shell without intercepting APIs or 
   let pending;
   handlers.get('install')({waitUntil:task=>{pending=task;}});
   await pending;
-  assert.equal(files.size,4);
+  assert.equal(files.size,7);
   function response(url){let captured;handlers.get('fetch')({request:{url,method:'GET'},respondWith:task=>{captured=task;}});return captured;}
   assert.equal((await response(scope+'live.html')).text(),scope+'live.html');
   assert.equal(response(scope+'usability.html'),undefined);

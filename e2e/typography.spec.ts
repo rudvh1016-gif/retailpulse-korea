@@ -1,4 +1,3 @@
-import fontCoverage from '../tests/fixtures/koretail-sans-hangul.json' with {type:'json'};
 import { routeGateFlights } from './gate-model-fixture';
 import { expect, test } from "@playwright/test";
 
@@ -457,7 +456,7 @@ test("the approved gate comparison retains live counts and the public typography
   await expect(disclosure).toContainText('그림은 설명용입니다');
   const fonts=await model.locator('h4').evaluate(el=>{const s=getComputedStyle(el);return {size:s.fontSize,family:s.fontFamily};});
   expect(fonts.size).toBe('16px');
-  expect(fonts.family).toContain('KORETAIL Sans Variable');
+  expect(fonts.family.split(',')[0].replaceAll('"','').trim()).toBe('Pretendard Variable');
 });
 
 /** Gate art is static and the comparison adds no chart library or data request. */
@@ -816,24 +815,16 @@ test("retired Seoul entry: the area headline fits one line on a phone, at the ow
  * element — three serialized steps before the request starts, on a connection
  * where each one costs a round trip. Preloading it removes that chain.
  *
- * The second half of the assertion matters as much as the first: there are six
- * faces totalling 3.3 MB, and preloading them all would push 3.3 MB at a
- * reader who needs 241 KB of it. Exactly one must be preloaded per locale, and
- * it must be the one `--font-ui` actually resolves to.
+ * Only a high-frequency Hangul or Latin/numeral slice is preloaded. The browser requests
+ * other Pretendard ranges and regional fallback glyphs as needed.
  *
  * The home preloads none (owner decision, 2026-10-13): there the preload
  * competed with the scripts that hydrate the page. The pages that still
  * preload are checked instead.
  */
-test("each locale preloads exactly one shell font, and it is its own", async ({ page }) => {
-  const EXPECTED: Record<string, string> = {
-    ko: `/fonts/koretail-sans-variable.woff2?v=${fontCoverage._font_sha256.slice(0,12)}`,
-    en: `/fonts/koretail-sans-variable.woff2?v=${fontCoverage._font_sha256.slice(0,12)}`,
-    ja: "/fonts/noto-sans-jp-400.woff2",
-    zh: "/fonts/noto-sans-sc-400.woff2",
-  };
-
-  for (const [locale, expected] of Object.entries(EXPECTED)) {
+test("each locale preloads only the high-frequency Pretendard shell slice on detail routes", async ({ page }) => {
+  for (const locale of ['ko','en','ja','zh']) {
+    const expected = '/fonts/pretendard/PretendardVariable.subset.'+(locale==='ko'?90:91)+'.woff2';
     const home = await (await page.goto(`/${locale}`))!.text();
     expect(home, `/${locale} does not preload a font`).not.toMatch(/<link[^>]*rel="preload"[^>]*as="font"/);
     const response = await page.goto(`/${locale}/travel-records`);
