@@ -4,7 +4,7 @@
   const touch = (el, event, listener) => el.addEventListener(event, listener);
   const places = ['T1', 'CONCOURSE', 'T2'];
   const label = {T1:'T1 본관', CONCOURSE:'탑승동', T2:'T2'};
-  const section = {work:'내 근무', airport:'공항 현황', guide:'고객 안내'};
+  const section = {work:'인천공항 한눈에', airport:'공항현황', guide:'미리 준비'};
   const settingKey = 'koretail-worker-preview-preferences-v1';
   const time = hour => String(hour).padStart(2, '0') + ':00';
   const bandText = hour => time(hour) + '–' + time(hour + 1);
@@ -182,3 +182,4 @@
   }
   navigate();
 })();
+

@@ -31,6 +31,8 @@ export default function UpdateNotice({lang}:{lang:string}){
    const until=noticeDeadline(read('localStorage',UPDATE_NOTICE_UNTIL_KEY,untilFallback),Date.now());
    if(!explicitOpen&&read('sessionStorage',UPDATE_NOTICE_SESSION_KEY,sessionFallback?'1':null)==='1'){close();return;}
    if(!explicitOpen&&until){close();timer=window.setTimeout(reconcile,Math.min(until-Date.now(),2_147_483_647));return;}
+   // Release notes are opened from the existing More menu in the Korean service.
+   if(locale==='ko'&&!explicitOpen){close();return;}
    if(node.open)return;
    const root=document.documentElement,body=document.body,oldRoot=root.style.overflow,oldBody=body.style.overflow;
    root.style.overflow='hidden';body.style.overflow='hidden';
@@ -50,7 +52,7 @@ export default function UpdateNotice({lang}:{lang:string}){
   window.addEventListener('storage',storage);window.addEventListener('focus',focus);window.addEventListener(UPDATE_NOTICE_OPEN_EVENT,reopen);
   reconcile(); // First hydration: no display-delay timer, network call or analytics event.
   return()=>{window.clearTimeout(timer);window.removeEventListener('storage',storage);window.removeEventListener('focus',focus);window.removeEventListener(UPDATE_NOTICE_OPEN_EVENT,reopen);close();dismiss.current=()=>{};};
- },[]);
+ },[locale]);
  return <dialog ref={dialog} className="update-notice" data-airport-focus={focusNotice?'true':undefined} aria-labelledby="update-notice-title" aria-modal="true" onCancel={event=>{event.preventDefault();dismiss.current(false);}} onKeyDown={event=>{
   if(event.key!=='Tab')return;
   const items=event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled),a[href]'),first=items[0],last=items[items.length-1];
@@ -78,4 +80,5 @@ export default function UpdateNotice({lang}:{lang:string}){
   <footer><button type="button" className="update-notice-week" onClick={()=>dismiss.current(true)}>{c.week}</button><button type="button" className="update-notice-close" onClick={()=>dismiss.current(false)}>{c.close}</button></footer>
  </dialog>;
 }
+
 

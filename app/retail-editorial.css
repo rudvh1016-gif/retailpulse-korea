@@ -1,0 +1,17 @@
+/* The production header owns the wordmark. Keep its original face when the UI font changes. */
+.app .site-header .brand.brand-button {font-family:"KORETAIL Sans Variable",system-ui,sans-serif;color:#111}
+.app .site-header .brand.brand-button span {font-family:inherit}
+.app {--ink:#171717;--navy:#202020;--muted:#555;--line:#dedede;--blue:#242424}
+.app .site-header,.app .topbar,.app .bottom-nav.glass-nav {background:#fff;border-color:#d9d9d9;box-shadow:none;backdrop-filter:none}
+.app .top-nav a.active::after,.app .bottom-nav a.active::before {background:#181818}
+.app .bottom-nav .glass-nav-indicator {background:#eee;border-color:#ddd;box-shadow:none}
+.app :is(.glance-heading,.focus-report-title,.focus-section-heading,.glance-section-head) {color:#171717;text-align:start}
+.app :is(.focus-report,.focus-brief-band,.focus-core-metric,.glance-future-cards article,.glance-context,.focus-preparation-brief) {background:#fff;background-image:none;color:#171717;box-shadow:none;border-radius:0;border-color:#dadada}
+.app :is(.focus-metric-total,.focus-passenger-total,.focus-metric-label,.focus-figures-title) {color:#181818;font-variant-numeric:tabular-nums}
+.app .focus-core-metric {border-top:1px solid #262626;padding-block-start:1rem}
+.app :is(.focus-report,.focus-preparation-brief){border-top:1px solid #ccc}
+.app .airport-insight-tabs [aria-selected=true],.app .airport-insight-tabs .active {background:#202020;color:#fff;box-shadow:none}
+.app .focus-country-change-copy,.app .focus-week-basis {color:#535353}
+.app :is(.airport-insight-tabs,.top-nav,.bottom-nav) :focus-visible {outline:2px solid currentColor;outline-offset:-3px}
+.app .focus-metric-total {letter-spacing:-.045em}
+@media(prefers-reduced-motion:reduce){.app .glass-nav-indicator,.app .airport-insight-tabs *{transition:none!important;animation:none!important}}
