@@ -344,9 +344,9 @@ test("keeps the four-language fonts as bounded static assets", async () => {
 
 test("uses one locale-aware font family and only supported UI weights", async () => {
   const css = await read("../app/globals.css");
-  assert.match(css, /--font-ui:\s*"KORETAIL Sans Variable"/);
-  assert.match(css, /\.app\.lang-ja\s*{[^}]*--font-ui:\s*"Noto Sans JP Variable"/s);
-  assert.match(css, /\.app\.lang-zh\s*{[^}]*--font-ui:\s*"Noto Sans SC Variable"/s);
+  assert.match(css, /--font-ui:\s*"Pretendard Variable",\s*"KORETAIL Sans Variable"/);
+  assert.match(css, /\.app\.lang-ja\s*{[^}]*--font-ui:\s*"Pretendard Variable",\s*"Noto Sans JP Variable"/s);
+  assert.match(css, /\.app\.lang-zh\s*{[^}]*--font-ui:\s*"Pretendard Variable",\s*"Noto Sans SC Variable"/s);
   assert.match(css, /--weight-regular:\s*400/);
   assert.match(css, /--weight-strong:\s*600/);
 

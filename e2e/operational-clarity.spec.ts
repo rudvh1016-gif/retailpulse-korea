@@ -69,7 +69,7 @@ test('retired Seoul archive: records show the preserved limited scorecard and ex
  expect(retiredReads).toEqual([]);
 });
 
-test('first load preloads one shared summary and uses the small Korean shell font',async({page})=>{
+test('first load preloads one shared summary and uses its Pretendard shell font',async({page})=>{
  let requests=0;
  // Establish the fixture day before the first cache key, not during its response.
  await page.clock.setFixedTime(new Date(SUMMARY_FIXTURE.generatedAt));
@@ -80,5 +80,5 @@ test('first load preloads one shared summary and uses the small Korean shell fon
  await expect(page.locator('link[rel="preload"][as="fetch"][href="/api/live/summary"]')).toHaveCount(1);
  expect(requests).toBe(1);
  const family=await page.locator('.app').evaluate(el=>getComputedStyle(el).fontFamily);
- expect(family.split(',')[0]).toContain('KORETAIL Sans Variable');
+ expect(family.split(',').slice(0,2).map(name=>name.replaceAll('"','').trim())).toEqual(['Pretendard Variable','KORETAIL Sans Variable']);
 });
