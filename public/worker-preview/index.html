@@ -70,21 +70,44 @@ function basisCard(){return '<section class="card"><h2>자료 기준</h2><p clas
 function guideRows(){const countries=[['일본','일본 세관','japan'],['중국','도착국별 안내','allow'],['미국','도착국별 안내','allow'],['베트남','도착국별 안내','allow'],['태국','도착국별 안내','allow']];const q=search.trim().toLowerCase();const rows=countries.filter(v=>v[0].includes(q));return rows.length?rows.map(([n,_,k])=>'<button class="linkrow" data-country="'+n+'"><strong>'+n+'</strong><span class="tap-area">안내 보기</span></button>').join(''):'<p class="nodata">일치하는 국가가 없어요.</p>'+ext('전체 국가 안내',links.allow)}
 function work(s){return '<div class="grid"><div class="column">'+hero(s)+'</div><div class="column">'+contextCard()+checkpoint()+'</div></div><div class="sectionblock"><div class="strip"><div><strong>시간대와 터미널 비교</strong></div><button data-tab="airport">공항 현황 보기</button></div></div>'}
 function scheduledCard(){const m=effectiveMode();if(m==='offline'||m==='failed')return '';const h=day?11:10;const n=(profile.terminal==='all'?44:profile.terminal==='T2'?17:profile.terminal==='C'?11:16)+(day?2:0);return '<section class="card"><h2>출발 예정편</h2><div class="stat"><b>'+n+'</b><span>편</span></div><p class="state-line">'+terminals[profile.terminal]+' · '+tm(h)+'–'+tm(h+1)+' 예정</p><p class="caption">출발 시각 기준 편수예요.</p></section>'}
-function airport(s){return '<div class="grid"><div class="column"><section class="card"><div class="headrow"><h2>시간대별 예상 출국객</h2><span class="terminal">'+basis()+'</span></div><p class="state-line">'+shiftLabel()+'</p>'+(s?'<div class="ranklist">'+s.rows.slice().sort((a,b)=>b.n-a.n).slice(0,3).map((r,i)=>'<div class="listrow '+(i===0?'selected':'')+'"><span>'+gapName(r)+'</span><strong>'+num(r.n)+'명</strong></div>').join('')+'</div><button class="textbtn" data-do="hourly">전체 시간대 보기</button>':'<p class="nodata">'+(effectiveMode()==='pending'?'예보 발표 전이에요.':'확인 가능한 예보가 없어요.')+'</p>')+'</section><section class="card"><h2>비교와 일정</h2><div class="ranklist">'+ext('터미널·주말 출발편 비교',links.airport)+ext('목적지별 출발편과 휴일',links.countries)+ext('국가별 준비 일정',links.holidays)+ext('외국인 쇼핑 보고서','https://koretaildata.com/shopping-report/index.html')+'</div></section></div><div class="column">'+contextCard()+checkpoint()+scheduledCard()+basisCard()+'</div></div>'}
+const insightTitles={weekend:'터미널·주말 출발편 비교',route:'목적지별 출발편과 휴일',calendar:'국가별 준비 일정',shopping:'외국인 쇼핑 보고서'};
+function insightRows(){return Object.entries(insightTitles).map(([k,n])=>'<button type="button" class="linkrow" data-insight="'+k+'"><strong>'+n+'</strong>'+ico('guide')+'</button>').join('')}
+function showInsight(k,remember=true){
+ if(!Object.hasOwn(insightTitles,k))return;
+ const terminal=terminals[profile.terminal];
+ const weekday={all:530,T1:155,C:135,T2:240}[profile.terminal],weekend={all:550,T1:161,C:139,T2:250}[profile.terminal];
+ const items={
+  weekend:[terminal+'의 토·일 평균 출발 예정편이 평일보다 '+(weekend-weekday)+'편 많아요.','예시 데이터 · 2026.11.01–11.30 · 하루 평균','평일 '+weekday+'편 / 토·일 '+weekend+'편. 날짜별 출발 예정편을 해당 일수로 나눈 값이에요.',links.airport,'전체 터미널·시간대 보기'],
+  route:['태국행 출발 예정편은 '+(day===0?20:22)+'편이에요. 12월 7일은 현지 금융기관 휴일이에요.','예시 편수 · 2026.12.'+(day===0?'04':'05')+' · 공항 전체','목적지 공항이 태국인 항공편을 셌어요. 여행객 국적과 고객 수는 이 자료에서 알 수 없어요.',links.countries,'목적지별 흐름·휴일 보기'],
+  calendar:['12월 7일은 태국 금융기관의 대체휴일이에요.','태국 중앙은행 일정 · 2026.12.07 · 현지 날짜','금융기관에 적용되는 휴일이에요. 당일 출국객 변화는 시간대별 예보에서 따로 확인하세요.',links.holidays,'국가별 준비 일정 보기'],
+  shopping:['방한 여행 중 가장 많이 샀다고 답한 품목은 향수·화장품이에요.','외래관광객조사 잠정치 · 2026년 4–6월','전국 방한 여행자를 대상으로 한 중복응답 비율은 75.3%예요. 공항 면세점 판매 비중은 이 조사에서 알 수 없어요.','https://koretaildata.com/shopping-report/index.html','쇼핑 보고서와 조사 출처 보기']
+ };
+ const [answer,period,note,url,action]=items[k];
+ const official=(k==='calendar'||k==='route')?ext('태국 중앙은행 공식 휴일표','https://www.bot.or.th/en/financial-institutions-holiday.html'):'';
+ if(remember && history.state?.koretailInsight!==k){try{history.pushState({...history.state,koretailInsight:k},'')}catch{}}
+ modal('insight:'+k,insightTitles[k],'<h3>'+answer+'</h3><p class="state-line">'+period+'</p><p class="caption subline">'+note+'</p>'+ext(action,url)+official);
+}
+function airport(s){return '<div class="grid"><div class="column"><section class="card"><div class="headrow"><h2>시간대별 예상 출국객</h2><span class="terminal">'+basis()+'</span></div><p class="state-line">'+shiftLabel()+'</p>'+(s?'<div class="ranklist">'+s.rows.slice().sort((a,b)=>b.n-a.n).slice(0,3).map((r,i)=>'<div class="listrow '+(i===0?'selected':'')+'"><span>'+gapName(r)+'</span><strong>'+num(r.n)+'명</strong></div>').join('')+'</div><button class="textbtn" data-do="hourly">전체 시간대 보기</button>':'<p class="nodata">'+(effectiveMode()==='pending'?'예보 발표 전이에요.':'확인 가능한 예보가 없어요.')+'</p>')+'</section><section class="card"><h2>비교와 일정</h2><div class="ranklist">'+insightRows()+'</div></section></div><div class="column">'+contextCard()+checkpoint()+scheduledCard()+basisCard()+'</div></div>'}
 function guide(){return '<div class="grid"><section class="card"><h2>도착국 반입 한도</h2><label class="search">'+ico('search')+'<input type="search" id="country-search" placeholder="국가 검색" aria-label="도착국 검색" autocomplete="off"></label><div id="countries">'+guideRows()+'</div></section><section class="card"><h2>면세환율</h2><p class="state-line">구매 시점에 적용되는 환율은 면세점에서 확인하세요.</p>'+ext('신라 인터넷면세점',links.fx,'공식 사이트')+'</section></div>'}
 function render(){const red=profile.terminal==='T1'||profile.terminal==='C';document.documentElement.style.setProperty('--terminal',red?'#943745':'#235caa');document.documentElement.style.setProperty('--tint',red?'#fbecef':'#e9f1fb');drawNav();const m=effectiveMode();const s=tab==='guide'?null:data();const status=m==='offline'?'오프라인 · '+(s?'저장된 예보를 보고 있어요.<br>자료 기준 2026.'+s.issue+' KST<br>'+savedAtKst(s.savedAt)+(s.savedAt?' · KST':''):'현재 연결할 수 없어요.'):'';
  $('#main').innerHTML=pageHead()+(tab!=='guide'?(profile.chosen?mobileContext():firstPick()):'')+(status&&tab!=='guide'?'<div role="status" class="warning">'+status+'</div>':'')+(tab==='work'?work(s):tab==='airport'?airport(s):guide());if(tab==='guide')$('#country-search').value=search;}
 function say(t){$('#feedback').textContent=t}
 function modal(id,title,html){if(!dialog.open)lastFocus=document.activeElement;detailKey=id;$('#dialog-title').textContent=title;$('#dialog-body').innerHTML=html;if(!dialog.open){dialog.showModal();dialog.scrollTop=0}}
 function close(){if(dialog.open)dialog.close()}
-dialog.addEventListener('close',()=>{detailKey='';if(lastFocus?.isConnected){lastFocus.focus({preventScroll:true})}else{$('#main').focus({preventScroll:true})}});
+dialog.addEventListener('close',()=>{const oldKey=detailKey;detailKey='';if(oldKey.startsWith('insight:')&&history.state?.koretailInsight===oldKey.slice(8))history.back();if(lastFocus?.isConnected){lastFocus.focus({preventScroll:true})}else{$('#main').focus({preventScroll:true})}});
 dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close()}});
 function openShift(){shiftDraft={...profile};const select=(sel)=>Array.from({length:24},(_,i)=>'<option value="'+i+'" '+(i===sel?'selected':'')+'>'+tm(i)+'</option>').join('');
  modal('shift','근무 변경','<h3>근무지</h3><div class="choicebar">'+Object.keys(terminals).map(k=>'<button data-draft="'+k+'" aria-pressed="'+(profile.terminal===k)+'">'+terminals[k]+'</button>').join('')+'</div><h3>근무시간</h3><label class="check"><input id="all-day" type="checkbox" '+(profile.allDay?'checked':'')+'>하루 전체</label><div class="selects"><label>시작<select id="start">'+select(profile.start)+'</select></label><label>종료<select id="end">'+select(profile.end)+'</select></label></div><p class="state-line" id="timehint"></p><button class="primary" data-do="save-shift">근무 조건 저장</button>');shiftInputs()}
 function shiftInputs(){const all=$('#all-day').checked;$('#start').disabled=$('#end').disabled=all;const a=Number($('#start').value),b=Number($('#end').value);$('#timehint').textContent=all?'선택한 날짜의 24시간 예보를 봐요.':a===b?'시작과 종료 시간을 다르게 골라 주세요.':a>b?'종료 시각은 다음 날이에요.':'선택한 시간에 해당하는 예보를 봐요.';$('[data-do="save-shift"]').disabled=!all&&a===b}
 function openHours(){const s=data();if(!s)return;modal('hourly','시간대별 예상 출국객','<p class="caption">'+dayNames[day]+' · '+s.scope+' · '+s.shift+'</p><table class="hourtable"><caption class="sr">시간대별 예상 출국객</caption><thead><tr><th scope="col">시간대</th><th scope="col">예상 인원</th></tr></thead><tbody>'+s.rows.map(r=>'<tr class="'+(r.h===s.peak.h&&r.d===s.peak.d?'selected':'')+'"><th scope="row">'+gapName(r)+'</th><td>'+num(r.n)+'명</td></tr>').join('')+'</tbody></table><p class="state-line">예시 데이터 · '+s.issue+' 기준</p>')}
 function openSettings(){modal('settings','시안 설정','<p class="caption">예시 데이터로 연결 상태별 화면을 확인할 수 있어요.</p><h3>자료 상태</h3>'+Object.entries(modes).map(([k,v])=>'<button class="mode" aria-pressed="'+(k===mode)+'" data-mode="'+k+'">'+v+'</button>').join('')+'<button class="textbtn" data-do="clear-cache">저장된 예시 예보 지우기</button><div role="status" class="caption" id="cache-msg"></div><div class="subline"><a class="actuallink" href="./usability.html">직원 테스트</a></div>')}
-function country(n){const jp=n==='일본';modal('country',n+' 반입 안내','<p>휴대품 종류와 수량, 여행자 조건에 따라 적용 기준이 달라져요.</p><p class="state-line">'+(jp?'일본 세관의 여행자 안내에서 현지 면세 범위를 확인하세요.':'코리테일의 도착국별 안내에서 '+n+' 항목과 공식 출처를 확인하세요.')+'</p>'+ext(jp?'일본 세관 공식 안내':'도착국별 반입 한도 안내',jp?links.japan:links.allow))}
+const customsPages={
+ '일본':['일본 세관 공식 안내',links.japan],
+ '중국':['상하이시 여행자 통관 안내','https://english.shanghai.gov.cn/en-Individuals-ImmigrationandVisas-Customsclearance/20260813/8582012c04ad46be9f2fec3e99479278.html'],
+ '미국':['미국 CBP 신고 안내','https://www.help.cbp.gov/s/article/Article-1909?language=en_US'],
+ '태국':['태국 정부 여행자 휴대품 안내','https://www.thailand.go.th/public/index.php/useful-information-detail/002_016']
+};
+function country(n){const page=customsPages[n];modal('country',n+' 반입 안내','<p>'+(page?'여행자의 도착지와 소지한 품목에 맞는 조건을 공식 안내에서 확인하세요.':'코리테일의 도착국별 안내에서 베트남 항목과 공식 출처를 확인하세요.')+'</p>'+(page?'<p class="state-line">안내 링크 확인 · 2026.12.04</p>':'')+ext(page?page[0]:'도착국별 반입 한도 안내',page?page[1]:links.allow))}
 document.addEventListener('click',e=>{const el=e.target.closest('button');if(!el)return;const d=el.dataset;
  if(d.tab){tab=d.tab;render();window.scrollTo(0,0);$('#main').focus({preventScroll:true});return}
  if(d.day!==undefined){day=Number(d.day);render();$('#main .seg [data-day="'+day+'"]')?.focus({preventScroll:true});return}
@@ -92,6 +115,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('button');if(!el
  if(d.draft){shiftDraft.terminal=d.draft;$$('[data-draft]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.draft===d.draft));return}
  if(d.mode){mode=d.mode;close();render();say(modes[mode]+' 화면');return}
  if(d.country){country(d.country);return}
+ if(d.insight){showInsight(d.insight);return}
  switch(d.do){case 'shift':openShift();break;case 'save-shift':{const all=$('#all-day').checked;const start=Number($('#start').value),end=Number($('#end').value);Object.assign(profile,{terminal:shiftDraft.terminal,chosen:true,allDay:all,start:all&&start===end?7:start,end:all&&start===end?15:end});const ok=save(KEY,profile);close();render();say(ok?'근무 조건을 저장했어요.':'이 창에서만 근무 조건을 적용했어요.');break}
  case 'hourly':openHours();break;case 'close':close();break;case 'settings':openSettings();break;
  case 'notices':modal('notices','공지함',notices.map(n=>'<article class="noticeitem"><time>'+n[0]+' · 시안 공지</time><h3>'+n[1]+'</h3><p class="caption">'+n[2]+'</p></article>').join(''));break;
@@ -101,5 +125,6 @@ document.addEventListener('click',e=>{const el=e.target.closest('button');if(!el
 });
 document.addEventListener('change',e=>{if(['all-day','start','end'].includes(e.target.id))shiftInputs()});
 document.addEventListener('input',e=>{if(e.target.id==='country-search'){search=e.target.value;$('#countries').innerHTML=guideRows()}});
+window.addEventListener('popstate',e=>{const key=e.state?.koretailInsight;if(Object.hasOwn(insightTitles,key)){if(tab!=='airport'){tab='airport';render()}showInsight(key,false)}else if(dialog.open&&detailKey.startsWith('insight:'))dialog.close()});
 window.addEventListener('online',render);window.addEventListener('offline',render);render();
 </script></body></html>

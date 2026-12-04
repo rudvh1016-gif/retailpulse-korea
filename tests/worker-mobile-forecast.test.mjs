@@ -55,3 +55,19 @@ test('abort is never silently transformed into a successful cache response; fail
  assert.equal((await loadDay(day,{...opts,storage:bad,fetcher:ok(sample())})).status,'live');
  await assert.rejects(loadDay('2026-02-30',opts),RangeError);
 });
+test('A4 selected date, terminal, source checkpoint, latest timestamp and wait basis',()=>{
+ const {readCheckpoint} = globalThis.KoretailWorkerData;
+ const x=sample(), make=(zone,observedAt,waitTimeRaw,terminal='T1')=>({zone,observedAt,waitTimeRaw,terminal,waitTimeMinutes:null,freshness:'LIVE',collectionStatus:'LIVE'});
+ const recent='2026-12-04T09:55:00+09:00';
+ x.airport.congestion=[make('DG2_W',recent,'12'), make('DG3_E',recent,'60+'),make('DG4_W','2026-12-04T09:53:00+09:00','80'),make('DG1_E',recent,'90'),make('GATE_4',recent,'100'),make('DG2_A',recent,'50','T2')];
+ const read=(place='CONCOURSE')=>readCheckpoint(x,day,place,current);
+ assert.deepEqual([read().scope,read().zone,read().minutes,read().lowerBound],['T1','3E',60,true]);assert.equal(read('T2').minutes,50);
+ x.airport.congestion.push(make('DG3_E',recent,'9'));assert.equal(read().zone,'2W');
+ x.airport.congestion=[make('DG2_W','2026-12-04T09:39:59+09:00','12'),make('DG4_E','2026-12-04T10:55:00+09:00','56')];
+ assert.deepEqual([read().status,read().minutes,read().observedAt],['last',null,'2026-12-04T09:39:59+09:00']);
+ x.airport.congestion=[make('DG2_W',recent,'-1'),make('DG2_E',recent,'미운영')];assert.equal(read().status,'missing');
+ x.airport.congestion=[make('DG2_W',recent,'0')];assert.equal(read().minutes,0);
+ x.airport.congestion[0].collectionStatus='FAILED';assert.equal(read().status,'missing');
+ assert.equal(readCheckpoint(x,'2026-12-05','T1',current).status,'upcoming');
+ assert.equal(readCheckpoint(x,'2026-12-03','T2',current).status,'missing');
+});

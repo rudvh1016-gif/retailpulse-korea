@@ -47,6 +47,22 @@
     byId('forecast').hidden = tab !== 'work';
     byId('airport').hidden = tab !== 'airport';
     byId('guide').hidden = tab !== 'guide';
+    byId('checkpoint').hidden = !place;
+    if (place) {
+      const wait = window.KoretailWorkerData.readCheckpoint(loaded?.status === 'live' ? loaded.summary : null, activeDay, place);
+      byId('wait-official').href = wait.url;
+      const checkpoint = wait.scope + (place === 'CONCOURSE' ? ' 공통' : '') + ' 출국장';
+      if (wait.status === 'current') {
+        const duration = wait.lowerBound ? wait.minutes + '분 이상' : wait.minutes === 0 ? '0분 표시 · 운영 여부 확인' : wait.minutes + '분';
+        byId('wait-line').textContent = checkpoint + ' ' + wait.zone + ' · ' + duration + ' · ' + stamp.format(new Date(wait.observedAt)) + ' 관측';
+      } else if (wait.status === 'last') {
+        byId('wait-line').textContent = checkpoint + ' · 마지막 관측 ' + stamp.format(new Date(wait.observedAt));
+      } else if (wait.status === 'upcoming') {
+        byId('wait-line').textContent = '내일 대기는 당일 관측 뒤 확인할 수 있어요';
+      } else {
+        byId('wait-line').textContent = checkpoint + ' · 현재 관측을 확인할 수 없어요';
+      }
+    }
     byId('title').textContent = section[tab];
     byId('edit').hidden = !place;
     byId('edit').textContent = (shift ? shift.open + '–' + shift.close : '하루 전체') + ' · 근무시간 변경';
@@ -70,6 +86,8 @@
     } else { [primary,description] = messages[forecast.status] || messages.missing; enableRetry = !['short','flat'].includes(forecast.status); }
     const saved = loaded?.status === 'saved' && loaded.savedAt ? '연결 실패 · ' + stamp.format(new Date(loaded.savedAt)) + ' 저장본' : '';
     const sourceLine = source + asOf;
+    byId('scope').textContent = place ? (place === 'CONCOURSE' ? '탑승동 · T1 공통' : label[place]) : '인천공항';
+    byId('range-note').textContent = shift ? '내 근무시간' : '하루 전체';
     byId('source').textContent = sourceLine;
     byId('metric').textContent = forecast.status === 'ready' ? '예상 출국객이 가장 많은 시간' : '시간대별 예상 출국객';
     byId('peak').textContent = primary;
@@ -116,7 +134,7 @@
       const data = await window.KoretailWorkerData.loadDay(activeDay,{signal:controller.signal});
       if (controller !== request) return;
       loaded = data; render();
-    } catch (error) {
+    } catch {
       if (controller !== request || controller.signal.aborted) return;
       loaded = {status:'error',summary:null,savedAt:null}; render();
     }
@@ -159,5 +177,8 @@
   touch(window,'hashchange',navigate);
   touch(window,'online',()=>{if(tab!=='guide') refresh();});
   touch(document,'visibilitychange',()=>{if(!document.hidden){if(activeDay!==dateOf(dayOffset)) refresh();else render();}});
+  if ('serviceWorker' in navigator && window.isSecureContext) {
+    navigator.serviceWorker.register('./worker-preview-sw.js', {scope:'./'}).catch(() => {});
+  }
   navigate();
 })();

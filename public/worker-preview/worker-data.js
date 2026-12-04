@@ -77,6 +77,53 @@
     return {...result, status:'ready', bands, peaks};
   }
 
+  // Same A4 terminal layout, source-health and 20-minute freshness rules as the live home.
+  function readCheckpoint(summary, day, place, asOfIso = new Date().toISOString()) {
+    const scope = place === 'CONCOURSE' ? 'T1' : place;
+    const urls = {T1:'https://www.airport.kr/ap_ko/6651/subview.do',T2:'https://business.airport.kr/ap_ko/6652/subview.do'};
+    const base = {status:'missing', scope, url:urls[scope] || null, observedAt:null, zone:null, minutes:null, lowerBound:false};
+    const now = instant(asOfIso);
+    if ((scope !== 'T1' && scope !== 'T2') || !validDay(day) || !Number.isFinite(now)) return base;
+    const kstDay = stamp => new Date(stamp + 9 * HOUR).toISOString().slice(0,10);
+    if (day > kstDay(now)) return {...base, status:'upcoming'};
+    if (!matchingDate(summary, day) || summary.clientRefresh || !Array.isArray(summary.airport.congestion)) return base;
+    const badGroups = [summary.readStatus?.failedGroups,summary.readStatus?.skippedGroups];
+    if (badGroups.some(group => Array.isArray(group) && group.some(k => k === 'database' || k === 'congestionRows'))) return base;
+
+    const pattern = scope === 'T1' ? /^(?:DG)?([2-5])_?([EW])$/ : /^DG([12])_([ABCD])$/;
+    const zones = new Map();
+    for (const row of summary.airport.congestion) {
+      if (row?.terminal !== scope) continue;
+      const match = pattern.exec(row.zone), stamp = instant(row.observedAt);
+      if (!match || !Number.isFinite(stamp) || stamp > now || kstDay(stamp) !== day) continue;
+      const key = match[1] + match[2], prior = zones.get(key);
+      if (!prior || stamp > prior.stamp) zones.set(key,{row,stamp,key,ambiguous:false});
+      else if (stamp === prior.stamp && ['waitTimeRaw','waitTimeMinutes','freshness','collectionStatus'].some(prop => row[prop] !== prior.row[prop])) prior.ambiguous = true;
+    }
+
+    let last = null;
+    const current = [];
+    for (const {row,stamp,key,ambiguous} of zones.values()) {
+      if (ambiguous || !['LIVE','STALE'].includes(row.freshness) || (row.collectionStatus != null && !['LIVE','STALE'].includes(row.collectionStatus))) continue;
+      const raw = String(row.waitTimeRaw ?? '').trim();
+      const lowerBound = raw === '60+';
+      if (raw && !lowerBound && !/^\d+$/.test(raw)) continue;
+      if (row.waitTimeMinutes != null && (!Number.isSafeInteger(row.waitTimeMinutes) || row.waitTimeMinutes < 0)) continue;
+      const minutes = lowerBound ? 60 : row.waitTimeMinutes ?? (raw ? Number(raw) : null);
+      if (!Number.isSafeInteger(minutes) || minutes < 0) continue;
+      if (raw && !lowerBound && minutes !== Number(raw)) continue;
+      if (row.freshness === 'STALE' || row.collectionStatus === 'STALE' || now - stamp > 20*60_000 || day < kstDay(now)) {
+        if (!last || stamp > last.stamp) last = {stamp, observedAt:row.observedAt};
+      } else {
+        current.push({stamp, observedAt:row.observedAt, zone:key, minutes, lowerBound});
+      }
+    }
+    current.sort((a,b) => b.stamp-a.stamp || b.minutes-a.minutes || Number(b.lowerBound)-Number(a.lowerBound) || a.zone.localeCompare(b.zone));
+    const first = current[0];
+    if (first) return {...base, status:'current', observedAt:first.observedAt, zone:first.zone, minutes:first.minutes, lowerBound:first.lowerBound};
+    return last ? {...base, status:'last', observedAt:last.observedAt} : base;
+  }
+
   function storageDefault() {
     try { return root.localStorage; } catch { return null; }
   }
@@ -128,5 +175,5 @@
     }
   }
 
-  root.KoretailWorkerData = {readForecast, loadDay};
+  root.KoretailWorkerData = {readForecast, readCheckpoint, loadDay};
 })(typeof window !== 'undefined' ? window : globalThis);
