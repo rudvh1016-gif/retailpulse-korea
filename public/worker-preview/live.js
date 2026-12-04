@@ -92,6 +92,19 @@
     byId('metric').textContent = forecast.status === 'ready' ? '예상 출국객이 가장 많은 시간' : '시간대별 예상 출국객';
     byId('peak').textContent = primary;
     byId('peak').classList.toggle('time',forecast.status === 'ready');
+    if (forecast.status === 'ready') {
+      const [start,end] = primary.split('–');
+      if (end) {
+        const text = value => Object.assign(document.createElement('span'), {textContent:value});
+        const separator = text('–');
+        separator.className = 'sr-only';
+        const rule = document.createElement('span');
+        rule.className = 'ticket-rule';
+        rule.setAttribute('aria-hidden','true');
+        rule.append(document.createElement('i'),document.createElement('i'));
+        byId('peak').replaceChildren(text(start),separator,rule,text(end));
+      }
+    }
     byId('summary').textContent = description;
     byId('state').textContent = saved;
     byId('retry-airport').hidden = byId('retry').hidden = !enableRetry && !saved;
