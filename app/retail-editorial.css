@@ -1,0 +1,52 @@
+/* The production header owns the wordmark. Keep its original face when the UI font changes. */
+.app .site-header .brand.brand-button {font-family:"KORETAIL Sans Variable",system-ui,sans-serif;color:#111}
+.app .site-header .brand.brand-button span {font-family:inherit}
+.app {--ink:#171717;--navy:#202020;--muted:#555;--line:#dedede;--blue:#242424}
+.app .site-header,.app .topbar,.app .bottom-nav.glass-nav {background:#fff;border-color:#d9d9d9;box-shadow:none;backdrop-filter:none}
+.app .top-nav a.active::after,.app .bottom-nav a.active::before {background:#181818}
+.app .bottom-nav .glass-nav-indicator {background:#eee;border-color:#ddd;box-shadow:none}
+.app :is(.glance-heading,.focus-report-title,.focus-section-heading,.glance-section-head) {color:#171717;text-align:start}
+.app :is(.focus-report,.focus-brief-band,.focus-core-metric,.glance-future-cards article,.glance-context,.focus-preparation-brief) {background:#fff;background-image:none;color:#171717;box-shadow:none;border-radius:0;border-color:#dadada}
+.app :is(.focus-metric-total,.focus-passenger-total,.focus-metric-label,.focus-figures-title) {color:#181818;font-variant-numeric:tabular-nums}
+.app .focus-core-metric {border-top:1px solid #262626;padding-block-start:1rem}
+.app :is(.focus-report,.focus-preparation-brief){border-top:1px solid #ccc}
+.app .airport-insight-tabs [aria-selected=true],.app .airport-insight-tabs .active {background:#202020;color:#fff;box-shadow:none}
+.app .focus-country-change-copy,.app .focus-week-basis {color:#535353}
+.app :is(.airport-insight-tabs,.top-nav,.bottom-nav) :focus-visible {outline:2px solid currentColor;outline-offset:-3px}
+.app .focus-metric-total {letter-spacing:-.045em}
+@media(prefers-reduced-motion:reduce){.app .glass-nav-indicator,.app .airport-insight-tabs *{transition:none!important;animation:none!important}}
+.app :is(.focus-compare-disclosure,.focus-context-disclosure)>summary {min-height:44px;align-content:center;cursor:pointer;font-size:.9rem;font-weight:550;color:#333;line-height:1.4}
+.app .focus-context-disclosure {border-block-start:1px solid #d7d7d7;margin-top:.75rem}
+.app .focus-report .focus-brief-emblem {display:none}
+
+/* Mobile views use the same compact header, grouped surfaces, and active-tab
+   treatment as the worker briefing. The brand keeps its existing typography. */
+@media (max-width:780px) {
+  .app .page-shell {background:#f3f3f1}
+  .app .site-header .topbar {background:#fff;border-bottom:1px solid #dedfdb}
+  .app .focus-report[data-brief-cards] {
+    background:#fff;border:0;border-radius:18px;overflow:hidden;
+    padding:0;box-shadow:0 1px 2px #1b211414;
+  }
+  .app .focus-report[data-brief-cards] .focus-report-title {
+    padding:17px 18px 3px;margin:0;background:#242623;color:#fff;
+  }
+  .app .focus-report[data-brief-cards] .focus-report-title h2 {color:#fff;margin:0}
+  .app .focus-report[data-brief-cards] .focus-report-date {
+    margin:0;padding:0 18px 15px;background:#242623;color:#e5e7e1;
+  }
+  .app .focus-report[data-brief-cards] .focus-report-lines {padding:16px 18px}
+  .app .focus-report[data-brief-cards] .focus-core-metric {
+    border:0;border-radius:0;padding-block:6px 8px;
+  }
+  .app .focus-report[data-brief-cards] .focus-context-disclosure {
+    border:0;border-top:1px dashed #cbcdc7;margin:0;padding:0 18px;
+  }
+  .app nav.bottom-nav.glass-nav {border-radius:0;background:#fff;border-top:1px solid #dedfdb}
+  .app .bottom-nav .glass-nav-indicator {opacity:0}
+  .app .bottom-nav a.active::before {display:none}
+  .app .bottom-nav a .navigation-icon {
+    box-sizing:content-box;width:17px;height:17px;padding:5px 13px;border-radius:12px;
+  }
+  .app .bottom-nav a.active .navigation-icon {background:#252724;color:#fff}
+}

@@ -48,9 +48,10 @@ for(const lang of ['en','zh','ko'])for(const width of [390,1440])test(`${lang} f
  await expect(brief.locator('.focus-passenger-total')).toHaveText(lang==='ko'?'112,403명':lang==='en'?'112,403 people':'112,403人');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  expect(await brief.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
- // Match the existing locale cascades in globals.css; Chinese already uses Noto Sans SC.
+ // Keep the shared primary face and the localized fallback in their actual rendering order.
  const font=await brief.evaluate(el=>getComputedStyle(el).fontFamily);
- expect(font).toBe(lang==='zh'?'"Noto Sans SC Variable", system-ui, sans-serif':'"KORETAIL Sans Variable", system-ui, sans-serif');
+ const fallback=lang==='zh'?'Noto Sans SC Variable':'KORETAIL Sans Variable';
+ expect(font).toBe(`"Pretendard Variable", "${fallback}", system-ui, sans-serif`);
  await brief.screenshot({path:info.outputPath(`brief-${lang}-${width}.png`)});
  for(const detail of await brief.locator('details').all()){await detail.locator('summary').click();await expect(detail).not.toHaveAttribute('open','');}
 });

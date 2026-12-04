@@ -5,6 +5,7 @@ import {formatDisplayInteger} from "../lib/display-number";
 import './airport-history-polish.css';
 import { ShoppingDesktopEntry } from './shopping-entry';
 import {deviceAirportScope,saveAirportScope,pushAirportHistory} from '../lib/airport-scope-preference';
+import {airportSectionRoute, setAirportSectionQuery, type AirportSection} from '../lib/airport-section-route';
 import {UPDATE_NOTICE_OPEN_EVENT} from '../lib/update-notice-preference';
 import {ConciseExplainer} from './concise-explainer';
 import {ChangeRate} from './change-rate';
@@ -159,7 +160,6 @@ const betaSignupEnabled = process.env.NEXT_PUBLIC_ENABLE_BETA_SIGNUP === "true";
 
 
 type View = "airport-countries" | "airport-prepare" | "airport-glance" | "today" | "airport" | "business" | "forecast" | "where-to" | "consumption" | "tourism-desk" | "about" | "more";
-type AirportSection = "now" | "arrivals" | "flights" | "stores" | "history";
 type AreaId = "myeongdong" | "hongdae" | "seongsu" | "itaewon";
 
 // Area identity only. There is deliberately no "best time" here: a recommended
@@ -407,8 +407,9 @@ export default function Home({ initialLang = "ko", initialView = "airport-glance
         if ((initialView === 'business' || initialView === 'more') && businessScope) setBusinessEntry(businessScope.kind);
         const airportScope=deviceAirportScope();
         setTerminal(airportScope==='CONCOURSE'?'T1':airportScope);
-        setConcourse(airportScope==='CONCOURSE');
-        if (query.get('section') === 'mystore' || window.location.hash === '#mystore') setAirportSection('stores');
+        const route = airportSectionRoute(query, window.location.hash, airportScope);
+        setConcourse(initialView === 'airport' ? route.concourse : airportScope === 'CONCOURSE');
+        if (initialView === 'airport' || route.section === 'stores') setAirportSection(route.section);
         setPreferencesReady(true);
       }
     }, 0);
@@ -467,7 +468,9 @@ export default function Home({ initialLang = "ko", initialView = "airport-glance
       if (!/\/(business|more)\/?$/.test(window.location.pathname) && query.get('area') && Object.hasOwn(areaInfo,query.get('area')!)) setSelected(query.get('area') as AreaId);
       const airportScope=deviceAirportScope(window.history.state);
       setTerminal(airportScope==='CONCOURSE'?'T1':airportScope);
-      setConcourse(airportScope==='CONCOURSE');
+      const airportRoute = airportSectionRoute(query, window.location.hash, airportScope);
+      setConcourse(legacySlug === 'airport' ? airportRoute.concourse : airportScope === 'CONCOURSE');
+      if (legacySlug === 'airport') setAirportSection(airportRoute.section);
       const [, routeLocale, slug, routeArea] = window.location.pathname.split("/");
       const linkedBusiness = sharedBusinessPlace(query);
       if ((slug === 'business' || slug === 'more') && linkedBusiness) setBusinessEntry(linkedBusiness.kind);
@@ -505,6 +508,7 @@ export default function Home({ initialLang = "ko", initialView = "airport-glance
     if (nextView === 'consumption' || nextView === 'forecast') {params.set('area',nextArea);const month=new URLSearchParams(window.location.search).get('month');if(month)params.set('month',month);}
     if(nextView==='airport'&&nextConcourse)params.set('building','CONCOURSE');
     else if ((nextView === 'airport' || nextView === 'airport-glance') && nextTerminal !== 'all') params.set('terminal',nextTerminal);
+    if (nextView === 'airport' && !nextConcourse) setAirportSectionQuery(params, airportSection);
     if (nextView === 'business' || nextView === 'more') businessScopeParams(businessDestination(nextArea, nextTerminal)).forEach((value, key) => params.set(key, value));
     const paramsText = params.toString(); // not .size: older Safari/Chrome lack URLSearchParams.size
     const nextPath = (preserveHome ? `/${nextLang}` : routeFor(nextLang, nextView, nextArea)) + (paramsText ? `?${paramsText}` : '');
@@ -518,8 +522,17 @@ export default function Home({ initialLang = "ko", initialView = "airport-glance
     if(next==='consumption'||next==='forecast')params.set('area',selected);
     if(next==='airport'&&concourse)params.set('building','CONCOURSE');
     else if((next==='airport'||next==='airport-glance')&&terminal!=='all')params.set('terminal',terminal);
+    if (next === 'airport' && !concourse) setAirportSectionQuery(params, airportSection);
     if (next === 'business' || next === 'more') businessScopeParams(businessDestination(selected, terminal)).forEach((value, key) => params.set(key, value));
     return routeFor(lang,next,selected)+(params.toString()?`?${params}`:'');
+  }
+
+  function changeAirportSection(next: AirportSection) {
+    setAirportSection(next);
+    const url = new URL(window.location.href);
+    setAirportSectionQuery(url.searchParams, next);
+    if (next !== airportSection) url.hash = '';
+    window.history.replaceState(window.history.state, '', url);
   }
 
   function changeDate(next: string | null) {
@@ -630,7 +643,7 @@ export default function Home({ initialLang = "ko", initialView = "airport-glance
             concourse={concourse}
             setConcourse={next=>{saveAirportScope(next?'CONCOURSE':terminal);setConcourse(next);updateUrl(lang,'airport',selected,terminal,homeVisible,next);}}
             section={airportSection}
-            setSection={setAirportSection}
+            setSection={changeAirportSection}
             date={serviceDate}
             setDate={changeDate}
           />
@@ -1042,3 +1055,4 @@ function TodayAnswerLines({ lines }: { lines: Array<string | null> }) {
   if (!shown.length) return null;
   return <div className="today-answer">{shown.map((line) => <p key={line}>{line}</p>)}</div>;
 }
+

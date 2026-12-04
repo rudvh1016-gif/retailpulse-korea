@@ -28,15 +28,15 @@ for (const [locale, htmlLang] of locales) {
   });
 }
 
-const localeFonts = [
+const localeFallbacks = [
   ["ko", "KORETAIL Sans Variable"],
   ["en", "KORETAIL Sans Variable"],
   ["zh", "Noto Sans SC Variable"],
   ["ja", "Noto Sans JP Variable"],
 ] as const;
 
-for (const [locale, primaryFamily] of localeFonts) {
-  test(`${locale} uses its primary UI font with supported weights`, async ({ page }) => {
+for (const [locale, fallbackFamily] of localeFallbacks) {
+  test(`${locale} uses Pretendard and its localized fallback with supported weights`, async ({ page }) => {
     await page.goto(`/${locale}/business`);
     await expect(page.locator(".app")).toHaveAttribute("data-hydrated", "true");
     await page.evaluate(async () => document.fonts.ready);
@@ -44,7 +44,8 @@ for (const [locale, primaryFamily] of localeFonts) {
     const family = await page.locator(".app").evaluate((element) =>
       getComputedStyle(element).fontFamily,
     );
-    expect(family.split(",")[0]).toContain(primaryFamily);
+    const firstTwo = family.split(",").slice(0, 2).map(name => name.replaceAll('"', "").trim());
+    expect(firstTwo).toEqual(["Pretendard Variable", fallbackFamily]);
 
     const weights = await page.locator("body *").evaluateAll((elements) =>
       [...new Set(elements

@@ -11,6 +11,7 @@ import "./airport-date-calendar.css";
 import './airport-models.css';
 import './seoul-weather-scenes.css';
 import './commercial-scenes.css';
+import './retail-editorial.css';
 import { isStagingDeployment, pageTitle, pageDescription, siteOrigin, socialImage, shareDescription } from "./seo-config";
 
 export const metadata: Metadata = {
@@ -64,6 +65,7 @@ export default async function RootLayout({
         {children}
         <UpdateNotice lang={documentLanguage} />
         <PageAnalytics />
+        {(process.env.NEXT_PUBLIC_AMPLITUDE_API_KEY || process.env.NEXT_PUBLIC_SENTRY_LOADER_KEY) && <script defer src="/worker-preview/observability.js" data-amplitude={process.env.NEXT_PUBLIC_AMPLITUDE_API_KEY} data-sentry={process.env.NEXT_PUBLIC_SENTRY_LOADER_KEY} />}
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({
           "@context": "https://schema.org",
           // WebSite only: WebApplication needs ratings or reviews Google can show, which this site does not have.
@@ -78,4 +80,5 @@ export default async function RootLayout({
     </html>
   );
 }
+
 

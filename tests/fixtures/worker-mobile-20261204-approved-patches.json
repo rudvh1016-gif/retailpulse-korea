@@ -1,0 +1,70 @@
+{
+  "app/globals.css": [
+    [
+      "  --font-ui: \"Pretendard Variable\", \"KORETAIL Sans Variable\", system-ui, sans-serif;",
+      "  --font-ui: \"KORETAIL Sans Variable\", system-ui, sans-serif;"
+    ],
+    [
+      ".app.lang-ja { --font-ui: \"Pretendard Variable\", \"Noto Sans JP Variable\", system-ui, sans-serif; }\n.app.lang-zh { --font-ui: \"Pretendard Variable\", \"Noto Sans SC Variable\", system-ui, sans-serif; }",
+      ".app.lang-ja { --font-ui: \"Noto Sans JP Variable\", system-ui, sans-serif; }\n.app.lang-zh { --font-ui: \"Noto Sans SC Variable\", system-ui, sans-serif; }"
+    ],
+    [
+      ".airport-provider-text:lang(zh) { font-family: \"Pretendard Variable\", \"Noto Sans SC Variable\", \"Noto Sans JP Variable\", \"KORETAIL Sans Variable\", system-ui, sans-serif; }\n.airport-provider-text:lang(ja) { font-family: \"Pretendard Variable\", \"Noto Sans JP Variable\", \"Noto Sans SC Variable\", \"KORETAIL Sans Variable\", system-ui, sans-serif; }",
+      ".airport-provider-text:lang(zh) { font-family: \"Noto Sans SC Variable\", \"Noto Sans JP Variable\", \"Pretendard Variable\", \"KORETAIL Sans Variable\", system-ui, sans-serif; }\n.airport-provider-text:lang(ja) { font-family: \"Noto Sans JP Variable\", \"Noto Sans SC Variable\", \"Pretendard Variable\", \"KORETAIL Sans Variable\", system-ui, sans-serif; }"
+    ],
+    [
+      ".tourism-visitor-show:lang(zh), .tourism-visitor-show :lang(zh) { font-family: \"Pretendard Variable\", \"Noto Sans SC Variable\", system-ui, sans-serif; }\n.tourism-visitor-show:lang(ja), .tourism-visitor-show :lang(ja) { font-family: \"Pretendard Variable\", \"Noto Sans JP Variable\", system-ui, sans-serif; }\n.tourism-desk :lang(ko),\n.tourism-visitor-show :lang(ko) { font-family: \"Pretendard Variable\", \"KORETAIL Sans Variable\", system-ui, sans-serif; }",
+      ".tourism-visitor-show:lang(zh), .tourism-visitor-show :lang(zh) { font-family: \"Noto Sans SC Variable\", system-ui, sans-serif; }\n.tourism-visitor-show:lang(ja), .tourism-visitor-show :lang(ja) { font-family: \"Noto Sans JP Variable\", system-ui, sans-serif; }\n.tourism-desk :lang(ko),\n.tourism-visitor-show :lang(ko) { font-family: \"KORETAIL Sans Variable\", system-ui, sans-serif; }"
+    ],
+    [
+      ".lang-ko { --font-ui: \"Pretendard Variable\", \"KORETAIL Sans Variable\", system-ui, sans-serif; }\n.commercial-status { margin: 10px 0; font-size: 14px; line-height: 1.6; }",
+      ".lang-ko { --font-ui: \"KORETAIL Sans Variable\", system-ui, sans-serif; }\n.commercial-status { margin: 10px 0; font-size: 14px; line-height: 1.6; }"
+    ],
+    [
+      ".lang-ko .personal-home { --font-ui: \"Pretendard Variable\", \"KORETAIL Sans Variable\", system-ui, sans-serif; }",
+      ".lang-ko .personal-home { --font-ui: \"KORETAIL Sans Variable\", \"Pretendard Variable\", system-ui, sans-serif; }"
+    ],
+    [
+      ".lang-ko { --font-ui: \"Pretendard Variable\", \"KORETAIL Sans Variable\", system-ui, sans-serif; }",
+      ".lang-ko { --font-ui: \"KORETAIL Sans Variable\", system-ui, sans-serif; }"
+    ],
+    [
+      ".airport-view .stored-date-picker > summary:focus-visible { outline:2px solid var(--ink); outline-offset:3px; }\n\n/* Native controls use the same localized text face as their content. */\n:where(button, input, select, textarea) { font-family: inherit; }",
+      ".airport-view .stored-date-picker > summary:focus-visible { outline:2px solid var(--ink); outline-offset:3px; }"
+    ]
+  ],
+  "app/retailpulse-app.tsx": [
+    [
+      "import {airportSectionRoute, setAirportSectionQuery, type AirportSection} from '../lib/airport-section-route';\nimport {UPDATE_NOTICE_OPEN_EVENT} from '../lib/update-notice-preference';",
+      "import {UPDATE_NOTICE_OPEN_EVENT} from '../lib/update-notice-preference';"
+    ],
+    [
+      "type AreaId = \"myeongdong\" | \"hongdae\" | \"seongsu\" | \"itaewon\";",
+      "type AirportSection = \"now\" | \"arrivals\" | \"flights\" | \"stores\" | \"history\";\ntype AreaId = \"myeongdong\" | \"hongdae\" | \"seongsu\" | \"itaewon\";"
+    ],
+    [
+      "        const route = airportSectionRoute(query, window.location.hash, airportScope);\n        setConcourse(initialView === 'airport' ? route.concourse : airportScope === 'CONCOURSE');\n        if (initialView === 'airport' || route.section === 'stores') setAirportSection(route.section);",
+      "        setConcourse(airportScope==='CONCOURSE');\n        if (query.get('section') === 'mystore' || window.location.hash === '#mystore') setAirportSection('stores');"
+    ],
+    [
+      "      const airportRoute = airportSectionRoute(query, window.location.hash, airportScope);\n      setConcourse(legacySlug === 'airport' ? airportRoute.concourse : airportScope === 'CONCOURSE');\n      if (legacySlug === 'airport') setAirportSection(airportRoute.section);",
+      "      setConcourse(airportScope==='CONCOURSE');"
+    ],
+    [
+      "    if (nextView === 'airport' && !nextConcourse) setAirportSectionQuery(params, airportSection);\n    if (nextView === 'business' || nextView === 'more') businessScopeParams(businessDestination(nextArea, nextTerminal)).forEach((value, key) => params.set(key, value));",
+      "    if (nextView === 'business' || nextView === 'more') businessScopeParams(businessDestination(nextArea, nextTerminal)).forEach((value, key) => params.set(key, value));"
+    ],
+    [
+      "    if (next === 'airport' && !concourse) setAirportSectionQuery(params, airportSection);\n    if (next === 'business' || next === 'more') businessScopeParams(businessDestination(selected, terminal)).forEach((value, key) => params.set(key, value));\n    return routeFor(lang,next,selected)+(params.toString()?`?${params}`:'');\n  }\n\n  function changeAirportSection(next: AirportSection) {\n    setAirportSection(next);\n    const url = new URL(window.location.href);\n    setAirportSectionQuery(url.searchParams, next);\n    if (next !== airportSection) url.hash = '';\n    window.history.replaceState(window.history.state, '', url);",
+      "    if (next === 'business' || next === 'more') businessScopeParams(businessDestination(selected, terminal)).forEach((value, key) => params.set(key, value));\n    return routeFor(lang,next,selected)+(params.toString()?`?${params}`:'');"
+    ],
+    [
+      "            setSection={changeAirportSection}",
+      "            setSection={setAirportSection}"
+    ],
+    [
+      "  return <div className=\"today-answer\">{shown.map((line) => <p key={line}>{line}</p>)}</div>;\n}\n",
+      "  return <div className=\"today-answer\">{shown.map((line) => <p key={line}>{line}</p>)}</div>;\n}"
+    ]
+  ]
+}
