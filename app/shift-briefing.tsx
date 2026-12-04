@@ -207,6 +207,7 @@ export function ShiftBriefingView({lang,day,preferences,industry,configured,resu
  ]};
  return <section className="shift-briefing" lang={lang} aria-labelledby={`${id}-title`} data-testid="shift-briefing" data-configured={configured}>
   <div className="shift-heading"><h2 id={`${id}-title`} data-heading="section" className="shift-title"><span className="heading-marker" aria-hidden="true"/>{copy.title[lang]}</h2>{configured&&<button type="button" className="shift-edit" onClick={()=>{setEditing(value=>!value);setSaved(false);}} aria-expanded={editing}>{editing?copy.cancel[lang]:copy.edit[lang]}</button>}</div>
+  {lang==='ko'&&!preview&&<p className="shift-data-note"><a href="/worker-preview/live.html">새 모바일 근무 화면 열기 →</a></p>}
   {!configured&&<p className="shift-intro">{copy.intro[lang]}</p>}
   {(!configured||editing)&&<ShiftSettings key={`${configured}:${editing}:${condition}`} lang={lang} preferences={preferences} industry={industry} configured={configured} preview={preview} onSave={(next,nextIndustry)=>{onSave(next,nextIndustry);setEditing(false);setSaved(true);}} onCancel={()=>setEditing(false)}/>}
   {saved&&<p className="shift-save-status" role="status">{storageFailed?copy.failed[lang]:copy.saved[lang]}</p>}
