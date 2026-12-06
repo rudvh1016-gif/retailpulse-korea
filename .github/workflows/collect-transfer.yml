@@ -8,6 +8,9 @@ on:
   schedule:
     - cron: '10,30 8 * * *'
     - cron: '0 9,10 * * *'
+    # Missing-only retries: 20:17 KST (tomorrow), 06:23 KST (today).
+    - cron: '17 11 * * *'
+    - cron: '23 21 * * *'
 permissions:
   contents: read
 concurrency:
@@ -32,5 +35,6 @@ jobs:
       - run: pip install xlrd==2.0.2
       - run: npx tsx scripts/collect-transfer.ts
         env:
+          TRANSFER_SCHEDULE: ${{ github.event.schedule }}
           ENABLE_PRODUCTION_COLLECTOR: 'true'
           CLOUDFLARE_D1_WRITE_TOKEN: ${{ secrets.CLOUDFLARE_D1_WRITE_TOKEN }}
