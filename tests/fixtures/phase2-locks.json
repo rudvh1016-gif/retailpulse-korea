@@ -94,7 +94,9 @@
     "import-oneshot.yml": [],
     "collect-transfer.yml": [
       "10,30 8 * * *",
-      "0 9,10 * * *"
+      "0 9,10 * * *",
+      "17 11 * * *",
+      "23 21 * * *"
     ],
     "collect-realtime.yml": [],
     "collect-forecast.yml": [],
