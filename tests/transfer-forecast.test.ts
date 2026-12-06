@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
-import { persistTransferForecast, validateTransferDownloadHeaders, transferServiceDate, isTransferRetryWindow, type TransferForecast } from '../lib/transfer-forecast';
+import { persistTransferForecast, validateTransferDownloadHeaders, transferServiceDate, isTransferRetryWindow, isUnpublishedTransferWorkbook, type TransferForecast } from '../lib/transfer-forecast';
 
 test('transfer rows are dated, idempotent, and last-good values survive rejected writes', async () => {
   const sql=new DatabaseSync(':memory:');
@@ -52,4 +52,22 @@ test('backup slots are missing-only checks in bounded same-service-date windows'
   assert.equal(isTransferRetryWindow(at('07T08:10:00'), morning), false);
   assert.equal(isTransferRetryWindow(at('07T08:10:00'), '10,30 8 * * *'), true);
   assert.equal(isTransferRetryWindow(at('07T00:00:00'), ''), true);
+});
+
+test('only the exact airport unpublished-workbook response is eligible for later retry', async () => {
+  const url = 'https://www.airport.kr/pni/ap_ko/statisticPredictCrowdedOfInoutExcel.do?selTm=T1&pday=20261207';
+  const marker = "<html><title>파일을 열수 없습니다</title><script>alert('첨부파일이 없습니다');</script></html>";
+  function response(body: string, type = 'text/html; charset=UTF-8', finalUrl = url, disposition?: string) {
+    const headers = new Headers({ 'content-type': type });
+    if (disposition) headers.set('content-disposition', disposition);
+    const res = new Response(body, { headers });
+    Object.defineProperty(res, 'url', { value: finalUrl });
+    return res;
+  }
+  assert.equal(await isUnpublishedTransferWorkbook(response(marker), url), true);
+  assert.equal(await isUnpublishedTransferWorkbook(response('<html><title>로그인</title></html>'), url), false);
+  assert.equal(await isUnpublishedTransferWorkbook(response(marker, 'text/html', url + '&redirected=1'), url), false);
+  assert.equal(await isUnpublishedTransferWorkbook(response(marker, 'application/x-msdownload'), url), false);
+  assert.equal(await isUnpublishedTransferWorkbook(response(marker, 'text/html', url, 'attachment; filename=wrong.xls'), url), false);
+  assert.equal(await isUnpublishedTransferWorkbook(response(marker + ' '.repeat(2050)), url), false);
 });
