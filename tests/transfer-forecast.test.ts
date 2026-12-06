@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
+import { isUnpublishedTransferWorkbook } from '../scripts/transfer-workbook-response';
 import { readFileSync } from 'node:fs';
-import { persistTransferForecast, validateTransferDownloadHeaders, transferServiceDate, isTransferRetryWindow, isUnpublishedTransferWorkbook, type TransferForecast } from '../lib/transfer-forecast';
+import { persistTransferForecast, validateTransferDownloadHeaders, transferServiceDate, isTransferRetryWindow, type TransferForecast } from '../lib/transfer-forecast';
 
 test('transfer rows are dated, idempotent, and last-good values survive rejected writes', async () => {
   const sql=new DatabaseSync(':memory:');
