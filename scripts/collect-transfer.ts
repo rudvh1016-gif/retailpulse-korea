@@ -5,15 +5,19 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CloudflareD1RestDatabase } from '../lib/d1-rest';
 import { resolveProductionDatabaseConfig } from './production-database';
-import { persistTransferForecast, validateTransferDownloadHeaders, transferServiceDate, TRANSFER_SOURCE, type TransferForecast } from '../lib/transfer-forecast';
+import { persistTransferForecast, validateTransferDownloadHeaders, transferServiceDate, isTransferRetryWindow, TRANSFER_SOURCE, type TransferForecast } from '../lib/transfer-forecast';
 import { writeSourceHealth } from '../lib/collector';
 
 if (process.env.ENABLE_PRODUCTION_COLLECTOR !== 'true') throw new Error('production_collector_not_enabled');
+const now=new Date();
+if (!isTransferRetryWindow(now, process.env.TRANSFER_SCHEDULE ?? '')) {
+  console.log('SKIPPED_RETRY_OUTSIDE_WINDOW providerRequests=0 changedRows=0');
+  process.exit(0);
+}
 const {accountId,databaseId,apiToken}=resolveProductionDatabaseConfig('production');
 const db=new CloudflareD1RestDatabase(accountId,databaseId,apiToken) as unknown as D1Database;
-const now=new Date();
-// Before17, a deployment bootstrap can read TODAY's real file published yesterday.
-// Scheduled windows after17 always collect D+1. No guessed/backfilled values.
+// Before 17:00 KST, bootstrap and morning retry read today's exact official file.
+// After 17:00 KST collect D+1. No guessed or manual backfill values.
 const date=transferServiceDate(now);
 const rows=await db.prepare('SELECT terminal FROM airport_transfer_forecast WHERE service_date=? AND quality_status=? AND schema_version=?').bind(date,'OFFICIAL_FORECAST','incheon-transfer-security-v1').all<{terminal:string}>();
 const missing=(['T1','T2'] as const).filter(t=>!(rows.results ?? []).some(r=>r.terminal===t));
