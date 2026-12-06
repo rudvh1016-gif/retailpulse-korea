@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
-import { persistTransferForecast, validateTransferDownloadHeaders, transferServiceDate, type TransferForecast } from '../lib/transfer-forecast';
+import { persistTransferForecast, validateTransferDownloadHeaders, transferServiceDate, isTransferRetryWindow, type TransferForecast } from '../lib/transfer-forecast';
 
 test('transfer rows are dated, idempotent, and last-good values survive rejected writes', async () => {
   const sql=new DatabaseSync(':memory:');
@@ -33,4 +33,23 @@ test('publication service date respects17 KST, midnight, and year rollover', () 
   for (const [now,date] of [['2026-09-08T07:59:00Z','2026-09-08'],['2026-09-08T08:10:00Z','2026-09-09'],['2026-09-08T15:01:00Z','2026-09-09'],['2026-12-31T08:30:00Z','2027-01-01']]) {
     assert.equal(transferServiceDate(new Date(now)),date);
   }
+});
+
+test('backup slots are missing-only checks in bounded same-service-date windows', () => {
+  const evening = '17 11 * * *';
+  const morning = '23 21 * * *';
+  const at = (s: string) => new Date(`2026-12-${s}Z`);
+  assert.equal(isTransferRetryWindow(at('06T11:16:59'), evening), false);
+  assert.equal(isTransferRetryWindow(at('06T11:17:00'), evening), true);
+  assert.equal(transferServiceDate(at('06T11:17:00')), '2026-12-07');
+  assert.equal(isTransferRetryWindow(at('06T13:00:00'), evening), true);
+  assert.equal(isTransferRetryWindow(at('06T13:01:00'), evening), false);
+  assert.equal(isTransferRetryWindow(at('06T15:17:00'), evening), false);
+  assert.equal(isTransferRetryWindow(at('06T21:22:59'), morning), false);
+  assert.equal(isTransferRetryWindow(at('06T21:23:00'), morning), true);
+  assert.equal(transferServiceDate(at('06T21:23:00')), '2026-12-07');
+  assert.equal(isTransferRetryWindow(at('06T23:01:00'), morning), false);
+  assert.equal(isTransferRetryWindow(at('07T08:10:00'), morning), false);
+  assert.equal(isTransferRetryWindow(at('07T08:10:00'), '10,30 8 * * *'), true);
+  assert.equal(isTransferRetryWindow(at('07T00:00:00'), ''), true);
 });
