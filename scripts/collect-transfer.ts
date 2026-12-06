@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CloudflareD1RestDatabase } from '../lib/d1-rest';
 import { resolveProductionDatabaseConfig } from './production-database';
-import { persistTransferForecast, validateTransferDownloadHeaders, transferServiceDate, isTransferRetryWindow, isUnpublishedTransferWorkbook, TRANSFER_SOURCE, type TransferForecast } from '../lib/transfer-forecast';
+import { persistTransferForecast, validateTransferDownloadHeaders, transferServiceDate, isTransferRetryWindow, TRANSFER_SOURCE, type TransferForecast } from '../lib/transfer-forecast';
+import { isUnpublishedTransferWorkbook } from './transfer-workbook-response';
 import { writeSourceHealth } from '../lib/collector';
 
 if (process.env.ENABLE_PRODUCTION_COLLECTOR !== 'true') throw new Error('production_collector_not_enabled');
