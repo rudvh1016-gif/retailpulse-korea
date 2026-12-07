@@ -58,17 +58,16 @@ export default function UpdateNotice({lang}:{lang:string}){
   else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}
  }}>
   <div className="update-notice-top"><span className="update-notice-new">NEW</span></div>
-  <h2 data-heading="section" id="update-notice-title" tabIndex={-1}><span className="heading-marker" aria-hidden="true"/>{UPDATE_NOTICE_TITLE}</h2><small className="update-notice-date">{c.updated} <time dateTime={locale==='ko'?'2026-11-26':'2026-11-02'}>{new Intl.DateTimeFormat({ko:'ko-KR',en:'en-US',zh:'zh-CN',ja:'ja-JP'}[locale],{year:'numeric',month:'long',day:'numeric',timeZone:'UTC'}).format(new Date(locale==='ko'?'2026-11-26T00:00:00Z':'2026-11-02T00:00:00Z'))}</time></small>
+  <h2 data-heading="section" id="update-notice-title" tabIndex={-1}><span className="heading-marker" aria-hidden="true"/>{UPDATE_NOTICE_TITLE}</h2><small className="update-notice-date">{c.updated} <time dateTime={locale==='ko'?'2026-12-07':'2026-11-02'}>{new Intl.DateTimeFormat({ko:'ko-KR',en:'en-US',zh:'zh-CN',ja:'ja-JP'}[locale],{year:'numeric',month:'long',day:'numeric',timeZone:'UTC'}).format(new Date(locale==='ko'?'2026-12-07T00:00:00Z':'2026-11-02T00:00:00Z'))}</time></small>
   <div className="update-notice-items">
    <section data-notice-item="shift-briefing"><div><h3>{c.briefingTitle}</h3><p>{c.briefingBody}</p>{locale==='ko'&&<p><strong>현재 출국장:</strong> 관측이 오래됐거나 없으면 T1·T2 공식 대기 링크를 표시해요. 지난 관측이 있으면 시각도 함께 표시해요.</p>}</div><Link href={`/${locale}?insight=briefing`} prefetch={false} onClick={()=>dismiss.current(false)}>{c.briefingLink} →</Link></section>
-   {locale==='ko'&&<section data-notice-item="october-passengers"><div>
-    <h3>10월 인천공항 출발 여객 실적 공개</h3>
-    <p>공식 10월 국가별 실적을 사이트에 반영했습니다. 지역별 표의 공항 전체 출발 여객 합계는 9월 3,123,275명에서 10월 3,413,398명으로 9% 증가했습니다.</p>
-    <p>9월은 30일, 10월은 31일입니다. 일수 차이를 보정한 일평균은 104,109명 → 110,110명으로 6% 증가했습니다.</p>
-    <p>일본 911,297명 → 979,753명, 중국 601,273명 → 699,543명, 베트남 275,406명 → 297,187명입니다. 중국은 일평균 20,042명 → 22,566명으로 13% 증가했습니다.</p>
-    <p>미국은 263,371명 → 257,706명으로 2% 감소했고, 홍콩은 97,907명 → 132,480명으로 35% 증가했습니다.</p>
-    <small>국가는 승객 국적이 아니라 상대 공항이 위치한 나라입니다. T1·T2 구분 없는 공항 전체 공식 월 실적이며, 지역별 표 합계와 개별 국가 행을 구분합니다. 일평균·증가율은 원자료로 계산한 뒤 정수로 반올림했습니다.</small>
-    <a className="october-passengers-source" href="https://www.airport.kr/fsmFsn/co_ko/statisticCategoryOfLocal.do?stYear=2026&stMonth=10&edYear=2026&edMonth=10">인천공항 공식 통계 · 2026년 11월 6일 확인</a>
+   {locale==='ko'&&<section data-notice-item="monthly-passengers"><div>
+    <h3>11월 인천공항 출발 여객 실적 공개</h3>
+    <p>공식 지역별 통계의 출발 여객은 11월 3,331,043명으로, 10월 3,413,398명보다 2.4% 줄었습니다. 전년 같은 달보다는 8.3% 늘었습니다.</p>
+    <p>10월은 31일, 11월은 30일입니다. 일평균 출발 여객은 110,110명 → 111,035명으로 0.8% 늘었습니다.</p>
+    <p>목적지별로 일본 961,051명, 중국 624,625명, 베트남 306,459명, 미국 261,639명입니다.</p>
+    <small>국가는 승객 국적이 아니라 상대 공항이 위치한 나라입니다. T1·T2 구분 없는 공항 전체 출발 실적입니다.</small>
+    <a className="monthly-passengers-source" href="https://www.airport.kr/fsmFsn/co_ko/statisticCategoryOfLocal.do?nvgSe=&amp;arplnSe=&amp;pas=&amp;bag=&amp;terminalId=&amp;areaSe=&amp;stYear=2026&amp;stMonth=11&amp;edYear=2026&amp;edMonth=11">인천공항 공식 통계 · 2026년 12월 7일 확인</a>
    {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- The country view needs its server-selected route on document navigation. */}
    </div><a href="/ko/airport-countries?mode=passengers#airport-route-passengers" onClick={()=>dismiss.current(false)}>국가별 실적 보기 →</a></section>}
    {focusNotice&&<ReferenceChangeNotices dialog={dialog} calendarHref={calendarHref} allowanceHref={allowanceHref} onNavigate={()=>dismiss.current(false)}/>}

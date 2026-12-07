@@ -20,10 +20,10 @@ test('the airport work update leads the notice and preserves earlier dismissal p
  await page.goto('/ko');
  const dialog=page.getByRole('dialog');
  await expect(dialog).toBeVisible();
- await expect(dialog.locator('time')).toHaveAttribute('datetime','2026-11-26');
+ await expect(dialog.locator('time')).toHaveAttribute('datetime','2026-12-07');
  await expect(dialog.locator('[data-notice-item="shift-briefing"]')).toContainText('내 근무 브리핑');
  await expect(dialog.locator('[data-notice-item="shift-briefing"]')).toContainText('가장 붐빌 시간과 한산할 시간');
- expect(await dialog.locator('.update-notice-items>section').evaluateAll(items=>items.map(item=>item.getAttribute('data-notice-item')))).toEqual(['shift-briefing','october-passengers','shopping-report']);
+ expect(await dialog.locator('.update-notice-items>section').evaluateAll(items=>items.map(item=>item.getAttribute('data-notice-item')))).toEqual(['shift-briefing','monthly-passengers','shopping-report']);
  await expect(dialog.locator('[data-notice-item="shift-briefing"]')).toContainText('하루 전체');
  await expect(dialog).toContainText('외국인은 뭘 살까?');
  await expect(dialog).toContainText('판판면세점 6개 매장');
@@ -102,9 +102,11 @@ for(const [width,height]of [[1440,1000],[320,568],[360,568],[390,844],[430,700],
  await expect(dialog.locator('#update-notice-title')).toBeFocused();await expect(dialog.locator('.update-notice-x')).toHaveCount(0);await expect(dialog.locator('.update-notice-items>section')).toHaveCount(3);
  await expect(dialog.locator('img,svg,canvas')).toHaveCount(0);await expect(dialog.getByRole('link')).toHaveCount(4);
  await expect(dialog.locator('#update-notice-title')).toHaveCSS('color','rgb(128, 0, 32)');
- await expect(dialog.locator('[data-notice-item="october-passengers"] h3')).toHaveCSS('color','rgb(128, 0, 32)');
- await expect(dialog.locator('[data-notice-item="october-passengers"]')).toContainText('104,109명 → 110,110명');
- await expect(dialog.locator('[data-notice-item="october-passengers"]')).toContainText('상대 공항');
+ await expect(dialog.locator('[data-notice-item="monthly-passengers"] h3')).toHaveCSS('color','rgb(128, 0, 32)');
+ await expect(dialog.locator('[data-notice-item="monthly-passengers"]')).toContainText('110,110명 → 111,035명');
+ await expect(dialog.locator('[data-notice-item="monthly-passengers"]')).toContainText('상대 공항');
+ await expect(dialog.locator('[data-notice-item="monthly-passengers"]')).toContainText('3,331,043명');
+ await expect(dialog.locator('.monthly-passengers-source')).toHaveAttribute('href',/stMonth=11&edYear=2026&edMonth=11$/);
  await expect(dialog).toContainText('내 근무 브리핑');
  await expect(dialog).toContainText('오래됐거나 없으면 T1·T2 공식 대기 링크');
  await expect(dialog).toContainText('외국인은 뭘 살까?');
@@ -131,7 +133,7 @@ test('week hiding lasts exactly seven days across reload and another tab',async(
 for(const lang of ['ko','en','zh','ja'])test(`report shortcut remains after the briefing and opens the complete report ${lang}`,async({page})=>{
  await page.goto(`/${lang}`);const dialog=page.getByRole('dialog');await expect(dialog).toBeVisible();
  await expect(dialog.locator('.update-notice-items>section')).toHaveCount(lang==='ko'?3:2);
- await expect(dialog.locator('time')).toHaveAttribute('datetime',lang==='ko'?'2026-11-26':'2026-11-02');
+ await expect(dialog.locator('time')).toHaveAttribute('datetime',lang==='ko'?'2026-12-07':'2026-11-02');
  const shortcut=dialog.locator('[data-notice-item="shopping-report"]>a');await expect(shortcut).toHaveAttribute('href','/shopping-report/index.html');
  if(lang==='en')expect(await dialog.innerText()).not.toMatch(/[가-힣]/);
  await shortcut.click();await expect(page).toHaveURL(/\/shopping-report\/(?:index\.html)?$/);
