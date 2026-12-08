@@ -83,7 +83,7 @@ const worker = {
 
     const render = () => handler.fetch(request, env, ctx);
     const snapshotReader = ctx.exports?.SummaryCache;
-    const isTravelPage = /^\/(?:ko|en|zh|ja)(?:\/(?:airport-glance|airport|airport-guides\/monthly-passengers))?\/?$/.test(url.pathname);
+    const isTravelPage = /^\/(?:ko|en|zh|ja)\/(?:airport|airport-guides\/monthly-passengers)\/?$/.test(url.pathname);
     const response = snapshotReader && isTravelPage && request.method === "GET"
       ? await airportTravelRequest.run({
         request,
