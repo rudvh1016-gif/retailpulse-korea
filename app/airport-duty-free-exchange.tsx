@@ -15,9 +15,12 @@ const copy = {
 const locales={ko:'ko-KR',en:'en-US',zh:'zh-CN',ja:'ja-JP'} as const;
 
 /** Show only evidence whose service date is the current KST date. */
-export function DutyFreeDayRates({snapshot,now,readFailed,lang}:{snapshot:DutyFreeExchangeSnapshot|null;now:number|null;readFailed:boolean;lang:Lang}){
+export function DutyFreeDayRates({snapshot,now,readFailed,lang,verified}:{snapshot:DutyFreeExchangeSnapshot|null;now:number|null;readFailed:boolean;lang:Lang;verified?:AirportTravelSnapshot['rate']}){
  const words=copy[lang],today=now===null?null:kstExchangeDate(now);
- const row=now===null?undefined:dutyFreeDatedPresentation(snapshot,now).find(item=>item.current);
+ const latest=now===null?undefined:dutyFreeDatedPresentation(snapshot,now).find(item=>item.current);
+ const row=verified&&verified.day===today
+  ? {krwPerUnit:verified.value,verifiedAt:verified.checkedAt}
+  : latest;
  const status=snapshot?.sources.find(source=>source.vendor==='shilla')?.lastAttemptStatus;
  const missing=readFailed?words.loadFailure:status==='ERROR'?words.collectionFailure:status==='BLOCKED'?words.blocked:!status||status==='NEVER'||status==='RUNNING'?words.unread:words.missing;
  const number=new Intl.NumberFormat(locales[lang],{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -97,7 +100,6 @@ export function AirportDutyFreeExchange({lang,initialRate,initialAt}:{lang:Lang;
     return()=>{disposed=true;clearTimeout(timer);clearTimeout(rollover);controller?.abort();window.removeEventListener('focus',focused);document.removeEventListener('visibilitychange',visible);};
   },[]);
   const rows=now===null?[]:dutyFreeDatedPresentation(snapshot,now);
-  const current=rows.find(row=>row.current);
   const stored=rows.filter(row=>now!==null&&row.serviceDateKst<=kstExchangeDate(now)!).at(-1);
   const verified=stored&&(!initialRate||stored.serviceDateKst>initialRate.day||(stored.serviceDateKst===initialRate.day&&Date.parse(stored.verifiedAt)>=Date.parse(initialRate.checkedAt)))
     ? {day:stored.serviceDateKst,value:stored.krwPerUnit,checkedAt:stored.verifiedAt}
@@ -112,11 +114,11 @@ export function AirportDutyFreeExchange({lang,initialRate,initialAt}:{lang:Lang;
       <div className="duty-free-rate-detail">
         <div className="duty-free-panel-heading"><strong>{words.title}</strong><button type="button" className="duty-free-close" onClick={event=>{const details=event.currentTarget.closest('details');if(details){details.open=false;details.querySelector('summary')?.focus();}}}>{words.collapse} <span aria-hidden="true">⌃</span></button></div>
         <p className="prep-note">{words.internet} · {words.source} <a href={dutyFreeSources.shilla} target="_blank" rel="noopener noreferrer">{words.shilla}</a></p>
-        {readFailed&&<p className="prep-note" role="status">{current?words.readFailed:words.readUnavailable}</p>}
+        {readFailed&&<p className="prep-note" role="status">{verified?words.readFailed:words.readUnavailable}</p>}
         {(source?.lastAttemptStatus==='ERROR'||source?.lastAttemptStatus==='BLOCKED')&&<p className="prep-note">{words.failed}{source.lastAttemptAt&&Number.isFinite(Date.parse(source.lastAttemptAt))&&<> · {words.attempt} <time dateTime={source.lastAttemptAt}>{clock.format(new Date(source.lastAttemptAt))} KST</time></>}</p>}
         {(source?.lastAttemptStatus==='ERROR'||source?.lastAttemptStatus==='BLOCKED')&&source.nextAttemptAt&&Number.isFinite(Date.parse(source.nextAttemptAt))&&<p className="prep-note">{words.nextAttempt} <time dateTime={source.nextAttemptAt}>{clock.format(new Date(source.nextAttemptAt))} KST</time></p>}
-        {verified&&(!current||readFailed)&&<p className="prep-note"><strong>{rate(verified.value)}</strong> · {words.applies} <time dateTime={verified.day}>{verified.day}</time> · {words.checked} <time dateTime={verified.checkedAt}>{clock.format(new Date(verified.checkedAt))} KST</time></p>}
-        <DutyFreeDayRates snapshot={snapshot} now={now} readFailed={readFailed} lang={lang}/>
+        {verified&&now!==null&&verified.day!==kstExchangeDate(now)&&<p className="prep-note"><strong>{rate(verified.value)}</strong> · {words.applies} <time dateTime={verified.day}>{verified.day}</time> · {words.checked} <time dateTime={verified.checkedAt}>{clock.format(new Date(verified.checkedAt))} KST</time></p>}
+        <DutyFreeDayRates snapshot={snapshot} now={now} readFailed={readFailed} lang={lang} verified={verified}/>
         <DutyFreeMonthlyTrend lang={lang}/>
       </div>
     </details>

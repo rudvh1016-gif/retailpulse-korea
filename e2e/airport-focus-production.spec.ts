@@ -72,7 +72,7 @@ for(const width of [360,390,430,1440])test(`airport production composition ${wid
 });
 test('unavailable server date keeps the guide accessible without fabricating today',async({page})=>{
  const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));await page.route('**/api/live/summary*',route=>route.fulfill({status:503,json:{status:'UNAVAILABLE'}}));
- await page.goto('/ko/airport-prepare',{waitUntil:'domcontentloaded'});await expect(page.getByRole('heading',{name:'미리 준비',exact:true})).toBeVisible();await expect(page.getByText('공식 기준 날짜를 확인하지 못해 휴일 목록을 표시하지 않았습니다.')).toBeVisible();await expect(page.locator('#arrival-allowances')).toBeVisible();expect(errors).toEqual([]);
+ await page.goto('/ko/airport-prepare',{waitUntil:'domcontentloaded'});await expect(page.getByRole('heading',{name:'국가별 입국 면세 한도',exact:true})).toBeVisible();await expect(page.getByText('공식 기준 날짜를 확인하지 못해 휴일 목록을 표시하지 않았습니다.')).toBeVisible();await expect(page.locator('#arrival-allowances')).toBeVisible();expect(errors).toEqual([]);
 });
 test('monthly history arriving before the official current date does not crash calendar context',async({page})=>{
  const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
