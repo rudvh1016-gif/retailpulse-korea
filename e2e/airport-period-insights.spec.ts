@@ -7,7 +7,7 @@ import calendarManual from '../data/official-calendar/priority-country-multiyear
 const calendar={events:[...calendarSeed.events.filter(e=>e.country!=='CN'),...calendarManual.events],sources:[],calendarCoverage:[{country:'CN',year:2026,scope:'national',verifiedAt:calendarManual.checkedOn}]};
 const dates=Array.from({length:48},(_,i)=>new Date(Date.UTC(2026,8,i+1)).toISOString().slice(0,10));
 const hour=(n:number)=>Array.from({length:24},(_,h)=>h===8?n:0);
-for(const [label,path,heading] of [['공항한눈에','/ko','인천공항 한눈에'],['공항현황','/ko/airport','인천공항'],['국가별 흐름','/ko/airport-countries','국가별 흐름'],['미리 준비','/ko/airport-prepare','미리 준비']] as const)test(`인천공항 이용 방법 링크 이동: ${label}`,async({page})=>{
+for(const [label,path,heading] of [['공항한눈에','/ko','인천공항 한눈에'],['공항현황','/ko/airport','인천공항'],['국가별 흐름','/ko/airport-countries','국가별 흐름'],['미리 준비','/ko/airport-prepare','국가별 입국 면세 한도']] as const)test(`인천공항 이용 방법 링크 이동: ${label}`,async({page})=>{
  await page.goto('/ko/more');
  await expect(async()=>{await page.getByRole('button',{name:'인천공항 이용 방법'}).click();await expect(page.getByTestId('airport-usage-guide')).toHaveAttribute('open','',{timeout:500});}).toPass();
  await page.getByTestId('airport-usage-guide').getByRole('link',{name:label,exact:true}).click();

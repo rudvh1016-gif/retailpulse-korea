@@ -4,14 +4,14 @@ import { readFile, stat } from "node:fs/promises";
 import test from "node:test";
 import {runInNewContext} from 'node:vm';
 
-async function renderPath(path, documentLanguage = "ko") {
+async function renderPath(path, documentLanguage = "ko", readStored) {
   const workerUrl = new URL("../dist/server/index.js", import.meta.url);
   workerUrl.searchParams.set("test", `${process.pid}-${Date.now()}-${Math.random()}`);
   const { default: worker } = await import(workerUrl.href);
   return worker.fetch(
     new Request(`http://localhost${path}`, { headers: { accept: "text/html", "x-rpk-document-language": documentLanguage } }),
     { ASSETS: { fetch: async () => new Response("Not found", { status: 404 }) } },
-    { waitUntil() {}, passThroughOnException() {} },
+    { waitUntil() {}, passThroughOnException() {}, exports: readStored ? {SummaryCache:{fetch:readStored}} : undefined },
   );
 }
 
@@ -55,7 +55,8 @@ test('only the public airport analysis document permits same-origin framing',asy
 
 test('preparation reviewed sources render in the visible initial document outside streamed hidden containers',async()=>{
   const response=await renderPath('/ko/airport-prepare');assert.equal(response.status,200);
-  const html=await response.text(),target=html.indexOf('data-testid="arrival-reviewed-overview"');assert.ok(target>0);
+  const html=await response.text(),target=html.indexOf('data-testid="arrival-reviewed-overview"');
+  assert.match(html,/<h1[^>]*><span[^>]*><\/span>국가별 입국 면세 한도<\/h1>/);assert.ok(target>0);
   const stack=[],voids=new Set(['area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr']);
   for(const match of html.slice(0,target).matchAll(/<\/?([a-z][\w-]*)\b[^>]*>/gi)){
     const name=match[1].toLowerCase(),tag=match[0];
@@ -1163,4 +1164,47 @@ test("every asset the rendered head links exists in the client build", async () 
       assert.ok(file?.isFile() && file.size > 0, `${path} links ${asset}, which the build did not write`);
     }
   }
+});
+
+test('travel homepage publishes verified source figures in the initial HTML with client scripts removed', async()=>{
+  const now=Date.now(), day=new Date(now+9*3600000).toISOString().slice(0,10);
+  const at=new Date(now-5000).toISOString();
+  const month=new Date(Date.parse(day.slice(0,7)+'-01T00:00:00Z')-1).toISOString().slice(0,7);
+  const readStored=request=>{
+    const path=new URL(request.url).pathname;
+    if(path==='/api/live/summary')return Response.json({mode:'live-summary',generatedAt:at,todayKst:day,serviceDateKst:day,areas:{},airport:{
+      forecastCoverage:{all:'COMPLETE'},todayExpectedPassengersTotal:91316,passengerForecastRetrievedAt:at,
+      scheduledBriefing:{serviceDateKst:day,basis:'OFFICIAL_DEPARTURE_SCHEDULE',capped:false,ranking:{all:{totalFlights:545,retrievedAt:at}}},
+      congestion:[{terminal:'T1',zone:'DG2_E',freshness:'LIVE',collectionStatus:'LIVE',waitTimeMinutes:18,waitTimeRaw:'18',observedAt:at}],
+    }});
+    if(path==='/api/live/duty-free-exchange')return Response.json({mode:'duty-free-exchange',collectionMode:'AUTOMATED',sources:[{vendor:'shilla',
+      observation:{vendor:'shilla',currency:'USD',scope:'INTERNET_SHOP',sourceUrl:'https://www.shilladfs.com/estore/kr/ko/',
+        verified:true,serviceDateKst:day,verifiedAt:new Date(now).toISOString(),krwPerUnit:1315.2}}]});
+    if(path==='/api/live/airport-passenger-stats')return Response.json({status:'READY',current:{ROUTE_COUNTRY_PASSENGERS:{
+      operationId:'ROUTE_COUNTRY_PASSENGERS',month,retrievedAt:at,rows:[{label:'일본',departures:961051,aggregate:false}],
+    }},previous:{}});
+    return new Response(null,{status:404});
+  };
+  const response=await renderPath('/ko','ko',async request=>readStored(request));
+  assert.equal(response.status,200);
+  const html=(await response.text()).replace(/<script\b[^>]*>[\s\S]*?<\/script>|<!--[\s\S]*?-->/g,'');
+  assert.match(html,/data-testid="airport-travel-overview"/);
+  for (const value of [/91,316명/,/545편/,/18분/,/1,315\.20원/,/961,051명/,/KST/]) assert.match(html,value);
+  assert.ok((html.match(/확인 중|>—</g)??[]).length<5,'initial markup should avoid detailed loading placeholders');
+});
+
+test('Korean travel guides include canonical metadata, one H1 and FAQ answers without JavaScript',async()=>{
+ for(const [slug,title,body] of [
+   ['departure-wait','인천공항 출국장 대기 가이드','보안검색'],
+   ['monthly-passengers','월별 인천공항 여객 통계','3,331,043명'],
+ ]){
+  const response=await renderPath('/ko/airport-guides/'+slug);
+  assert.equal(response.status,200,slug);
+  const html=(await response.text()).replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,'');
+  assert.equal((html.match(/<h1\b/g)??[]).length,1);
+  assert.ok(html.includes(title)&&html.includes(body)&&html.includes('자주 하는 질문'));
+  assert.match(html,/<meta name="description"/);
+  assert.ok(html.match(/<link[^>]+rel="canonical"[^>]*>/)?.[0].includes('/ko/airport-guides/'+slug));
+ }
+ assert.equal((await renderPath('/en/airport-guides/departure-wait','en')).status,404);
 });
