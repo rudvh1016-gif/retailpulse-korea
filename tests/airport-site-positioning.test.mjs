@@ -5,7 +5,11 @@ import {buildMetadata,pageTitle,pageDescription,pageStructuredData,shareDescript
 
 test('site and home metadata describe the current airport-first scope without claiming live accuracy',()=>{
   assert.equal(pageTitle('ko'),'코리테일 KORETAIL | 인천공항 항공편·여객 흐름·여행 준비 정보');
-  assert.equal(pageDescription('ko'),shareDescription);
+  const description=pageDescription('ko');
+  for (const topic of ['출국장 대기시간','출발편','예상 출국객','신라 인터넷 면세환율','입국 면세 한도']) {
+    assert.ok(description.includes(topic),topic);
+  }
+  assert.doesNotMatch(description,/서울|실시간|공식 서비스|VIP/);
   for(const locale of seoLocales){
     assert.match(pageTitle(locale),/인천공항|Incheon Airport|仁川机场|仁川空港/);
     const metadata=buildMetadata(locale);

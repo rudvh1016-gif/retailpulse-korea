@@ -65,7 +65,7 @@ function DepartureWaitGuide() {
  return <>
   <section aria-labelledby="guide-wait-scope">
    <h2 data-heading="section" id="guide-wait-scope"><span className="heading-marker" aria-hidden="true"/>출국장 대기시간에 포함되는 구간</h2>
-   <p>공항 안내의 대기시간은 출국장 입구에서 보안검색을 거쳐 출국심사를 마치기까지 걸리는 예상 시간입니다. 항공사 카운터나 수하물 위탁 줄, 탑승구까지의 이동 시간은 일정에서 별도로 고려하세요.</p>
+   <p>공항 안내의 대기시간은 출국장 입구에서 보안검색을 거쳐 출국심사를 마치기까지 필요한 예상 시간입니다. 항공사 카운터나 수하물 위탁 줄, 탑승구까지의 이동 시간은 일정에서 별도로 고려하세요.</p>
    <p>공동운항편은 예약 화면에서 본 항공사와 실제 운항 항공사가 다를 수 있습니다. 전자항공권이나 공항 출발 시간표에서 이용 터미널을 확인하면 해당 출국장의 대기시간을 비교할 수 있습니다.</p>
    <ul><li><a href={CHECKPOINT_OFFICIAL_WAIT_URLS.T1}>인천공항 T1 실시간 출국장 대기</a></li>
     <li><a href={CHECKPOINT_OFFICIAL_WAIT_URLS.T2}>인천공항 T2 실시간 출국장 대기</a></li>
