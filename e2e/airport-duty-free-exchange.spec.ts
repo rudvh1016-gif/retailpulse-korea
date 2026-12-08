@@ -65,7 +65,8 @@ test('a mounted strip expires across KST midnight and focus cannot revive yester
  await page.goto('/ko/airport');
  const strip=page.getByTestId('airport-duty-free-exchange');await expect(strip).toHaveAttribute('data-state','VERIFIED_TODAY');
  await page.clock.runFor(10051);await expect(strip).toHaveAttribute('data-state','TODAY_PENDING');await expect(strip.locator('summary')).toContainText('오늘 환율 확인 중');
- await strip.locator('summary').click();await expect(strip.locator('[data-rate-day="today"]')).toBeVisible();await expect(strip.locator('time[datetime="2026-10-08T14:59:00Z"]')).toHaveCount(0);
+ await strip.locator('summary').click();await expect(strip.locator('[data-rate-day="today"]')).toBeVisible();await expect(strip.locator('[data-rate-day="today"] time[datetime="2026-10-08T14:59:00Z"]')).toHaveCount(0);
+ await expect(strip.locator('[data-rate-day="previous"] time[datetime="2026-10-08T14:59:00Z"]')).toBeVisible();
  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await expect(strip).toHaveAttribute('data-state','TODAY_PENDING');
 });
 
@@ -75,7 +76,8 @@ test('KST rollover expires yesterday even while the stored API request is pendin
  await page.route('**/api/live/duty-free-exchange',r=>{if(++reads===1)return r.fulfill({json:{...autoSnapshot,sources:autoSnapshot.sources.map(source=>({...source,observation:{...source.observation,verifiedAt:'2026-10-08T12:00:00Z'}}))}});pending=r;});
  await page.goto('/ko/airport');const strip=page.getByTestId('airport-duty-free-exchange');await expect(strip).toHaveAttribute('data-state','VERIFIED_TODAY');
  await page.clock.runFor(10051);await expect(strip).toHaveAttribute('data-state','TODAY_PENDING');await expect(strip.locator('summary')).toContainText('오늘 환율 확인 중');
- await strip.locator('summary').click();await expect(strip.locator('[data-rate-day="today"]')).toBeVisible();await expect(strip.locator('time[datetime="2026-10-08T12:00:00Z"]')).toHaveCount(0);
+ await strip.locator('summary').click();await expect(strip.locator('[data-rate-day="today"]')).toBeVisible();await expect(strip.locator('[data-rate-day="today"] time[datetime="2026-10-08T12:00:00Z"]')).toHaveCount(0);
+ await expect(strip.locator('[data-rate-day="previous"] time[datetime="2026-10-08T12:00:00Z"]')).toBeVisible();
  await pending?.abort().catch(()=>{});
 });
 test('unverified future observations are withheld and history selection keeps today’s header',async({page})=>{
@@ -98,7 +100,8 @@ for(const lang of ['ko','en','zh','ja'] as const)test(`failed collection never p
  const older={...autoSnapshot,sources:autoSnapshot.sources.map(source=>({...source,lastAttemptStatus:'BLOCKED',lastAttemptAt:'2026-10-08T02:30:00Z',errorCode:'HTTP_406',observation:{...source.observation,serviceDateKst:'2026-10-07',verifiedAt:'2026-10-07T02:00:00Z'}}))};
  await page.route('**/api/live/duty-free-exchange',r=>r.fulfill({json:older}));await page.goto(`/${lang}/airport`);
  const strip=page.getByTestId('airport-duty-free-exchange');await expect(strip).toHaveAttribute('data-state','TODAY_PENDING');await expect(strip).toContainText({ko:'새 환율을 가져오지 못했어요',en:'We couldn’t collect the latest rate',zh:'未能获取最新汇率',ja:'最新のレートを取得できませんでした'}[lang]);await expect(strip.locator('summary')).not.toContainText('1,343');await strip.locator('summary').click();await expect(strip.locator('[data-rate-day="today"]')).toBeVisible();
- await expect(strip.locator('time[datetime="2026-10-07T02:00:00Z"]')).toHaveCount(0);expect(await tofuCharacters(strip)).toEqual([]);
+ await expect(strip.locator('[data-rate-day="today"] time[datetime="2026-10-07T02:00:00Z"]')).toHaveCount(0);
+ await expect(strip.locator('[data-rate-day="previous"] time[datetime="2026-10-07T02:00:00Z"]')).toBeVisible();expect(await tofuCharacters(strip)).toEqual([]);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
 

@@ -104,21 +104,25 @@ export function AirportDutyFreeExchange({lang,initialRate,initialAt}:{lang:Lang;
   const verified=stored&&(!initialRate||stored.serviceDateKst>initialRate.day||(stored.serviceDateKst===initialRate.day&&Date.parse(stored.verifiedAt)>=Date.parse(initialRate.checkedAt)))
     ? {day:stored.serviceDateKst,value:stored.krwPerUnit,checkedAt:stored.verifiedAt}
     : initialRate;
+  const today=now===null?null:kstExchangeDate(now);
+  const verifiedToday=verified?.day===today?verified:undefined;
+  const previous=verified&&today&&verified.day<today?verified:undefined;
+  const previousLabel={ko:'지난 확인 환율',en:'Last verified rate',zh:'上次确认的汇率',ja:'前回確認レート'}[lang];
   const words=copy[lang],source=snapshot?.sources.find(row=>row.vendor==='shilla');
   const number=new Intl.NumberFormat(locales[lang],{minimumFractionDigits:2,maximumFractionDigits:2});
   const clock=new Intl.DateTimeFormat(locales[lang],{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
   const rate=(value:number)=><>1 USD <span className="duty-free-rate-equals">=</span> <span className="duty-free-rate-value">{number.format(value)}{lang==='ko'?'원':' KRW'}</span></>;
-  return <aside className="airport-duty-free-exchange" data-testid="airport-duty-free-exchange" data-state={verified?.day===kstExchangeDate(now??NaN)?'VERIFIED_TODAY':verified?'LAST_GOOD':'TODAY_PENDING'} data-collection-status={source?.lastAttemptStatus??'UNREAD'} aria-label={words.title}>
+  return <aside className="airport-duty-free-exchange" data-testid="airport-duty-free-exchange" data-state={verifiedToday?'VERIFIED_TODAY':'TODAY_PENDING'} data-collection-status={source?.lastAttemptStatus??'UNREAD'} aria-label={words.title}>
     <details className="duty-free-rate-sources" onKeyDown={event=>{if(event.key==='Escape'&&event.currentTarget.open){event.stopPropagation();event.currentTarget.open=false;event.currentTarget.querySelector('summary')?.focus();}}}>
-      <summary data-disclosure-mixed><span className="duty-free-rate-line" aria-live="polite"><strong data-disclosure-title><span className="duty-free-trigger-closed">{words.title}</span><span className="duty-free-trigger-open">{words.collapse}</span></strong>{verified?<span className="duty-free-rate" data-testid="duty-free-rate">{rate(verified.value)}{now!==null&&verified.day!==kstExchangeDate(now)&&<> · <time dateTime={verified.day}>{verified.day}</time></>}</span>:<span className="prep-note">{readFailed?words.readUnavailable:source?.lastAttemptStatus==='ERROR'||source?.lastAttemptStatus==='BLOCKED'?words.failed:words.pending}</span>}</span></summary>
+      <summary data-disclosure-mixed><span className="duty-free-rate-line" aria-live="polite"><strong data-disclosure-title><span className="duty-free-trigger-closed">{words.title}</span><span className="duty-free-trigger-open">{words.collapse}</span></strong>{verifiedToday?<span className="duty-free-rate" data-testid="duty-free-rate">{rate(verifiedToday.value)}</span>:<span className="prep-note">{readFailed?words.readUnavailable:source?.lastAttemptStatus==='ERROR'||source?.lastAttemptStatus==='BLOCKED'?words.failed:words.pending}</span>}</span></summary>
       <div className="duty-free-rate-detail">
         <div className="duty-free-panel-heading"><strong>{words.title}</strong><button type="button" className="duty-free-close" onClick={event=>{const details=event.currentTarget.closest('details');if(details){details.open=false;details.querySelector('summary')?.focus();}}}>{words.collapse} <span aria-hidden="true">⌃</span></button></div>
         <p className="prep-note">{words.internet} · {words.source} <a href={dutyFreeSources.shilla} target="_blank" rel="noopener noreferrer">{words.shilla}</a></p>
         {readFailed&&<p className="prep-note" role="status">{verified?words.readFailed:words.readUnavailable}</p>}
         {(source?.lastAttemptStatus==='ERROR'||source?.lastAttemptStatus==='BLOCKED')&&<p className="prep-note">{words.failed}{source.lastAttemptAt&&Number.isFinite(Date.parse(source.lastAttemptAt))&&<> · {words.attempt} <time dateTime={source.lastAttemptAt}>{clock.format(new Date(source.lastAttemptAt))} KST</time></>}</p>}
         {(source?.lastAttemptStatus==='ERROR'||source?.lastAttemptStatus==='BLOCKED')&&source.nextAttemptAt&&Number.isFinite(Date.parse(source.nextAttemptAt))&&<p className="prep-note">{words.nextAttempt} <time dateTime={source.nextAttemptAt}>{clock.format(new Date(source.nextAttemptAt))} KST</time></p>}
-        {verified&&now!==null&&verified.day!==kstExchangeDate(now)&&<p className="prep-note"><strong>{rate(verified.value)}</strong> · {words.applies} <time dateTime={verified.day}>{verified.day}</time> · {words.checked} <time dateTime={verified.checkedAt}>{clock.format(new Date(verified.checkedAt))} KST</time></p>}
-        <DutyFreeDayRates snapshot={snapshot} now={now} readFailed={readFailed} lang={lang} verified={verified}/>
+        {previous&&<p className="prep-note" data-rate-day="previous"><strong>{previousLabel} · {rate(previous.value)}</strong> · {words.applies} <time dateTime={previous.day}>{previous.day}</time> · {words.checked} <time dateTime={previous.checkedAt}>{clock.format(new Date(previous.checkedAt))} KST</time></p>}
+        <DutyFreeDayRates snapshot={snapshot} now={now} readFailed={readFailed} lang={lang} verified={verifiedToday}/>
         <DutyFreeMonthlyTrend lang={lang}/>
       </div>
     </details>

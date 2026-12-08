@@ -18,8 +18,9 @@ export function AirportTravelOverview({lang,snapshot,today,now}:{
  const dateTime=new Intl.DateTimeFormat(lang,{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
  const stamp=(value:string)=><time dateTime={value}>{dateTime.format(new Date(value))} KST</time>;
  const note=(day:string,checkedAt:string,basis:string)=><><time dateTime={day}>{day}</time> · {day!==today&&<>{t.past} · </>}{basis} · {t.checked} {stamp(checkedAt)}</>;
- const {passengers,flights,wait,routes}=snapshot??{};
- const hasFigures=Boolean(passengers||flights||wait||routes);
+ const {passengers,flights,wait,routes,rate}=snapshot??{};
+ const previousRate=rate&&rate.day<today?rate:null;
+ const hasFigures=Boolean(passengers||flights||wait||routes||previousRate);
  const airport='/'+lang+'/airport';
  const routeHref=lang==='ko'?'/ko/airport-guides/monthly-passengers':'/'+lang+'/airport-countries?mode=passengers#airport-route-passengers';
  const waitHref=lang==='ko'?'/ko/airport-guides/departure-wait':airport;
@@ -32,6 +33,9 @@ export function AirportTravelOverview({lang,snapshot,today,now}:{
    {wait&&<div><dt><a href={waitHref}>{t.wait}</a></dt>
     <dd><strong>{wait.value===0?t.zero:<>{wait.terminal} {friendlyCheckpointName(wait.zone,lang)} {number.format(wait.value)}{wait.lowerBound?'+':''}{t.minutes}</>}</strong>
      <small>{wait.fresh&&wait.day===today&&now-Date.parse(wait.checkedAt)<=20*60_000?t.currentWait:t.pastWait} · {stamp(wait.checkedAt)}</small></dd></div>}
+   {previousRate&&<div><dt><a href="https://www.shilladfs.com/estore/kr/ko/">{t.rate} · {t.past}</a></dt>
+    <dd><strong>1 USD = {new Intl.NumberFormat(lang,{minimumFractionDigits:2,maximumFractionDigits:2}).format(previousRate.value)}{t.currency}</strong>
+     <small><time dateTime={previousRate.day}>{previousRate.day}</time> · {t.checked} {stamp(previousRate.checkedAt)}</small></dd></div>}
    {routes&&<div><dt><a href={routeHref}>{t.routes}</a></dt>
     <dd><strong>{lang==='ko'?routes.rows[0].label:country.of(routes.rows[0].code)} {number.format(routes.rows[0].departures)}{t.people}</strong>
      <small><time dateTime={routes.month}>{routes.month}</time> · {t.checked} {stamp(routes.checkedAt)}</small></dd></div>}
