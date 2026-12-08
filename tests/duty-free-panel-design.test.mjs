@@ -20,10 +20,15 @@ test('exchange surface has scoped opaque ink/metadata colors, sticky dismissal a
  assert.match(css,/max-height:calc\(100dvh - 150px - var\(--safe-area-top/);
  assert.match(css,/\[open\] \.duty-free-trigger-open\{display:inline\}/);
 });
-test('today-only panel uses current dated evidence and removes adjacent-day summary',()=>{
- assert.match(component,/find\(item=>item.current\)/);
- assert.match(component,/data-rate-day="today"/);
- assert.doesNotMatch(component,/data-rate-day="previous"|data-rate-day="next"|words.nextMissing|words.caution/);
+test('today uses its own dated evidence and prior verification stays below the headline',()=>{
+ const current=component.slice(component.indexOf('export function DutyFreeDayRates'),component.indexOf('export function AirportDutyFreeExchange'));
+ const summary=component.match(/<summary data-disclosure-mixed>[\s\S]*?<\/summary>/)?.[0]??'';
+ assert.match(current,/find\(item=>item.current\)/);
+ assert.match(current,/data-rate-day="today"/);
+ assert.match(summary,/verifiedToday/);
+ assert.doesNotMatch(current+summary,/data-rate-day="previous"|data-rate-day="next"|words.nextMissing|words.caution/);
+ assert.match(component,/previous&&<p className="prep-note" data-rate-day="previous"[\s\S]*?dateTime=\{previous.day\}[\s\S]*?dateTime=\{previous.checkedAt\}/);
+ assert.doesNotMatch(component,/data-rate-day="next"/);
  assert.match(component,/words.internet/);
  assert.match(component,/href=\{dutyFreeSources.shilla\}/);
 });
