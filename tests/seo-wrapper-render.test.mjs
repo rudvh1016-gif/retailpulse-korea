@@ -25,6 +25,7 @@ test('airport home wrapper renders English copy and keeps Korean copy and links'
     usePreparedMonth:()=>({reply:undefined,pending:true,failed:false,retained:false,attempt:0,retry:()=>{}}),
     usePresentationClock:iso=>Date.parse(iso),deviceAirportScope:()=> 'all',
     FocusLiveData:({children})=>children,
+    AirportTravelOverview:()=>null,kstDayOf:iso=>iso.slice(0,10),
     AirportGlanceInsights:({children})=>children,
     AirportGlance:({artworkNote,overviewExtras})=>React.createElement('div',null,React.createElement('p',null,artworkNote),overviewExtras),
     HolidayList:()=>null,CountryTrends:()=>null,OverviewHeadline:()=>null,HomeCheckpointWaits:()=>null,ShiftBriefing:()=>null,go:()=>{},

@@ -285,6 +285,10 @@ for(const [file,patches] of Object.entries(airportOnlyPatches))approvedCanonical
 const a4RoutePatches=JSON.parse(readFileSync('tests/fixtures/a4-overflow-20261119-shadow-patches.json','utf8'));
 assert.deepEqual(Object.keys(a4RoutePatches),['app/api/airport/facility-operations/route.ts','app/api/live/summary/route.ts']);
 for(const [file,patches] of Object.entries(a4RoutePatches))approvedCanonicalPatches[file]=[...patches,...(approvedCanonicalPatches[file]??[])];
+// Reverse the exact reviewed travel SSR and SEO edits before the earlier canonical patches.
+const travelSsrPatches=JSON.parse(readFileSync('tests/fixtures/airport-travel-ssr-approved-patches.json','utf8'));
+assert.deepEqual(Object.keys(travelSsrPatches),['app/[locale]/[slug]/page.tsx','app/[locale]/page.tsx','app/retailpulse-app.tsx','app/seo-config.ts','app/sitemap.ts']);
+for(const [file,patches] of Object.entries(travelSsrPatches))approvedCanonicalPatches[file]=[...patches,...(approvedCanonicalPatches[file]??[])];
 // Preserve the original production, staging, and scheduler contract hashes.
 approvedCanonicalPatches['wrangler.production.jsonc']=[[`,\n        {
           "binding": "A4_OVERFLOW_DB",

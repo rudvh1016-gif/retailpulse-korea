@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import type { Lang } from './retailpulse-data';
 import { activeDutyFreeVendors, DUTY_FREE_CACHE_KEY, dutyFreeDatedPresentation, dutyFreeReadDelay, dutyFreeRetryAfter, dutyFreeSources, kstExchangeDate, mergeDutyFreeSnapshot, nextKstExchangeMidnight, validDutyFreeSnapshot, type DutyFreeExchangeSnapshot } from '../lib/duty-free-exchange';
 import './airport-duty-free-exchange.css';
+import type { AirportTravelSnapshot } from '../lib/airport-travel-snapshot';
 import { DutyFreeMonthlyTrend } from './duty-free-monthly-trend';
 
 const copy = {
@@ -14,9 +15,12 @@ const copy = {
 const locales={ko:'ko-KR',en:'en-US',zh:'zh-CN',ja:'ja-JP'} as const;
 
 /** Show only evidence whose service date is the current KST date. */
-export function DutyFreeDayRates({snapshot,now,readFailed,lang}:{snapshot:DutyFreeExchangeSnapshot|null;now:number|null;readFailed:boolean;lang:Lang}){
+export function DutyFreeDayRates({snapshot,now,readFailed,lang,verified}:{snapshot:DutyFreeExchangeSnapshot|null;now:number|null;readFailed:boolean;lang:Lang;verified?:AirportTravelSnapshot['rate']}){
  const words=copy[lang],today=now===null?null:kstExchangeDate(now);
- const row=now===null?undefined:dutyFreeDatedPresentation(snapshot,now).find(item=>item.current);
+ const latest=now===null?undefined:dutyFreeDatedPresentation(snapshot,now).find(item=>item.current);
+ const row=verified&&verified.day===today
+  ? {krwPerUnit:verified.value,verifiedAt:verified.checkedAt}
+  : latest;
  const status=snapshot?.sources.find(source=>source.vendor==='shilla')?.lastAttemptStatus;
  const missing=readFailed?words.loadFailure:status==='ERROR'?words.collectionFailure:status==='BLOCKED'?words.blocked:!status||status==='NEVER'||status==='RUNNING'?words.unread:words.missing;
  const number=new Intl.NumberFormat(locales[lang],{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -29,8 +33,8 @@ export function DutyFreeDayRates({snapshot,now,readFailed,lang}:{snapshot:DutyFr
 }
 
 // The header always follows the current KST day, independently of the airport date filter.
-export function AirportDutyFreeExchange({lang}:{lang:Lang;date:string|null}) {
-  const [now,setNow]=useState<number|null>(null);
+export function AirportDutyFreeExchange({lang,initialRate,initialAt}:{lang:Lang;date:string|null;initialRate?:AirportTravelSnapshot['rate'];initialAt?:number}) {
+  const [now,setNow]=useState<number|null>(initialAt??null);
   const [snapshot,setSnapshot]=useState<DutyFreeExchangeSnapshot|null>(null);
   const [readFailed,setReadFailed]=useState(false);
   useEffect(()=>{
@@ -96,21 +100,29 @@ export function AirportDutyFreeExchange({lang}:{lang:Lang;date:string|null}) {
     return()=>{disposed=true;clearTimeout(timer);clearTimeout(rollover);controller?.abort();window.removeEventListener('focus',focused);document.removeEventListener('visibilitychange',visible);};
   },[]);
   const rows=now===null?[]:dutyFreeDatedPresentation(snapshot,now);
-  const current=rows.find(row=>row.current);
+  const stored=rows.filter(row=>now!==null&&row.serviceDateKst<=kstExchangeDate(now)!).at(-1);
+  const verified=stored&&(!initialRate||stored.serviceDateKst>initialRate.day||(stored.serviceDateKst===initialRate.day&&Date.parse(stored.verifiedAt)>=Date.parse(initialRate.checkedAt)))
+    ? {day:stored.serviceDateKst,value:stored.krwPerUnit,checkedAt:stored.verifiedAt}
+    : initialRate;
+  const today=now===null?null:kstExchangeDate(now);
+  const verifiedToday=verified?.day===today?verified:undefined;
+  const previous=verified&&today&&verified.day<today?verified:undefined;
+  const previousLabel={ko:'지난 확인 환율',en:'Last verified rate',zh:'上次确认的汇率',ja:'前回確認レート'}[lang];
   const words=copy[lang],source=snapshot?.sources.find(row=>row.vendor==='shilla');
   const number=new Intl.NumberFormat(locales[lang],{minimumFractionDigits:2,maximumFractionDigits:2});
   const clock=new Intl.DateTimeFormat(locales[lang],{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
   const rate=(value:number)=><>1 USD <span className="duty-free-rate-equals">=</span> <span className="duty-free-rate-value">{number.format(value)}{lang==='ko'?'원':' KRW'}</span></>;
-  return <aside className="airport-duty-free-exchange" data-testid="airport-duty-free-exchange" data-state={current?'VERIFIED_TODAY':'TODAY_PENDING'} data-collection-status={source?.lastAttemptStatus??'UNREAD'} aria-label={words.title}>
+  return <aside className="airport-duty-free-exchange" data-testid="airport-duty-free-exchange" data-state={verifiedToday?'VERIFIED_TODAY':'TODAY_PENDING'} data-collection-status={source?.lastAttemptStatus??'UNREAD'} aria-label={words.title}>
     <details className="duty-free-rate-sources" onKeyDown={event=>{if(event.key==='Escape'&&event.currentTarget.open){event.stopPropagation();event.currentTarget.open=false;event.currentTarget.querySelector('summary')?.focus();}}}>
-      <summary data-disclosure-mixed><span className="duty-free-rate-line" aria-live="polite"><strong data-disclosure-title><span className="duty-free-trigger-closed">{words.title}</span><span className="duty-free-trigger-open">{words.collapse}</span></strong>{current?<span className="duty-free-rate" data-testid="duty-free-rate">{rate(current.krwPerUnit)}</span>:<span className="prep-note">{readFailed?words.readUnavailable:source?.lastAttemptStatus==='ERROR'||source?.lastAttemptStatus==='BLOCKED'?words.failed:words.pending}</span>}</span></summary>
+      <summary data-disclosure-mixed><span className="duty-free-rate-line" aria-live="polite"><strong data-disclosure-title><span className="duty-free-trigger-closed">{words.title}</span><span className="duty-free-trigger-open">{words.collapse}</span></strong>{verifiedToday?<span className="duty-free-rate" data-testid="duty-free-rate">{rate(verifiedToday.value)}</span>:<span className="prep-note">{readFailed?words.readUnavailable:source?.lastAttemptStatus==='ERROR'||source?.lastAttemptStatus==='BLOCKED'?words.failed:words.pending}</span>}</span></summary>
       <div className="duty-free-rate-detail">
         <div className="duty-free-panel-heading"><strong>{words.title}</strong><button type="button" className="duty-free-close" onClick={event=>{const details=event.currentTarget.closest('details');if(details){details.open=false;details.querySelector('summary')?.focus();}}}>{words.collapse} <span aria-hidden="true">⌃</span></button></div>
         <p className="prep-note">{words.internet} · {words.source} <a href={dutyFreeSources.shilla} target="_blank" rel="noopener noreferrer">{words.shilla}</a></p>
-        {readFailed&&<p className="prep-note" role="status">{current?words.readFailed:words.readUnavailable}</p>}
+        {readFailed&&<p className="prep-note" role="status">{verified?words.readFailed:words.readUnavailable}</p>}
         {(source?.lastAttemptStatus==='ERROR'||source?.lastAttemptStatus==='BLOCKED')&&<p className="prep-note">{words.failed}{source.lastAttemptAt&&Number.isFinite(Date.parse(source.lastAttemptAt))&&<> · {words.attempt} <time dateTime={source.lastAttemptAt}>{clock.format(new Date(source.lastAttemptAt))} KST</time></>}</p>}
         {(source?.lastAttemptStatus==='ERROR'||source?.lastAttemptStatus==='BLOCKED')&&source.nextAttemptAt&&Number.isFinite(Date.parse(source.nextAttemptAt))&&<p className="prep-note">{words.nextAttempt} <time dateTime={source.nextAttemptAt}>{clock.format(new Date(source.nextAttemptAt))} KST</time></p>}
-        <DutyFreeDayRates snapshot={snapshot} now={now} readFailed={readFailed} lang={lang}/>
+        {previous&&<p className="prep-note" data-rate-day="previous"><strong>{previousLabel} · {rate(previous.value)}</strong> · {words.applies} <time dateTime={previous.day}>{previous.day}</time> · {words.checked} <time dateTime={previous.checkedAt}>{clock.format(new Date(previous.checkedAt))} KST</time></p>}
+        <DutyFreeDayRates snapshot={snapshot} now={now} readFailed={readFailed} lang={lang} verified={verifiedToday}/>
         <DutyFreeMonthlyTrend lang={lang}/>
       </div>
     </details>

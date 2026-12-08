@@ -122,6 +122,7 @@ import {
 import { localText } from "./local-text";
 import { MonthRangePicker } from "./month-range-picker";
 import type { AirportView as AirportViewComponent } from "./airport-view";
+import type { AirportTravelSnapshot } from "../lib/airport-travel-snapshot";
 import type AirportGlanceComponent from "./airport-glance-preview";
 import type { IndustryGuide as IndustryGuideComponent } from "./industry-guide";
 import type { BusinessPrep as BusinessPrepComponent } from "./business-prep";
@@ -317,7 +318,7 @@ type RetailPulseProps = {
    * The airport glance, passed the same way by the glance routes' server pages
    * so hydration does not wait on a lazy chunk and discard the server HTML.
    */
-  AirportGlance?: ComponentType<ComponentProps<typeof AirportGlanceComponent>>;
+  AirportGlance?: ComponentType<ComponentProps<typeof AirportGlanceComponent> & {initialTravelSnapshot?:AirportTravelSnapshot|null; initialTravelAt?:number}>;
   AirportPreparation?: ComponentType<{lang:Lang}>;
   /**
    * The industry guide, passed the same way by the business route's server
@@ -339,6 +340,8 @@ type RetailPulseProps = {
    * already states it. Absent or null renders nothing.
    */
   todayAnswer?: TodayAnswer | null;
+  initialTravelSnapshot?: AirportTravelSnapshot | null;
+  initialTravelAt?: number;
 };
 
 const areaHeadline: Record<Lang, (name: string) => string> = {
@@ -362,7 +365,7 @@ function routeFor(lang: Lang, view: View, area: AreaId) {
   return `${base}/${view}`;
 }
 
-export default function Home({ initialLang = "ko", initialView = "airport-glance", initialArea = "myeongdong", initialRoute = false, initialScope = "home", todayAnswer = null, AirportView = OnDemandAirportView, AirportGlance = LazyAirportGlance, AirportPreparation = LazyAirportPreparation, IndustryGuide = OnDemandIndustryGuide, BusinessPrep = OnDemandBusinessPrep, TodaySignals = OnDemandTodaySignals, DateNavigator = OnDemandDateNavigator, AreaCurrentBrief = OnDemandAreaCurrentBrief, WhereToView = OnDemandWhereToView, ConsumptionView = OnDemandConsumptionView }: RetailPulseProps = {}) {
+export default function Home({ initialLang = "ko", initialView = "airport-glance", initialArea = "myeongdong", initialRoute = false, initialScope = "home", todayAnswer = null, initialTravelSnapshot = null, initialTravelAt, AirportView = OnDemandAirportView, AirportGlance = LazyAirportGlance, AirportPreparation = LazyAirportPreparation, IndustryGuide = OnDemandIndustryGuide, BusinessPrep = OnDemandBusinessPrep, TodaySignals = OnDemandTodaySignals, DateNavigator = OnDemandDateNavigator, AreaCurrentBrief = OnDemandAreaCurrentBrief, WhereToView = OnDemandWhereToView, ConsumptionView = OnDemandConsumptionView }: RetailPulseProps = {}) {
   const bottomNavigationRef = useBottomNavigationViewport();
   // Airport routes already carry the airport code; only the on-demand copy needs preparing.
   const prepareAirport = AirportView === OnDemandAirportView ? prepareAirportView : undefined;
@@ -585,7 +588,7 @@ export default function Home({ initialLang = "ko", initialView = "airport-glance
         <div className="header-meta">
           <KstTodayChip lang={lang} date={view==='where-to'||view==='consumption'?null:serviceDate} />
           <InstallAppButton lang={lang} />
-          <AirportDutyFreeExchange lang={lang} date={serviceDate}/>
+          <AirportDutyFreeExchange lang={lang} date={serviceDate} initialRate={initialTravelSnapshot?.rate} initialAt={initialTravelAt}/>
           <label className="language-control">
             <span className="sr-only">Language</span>
             <select value={lang} onChange={(event) => changeLanguage(event.target.value as Lang)} aria-label="Language">
@@ -600,7 +603,7 @@ export default function Home({ initialLang = "ko", initialView = "airport-glance
       </div>
 
       <main className="page-shell">
-        {view === "airport-glance" && <AirportGlance lang={lang} industry={industry} onIndustryChange={setIndustry} onScopeChange={next=>{setTerminal(next==='CONCOURSE'?'T1':next);setConcourse(next==='CONCOURSE');}} published selectedDate={serviceDate} onDateChange={changeDate} artworkSrc="/images/airport-glance/approved-v1-1448.webp"/>}
+        {view === "airport-glance" && <AirportGlance lang={lang} initialTravelSnapshot={initialTravelSnapshot} initialTravelAt={initialTravelAt} industry={industry} onIndustryChange={setIndustry} onScopeChange={next=>{setTerminal(next==='CONCOURSE'?'T1':next);setConcourse(next==='CONCOURSE');}} published selectedDate={serviceDate} onDateChange={changeDate} artworkSrc="/images/airport-glance/approved-v1-1448.webp"/>}
         {view === "today" && (
           <>
             <section className="hero demand-hero" aria-labelledby="hero-title">

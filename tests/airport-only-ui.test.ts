@@ -19,7 +19,11 @@ test("sitemap advertises only airport and shared service pages", () => {
 });
 test("server route retires before summary or today-answer reads; history navigation cannot remount Seoul", () => {
   const route = readFileSync(new URL("../app/[locale]/[slug]/page.tsx", import.meta.url), "utf8");
-  assert.ok(route.indexOf("if (retiredDestination) permanentRedirect") < route.indexOf("const todayAnswer ="));
+  const redirect=route.indexOf("if (retiredDestination) permanentRedirect");
+  assert.ok(redirect>=0);
+  for (const read of ["\n  preloadLiveSummary();", "loadTodayAnswer()", "loadAirportTravelSnapshot()"]) {
+    assert.ok(route.indexOf(read)>redirect,read);
+  }
   const shell = readFileSync(new URL("../app/retailpulse-app.tsx", import.meta.url), "utf8");
   assert.ok(shell.includes("window.location.replace(retired)"));
   assert.ok(!shell.includes("['where-to','today','consumption','business','tourism-desk','forecast','about'] as const"));

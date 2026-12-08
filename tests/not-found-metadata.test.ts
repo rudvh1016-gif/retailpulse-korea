@@ -77,7 +77,8 @@ test('narrow selectors preserve noindex, security headers and 404 status', async
 
 test('gateway applies correction only to the general response, never the summary cache', () => {
   const source = readFileSync(new URL('../worker/index.ts', import.meta.url), 'utf8');
-  assert.equal(source.match(/rewriteNotFoundMetadata\(request, await handler\.fetch\(request, env, ctx\)\)/g)?.length, 1);
+  assert.equal(source.match(/return rewriteNotFoundMetadata\(request, response\)/g)?.length, 1);
+  assert.doesNotMatch(source.slice(source.indexOf('export const SummaryCache')), /rewriteNotFoundMetadata/);
   assert.match(source.slice(source.indexOf('export const SummaryCache')), /return handler\.fetch\(request, env, ctx\)/);
 });
 

@@ -2,6 +2,7 @@
 import { handleImageOptimization, DEFAULT_DEVICE_SIZES, DEFAULT_IMAGE_SIZES } from "vinext/server/image-optimization";
 import handler from "vinext/server/app-router-entry";
 import { dispatchScheduledCollection } from "../lib/realtime-dispatch";
+import { airportTravelRequest } from "../lib/airport-travel-snapshot-server";
 import { redirectHttpToHttps } from "./https-redirect";
 import { shouldRouteToSummaryCache } from "./summary-cache-routing";
 import { canonicalSummaryRequest } from "./summary-cache-key";
@@ -80,7 +81,17 @@ const worker = {
       if (summaryCache) return summaryCache.fetch(canonicalSummaryRequest(request, url));
     }
 
-    return rewriteNotFoundMetadata(request, await handler.fetch(request, env, ctx));
+    const render = () => handler.fetch(request, env, ctx);
+    const snapshotReader = ctx.exports?.SummaryCache;
+    const isTravelPage = /^\/(?:ko|en|zh|ja)(?:\/(?:airport-glance|airport|airport-guides\/monthly-passengers))?\/?$/.test(url.pathname);
+    const response = snapshotReader && isTravelPage && request.method === "GET"
+      ? await airportTravelRequest.run({
+        request,
+        read: publicRequest => snapshotReader.fetch(publicRequest),
+        waitUntil: task => ctx.waitUntil(task),
+      }, render)
+      : await render();
+    return rewriteNotFoundMetadata(request, response);
   },
 
   /**
@@ -128,4 +139,3 @@ export const SummaryCache = {
     return handler.fetch(request, env, ctx);
   },
 };
-

@@ -36,6 +36,7 @@ import { airportOnlyDestination } from "../app/airport-only-routes";
  * Nothing here writes anything, sends anything, or needs a credential.
  */
 import {
+  airportTravelGuidePaths,
   canonicalSlug,
   seoLocales,
   seoPath,
@@ -217,10 +218,10 @@ async function get(context: Context, url: string, redirect: RequestRedirect = "f
 
 /** Every indexable path this build claims to publish, derived from seo-config. */
 function expectedPaths(): string[] {
-  return seoLocales.flatMap((locale) => [
+  return [...airportTravelGuidePaths, ...seoLocales.flatMap((locale) => [
     seoPath(locale),
     ...standaloneSeoSlugs.filter((slug) => canonicalSlug(slug as SeoSlug) === slug && !airportOnlyDestination(locale, slug)).map((slug) => seoPath(locale, slug as SeoSlug)),
-  ]);
+  ])];
 }
 
 function attribute(html: string, pattern: RegExp): string | null {

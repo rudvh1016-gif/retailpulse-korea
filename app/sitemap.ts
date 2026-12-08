@@ -1,6 +1,6 @@
 import { airportOnlyDestination } from "./airport-only-routes";
 import type { MetadataRoute } from "next";
-import { canonicalSlug, isStagingDeployment, seoLocales, seoPath, siteOrigin, standaloneSeoSlugs, tourismDeskAreas, type SeoSlug } from "./seo-config";
+import { airportTravelGuidePaths, canonicalSlug, isStagingDeployment, seoLocales, seoPath, siteOrigin, standaloneSeoSlugs, tourismDeskAreas, type SeoSlug } from "./seo-config";
 
 /**
  * `hreflang` for one page across every locale, as absolute URLs.
@@ -44,5 +44,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
   ]),
     // This static report exists only in Korean. Do not invent translations or lastmod.
     { url: `${siteOrigin}/shopping-report/` },
+    ...airportTravelGuidePaths.map(path=>({url:siteOrigin+path,changeFrequency:"weekly" as const})),
   ];
 }

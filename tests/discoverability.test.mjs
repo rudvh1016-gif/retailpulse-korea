@@ -23,7 +23,7 @@ process.env.NEXT_PUBLIC_SITE_ORIGIN ??= "https://koretaildata.com";
 process.env.RPK_DEPLOYMENT_STAGE = "production";
 
 const { runDiscoverabilityChecks } = await import("../lib/discoverability.ts");
-const { seoLocales, seoPath, standaloneSeoSlugs, pageTitle, pageDescription, siteOrigin, canonicalSlug } =
+const { airportTravelGuidePaths, seoLocales, seoPath, standaloneSeoSlugs, pageTitle, pageDescription, siteOrigin, canonicalSlug } =
   await import("../app/seo-config.ts");
 
 // The fixture site serves whatever origin THIS build is configured for. CI
@@ -62,10 +62,10 @@ const escapeHtml = (value) => value
   .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 function indexablePaths() {
-  return seoLocales.flatMap((locale) => [
+  return [...airportTravelGuidePaths, ...seoLocales.flatMap((locale) => [
     seoPath(locale),
     ...standaloneSeoSlugs.filter(slug => !airportOnlyDestination(locale, slug)).map((slug) => seoPath(locale, slug)),
-  ]);
+  ])];
 }
 
 function pageHtml(locale, slug, overrides = {}) {
@@ -134,6 +134,7 @@ function healthySite(faults = {}) {
     const segments = pathname.split("/").filter(Boolean);
     const locale = segments[0];
     if (!seoLocales.includes(locale)) return reply("not found", 404);
+    if(airportTravelGuidePaths.includes(pathname))return reply("KORETAIL guide",200,{"content-type":"text/html"});
     const slug = segments[1] === "tourism-desk" ? "tourism-desk" : segments[1];
     if (faults.missingPaths?.includes(pathname)) return reply("not found", 404);
     const destination = airportOnlyDestination(locale, slug);
@@ -428,8 +429,11 @@ test("the sitemap does not invent modification dates without content-change evid
 
 test("every localized sitemap entry declares all four locales plus x-default", () => {
   const allEntries = sitemapModule.default();
-  const entries = allEntries.filter((entry) => entry.url !== `${ORIGIN}/shopping-report/`);
-  assert.equal(allEntries.length, entries.length + 1, "include the Korean-only static report once");
+  const singleLocaleGuides = allEntries.filter(entry=>airportTravelGuidePaths.some(path=>entry.url===ORIGIN+path));
+  assert.equal(singleLocaleGuides.length,airportTravelGuidePaths.length);
+  assert.ok(singleLocaleGuides.every(entry=>!entry.alternates));
+  const entries = allEntries.filter((entry) => !singleLocaleGuides.includes(entry) && entry.url !== `${ORIGIN}/shopping-report/`);
+  assert.equal(allEntries.length, entries.length + singleLocaleGuides.length + 1, "include the Korean-only static report once");
   // Without this, an empty sitemap would pass by iterating nothing — which is
   // exactly how this test first passed under the staging flag while the two
   // beside it failed.

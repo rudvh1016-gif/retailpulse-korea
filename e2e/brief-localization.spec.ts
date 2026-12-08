@@ -16,7 +16,7 @@ for(const lang of ['en','zh','ko'])for(const width of [390,1440])test(`${lang} f
  await page.goto(`/${lang}?date=2026-10-19`,{waitUntil:'domcontentloaded'});
  await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
  const brief=page.locator('.focus-report');await expect(brief).toContainText('112,403');
- await expect(brief).toContainText(lang==='en'?'30-second work briefing':lang==='zh'?'上班后30秒速览':'출근 후 30초 확인');
+ await expect(brief).toContainText(lang==='en'?'Departing passengers and flights by date':lang==='zh'?'按日期查看出境旅客与航班':'날짜별 출국객과 출발편');
  await expect(brief).toContainText(lang==='en'?'Next week':lang==='zh'?'下周':'다음 주');
  await expect(brief).not.toContainText(lang==='en'?'Next month':lang==='zh'?'下月':'다음 달');
  await expect(brief.locator('.focus-preparation-brief > div')).toHaveCount(1);

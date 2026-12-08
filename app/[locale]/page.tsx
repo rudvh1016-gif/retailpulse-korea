@@ -3,6 +3,7 @@ import { preload } from "react-dom";
 import { notFound } from "next/navigation";
 import RetailPulseApp from "../retailpulse-app";
 import {AirportFocusGlance as AirportGlancePreview} from "../airport-focus-production";
+import { loadAirportTravelSnapshot } from "../../lib/airport-travel-snapshot-server";
 import { buildMetadata, pageStructuredData, seoLocales, type SeoLocale } from "../seo-config";
 
 /**
@@ -24,6 +25,7 @@ function preloadLiveSummary() {
  * still requested by the stylesheet with `font-display: swap`, arrives about
  * 0.3 s later (owner decision, 2026-10-13).
  */
+export const dynamic = "force-dynamic";
 export function generateStaticParams() { return seoLocales.map((locale) => ({ locale })); }
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
@@ -36,8 +38,9 @@ export default async function LocaleHome({ params }: { params: Promise<{ locale:
   const { locale } = await params;
   if (!seoLocales.includes(locale as SeoLocale)) notFound();
   preloadLiveSummary();
+  const initialTravelSnapshot = await loadAirportTravelSnapshot();
   return <>
-    <RetailPulseApp initialLang={locale as SeoLocale} initialRoute initialView="airport-glance" initialScope="airport-home" AirportGlance={AirportGlancePreview} />
+    <RetailPulseApp initialLang={locale as SeoLocale} initialRoute initialView="airport-glance" initialScope="airport-home" AirportGlance={AirportGlancePreview} initialTravelSnapshot={initialTravelSnapshot?.snapshot} initialTravelAt={initialTravelSnapshot?.asOf} />
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(pageStructuredData(locale as SeoLocale)) }} />
   </>;
 }
