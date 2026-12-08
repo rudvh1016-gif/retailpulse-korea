@@ -1166,41 +1166,16 @@ test("every asset the rendered head links exists in the client build", async () 
   }
 });
 
-test('travel homepage publishes verified source figures in the initial HTML with client scripts removed', async()=>{
-  const now=Date.now(), day=new Date(now+9*3600000).toISOString().slice(0,10);
-  const at=new Date(now-5000).toISOString();
-  const month=new Date(Date.parse(day.slice(0,7)+'-01T00:00:00Z')-1).toISOString().slice(0,7);
-  const readStored=request=>{
-    const path=new URL(request.url).pathname;
-    if(path==='/api/live/summary')return Response.json({mode:'live-summary',generatedAt:at,todayKst:day,serviceDateKst:day,areas:{},airport:{
-      forecastCoverage:{all:'COMPLETE'},todayExpectedPassengersTotal:91316,passengerForecastRetrievedAt:at,
-      scheduledBriefing:{serviceDateKst:day,basis:'OFFICIAL_DEPARTURE_SCHEDULE',capped:false,ranking:{all:{totalFlights:545,retrievedAt:at}}},
-      congestion:[{terminal:'T1',zone:'DG2_E',freshness:'LIVE',collectionStatus:'LIVE',waitTimeMinutes:18,waitTimeRaw:'18',observedAt:at}],
-    }});
-    if(path==='/api/live/duty-free-exchange')return Response.json({mode:'duty-free-exchange',collectionMode:'AUTOMATED',sources:[{vendor:'shilla',
-      observation:{vendor:'shilla',currency:'USD',scope:'INTERNET_SHOP',sourceUrl:'https://www.shilladfs.com/estore/kr/ko/',
-        verified:true,serviceDateKst:day,verifiedAt:new Date(now).toISOString(),krwPerUnit:1315.2}}]});
-    if(path==='/api/live/airport-passenger-stats')return Response.json({status:'READY',current:{ROUTE_COUNTRY_PASSENGERS:{
-      operationId:'ROUTE_COUNTRY_PASSENGERS',month,retrievedAt:at,rows:[{label:'일본',departures:961051,aggregate:false}],
-    }},previous:{}});
-    return new Response(null,{status:404});
-  };
-  const response=await renderPath('/ko','ko',async request=>readStored(request));
-  assert.equal(response.status,200);
+test('airport home and its alias render the original dashboard in the initial HTML',async()=>{
+ for(const path of ['/ko','/ko/airport-glance']){
+  const response=await renderPath(path,'ko',async()=>new Response(null,{status:503}));
+  assert.equal(response.status,200,path);
   const html=(await response.text()).replace(/<script\b[^>]*>[\s\S]*?<\/script>|<!--[\s\S]*?-->/g,'');
-  assert.match(html,/data-testid="airport-travel-overview"/);
-  for (const value of [/91,316명/,/545편/,/18분/,/1,315\.20원/,/961,051명/,/KST/]) assert.match(html,value);
-  assert.ok((html.match(/확인 중|>—</g)??[]).length<5,'initial markup should avoid detailed loading placeholders');
-});
-
-test('the initial travel home keeps official guide links on a cold stored-read outage',async()=>{
- const response=await renderPath('/ko','ko',async()=>new Response(null,{status:503}));
- assert.equal(response.status,200);
- const html=(await response.text()).replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,'');
- assert.match(html,/href="\/ko\/airport-guides\/departure-wait"/);
- assert.match(html,/href="\/ko\/airport-guides\/monthly-passengers"/);
- assert.match(html,/href="\/ko\/airport-prepare#arrival-allowances"/);
- assert.doesNotMatch(html,/class="focus-core-metric/);
+  assert.ok(html.includes('출근 후 30초 확인'),path);
+  assert.match(html,/class="focus-core-metric/,path);
+  assert.doesNotMatch(html,/airport-travel-overview|공항 전체 최근 자료/,path);
+  assert.doesNotMatch(html,/href="\/ko\/airport-guides\/(?:departure-wait|monthly-passengers)"/,path);
+ }
 });
 
 test('Korean travel guides include canonical metadata, one H1 and FAQ answers without JavaScript',async()=>{

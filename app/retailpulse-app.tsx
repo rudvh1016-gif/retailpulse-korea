@@ -318,7 +318,7 @@ type RetailPulseProps = {
    * The airport glance, passed the same way by the glance routes' server pages
    * so hydration does not wait on a lazy chunk and discard the server HTML.
    */
-  AirportGlance?: ComponentType<ComponentProps<typeof AirportGlanceComponent> & {initialTravelSnapshot?:AirportTravelSnapshot|null; initialTravelAt?:number}>;
+  AirportGlance?: ComponentType<ComponentProps<typeof AirportGlanceComponent>>;
   AirportPreparation?: ComponentType<{lang:Lang}>;
   /**
    * The industry guide, passed the same way by the business route's server
@@ -603,7 +603,7 @@ export default function Home({ initialLang = "ko", initialView = "airport-glance
       </div>
 
       <main className="page-shell">
-        {view === "airport-glance" && <AirportGlance lang={lang} initialTravelSnapshot={initialTravelSnapshot} initialTravelAt={initialTravelAt} industry={industry} onIndustryChange={setIndustry} onScopeChange={next=>{setTerminal(next==='CONCOURSE'?'T1':next);setConcourse(next==='CONCOURSE');}} published selectedDate={serviceDate} onDateChange={changeDate} artworkSrc="/images/airport-glance/approved-v1-1448.webp"/>}
+        {view === "airport-glance" && <AirportGlance lang={lang} industry={industry} onIndustryChange={setIndustry} onScopeChange={next=>{setTerminal(next==='CONCOURSE'?'T1':next);setConcourse(next==='CONCOURSE');}} published selectedDate={serviceDate} onDateChange={changeDate} artworkSrc="/images/airport-glance/approved-v1-1448.webp"/>}
         {view === "today" && (
           <>
             <section className="hero demand-hero" aria-labelledby="hero-title">

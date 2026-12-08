@@ -55,7 +55,7 @@ export default async function LocalePage({ params, searchParams }: { params: Pro
   // Only the pages whose question this answers pay for the read.
   const [todayAnswer, initialTravelSnapshot] = await Promise.all([
     isArea || slug === "airport" ? loadTodayAnswer() : null,
-    slug === "airport" || slug === "airport-glance" ? loadAirportTravelSnapshot() : null,
+    slug === "airport" ? loadAirportTravelSnapshot() : null,
   ]);
   return <>
     <RetailPulseApp initialLang={locale as SeoLocale} initialView={view} initialArea={area} initialRoute initialScope={isArea ? "area" : "home"} todayAnswer={todayAnswer} initialTravelSnapshot={initialTravelSnapshot?.snapshot} initialTravelAt={initialTravelSnapshot?.asOf} AirportView={slug === "airport" ? AirportView : undefined} AirportGlance={slug === "airport-glance" ? AirportGlancePreview : undefined} AirportPreparation={slug === "airport-prepare" ? AirportPreparation : undefined} IndustryGuide={slug === "business" ? IndustryGuide : undefined} BusinessPrep={slug === "business" ? BusinessPrep : undefined} TodaySignals={isArea ? TodaySignals : undefined} DateNavigator={slug === "business" ? DateNavigator : undefined} AreaCurrentBrief={slug === "business" ? AreaCurrentBrief : undefined} WhereToView={slug === "where-to" ? WhereToView : undefined} ConsumptionView={slug === "consumption" ? ConsumptionView : undefined} />
