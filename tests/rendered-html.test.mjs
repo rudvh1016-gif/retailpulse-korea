@@ -1193,6 +1193,16 @@ test('travel homepage publishes verified source figures in the initial HTML with
   assert.ok((html.match(/확인 중|>—</g)??[]).length<5,'initial markup should avoid detailed loading placeholders');
 });
 
+test('the initial travel home keeps official guide links on a cold stored-read outage',async()=>{
+ const response=await renderPath('/ko','ko',async()=>new Response(null,{status:503}));
+ assert.equal(response.status,200);
+ const html=(await response.text()).replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,'');
+ assert.match(html,/href="\/ko\/airport-guides\/departure-wait"/);
+ assert.match(html,/href="\/ko\/airport-guides\/monthly-passengers"/);
+ assert.match(html,/href="\/ko\/airport-prepare#arrival-allowances"/);
+ assert.doesNotMatch(html,/class="focus-core-metric/);
+});
+
 test('Korean travel guides include canonical metadata, one H1 and FAQ answers without JavaScript',async()=>{
  for(const [slug,title,body] of [
    ['departure-wait','인천공항 출국장 대기 가이드','보안검색'],

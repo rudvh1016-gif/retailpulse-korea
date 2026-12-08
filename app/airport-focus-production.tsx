@@ -39,8 +39,7 @@ export function AirportFocusGlance({initialTravelSnapshot=null,initialTravelAt, 
   ? mergeAirportTravelSnapshot(overview.snapshot,projectAirportTravelSnapshot(summary,null,null,now))
   : overview.snapshot;
  if(newTodaySummary)setOverview({source:summary,snapshot:retainedOverview});
- const hasOverview=Boolean(retainedOverview.passengers||retainedOverview.flights||retainedOverview.wait||retainedOverview.routes);
- const showDetail=!initialTravelSnapshot||!hasOverview||Boolean(summary&&payload)||Boolean(selectedDate&&summary!==undefined);
+ const showDetail=!initialTravelSnapshot||Boolean(summary&&payload)||Boolean(selectedDate&&summary!==undefined);
 
  // The overview stays mounted across tabs. Share its comparison read so opening
  // a briefing does not create a second week-reference request or a second cache.
