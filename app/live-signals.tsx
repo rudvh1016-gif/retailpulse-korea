@@ -273,7 +273,7 @@ export type RemainingForecast = { expectedPassengers: number; fromAt: string; to
 export interface LiveSummary {
   /** Browser refresh status only; never a source collection/observation time. */
   clientRefresh?: { failedAt: string };
-  holidays?: Array<{month:string;days:Array<{date:string;name:string}>;retrievedAt:string}>;
+  holidays?: import('../lib/korean-holiday-feed').KoreanHolidayMonth[];
   mode: string;
   generatedAt: string;
   todayKst: string;

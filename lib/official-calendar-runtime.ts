@@ -98,5 +98,5 @@ export function projectOfficialCalendars(rows:CalendarStoredRow[],seed:CalendarE
    events=[...events,...value.events.map(event=>({...event,status:usable?'verified' as const:'expired' as const,verifiedAt:checkedDate,reviewValidUntil:until}))];
   }catch{/* Invalid persisted data cannot replace the reviewed fallback. */}
  }
- return {status:sources.every(source=>source.status==='VERIFIED')?'VERIFIED':'PARTIAL',events,changes,calendarReplacementScopes:scopes,sources,cadence:CALENDAR_REFRESH_CADENCE,cadenceHours:null,eligibilityCheck:'DAILY_STORED_METADATA',retryCooldownDays:7,timeZone:'Asia/Seoul',staleAfterDays:45,checkedAt:sources.flatMap(source=>source.checkedAt?[source.checkedAt]:[]).sort().at(-1)??null,limitations:['한국은 기존 KASI 수집 상태에 따릅니다.','중국·싱가포르 외 기타 국가와 지역별 방학은 검토된 일정이며 자동 신규 반영 대상이 아닙니다.']};
+ return {status:sources.every(source=>source.status==='VERIFIED')?'VERIFIED':'PARTIAL',events,changes,calendarReplacementScopes:scopes,sources,cadence:CALENDAR_REFRESH_CADENCE,cadenceHours:null,eligibilityCheck:'DAILY_STORED_METADATA',retryCooldownDays:7,timeZone:'Asia/Seoul',staleAfterDays:45,checkedAt:sources.flatMap(source=>source.checkedAt?[source.checkedAt]:[]).sort().at(-1)??null,limitations:['한국은 2026·2027년 검토된 공식 공휴일 자료를 표시합니다. 2028년 이후는 확인되지 않았습니다.','중국·싱가포르 외 기타 국가와 지역별 방학은 검토된 일정이며 자동 신규 반영 대상이 아닙니다.']};
 }
