@@ -161,3 +161,9 @@ test('SG migration preserves all original constraints and rolls back mid-migrati
   for(const statement of ["INSERT INTO official_calendar_current(country,checked_at,status) VALUES('SG','now','INVALID')","INSERT INTO official_calendar_current(country,checked_at,status,payload) VALUES('SG','now','ERROR',replace(hex(zeroblob(125001)),'0','a'))","INSERT INTO official_calendar_current(country,checked_at,status,semantic_hash) VALUES('SG','now','ERROR','short')","INSERT INTO official_calendar_current(country,checked_at,status,source_hash) VALUES('SG','now','ERROR','short')","INSERT INTO official_calendar_current(country,checked_at,status) VALUES('SG',NULL,'ERROR')"])assert.throws(()=>sql.exec(statement));
  }
 });
+
+test('reviewed Korean calendar does not imply a live KASI dependency or 2028 coverage',()=>{
+ const p=projectOfficialCalendars([],[],new Date('2026-11-25T00:00:00Z'));
+ assert.equal(p.limitations[0],'한국은 2026·2027년 검토된 공식 공휴일 자료를 표시합니다. 2028년 이후는 확인되지 않았습니다.');
+ assert.doesNotMatch(p.limitations[0],/KASI/);
+});

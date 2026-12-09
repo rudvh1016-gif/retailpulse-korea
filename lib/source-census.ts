@@ -35,6 +35,7 @@ import { SEOUL_ENABLED, isSeoulOnlySourceId } from "./product-scope";
  * Pure: no D1 handle, no fetch. It is given the observed ids and returns a
  * verdict.
  */
+import { RETIRED_KOREAN_HOLIDAY_SOURCE_ID } from "./korean-holiday-feed";
 import { DIAGNOSTIC_SOURCE_IDS } from "./production-diagnostics";
 import { PRODUCTION_SOURCE_NAMES } from "./production-runner";
 
@@ -54,11 +55,6 @@ export interface DirectCollector {
  * plausible-sounding ids nobody collects.
  */
 export const DIRECT_COLLECTORS: readonly DirectCollector[] = [
-  {
-    sourceId: "KASI_PUBLIC_HOLIDAYS",
-    declaredBy: "scripts/collect-production.ts",
-    reason: "the holiday calendar is collected by the production script's own `holidays` step, which calls writeSourceHealth directly rather than going through DEFAULT_RUNNERS",
-  },
   {
     sourceId: "INCHEON_TRANSFER_FORECAST",
     declaredBy: "lib/transfer-forecast.ts",
@@ -168,7 +164,7 @@ export function censusSources(input: {
       detail: "Production source ids could not be read, so the census cannot claim to be complete",
     };
   }
-  const unregistered = [...new Set(input.observed)].filter((id) => !censused.includes(id)).sort();
+  const unregistered = [...new Set(input.observed)].filter((id) => id!==RETIRED_KOREAN_HOLIDAY_SOURCE_ID&&!censused.includes(id)).sort();
   const gaps = unregistered.length + unclassified.length + unowned.length + unmappedRunners.length;
   if (gaps > 0) {
     const parts = [

@@ -447,7 +447,7 @@ export function prepInputFromSummary(
   extraHolidays: readonly PrepHoliday[] = [],
 ): PrepInput {
   const korean: PrepHoliday[] = (summary.holidays ?? []).flatMap((month) =>
-    (month.days ?? []).map((day) => ({ country: "KR" as const, date: day.date, name: day.name, source: "KASI" })));
+    (month.days ?? []).map((day) => ({ country: "KR" as const, date: day.date, name: day.name, source: month.source==="KASA_ANNUAL"?"KASA":"KASI" })));
   const base = {
     serviceDate: summary.serviceDateKst,
     dayRelation: summary.dayRelation,

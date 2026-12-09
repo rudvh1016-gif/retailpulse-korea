@@ -61,10 +61,10 @@ test('every direct collector names a file that really writes it', () => {
       `${entry.sourceId} must actually appear in ${entry.declaredBy}, not merely be asserted here`);
     assert.ok(CENSUSED_SOURCE_IDS.includes(entry.sourceId));
   }
-  // The two that were found missing in Production are both covered now.
-  for (const id of ['KASI_PUBLIC_HOLIDAYS', 'INCHEON_TRANSFER_FORECAST']) {
-    assert.ok(CENSUSED_SOURCE_IDS.includes(id), `${id} was invisible once and must stay censused`);
-  }
+  assert.ok(CENSUSED_SOURCE_IDS.includes('INCHEON_TRANSFER_FORECAST'));
+  // KASI is now archive-only: legacy D1 evidence must not count as an active collector.
+  assert.ok(!CENSUSED_SOURCE_IDS.includes('KASI_PUBLIC_HOLIDAYS'));
+  assert.equal(census([...CENSUSED_SOURCE_IDS,'KASI_PUBLIC_HOLIDAYS']).verdict,'COMPLETE');
   assert.deepEqual([...COMPANION_SOURCE_IDS], ['SEOUL_CITYDATA_CMRCL', 'INCHEON_TIME_BAND_PASSENGERS']);
 });
 
@@ -137,8 +137,9 @@ test('today every censused source is classified and owned', () => {
   assert.deepEqual(result.unclassified, [], 'a censused source with no recovery classification');
   assert.deepEqual(result.unowned, [], 'a censused source with no scheduler owner');
   assert.equal(result.verdict, 'COMPLETE');
-  // The capability matrix and the census must describe the same world.
-  assert.deepEqual([...classifiedIds].sort(), [...CENSUSED_SOURCE_IDS].sort());
+  // Historical incident audit keeps the single retired provider's observe-only classification.
+  assert.equal(SOURCE_RECOVERY_CAPABILITIES.find(entry=>entry.sourceId==='KASI_PUBLIC_HOLIDAYS')?.controlledRecoveryEligible,false);
+  assert.deepEqual(classifiedIds.filter(id=>id!=='KASI_PUBLIC_HOLIDAYS').sort(), [...CENSUSED_SOURCE_IDS].sort());
 });
 
 test('health separates the checker running from the system being well', () => {

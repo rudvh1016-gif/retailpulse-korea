@@ -296,6 +296,13 @@ approvedCanonicalPatches['wrangler.production.jsonc']=[[`,\n        {
           "database_id": "42373a40-b6a1-45b5-9d0e-c100b4867663",
           "migrations_dir": "db/a4-overflow-migrations"
         }`,''],[',\n        "RPK_A4_OVERFLOW_READS": "true"','']];
+// Owner approved the Korean holiday provider replacement and deploy (2026-12-09 KST).
+// Reverse only the exact approved holiday edits; all unrelated bytes stay locked.
+const krHolidayPatches=JSON.parse(readFileSync('tests/fixtures/kr-official-holiday-approved-patches.json','utf8'));
+assert.deepEqual(Object.keys(krHolidayPatches),["app/api/live/summary/route.ts","app/api/health/route.ts","app/live-signals.tsx","app/operational-context.tsx","app/source-status.tsx"]);
+for(const [file,patches] of Object.entries(krHolidayPatches)){
+ approvedCanonicalPatches[file]=[...patches,...(approvedCanonicalPatches[file]??[])];
+}
 function protectedUiBytes(file){
  const bytes=readFileSync(file);if(!approvedCanonicalPatches[file])return bytes;
  let source=bytes.toString('utf8');

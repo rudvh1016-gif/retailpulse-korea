@@ -1,3 +1,4 @@
+import {isPublicCollectionSource,koreanHolidayMonths} from '../../../../lib/korean-holiday-feed';
 import { getPublicA4ShardReader, mergePublicA4Terminal } from '../../../../lib/a4-overflow-public-read';
 import {SEOUL_ENABLED,isSeoulOnlySourceId} from '../../../../lib/product-scope';
 import {projectDepartureCongestion} from '../../../../lib/airport-congestion-observation';
@@ -285,7 +286,7 @@ export async function summarizeLiveSummary(client: SummaryClient, clock: Summary
     )],
 
     contextRows: [client.prepare(latestPerKey(AREAS, () => `SELECT area,payload,retrieved_at AS retrievedAt FROM seoul_context WHERE area=? ORDER BY observed_at DESC LIMIT 1`)).bind(...AREAS)],
-    holidayRows: [client.prepare('SELECT month,payload,retrieved_at AS retrievedAt FROM holiday_months WHERE month>=? ORDER BY month LIMIT 2').bind(serviceDate.slice(0,7))],
+    holidayRows: serviceDate<'2026-01-01'?[client.prepare('SELECT month,payload,retrieved_at AS retrievedAt FROM holiday_months WHERE month>=? ORDER BY month LIMIT 2').bind(serviceDate.slice(0,7))]:[],
     compositionRows: [client.prepare('SELECT day,payload FROM airport_daily_composition WHERE day IN (?,?)').bind(shiftKstDay(serviceDate,-7),shiftKstDay(serviceDate,-28))],
     realtimeRows: [client.prepare(
       withAreaBaselines(latestPerKey(AREAS, () => `SELECT area, area_code AS areaCode, source_id AS sourceId, schema_version AS schemaVersion, quality_status AS qualityStatus, congestion_level AS congestionLevel, congestion_label AS congestionLabel,
@@ -599,7 +600,7 @@ export async function summarizeLiveSummary(client: SummaryClient, clock: Summary
     storeDynamicsRows, foreignPresenceRows, foreignPurposeRows, subwayRows, congestionRows: primaryCongestionRows,
     passengerForecastRows: allPassengerForecastRows, hallRows, monthToDateRows, historicalFlightCounts, flightRows, scheduledRows, departureScheduleRows, transferRows, flightDateRows, forecastDateRows, observedDateRows, scheduleDateRows,
   } = blocks;
-  const sources=scope.includeSeoul?sourceRows:sourceRows.filter(row=>!isSeoulOnlySourceId(String(row.sourceId)));
+  const sources=sourceRows.filter(row=>isPublicCollectionSource({sourceId:row.sourceId})&&(scope.includeSeoul||!isSeoulOnlySourceId(String(row.sourceId))));
   const passengerForecastRows = serviceDate > shiftKstDay(kstToday, 1) ? [] : allPassengerForecastRows.filter((row) => row.targetDate === serviceDate);
   const dayList = (rows: Row[]) => rows
     .map((row) => String(row.day ?? ""))
@@ -874,7 +875,7 @@ export async function summarizeLiveSummary(client: SummaryClient, clock: Summary
       checkedAt: Object.fromEntries(Object.entries({ airportFlights: 'INCHEON_FLIGHT_DETAIL', airportDepartureSchedule: 'INCHEON_FLIGHT_DETAIL', airportPassengerForecast: 'INCHEON_PASSENGER_FORECAST', seoulObserved: 'SEOUL_CITYDATA_PPLTN' })
         .map(([key, sourceId]) => [key, sources.find(source => source.sourceId === sourceId)?.retrievedAt ?? null])),
     },
-    holidays: holidayRows.flatMap(row=>{ try { return [{month:row.month,days:JSON.parse(String(row.payload)),retrievedAt:row.retrievedAt}]; } catch { return []; } }),
+    holidays: koreanHolidayMonths(serviceDate,holidayRows),
     sources,
     areas,
     airport: {

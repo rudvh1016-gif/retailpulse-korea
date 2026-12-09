@@ -71,13 +71,13 @@ export function SeoulObservationScene({context,lang,nowIso,metricScenes=false,ai
         source: airOnly?t('서울시 제공 상태 · 업데이트','Seoul published status · updated','首尔提供状态 · 更新','ソウル市提供状況 · 更新'):t('서울시 실시간 도시데이터 · 관측','Seoul real-time city data · observed','首尔市实时城市数据 · 观测','ソウル市リアルタイム都市データ · 観測'),
       }}/></div>;
 }
-export function HolidayContext({months,date,lang}:{months?:Array<{month:string;days:Array<{date:string;name:string}>;retrievedAt:string}>;date:string;lang:Lang}) {
+export function HolidayContext({months,date,lang}:{months?:import('../lib/korean-holiday-feed').KoreanHolidayMonth[];date:string;lang:Lang}) {
   const record=months?.find(row=>row.month===date.slice(0,7));
   const days=record?.days.filter(row=>row.date===date)??[];
   const weekend=[0,6].includes(new Date(`${date}T00:00:00Z`).getUTCDay());
   const t=(ko:string,en:string,zh:string,ja:string)=>contextText(lang,ko,en,zh,ja);
   return <p className="holiday-context"><strong>{date} · {days.length?days.map(row=>row.name).join(' · '):weekend?t('주말','Weekend','周末','週末'):t('평일','Weekday','工作日','平日')}</strong>
-    <small>{record?`${t('한국천문연구원 공휴일 자료','KASI public-holiday data','韩国天文研究院节假日数据','韓国天文研究院の祝日データ')} · ${kstDay(record.retrievedAt)} KST`:t('공휴일 자료 연결 대기 · 임시·대체공휴일 여부는 아직 확인되지 않았습니다.','Holiday data pending · temporary and substitute holidays are not verified.','节假日数据连接中，临时及补休日尚未核实。','祝日データ接続待ち・臨時休日や振替休日は未確認です。')}</small>
+    <small>{record?.source==='KASA_ANNUAL'?t('우주항공청 월력요항·정부 공지 기준 · 이후 임시공휴일은 별도 확인','Official Korean annual almanac and government notices · check later temporary holidays separately','依据韩国官方年度历书及政府公告，之后新增临时公休日请另行确认','韓国の公式暦要項・政府発表に基づきます。追加の臨時休日は別途確認')+(record.verifiedOn?` · ${t('확인','Reviewed','核对','確認')} ${record.verifiedOn}`:''):record?.retrievedAt?`${t('한국천문연구원 과거 자료','Archived KASI holiday data','韩国天文研究院历史资料','韓国天文研究院の過去資料')} · ${kstDay(record.retrievedAt)} KST`:t('이 날짜의 공식 공휴일 일정은 아직 확인되지 않았습니다.','Official holiday coverage is not verified for this date.','该日期的官方公休日安排尚未核实。','この日の公式祝日情報は未確認です。')}</small>
     {!record&&<a href={`/${lang}/more#collection-status`}>{t('자료 연결 상태·수집 일정 보기','Collection status and schedule','查看连接状态与收集计划','接続状況・収集予定を見る')}</a>}
   </p>;
 }

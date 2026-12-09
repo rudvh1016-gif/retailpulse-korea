@@ -43,7 +43,7 @@ export interface WeekAhead {
   days: WeekDay[];
   /** null for the airport: TourAPI events are mapped to the four areas only. */
   events: WeekEvent[] | null;
-  /** "UNAVAILABLE" when KASI months are missing: no Korean holiday can be ruled in or out. */
+  /** "UNAVAILABLE" when official months are missing: no Korean holiday can be ruled in or out. */
   koreanHolidays: "CHECKED" | "UNAVAILABLE";
   /** Countries whose arrangement for a year in the week is not published yet. */
   unpublished: HolidayCountry[];
@@ -60,7 +60,7 @@ export function buildWeekAhead(summary: LiveSummary, place: PrepPlace, todayKst:
   const end = dates[dates.length - 1];
   const months = new Set((summary.holidays ?? []).map((month) => month.month));
   const koreanHolidays = dates.every((date) => months.has(date.slice(0, 7))) ? "CHECKED" : "UNAVAILABLE";
-  const korean = (summary.holidays ?? []).flatMap((month) => (month.days ?? []).map((day) => ({ date: day.date, name: day.name })));
+  const korean = (summary.holidays ?? []).flatMap((month) => (month.days ?? []).map((day) => ({ date: day.date, name: day.name, source: month.source==='KASA_ANNUAL'?'KASA':'KASI' })));
   const unpublished = (["CN", "JP"] as const).filter((country) => dates.some((date) => !isPublished(country, date)));
   const area = place.kind === "area" ? summary.areas[place.area] : undefined;
   const weather = (area?.weather ?? []) as Array<{ targetAt: string; precipitationProbability: number | null; issuedAt?: string | null }>;
@@ -68,7 +68,7 @@ export function buildWeekAhead(summary: LiveSummary, place: PrepPlace, todayKst:
   const days: WeekDay[] = dates.map((date) => {
     const items: WeekItem[] = [];
     for (const day of korean.filter((row) => row.date === date)) {
-      items.push({ label: "CONFIRMED", kind: "HOLIDAY", country: "KR", name: day.name, start: date, end: date, source: "KASI" });
+      items.push({ label: "CONFIRMED", kind: "HOLIDAY", country: "KR", name: day.name, start: date, end: date, source: day.source });
     }
     for (const day of OFFICIAL_DAYS.filter((row) => row.start <= date && row.end >= date)) {
       items.push(day.kind === "WORKING_DAY"

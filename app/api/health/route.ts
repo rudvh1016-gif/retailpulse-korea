@@ -1,3 +1,4 @@
+import {isPublicCollectionSource} from '../../../lib/korean-holiday-feed';
 import {isSeoulOnlySourceId} from '../../../lib/product-scope';
 import { getDb } from "../../../db";
 
@@ -12,7 +13,7 @@ export async function GET() {
     return Response.json({
       app: "ok",
       database: result?.ok === 1 ? "ok" : "degraded",
-      sources: (sources.results ?? []).filter(row=>!isSeoulOnlySourceId(row.sourceId)),
+      sources: (sources.results ?? []).filter(row=>isPublicCollectionSource(row)&&!isSeoulOnlySourceId(row.sourceId)),
       checkedAt,
     }, { headers: { "cache-control": "no-store" } });
   } catch {

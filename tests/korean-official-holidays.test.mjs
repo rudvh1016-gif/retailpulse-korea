@@ -69,3 +69,12 @@ test('annual review dates are not backdated to a frozen preview and KR stays exp
   assert.equal(matchCalendarContext(kr,{...query,asOf:'2026-10-20'}).details.length,0);
   assert.equal(matchCalendarContext(kr,{...query,includeOriginContext:false}).details.length,0);
 });
+
+test('production and one-shot collection entry points cannot call retired KASI', () => {
+  for (const path of ['scripts/collect-production.ts','scripts/import-oneshot.ts','scripts/collect-airport-midnight-direct.ts']) {
+    const source=readFileSync(new URL('../'+path,import.meta.url),'utf8');
+    assert.doesNotMatch(source,/collectHolidays|holidayHealthUpdate|KASI_PUBLIC_HOLIDAYS/,path);
+  }
+  assert.doesNotMatch(readFileSync(new URL('../.github/workflows/import-oneshot.yml',import.meta.url),'utf8'),
+    /Import list including holidays/);
+});

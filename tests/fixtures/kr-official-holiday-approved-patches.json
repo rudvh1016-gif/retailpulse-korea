@@ -1,0 +1,56 @@
+{
+  "app/api/live/summary/route.ts": [
+    [
+      "import {isPublicCollectionSource,koreanHolidayMonths} from '../../../../lib/korean-holiday-feed';\nimport { getPublicA4ShardReader",
+      "import { getPublicA4ShardReader"
+    ],
+    [
+      "holidayRows: serviceDate<'2026-01-01'?[client.prepare('SELECT month,payload,retrieved_at AS retrievedAt FROM holiday_months WHERE month>=? ORDER BY month LIMIT 2').bind(serviceDate.slice(0,7))]:[],",
+      "holidayRows: [client.prepare('SELECT month,payload,retrieved_at AS retrievedAt FROM holiday_months WHERE month>=? ORDER BY month LIMIT 2').bind(serviceDate.slice(0,7))],"
+    ],
+    [
+      "const sources=sourceRows.filter(row=>isPublicCollectionSource({sourceId:row.sourceId})&&(scope.includeSeoul||!isSeoulOnlySourceId(String(row.sourceId))));",
+      "const sources=scope.includeSeoul?sourceRows:sourceRows.filter(row=>!isSeoulOnlySourceId(String(row.sourceId)));"
+    ],
+    [
+      "holidays: koreanHolidayMonths(serviceDate,holidayRows),",
+      "holidays: holidayRows.flatMap(row=>{ try { return [{month:row.month,days:JSON.parse(String(row.payload)),retrievedAt:row.retrievedAt}]; } catch { return []; } }),"
+    ]
+  ],
+  "app/api/health/route.ts": [
+    [
+      "import {isPublicCollectionSource} from '../../../lib/korean-holiday-feed';\nimport {isSeoulOnlySourceId}",
+      "import {isSeoulOnlySourceId}"
+    ],
+    [
+      "filter(row=>isPublicCollectionSource(row)&&!isSeoulOnlySourceId(row.sourceId))",
+      "filter(row=>!isSeoulOnlySourceId(row.sourceId))"
+    ]
+  ],
+  "app/live-signals.tsx": [
+    [
+      "holidays?: import('../lib/korean-holiday-feed').KoreanHolidayMonth[];",
+      "holidays?: Array<{month:string;days:Array<{date:string;name:string}>;retrievedAt:string}>;"
+    ]
+  ],
+  "app/operational-context.tsx": [
+    [
+      "months?:import('../lib/korean-holiday-feed').KoreanHolidayMonth[]",
+      "months?:Array<{month:string;days:Array<{date:string;name:string}>;retrievedAt:string}>"
+    ],
+    [
+      "<small>{record?.source==='KASA_ANNUAL'?t('우주항공청 월력요항·정부 공지 기준 · 이후 임시공휴일은 별도 확인','Official Korean annual almanac and government notices · check later temporary holidays separately','依据韩国官方年度历书及政府公告，之后新增临时公休日请另行确认','韓国の公式暦要項・政府発表に基づきます。追加の臨時休日は別途確認')+(record.verifiedOn?` · ${t('확인','Reviewed','核对','確認')} ${record.verifiedOn}`:''):record?.retrievedAt?`${t('한국천문연구원 과거 자료','Archived KASI holiday data','韩国天文研究院历史资料','韓国天文研究院の過去資料')} · ${kstDay(record.retrievedAt)} KST`:t('이 날짜의 공식 공휴일 일정은 아직 확인되지 않았습니다.','Official holiday coverage is not verified for this date.','该日期的官方公休日安排尚未核实。','この日の公式祝日情報は未確認です。')}</small>",
+      "<small>{record?`${t('한국천문연구원 공휴일 자료','KASI public-holiday data','韩国天文研究院节假日数据','韓国天文研究院の祝日データ')} · ${kstDay(record.retrievedAt)} KST`:t('공휴일 자료 연결 대기 · 임시·대체공휴일 여부는 아직 확인되지 않았습니다.','Holiday data pending · temporary and substitute holidays are not verified.','节假日数据连接中，临时及补休日尚未核实。','祝日データ接続待ち・臨時休日や振替休日は未確認です。')}</small>"
+    ]
+  ],
+  "app/source-status.tsx": [
+    [
+      "id:'KR_OFFICIAL_ANNUAL_HOLIDAYS'",
+      "id:'KASI_PUBLIC_HOLIDAYS'"
+    ],
+    [
+      "'우주항공청 월력요항·정부 공지 · 2026~2027년 확인분이며 실시간 수집이 아닙니다.','KASA annual almanac and government notices · reviewed for 2026–2027, not a live feed.','韩国官方年度历书及政府公告 · 已核对2026至2027年，非实时数据。','韓国の公式暦要項・政府発表 · 2026～2027年を確認済み、リアルタイム収集ではありません。'",
+      "'한국천문연구원 · 공식 공휴일 정보. 수집에 성공하기 전에는 휴일 여부를 단정하지 않습니다.','KASI · official public holidays; no holiday claims until collection succeeds.','韩国天文研究院：官方公休日，收集成功前不确认假日。','韓国天文研究院：公式祝日。収集成功前に休日と断定しません。'"
+    ]
+  ]
+}

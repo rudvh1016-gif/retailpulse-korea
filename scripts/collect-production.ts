@@ -1,5 +1,4 @@
 import { safeSourceFailureDetail } from "../lib/source-adapters";
-import { collectHolidays, holidayHealthUpdate } from "../lib/holidays";
 import { collectAirportComposition } from "../lib/airport-composition-history";
 import { runPopulationPredictions } from "../lib/population-predictions";
 import { refreshCommercialMonths } from '../lib/commercial-monthly-store';
@@ -20,7 +19,7 @@ import { refreshCommercialMonths } from '../lib/commercial-monthly-store';
  * SKIPPED_ALREADY_COMPLETE_TODAY. A legacy first-page-only success never
  * satisfies this guard. See lib/airport-today.ts:hasCompleteA1RecentHistoryToday.
  */
-import { pruneOperationalHistory, writeSourceHealth } from "../lib/collector";
+import { pruneOperationalHistory } from "../lib/collector";
 import { CloudflareD1RestDatabase } from "../lib/d1-rest";
 import {
   attentionNotices,
@@ -173,29 +172,6 @@ if (requested.includes("airport_recent")) {
   try { console.log(JSON.stringify({context:'airport_composition',...await collectAirportComposition(env.DB)})); }
   catch (error) {
     console.error(JSON.stringify({context:'airport_composition',status:"ERROR",lastGoodPreserved:true,detail:safeSourceFailureDetail(error)}));
-    process.exitCode=1;
-  }
-  // KASI holidays: auxiliary context on the A1 runs. Its states are kept apart:
-  //   AUTH_BLOCKED / SKIPPED_AUTH_COOLDOWN — data.go.kr refused this key for
-  //     특일 정보 (15012690). Only the account owner can change that, so it is
-  //     source_health ERROR(AUTH) plus a warning, not a red airport run: from
-  //     September 2026 that refusal alone kept the 00:07 and 06:07 runs red,
-  //     hiding real A1 failures behind a permanently failing badge.
-  //   ERROR — timeout/network after its bounded retry, schema, storage: red.
-  // A person-started run (workflow_dispatch) always checks once, so the owner
-  // can confirm a fix immediately instead of waiting out the cooldown.
-  try {
-    const holidays=await collectHolidays(env.DB,env.DATA_GO_KR_SERVICE_KEY,new Date(),
-      {ignoreAuthCooldown:process.env.GITHUB_EVENT_NAME==='workflow_dispatch'});
-    const update=holidayHealthUpdate(holidays);
-    if(update) await writeSourceHealth(env.DB,'KASI_PUBLIC_HOLIDAYS',update.status,update.detail,update.record);
-    console.log(JSON.stringify({context:'holidays',...holidays,sourceHealth:update?.status??'UNCHANGED'}));
-    if(holidays.status==='ERROR') process.exitCode=1;
-    if(holidays.status==='AUTH_BLOCKED'||holidays.status==='SKIPPED_AUTH_COOLDOWN') annotate('warning',`KASI holidays ${holidays.status}`,
-      `data.go.kr refused this key for 한국천문연구원_특일 정보 (15012690): ${holidays.detail??''}. Owner: check 활용신청 status/period on data.go.kr. Korean holidays stay unconfirmed; no rows changed.`);
-  }
-  catch (error) {
-    console.error(JSON.stringify({context:'holidays',status:"ERROR",detail:safeSourceFailureDetail(error)}));
     process.exitCode=1;
   }
 }

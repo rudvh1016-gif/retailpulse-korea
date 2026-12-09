@@ -1,4 +1,3 @@
-import { collectHolidays, holidayHealthUpdate } from "../lib/holidays";
 import { collectAirportComposition } from "../lib/airport-composition-history";
 import { runPopulationPredictions } from "../lib/population-predictions";
 /**
@@ -15,7 +14,6 @@ import { runPopulationPredictions } from "../lib/population-predictions";
 import { collectAirportFacilities } from "../lib/airport-facilities";
 import { collectAirportFlightsToday } from "../lib/airport-today";
 import {
-  writeSourceHealth,
   collectAirportCongestion,
   collectAirportCongestionT2,
   collectAirportFlightEnrichment,
@@ -139,13 +137,6 @@ async function readA1VerificationSnapshot(targetDate: string): Promise<A1Verific
 const collectors: Record<string, () => Promise<OneShotResult>> = {
   airport_composition: () => collectAirportComposition(database),
   population_predictions: async () => { const result=await runPopulationPredictions(database);return {status:result.status,records:result.predictions}; },
-  holidays: async () => {
-    // A one-shot import is person-started, so it always checks KASI once.
-    const result=await collectHolidays(database,env.DATA_GO_KR_SERVICE_KEY,new Date(),{ignoreAuthCooldown:true});
-    const update=holidayHealthUpdate(result);
-    if(update) await writeSourceHealth(database,'KASI_PUBLIC_HOLIDAYS',update.status,update.detail,update.record);
-    return result;
-  },
   seoul_realtime: () => collectSeoulRealtime(env),
   seoul_foreign: () => collectSeoulForeignPresence(env),
   subway_ridership: () => collectSeoulSubwayRidership(env),
