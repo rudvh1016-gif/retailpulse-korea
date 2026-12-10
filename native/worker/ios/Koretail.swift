@@ -46,7 +46,7 @@ struct BriefingView: UIViewRepresentable {
                                    replyHandler: @escaping (Any?, String?) -> Void) {
             guard message.frameInfo.isMainFrame, message.frameInfo.request.url?.isFileURL == true,
                   let path = message.body as? String,
-                  path == "/api/live/duty-free-exchange" || path.range(of: #"^/api/live/summary\?date=\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil,
+                  ["/api/live/duty-free-exchange","/api/live/airport-passenger-stats"].contains(path) || path.range(of: #"^/api/live/summary\?date=\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil,
                   let url = URL(string: "https://koretaildata.com" + path)
             else { replyHandler(nil, "조회할 날짜를 확인해 주세요."); return }
             Task { @MainActor in

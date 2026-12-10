@@ -46,6 +46,10 @@
     byId('filters').hidden = ['guide','countries'].includes(tab);
     byId('countries-panel').hidden = tab !== 'countries';
     document.documentElement.dataset.place = place || '';
+    byId('place-choice').hidden = Boolean(place);
+    byId('place-label').textContent = label[place] || '';
+    byId('live-day').hidden = byId('filters').hidden;
+    byId('day-label').hidden = byId('filters').hidden;
     byId('forecast').hidden = tab !== 'work';
     byId('airport').hidden = tab !== 'airport';
     byId('guide').hidden = tab !== 'guide';
@@ -168,6 +172,39 @@
     }
     return fetch(path,options);
   }
+  let routeStatus = 'idle';
+  function routeRow(item,index) {
+    const row=document.createElement('div'); row.className='route-row';
+    for (const [tag,text] of [['span',String(index+1)],['strong',item.label],['span',number.format(item.departures)+'명']]) {
+      const el=document.createElement(tag); el.textContent=text; row.append(el);
+    }
+    return row;
+  }
+  async function loadRoutes() {
+    if(routeStatus!=='idle')return;
+    routeStatus='loading';
+    byId('route-date').textContent='월 실적을 불러오는 중입니다.';
+    try {
+      const response=await readApi('/api/live/airport-passenger-stats');
+      if(!response.ok)throw Error();
+      const result=await response.json(), period=result.current?.ROUTE_COUNTRY_PASSENGERS;
+      if(result.status!=='READY'||!period?.rows?.length)throw Error();
+      const rows=period.rows.filter(row=>row.aggregate===false && Number.isSafeInteger(row.departures) && row.departures>=0)
+          .sort((a,b)=>b.departures-a.departures || a.label.localeCompare(b.label,'ko'));
+      if(!rows.length)throw Error();
+      const basis=period.month+' · 인천공항 전체 · 노선 기준';
+      byId('route-date').textContent=basis;
+      byId('route-basis').textContent=basis;
+      byId('route-five').replaceChildren(...rows.slice(0,5).map(routeRow));
+      byId('route-full').replaceChildren(...rows.map(routeRow));
+      byId('routes-all').hidden=rows.length<=5;
+      routeStatus='ready';
+    } catch {
+      byId('route-date').textContent='월 실적을 불러올 수 없습니다. 아래에서 국가별 원본 자료를 열 수 있습니다.';
+      routeStatus='idle';
+    }
+  }
+  touch(byId('routes-all'),'click',()=>byId('route-sheet').showModal());
   let fxRequest = 0;
   async function showExchange() {
     const seq = ++fxRequest;
@@ -210,6 +247,7 @@
   function navigate() {
     const hash = location.hash.slice(1);
     tab = Object.hasOwn(section,hash) ? hash : 'work';
+    if (tab==='countries') loadRoutes();
     window.scrollTo(0,0);
     if (activeDay !== dateOf(dayOffset) || (!loaded && settings.place && tab !== 'guide')) refresh(); else render();
   }
@@ -229,6 +267,7 @@
   byId('close').add(new Option('24:00','24:00'));
   function setDisabled() {byId('open').disabled = byId('close').disabled = byId('all-day').checked;}
   touch(byId('edit'),'click',()=>{
+    byId('shift-place').value=settings.place;
     byId('all-day').checked=!settings.shift;byId('open').value=settings.shift?.open||'07:00';
     byId('close').value=settings.shift?.close||'15:00';byId('validation').textContent='';setDisabled();byId('prefs').showModal();
   });
@@ -241,7 +280,7 @@
     if (!full && Math.floor(minutes(close)/60)-Math.ceil(minutes(open)/60)<2) {
       byId('validation').textContent='같은 날짜 안에서 한 시간 구간 두 개 이상을 선택해 주세요'; return;
     }
-    settings = {...settings,shift:full ? null : {open,close}};persist();byId('prefs').close();render();
+    settings = {...settings,place:byId('shift-place').value,shift:full ? null : {open,close}};persist();byId('prefs').close();render();
   });
   touch(window,'hashchange',navigate);
   touch(window,'online',()=>{if(tab!=='guide') refresh();});

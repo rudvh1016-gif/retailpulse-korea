@@ -45,7 +45,7 @@ public final class BriefingActivity extends Activity {
                 String path = uri.getPath();
                 if (path == null || path.contains("..") || path.contains("\\")) return unavailable();
                 try {
-                    if (path.equals("/api/live/summary") || path.equals("/api/live/duty-free-exchange")) {
+                    if (path.equals("/api/live/summary") || path.equals("/api/live/duty-free-exchange") || path.equals("/api/live/airport-passenger-stats")) {
                         String date = uri.getQueryParameter("date");
                         if (path.endsWith("/summary") && (date == null || !date.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}"))) return unavailable();
                         HttpURLConnection api = (HttpURLConnection) new URL("https://koretaildata.com" + path + (path.endsWith("/summary") ? "?date=" + date : "")).openConnection();

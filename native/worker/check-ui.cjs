@@ -26,13 +26,19 @@ const assert = require('node:assert/strict');
   await page.screenshot({ path: 'worker-screens/dark.png' });
   await page.setViewportSize({width:320,height:640});
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.route('**/api/live/airport-passenger-stats',route=>route.fulfill({json:{
+    status:'READY',current:{ROUTE_COUNTRY_PASSENGERS:{month:'2026-11',rows:Array.from({length:8},(_,i)=>({label:'시험 '+i,departures:20+i,aggregate:false}))}}
+  }}));
   await page.goto(base+'live.html');
   await page.locator('[data-place="T2"]').click();
   await page.locator('#source-info').click();
   assert.ok(await page.locator('#method').isVisible());
   await page.keyboard.press('Escape');
   await page.locator('[data-tab="countries"]').click();
-  assert.ok(await page.locator('#countries-panel').isVisible());
+  await page.locator('#countries-panel').waitFor({state:'visible'});
+  await page.locator('#routes-all').click();
+  assert.equal(await page.locator('#route-full .route-row').count(),8);
+  assert.equal(await page.locator('#route-five .route-row').count(),5);
   assert.deepEqual(errors, []);
   await browser.close();
 })().catch(error => { console.error(error); process.exit(1); });
