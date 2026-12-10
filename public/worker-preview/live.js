@@ -175,8 +175,9 @@
     return fetch(path,options);
   }
   let routeStatus = 'idle';
-  function routeRow(item,index) {
-    const row=document.createElement('div'); row.className='route-row';
+  function routeRow(item,index,highest) {
+    const row=document.createElement('div'); row.className='route-row route-meter';
+    row.style.setProperty('--route-width',(highest>0 ? (100 * item.departures / highest) : 0)+'%');
     for (const [tag,text] of [['span',String(index+1)],['strong',item.label],['span',number.format(item.departures)+'명']]) {
       const el=document.createElement(tag); el.textContent=text; row.append(el);
     }
@@ -197,8 +198,8 @@
       const basis=period.month+' · 인천공항 전체 · 노선 기준';
       byId('route-date').textContent=basis;
       byId('route-basis').textContent=basis;
-      byId('route-five').replaceChildren(...rows.slice(0,5).map(routeRow));
-      byId('route-full').replaceChildren(...rows.map(routeRow));
+      byId('route-five').replaceChildren(...rows.slice(0,5).map((row,i)=>routeRow(row,i,rows[0].departures)));
+      byId('route-full').replaceChildren(...rows.map((row,i)=>routeRow(row,i,rows[0].departures)));
       byId('routes-all').hidden=rows.length<=5;
       routeStatus='ready';
     } catch {

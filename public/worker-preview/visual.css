@@ -257,3 +257,10 @@ html {scrollbar-gutter:stable}
   .hero .ticket-face .scope,.shell .brief .ticket-face #scope {background:#253b51!important;color:#c1dfff!important}
   .hero .bars .bar,.shell .brief #bars i {background:#304d62}.hero .bars .bar.peak,.shell .brief #bars i.peak {background:#75bfff}
 }
+
+.route-meter {position:relative;min-height:54px;padding-bottom:4px}
+.route-meter::after {content:'';position:absolute;bottom:5px;left:0;width:var(--route-width);height:3px;border-radius:2px;background:var(--quiet-bar)}
+
+.routes .route-meter:nth-of-type(2)::after,#route-five .route-meter:first-child::after,#route-full .route-meter:first-child::after {background:var(--action)}
+.guide-extra {margin:12px 0}
+.guide-extra summary {padding:14px 6px;color:var(--action);font-weight:620;cursor:pointer}

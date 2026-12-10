@@ -188,10 +188,12 @@ function isForecastTab(){return tab==='work'||tab==='airport'}
 function routeLeaders(){
  const report=window.KORETAIL_OPERATIONS?.items?.routes;
  if(!report?.rows?.length)return '';
- return '<section class="card routes"><div class="headrow"><h2>목적지별 출발편</h2><button class="source-info" aria-label="목적지별 집계 기준" data-insight="route">ⓘ</button></div><p class="state-line">'+escapeHtml(report.period)+'</p>'+report.rows.slice(0,5).map((row,i)=>'<div class="route-row"><span class="rank">'+(i+1)+'</span><strong>'+escapeHtml(row.label)+'</strong><span>'+escapeHtml(row.value.split(' · ').slice(0,2).join(' · '))+'</span></div>').join('')+'</section>';
+ const topFlights = parseInt(report.rows[0].value.replace(/,/g,''),10);
+ const relative = value => topFlights > 0 ? Math.min(100,100 * (parseInt(value.replace(/,/g,''),10)||0)/topFlights) : 0;
+ return '<section class="card routes"><div class="headrow"><h2>목적지별 출발편</h2><button class="source-info" aria-label="목적지별 집계 기준" data-insight="route">ⓘ</button></div><p class="state-line">'+escapeHtml(report.period)+'</p>'+report.rows.slice(0,5).map((row,i)=>'<div class="route-row route-meter" style="--route-width:'+relative(row.value)+'%"><span class="rank">'+(i+1)+'</span><strong>'+escapeHtml(row.label)+'</strong><span>'+escapeHtml(row.value.split(' · ').slice(0,2).join(' · '))+'</span></div>').join('')+'</section>';
 }
 function sectionRows(keys){return '<section class="card flat-list">'+insightRows(keys)+'</section>'}
-function otherPage(){if(tab==='guide')return sectionRows(['stores','calendar'])+guide()+sectionRows(['notices','records','about','more']);
+function otherPage(){if(tab==='guide')return sectionRows(['stores','calendar'])+guide()+'<details class="guide-extra"><summary>운영 공지와 이용 안내</summary>'+sectionRows(['notices','records','about','more'])+'</details>';
  if(tab==='countries')return (dataset==="observed"?routeLeaders():"")+sectionRows(['monthly','route','weekend'])+ext('국가별 흐름 열기','https://koretaildata.com/ko/airport-countries');
  return sectionRows(['notices','news','exchange','shopping','records','about','more'])+ext('더보기 열기','https://koretaildata.com/ko/more')}
 function render(){const red=profile.terminal==='T1'||profile.terminal==='C';document.documentElement.style.setProperty('--terminal',profile.terminal==="all"?"#465464":red?"#9F3344":"#195AA9");document.documentElement.style.setProperty('--tint',profile.terminal==='all'?'#E9EDF1':red?'#FCE8EB':'#E4EEFF');drawNav();$('.sample').textContent=dataset==='observed'?'12.4 운영 자료':'예시 데이터';const m=effectiveMode();const s=isForecastTab()?data():null;const status=m==='offline'?'오프라인 · '+(s?'저장된 예보를 보고 있어요.<br>'+ (s.dataset==='observed'?'원본 수집 ':'자료 기준 2026.')+s.issue+' KST<br>'+savedAtKst(s.savedAt)+(s.savedAt?' · KST':''):'현재 연결할 수 없어요.'):'';

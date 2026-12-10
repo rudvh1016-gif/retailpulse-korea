@@ -19,6 +19,14 @@ jobs:
         with:
           name: koretail-iphone-simulator
           path: device-screens/iphone*
+      - name: Archive the unsigned iOS release candidate
+        run: |
+          xcodebuild -quiet -project native/worker/ios/Koretail.xcodeproj -scheme Koretail -configuration Release -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/KORETAIL.xcarchive" CODE_SIGNING_ALLOWED=NO archive
+          ditto -c -k --keepParent "$RUNNER_TEMP/KORETAIL.xcarchive" "$RUNNER_TEMP/KORETAIL-ios-unsigned.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-unsigned-release
+          path: ${{ runner.temp }}/KORETAIL-ios-unsigned.zip
   android:
     runs-on: ubuntu-24.04
     timeout-minutes: 22
