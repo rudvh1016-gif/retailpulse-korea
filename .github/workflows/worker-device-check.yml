@@ -1,0 +1,124 @@
+name: Employee app device check
+on:
+  pull_request:
+    paths:
+      - 'native/worker/**'
+      - 'public/worker-preview/**'
+      - '.github/workflows/worker-device-check.yml'
+permissions:
+  contents: read
+jobs:
+  iphone:
+    runs-on: macos-15
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Select installed Xcode with iOS 26 or newer
+        run: |
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
+          mkdir -p evidence
+          python3 - <<'PY'
+          import glob,os,subprocess
+          candidates=[]
+          for path in glob.glob('/Applications/Xcode*.app/Contents/Developer'):
+              try:
+                  sdk=subprocess.check_output(['xcrun','--sdk','iphoneos','--show-sdk-version'],env=dict(os.environ,DEVELOPER_DIR=path),text=True).strip()
+                  version=tuple(map(int,sdk.split('.')))
+                  if version[0]>=26: candidates.append((version,path))
+              except (ValueError,subprocess.SubprocessError): pass
+          with open(os.environ['GITHUB_ENV'],'a') as f: print('DEVELOPER_DIR='+max(candidates)[1],file=f)
+          PY
+      - name: Build unsigned iPhone Release and inspect the actual app
+        run: |
+          set -eo pipefail
+          xcodebuild -quiet -project native/worker/ios/Koretail.xcodeproj -scheme Koretail -configuration Release -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Koretail.xcarchive" CODE_SIGNING_ALLOWED=NO archive
+          app="$RUNNER_TEMP/Koretail.xcarchive/Products/Applications/Koretail.app"
+          { git rev-parse HEAD; xcodebuild -version; xcrun --sdk iphoneos --show-sdk-version; plutil -p "$app/Info.plist"; otool -L "$app/Koretail"; } | tee evidence/build.txt
+          test ! -e "$app/embedded.mobileprovision"
+          test ! -e "$app/_CodeSignature"
+          test -e "$app/Web/worker-iphone/privacy.html"
+          test -e "$app/Web/worker-iphone/support.html"
+          find "$app/Web" -type f | sort > evidence/bundle.txt
+          ditto -c -k --keepParent "$RUNNER_TEMP/Koretail.xcarchive" "$RUNNER_TEMP/Koretail-unsigned.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-unsigned-release
+          path: ${{ runner.temp }}/Koretail-unsigned.zip
+      - name: Exercise installed Release on iPhone and capture four screens
+        run: bash native/worker/ios/qa/capture.sh
+      - name: Keep the existing iPhone media artifact
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: koretail-iphone-simulator
+          path: evidence/screens/*.jpg
+          if-no-files-found: ignore
+      - if: always()
+        run: |
+          mkdir -p evidence/preview
+          cp public/worker-iphone/*.html evidence/preview/
+          cp docs/app-store/worker-{listing-ko,release-ko,iphone-disclosures}.md evidence/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: KORETAIL-iPhone-AppStore-Preflight
+          path: evidence/
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - run: |
+          "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0"
+          gradle -p native/worker/android :app:assembleDebug
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          script: bash native/worker/qa/android-smoke.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: koretail-android-emulator
+          path: device-screens/android*
+  store-media:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install Pillow fonttools Brotli
+      - run: python native/worker/qa/store-art.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: koretail-store-art
+          path: store-media
+  store-package:
+    runs-on: ubuntu-latest
+    needs: [iphone, android, store-media]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: koretail-*
+          path: release-assets
+      - run: cp docs/app-store/worker-{listing-ko,release-ko,help,privacy}.md release-assets/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: koretail-store-submission-ko
+          path: release-assets

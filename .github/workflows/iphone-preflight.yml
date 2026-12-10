@@ -1,0 +1,46 @@
+name: iPhone prepayment verification
+on:
+  pull_request:
+    paths:
+      - 'native/worker/**'
+      - 'public/worker-preview/**'
+      - 'public/worker-iphone/**'
+      - 'app/privacy/**'
+      - 'app/support/**'
+      - 'docs/app-store/**'
+      - '.github/workflows/iphone-preflight.yml'
+concurrency:
+  group: iphone-preflight-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/qa" playwright@1.56.1
+          "$RUNNER_TEMP/qa/node_modules/.bin/playwright" install --with-deps chromium
+          python3 native/worker/ios/bundle_iphone.py "$RUNNER_TEMP/iphone-web"
+          python3 -m http.server 4182 --bind 127.0.0.1 --directory public > "$RUNNER_TEMP/web.log" 2>&1 &
+          python3 -m http.server 4183 --bind 127.0.0.1 --directory "$RUNNER_TEMP/iphone-web" > "$RUNNER_TEMP/bundled.log" 2>&1 &
+          export NODE_PATH="$RUNNER_TEMP/qa/node_modules"
+          node native/worker/check-ui.cjs
+          node native/worker/ios/qa/bundled.cjs
+          node --experimental-strip-types --input-type=module - <<'JS'
+          import assert from 'node:assert/strict';
+          for (const slug of ['privacy','support']) {
+            const {GET}=await import('./app/'+slug+'/route.ts');
+            const res=GET(new Request('http://127.0.0.1:4182/'+slug));
+            assert.equal(res.status,307);
+            const url=res.headers.get('location');
+            assert.equal(new URL(url).pathname,'/worker-iphone/'+slug+'.html');
+            assert.equal((await fetch(url)).status,200);
+          }
+          JS

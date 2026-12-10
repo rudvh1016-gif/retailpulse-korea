@@ -1,0 +1,33 @@
+plugins { id 'com.android.application' version '8.10.1' }
+
+android {
+    namespace 'com.koretaildata.worker'
+    compileSdk 36
+    defaultConfig {
+        applicationId providers.gradleProperty('koretailApplicationId').getOrElse('com.koretaildata.worker.candidate')
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName '1.0'
+    }
+    sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/briefing'))
+    sourceSets.main.res.srcDir(layout.buildDirectory.dir('generated/branding'))
+}
+
+def repository = rootProject.projectDir.toPath().resolve('../../..').normalize().toFile()
+def pack = tasks.register('bundleBriefing', Exec) {
+    inputs.file(new File(repository, 'native/worker/bundle.py'))
+    inputs.dir(new File(repository, 'public/worker-preview'))
+    inputs.files(fileTree(new File(repository, 'public/airport-models/v14')) { include '*_day-390.webp' })
+    inputs.file(new File(repository, 'public/fonts/koretail-sans-variable.woff2'))
+    inputs.file(new File(repository, 'public/favicon-20261007.svg'))
+    def output = layout.buildDirectory.dir('generated/briefing')
+    outputs.dir(output)
+    commandLine 'python3', new File(repository, 'native/worker/bundle.py'), output.get().asFile
+}
+def icon = tasks.register('copyBrandIcon', Copy) {
+    from(new File(repository,'public/icon-192-20261007.png'))
+    into(layout.buildDirectory.dir('generated/branding/drawable-xxxhdpi'))
+    rename { 'koretail.png' }
+}
+tasks.named('preBuild').configure { dependsOn pack, icon }
