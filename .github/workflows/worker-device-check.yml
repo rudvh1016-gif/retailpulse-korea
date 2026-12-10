@@ -79,7 +79,7 @@ jobs:
         with:
           pattern: koretail-*
           path: release-assets
-      - run: cp docs/app-store/worker-{listing-ko,release-ko,help}.md release-assets/
+      - run: cp docs/app-store/worker-{listing-ko,release-ko,help,privacy}.md release-assets/
       - uses: actions/upload-artifact@v4
         with:
           name: koretail-store-submission-ko

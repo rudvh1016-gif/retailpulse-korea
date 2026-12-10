@@ -6,6 +6,11 @@ Google Play 간단한 설명 · 내 터미널과 근무시간에 맞춰 예상 �
 App Store 키워드 · 인천공항,면세점,근무,터미널,출국객,출국장,예보,교대,환율,노선  
 카테고리 제안 · 비즈니스. 기본 언어 · 한국어.
 
+공개 운영자 · 이경호  
+지원 이메일 · gaeo1016@gmail.com  
+도움말 · https://github.com/rudvh1016-gif/retailpulse-korea/blob/codex/worker-store-candidate-20261210/docs/app-store/worker-help.md  
+개인정보 안내 검토본 · https://github.com/rudvh1016-gif/retailpulse-korea/blob/codex/worker-store-candidate-20261210/docs/app-store/worker-privacy.md  
+
 ## 상세 설명
 
 출근 전에 터미널과 근무시간을 선택하세요. 근무 중 예상 출국객이 가장 많은 시간과 해당 시간의 예상 인원을 한눈에 볼 수 있습니다.
