@@ -1,7 +1,10 @@
 appId: com.koretaildata.worker.candidate
 ---
 - tapOn: ".*근무 변경.*"
-- tapOn: "${PREVIOUS}"
+- tapOn: ".*${PREVIOUS}.*"
 - tapOn: "${NEXT}"
+- tapOn:
+    text: "^(완료|Done)$"
+    optional: true
 - tapOn: "^저장$"
 - assertVisible: ".*${LABEL}.*"

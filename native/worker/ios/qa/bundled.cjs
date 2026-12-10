@@ -44,7 +44,7 @@ const { chromium } = require('playwright');
     assert.ok(calls.every(u=>[...new URL(u).searchParams.keys()].join(',')==='date'));
     for(const tab of ['airport','countries','guide','work']){
       await page.locator('[data-tab="'+tab+'"]').click();
-      assert.equal(await page.locator('[aria-current=page]').getAttribute('data-tab'),tab);
+      await page.locator('[data-tab="'+tab+'"][aria-current="page"]').waitFor();
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'horizontal overflow '+tab);
     }
     await page.locator('#notice summary').click();
@@ -53,7 +53,7 @@ const { chromium } = require('playwright');
     await page.getByRole('link',{name:'개인정보 처리 안내'}).click();
     await page.getByRole('heading',{name:'개인정보 처리 안내'}).waitFor();
     await page.getByRole('link',{name:'근무 홈으로'}).click();
-    assert.equal(await page.locator('html').getAttribute('data-place'),'T2');
+    await page.locator('html[data-place="T2"]').waitFor();
     for (const slug of ['privacy','support']){
       const response=await page.request.get('http://127.0.0.1:4182/worker-iphone/'+slug+'.html');
       assert.equal(response.status(),200);

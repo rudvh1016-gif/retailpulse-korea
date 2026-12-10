@@ -13,7 +13,7 @@ permissions:
   contents: read
 jobs:
   iphone:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
@@ -84,3 +84,14 @@ jobs:
           export NODE_PATH="$RUNNER_TEMP/qa/node_modules"
           node native/worker/check-ui.cjs
           node native/worker/ios/qa/bundled.cjs
+          node --experimental-strip-types --input-type=module - <<'JS'
+          import assert from 'node:assert/strict';
+          for (const slug of ['privacy','support']) {
+            const {GET}=await import('./app/'+slug+'/route.ts');
+            const res=GET(new Request('http://127.0.0.1:4182/'+slug));
+            assert.equal(res.status,307);
+            const url=res.headers.get('location');
+            assert.equal(new URL(url).pathname,'/worker-iphone/'+slug+'.html');
+            assert.equal((await fetch(url)).status,200);
+          }
+          JS
