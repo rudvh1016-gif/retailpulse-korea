@@ -194,3 +194,8 @@ dialog::backdrop { background: rgb(8 20 30 / .42) }
 @media(prefers-reduced-motion:reduce) {
   .seg button,.nav-symbol,.fx-chip,.iconbtn {transition:none}
 }
+html {scrollbar-gutter:stable}
+@media(max-width:780px) {
+  .page-head .day-label {display:inline}
+  .page-head .mobile-basis {white-space:nowrap}
+}
