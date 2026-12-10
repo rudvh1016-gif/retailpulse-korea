@@ -4,10 +4,6 @@ on:
     paths:
       - 'native/worker/**'
       - 'public/worker-preview/**'
-      - 'public/worker-iphone/**'
-      - 'app/privacy/**'
-      - 'app/support/**'
-      - 'docs/app-store/worker-iphone-disclosures.md'
       - '.github/workflows/worker-device-check.yml'
 permissions:
   contents: read

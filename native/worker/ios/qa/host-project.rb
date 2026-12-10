@@ -2,6 +2,9 @@
 require 'xcodeproj'
 path = 'native/worker/ios/Koretail.xcodeproj'
 project = Xcodeproj::Project.open(path)
+# The minimal shipping project omits the conventional empty projectDirPath.
+project.root_object.project_dir_path = ''
+project.root_object.project_root = ''
 app = project.targets.find { |target| target.name == 'Koretail' }
 tests = project.new_target(:unit_test_bundle, 'IPhoneReviewTests', :ios, '16.0')
 tests.add_dependency(app)
