@@ -9,6 +9,9 @@ on:
       - 'app/support/**'
       - 'docs/app-store/**'
       - '.github/workflows/iphone-preflight.yml'
+concurrency:
+  group: iphone-preflight-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:

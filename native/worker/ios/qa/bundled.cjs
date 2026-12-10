@@ -1,7 +1,7 @@
-const assert = require('node:assert/strict');
-const { chromium } = require('playwright');
-
 (async () => {
+  const { default: assert } = await import('node:assert/strict');
+  const { default: playwright } = await import(require.resolve('playwright'));
+  const { chromium } = playwright;
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({viewport: {width:320,height:640}, colorScheme:'dark'});

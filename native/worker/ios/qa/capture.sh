@@ -32,6 +32,7 @@ for flow in 01-home 02-terminal 03-countries 04-briefing; do
   "$maestro" --device "$udid" test "$qa/$flow.yaml"
   xcrun simctl io "$udid" screenshot "$RUNNER_TEMP/$flow.png"
   sips -s format jpeg -s formatOptions 96 "$RUNNER_TEMP/$flow.png" --out "$out/screens/$flow.jpg" >/dev/null
+  swift native/worker/qa/screen-text.swift "$RUNNER_TEMP/$flow.png" > "$out/qa/$flow-ocr.txt" || [[ "$flow" != 01-home ]]
   read -r width height < <(sips -g pixelWidth -g pixelHeight "$out/screens/$flow.jpg" | awk '/pixel/{print $2}' | paste -sd ' ' -)
   printf '%s,%s,%s,%s,%s\n' "$flow.jpg" "$(sed -n '1p' "$out/device.txt")" "$(sed -n '2p' "$out/device.txt")" "$width" "$height" >> "$out/screens.csv"
   case "${width}x${height}" in 1320x2868|1290x2796|1260x2736|1284x2778|1242x2688) ;; *) echo "Unexpected Apple screenshot size $width x $height"; exit 1;; esac
