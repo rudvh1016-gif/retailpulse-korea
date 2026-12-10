@@ -37,6 +37,15 @@ for flow in 01-home 02-terminal 03-countries 04-briefing; do
   case "${width}x${height}" in 1320x2868|1290x2796|1260x2736|1284x2778|1242x2688) ;; *) echo "Unexpected Apple screenshot size $width x $height"; exit 1;; esac
 done
 "$maestro" --device "$udid" test "$qa/external.yaml"
+"$maestro" --device "$udid" test "$qa/01-home.yaml"
+printf 'scenario,result\n' > "$out/qa/interactions.csv"
+for pair in '공항 전체:T1 본관:제1터미널' 'T1 본관:탑승동:탑승동' '탑승동:T2:제2터미널'; do
+  IFS=: read -r previous next label <<< "$pair"
+  "$maestro" --device "$udid" test -e PREVIOUS="$previous" -e NEXT="$next" -e LABEL="$label" "$qa/choose-zone.yaml"
+  echo "$next,passed" >> "$out/qa/interactions.csv"
+done
+"$maestro" --device "$udid" test "$qa/shift.yaml"
+echo 'shift and hourly view,passed' >> "$out/qa/interactions.csv"
 xcrun simctl ui "$udid" appearance dark
 xcrun simctl ui "$udid" content_size accessibility-extra-large
 "$maestro" --device "$udid" test "$qa/01-home.yaml"

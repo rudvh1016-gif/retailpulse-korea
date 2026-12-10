@@ -13,7 +13,7 @@ const { chromium } = require('playwright');
       const day = new URL(route.request().url()).searchParams.get('date');
       calls.push(route.request().url());
       if (!online) return route.abort();
-      const stamp = new Date().toISOString();
+      const stamp = new Date(Date.now()-60000).toISOString();
       const start = Date.parse(day+'T00:00:00+09:00');
       const rows = Array.from({length:24},(_,h)=>({targetStartAt:new Date(start+h*3600000).toISOString(),targetEndAt:new Date(start+(h+1)*3600000).toISOString(),expectedPassengers:100+h}));
       return route.fulfill({json:{serviceDateKst:day,generatedAt:stamp,airport:{serviceDateKst:day,forecastCoverage:{byTerminal:{T1:'COMPLETE',T2:'COMPLETE'}},passengerForecastRetrievedAtByTerminal:{T1:stamp,T2:stamp},passengerForecastTimelineByTerminal:{T1:rows,T2:rows},congestion:[{terminal:'T2',zone:'DG1_A',observedAt:stamp,waitTimeMinutes:7,freshness:'LIVE'}]}}});
@@ -36,7 +36,7 @@ const { chromium } = require('playwright');
     assert.match(await page.locator('#wait-line').innerText(),/관측/);
     online=false;
     await page.reload();
-    await page.getByText(/연결 실패.*저장본/).first().waitFor();
+    await page.locator('#state').filter({hasText:/연결 실패.*저장본/}).waitFor();
     assert.doesNotMatch(await page.locator('#wait-line').innerText(),/7분/);
     online=true;
     await page.evaluate(()=>window.dispatchEvent(new Event('online')));
@@ -54,6 +54,11 @@ const { chromium } = require('playwright');
     await page.getByRole('heading',{name:'개인정보 처리 안내'}).waitFor();
     await page.getByRole('link',{name:'근무 홈으로'}).click();
     assert.equal(await page.locator('html').getAttribute('data-place'),'T2');
+    for (const slug of ['privacy','support']){
+      const response=await page.request.get('http://127.0.0.1:4182/worker-iphone/'+slug+'.html');
+      assert.equal(response.status(),200);
+      assert.match(await response.text(), /iPhone 근무 앱/);
+    }
     assert.deepEqual(failures,[]);
     console.log('Installed web assets: three zones, shift persistence, hourly table, tabs, 320px dark, offline cache/recovery, consented local support routes passed.');
   } finally {await browser.close();}

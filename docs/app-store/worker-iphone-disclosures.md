@@ -22,3 +22,9 @@
 **운영자 확인 사항.** 기존 승인된 운영자명·지원 메일을 초안에 사용했습니다. 운영 로그의 저장 필드·보존 기간·전송 대상, 지원 메일 보유기간, 데이터·이미지 재배포 증빙을 확인해야 합니다. 기존 앱 등록 이력은 미확인입니다.
 
 [Apple 개인정보 공개](https://developer.apple.com/app-store/app-privacy-details/) · [필수 사유 API](https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api) · [암호화 수출 규정](https://developer.apple.com/help/app-store-connect/manage-app-information/overview-of-export-compliance/) · [화면 규격](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/)
+
+### 재배포 근거를 확인한 자료
+
+- 시간대별 출국객은 수집기 lib/collector.ts의 A5 passgrAnncmt에 해당합니다. 공공데이터포털은 이용허락범위를 제한 없음으로 표시합니다. 예상 혼잡도를 일반에 제공하는 서비스의 사용자 안내문구는 관리부서와 협의하도록 명시합니다. 코리테일의 제안 문구는 “시간대별 예상 출국객입니다. 실제 출국 인원 및 출국장 대기시간과 다를 수 있습니다.”입니다. 기존 협의 기록은 미확인입니다. [승객예고 15095066](https://www.data.go.kr/data/15095066/openapi.do)
+- T2 출국장 혼잡도 API는 공공데이터포털에 이용허락범위 제한 없음으로 기재됐습니다. 원 제공 값에 대기인원이 포함되므로 원 자료가 분 단위 대기시간을 제공하는지 확인한 행만 ‘분’으로 표시합니다. [T2 혼잡도 15161098](https://www.data.go.kr/data/15161098/openapi.do)
+- 공항 홈페이지의 이미지·편집물, 면세점 환율 출처에는 개별 정책이 적용됩니다. [인천국제공항 홈페이지 저작권 보호정책](https://www.airport.kr/ap_ko/1033/subview.do)
