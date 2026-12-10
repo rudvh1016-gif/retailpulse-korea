@@ -199,3 +199,61 @@ html {scrollbar-gutter:stable}
   .page-head .day-label {display:inline}
   .page-head .mobile-basis {white-space:nowrap}
 }
+
+/* Selected terminal, shift forecast and support information. */
+.shift-pass {
+  --pass-color:#e2f0f8;--pass-ink:#174c68;--model:url('../airport-models/v14/OVERVIEW_LANDSCAPE_day-390.webp');
+  display:flex;align-items:center;justify-content:space-between;isolation:isolate;position:relative;
+  width:100%;min-height:111px;margin:0 0 16px;padding:16px 20px;overflow:hidden;
+  border:0;border-radius:18px;background:var(--pass-color);color:#122f42;text-align:left;
+}
+.shift-pass[data-zone=t2] {--pass-color:#def1ff;--pass-ink:#10579b;--model:url('../airport-models/v14/T2_day-390.webp')}
+.shift-pass[data-zone=t1] {--pass-color:#fae9e7;--pass-ink:#943444;--model:url('../airport-models/v14/T1_day-390.webp')}
+.shift-pass[data-zone=concourse] {--pass-color:#e7edf9;--pass-ink:#49468a;--model:url('../airport-models/v14/CONCOURSE_day-390.webp')}
+.shift-pass::after {content:'';position:absolute;z-index:-1;inset:0 3% 0 auto;width:49%;background:var(--model) center / contain no-repeat;mix-blend-mode:multiply;pointer-events:none}
+.pass-copy {display:grid;justify-items:start;gap:2px}
+.pass-label {font-size:.75rem;font-weight:650;color:var(--pass-ink);line-height:1.3}
+.shift-pass .pass-copy strong,:root[data-place] .shell .shift-pass #place-label {font-size:1.55rem;line-height:1.25;letter-spacing:-.045em;font-weight:750;background:none;color:#142f42;padding:0}
+.pass-time {font-size:.85rem;font-weight:560;line-height:1.5;color:#355364}
+.pass-edit {align-self:flex-end;z-index:1;background:white;color:var(--pass-ink);padding:4px 8px;border-radius:6px;font-size:.72rem;line-height:1.25;font-weight:650}
+.shell #filters {background:none;border:0;padding:0;margin:0}
+.shell .shift-pass[hidden], .shell #filters[hidden] {display:none}
+.work-grid .shiftcard {display:none}
+.hero:not(.altHero), .shell .brief {background:var(--sheet);box-shadow:none;border:1px solid var(--hairline);border-radius:16px}
+.hero .ticket-face, .shell .brief .ticket-face {background:var(--sheet);color:var(--type);padding:11px 19px 8px}
+.hero .ticket-face .scope,.shell .brief .ticket-face #scope {background:#eaf1fc!important;color:#264f83!important;border-radius:5px!important;font-weight:680}
+.hero .ticket-face .eyedate,.shell .brief .ticket-face #range-note,.herohead .source-info,.shell .brief .source-info {color:var(--secondary)}
+.hero .ticket-face .peakdesc,.shell .brief .ticket-face #metric {font-size:.95rem;color:var(--type);margin:4px 0 6px;letter-spacing:-.023em;font-weight:620}
+.hero .ticket-face .bignum,.shell .brief .ticket-face #peak.time {font-size:clamp(2.1rem,10.7vw,3.35rem);color:var(--type);font-weight:640}
+.shell .brief .ticket-face #peak:not(.time) {color:var(--type);font-size:1.45rem}
+.hero .ticket-face .meta,.shell .brief .ticket-face #summary {color:var(--secondary);margin:4px 0 2px}
+.hero .ticket-face .meta b,.shell .brief .ticket-face #summary.ready {color:var(--action);font-weight:700}
+.ticket-rule {max-width:36px}.ticket-rule::before {border-color:#7e9cac}.ticket-rule i {background:#638797}
+.hero .chart,.shell .brief #chart {padding:8px 19px 0;background:var(--sheet)}
+.hero .bars,.shell .brief #bars {height:44px;gap:4px;border:0}
+.hero .bars .bar,.shell .brief #bars i {background:#c8e1f1;border-radius:3px 3px 0 0}
+.hero .bars .bar.peak,.shell .brief #bars i.peak {background:#236bc2}
+.hero .herofoot,.shell .brief .foot {background:var(--sheet);border-top:1px solid var(--hairline);margin:8px 0 0}
+.herofoot::before,.herofoot::after,.brief .foot::before,.brief .foot::after {display:none}
+.shift-links {display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--hairline);border:1px solid var(--hairline);border-radius:13px;overflow:hidden;margin:14px 0}
+.shift-links :is(button,a) {text-decoration:none;display:flex;align-items:center;justify-content:center;gap:6px;background:var(--sheet);min-height:48px;font-size:.83rem;color:var(--type)}
+.shift-links .ico {width:17px;height:17px;color:var(--action)}
+.page-head .seg,.live-heading .when {background:none;border:0;border-bottom:1px solid var(--hairline);padding:0;border-radius:0}
+.page-head .seg button,.live-heading .when button {min-width:50px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;box-shadow:none;padding:4px 8px}
+.page-head .seg button.active,.live-heading .when button[aria-pressed=true] {color:var(--action);background:transparent;border-bottom:2px solid var(--action);box-shadow:none}
+.mobile-nav .navitem.active .nav-symbol,.shell nav a[aria-current=page] .nav-symbol {background:transparent}
+.mobile-nav .navitem.active,.shell nav a[aria-current=page] {color:var(--action)}
+.route-row {min-height:49px;gap:12px}.route-row>span:last-child {font-weight:650}
+@media(max-width:780px){
+  .page-head,.live-heading {margin:16px 0 12px}
+  .work-grid {gap:12px}
+  .shell #filters .shift-pass {margin-bottom:12px}
+  .shell .brief {margin-top:0}
+  .card .headrow h2,.card h2,.shell #checkpoint h3 {font-size:1.06rem;font-weight:720}
+  .shift-pass {min-height:102px;margin-bottom:12px}
+}
+@media(prefers-color-scheme:dark) {
+  .shift-pass {background:#b7d5e3}.shift-pass[data-zone=t2] {background:#a8cee8}.shift-pass[data-zone=t1] {background:#e7c2bd}
+  .hero .ticket-face .scope,.shell .brief .ticket-face #scope {background:#253b51!important;color:#c1dfff!important}
+  .hero .bars .bar,.shell .brief #bars i {background:#304d62}.hero .bars .bar.peak,.shell .brief #bars i.peak {background:#75bfff}
+}

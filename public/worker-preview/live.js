@@ -47,7 +47,9 @@
     byId('countries-panel').hidden = tab !== 'countries';
     document.documentElement.dataset.place = place || '';
     byId('place-choice').hidden = Boolean(place);
-    byId('place-label').textContent = label[place] || '';
+    const passNames = {ALL:'공항 전체',T1:'제1터미널',CONCOURSE:'탑승동',T2:'제2터미널'};
+    byId('place-label').textContent = passNames[place] || '';
+    byId('edit').dataset.zone = (place || 'ALL').toLowerCase();
     byId('live-day').hidden = byId('filters').hidden;
     byId('day-label').hidden = byId('filters').hidden;
     byId('forecast').hidden = tab !== 'work';
@@ -93,7 +95,7 @@
     daily.hidden = !daily.childElementCount;
     byId('title').textContent = section[tab];
     byId('edit').hidden = !place;
-    byId('edit').textContent = (shift ? shift.open + '–' + shift.close : '하루 전체') + ' · 근무시간 변경';
+    byId('shift-hours').textContent = shift ? shift.open + '–' + shift.close : '하루 전체';
     byId('day-label').textContent = activeDay.replaceAll('-', '.');
     for (const e of document.querySelectorAll('[data-tab]')) {
       if (e.dataset.tab === tab) e.setAttribute('aria-current','page'); else e.removeAttribute('aria-current');

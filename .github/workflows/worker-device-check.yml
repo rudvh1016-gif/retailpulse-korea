@@ -18,7 +18,7 @@ jobs:
         if: always()
         with:
           name: koretail-iphone-simulator
-          path: device-screens/iphone.png
+          path: device-screens/iphone*
   android:
     runs-on: ubuntu-24.04
     timeout-minutes: 22
@@ -48,4 +48,31 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: koretail-android-emulator
-          path: device-screens/android.png
+          path: device-screens/android*
+  store-media:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install Pillow fonttools Brotli
+      - run: python native/worker/qa/store-art.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: koretail-store-art
+          path: store-media
+  store-package:
+    runs-on: ubuntu-latest
+    needs: [iphone, android, store-media]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: koretail-*
+          path: release-assets
+      - run: cp docs/app-store/worker-{listing-ko,release-ko,help}.md release-assets/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: koretail-store-submission-ko
+          path: release-assets

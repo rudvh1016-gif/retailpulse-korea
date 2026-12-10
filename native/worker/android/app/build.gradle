@@ -18,6 +18,7 @@ def repository = rootProject.projectDir.toPath().resolve('../../..').normalize()
 def pack = tasks.register('bundleBriefing', Exec) {
     inputs.file(new File(repository, 'native/worker/bundle.py'))
     inputs.dir(new File(repository, 'public/worker-preview'))
+    inputs.files(fileTree(new File(repository, 'public/airport-models/v14')) { include '*_day-390.webp' })
     inputs.file(new File(repository, 'public/fonts/koretail-sans-variable.woff2'))
     inputs.file(new File(repository, 'public/favicon-20261007.svg'))
     def output = layout.buildDirectory.dir('generated/briefing')

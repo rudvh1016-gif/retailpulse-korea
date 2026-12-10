@@ -1,6 +1,9 @@
 /* This scope only serves the opt-in worker preview's live app shell. */
-const cacheName = 'koretail-worker-live-shell-v6';
+const cacheName = 'koretail-worker-live-shell-v7';
 const assets = ['live.html', 'live.css', 'visual.css', 'sheets.js', 'live.js', 'worker-data.js', 'resources.js', 'operating-content.js', 'fonts/PretendardVariable.woff2', '../fonts/koretail-sans-variable.woff2?v=8a8517c9e1a9'];
+for (const zone of ['T1','T2','CONCOURSE','OVERVIEW_LANDSCAPE']) {
+  assets.push('../airport-models/v14/' + zone + '_day-390.webp');
+}
 const cacheable = new Set(assets.map(path => new URL(path, self.registration.scope).href));
 
 self.addEventListener('install', event => {

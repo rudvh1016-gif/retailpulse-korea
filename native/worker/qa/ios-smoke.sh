@@ -11,6 +11,10 @@ mkdir -p device-screens
 for attempt in {1..8}; do
   sleep 3
   xcrun simctl io "$udid" screenshot device-screens/iphone.png
-  if swift native/worker/qa/screen-text.swift device-screens/iphone.png; then exit 0; fi
+  if swift native/worker/qa/screen-text.swift device-screens/iphone.png; then
+    sips -s format jpeg -s formatOptions 95 device-screens/iphone.png --out device-screens/iphone-store.jpg
+    sips -g pixelWidth -g pixelHeight device-screens/iphone-store.jpg
+    exit 0
+  fi
 done
 exit 1

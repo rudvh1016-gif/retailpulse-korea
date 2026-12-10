@@ -58,9 +58,9 @@ public final class BriefingActivity extends Activity {
                     }
                     String mime = path.endsWith(".html") ? "text/html" : path.endsWith(".js") ? "text/javascript" :
                             path.endsWith(".css") ? "text/css" : path.endsWith(".woff2") ? "font/woff2" :
-                            path.endsWith(".svg") ? "image/svg+xml" : "text/plain";
+                            path.endsWith(".webp") ? "image/webp" : path.endsWith(".svg") ? "image/svg+xml" : "text/plain";
                     InputStream file = getAssets().open(path.substring(1));
-                    return new WebResourceResponse(mime, path.endsWith(".woff2") ? null : "UTF-8", file);
+                    return new WebResourceResponse(mime, (path.endsWith(".woff2") || path.endsWith(".webp")) ? null : "UTF-8", file);
                 } catch (Exception error) { return unavailable(); }
             }
         });
