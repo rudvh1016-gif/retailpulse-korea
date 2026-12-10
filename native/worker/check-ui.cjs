@@ -1,7 +1,7 @@
-const { chromium } = require('playwright');
-const { mkdirSync } = require('node:fs');
-const assert = require('node:assert/strict');
 (async () => {
+  const { chromium } = await import(require.resolve('playwright'));
+  const { mkdirSync } = await import('node:fs');
+  const { default: assert } = await import('node:assert/strict');
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
   const errors = [];
