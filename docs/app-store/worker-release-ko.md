@@ -15,6 +15,6 @@
 
 기존 App Store Connect 앱 등록 여부는 **미확인**입니다. `com.koretaildata.worker.candidate`는 시뮬레이터·시험 빌드 전용입니다. 기존 앱 발견 시 기존 Bundle ID와 마지막 업로드 빌드 번호를 우선 확인하고, 해당 앱의 버전 정책에 맞는 더 높은 빌드 번호를 사용합니다. 현재 후보 번호 1은 시험용입니다.
 
-PR의 **iPhone prepayment verification** 검사에서 동일 커밋의 iPhone unsigned Release와 `KORETAIL-iPhone-AppStore-Preflight` 자료를 받습니다. build.txt는 정확한 커밋·Xcode·SDK·MinimumOSVersion, screens.csv는 시뮬레이터 기기·런타임·각 JPEG 픽셀입니다. screens의 네 장은 설치된 Release 앱만 캡처합니다. 전체 검사가 실패한 실행은 결과 파일별로 확인합니다. 빈 화면·실패 상태·다른 SHA의 이미지는 제출 보류입니다. qa의 큰 글씨·다크모드 이미지는 품질 점검용입니다.
+PR의 **Employee app device check → iphone** 검사에서 동일 커밋의 iPhone unsigned Release와 `KORETAIL-iPhone-AppStore-Preflight` 자료를 받습니다. 웹 회귀 검사는 **iPhone prepayment verification → web**에 따로 있습니다. build.txt는 정확한 커밋·Xcode·SDK·MinimumOSVersion, screens.csv는 시뮬레이터 기기·런타임·각 JPEG 픽셀입니다. screens의 네 장은 설치된 Release 앱만 캡처합니다. 전체 검사가 실패한 실행은 결과 파일별로 확인합니다. 빈 화면·실패 상태·다른 SHA의 이미지는 제출 보류입니다. qa의 큰 글씨·다크모드 이미지는 품질 점검용입니다.
 
 지원·방침 시안은 같은 자료의 preview 폴더에서 열 수 있습니다. 실제 주소에 반영하기 전 운영 로그·권리 범위와 개인정보 답안을 확정합니다. 무료·한국 우선·승인 후 수동 공개는 검토용이며 실제 설정은 미입력입니다. 공개·유료 결제·약관·배포 서명·업로드는 이 검사 범위 밖입니다.

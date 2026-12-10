@@ -15,60 +15,6 @@ concurrency:
 permissions:
   contents: read
 jobs:
-  iphone:
-    runs-on: macos-26
-    timeout-minutes: 55
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-      - name: Select installed Xcode with iOS 26 or newer
-        run: |
-          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
-          mkdir -p evidence
-          python3 - <<'PY'
-          import glob,os,subprocess
-          candidates=[]
-          for path in glob.glob('/Applications/Xcode*.app/Contents/Developer'):
-              try:
-                  sdk=subprocess.check_output(['xcrun','--sdk','iphoneos','--show-sdk-version'],env=dict(os.environ,DEVELOPER_DIR=path),text=True).strip()
-                  version=tuple(map(int,sdk.split('.')))
-                  if version[0]>=26: candidates.append((version,path))
-              except (ValueError,subprocess.SubprocessError): pass
-          with open(os.environ['GITHUB_ENV'],'a') as f: print('DEVELOPER_DIR='+max(candidates)[1],file=f)
-          PY
-      - name: Build unsigned iPhone Release and inspect the actual app
-        run: |
-          set -eo pipefail
-          xcodebuild -quiet -project native/worker/ios/Koretail.xcodeproj -scheme Koretail -configuration Release -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Koretail.xcarchive" CODE_SIGNING_ALLOWED=NO archive
-          app="$RUNNER_TEMP/Koretail.xcarchive/Products/Applications/Koretail.app"
-          { git rev-parse HEAD; xcodebuild -version; xcrun --sdk iphoneos --show-sdk-version; plutil -p "$app/Info.plist"; otool -L "$app/Koretail"; } | tee evidence/build.txt
-          test ! -e "$app/embedded.mobileprovision"
-          test ! -e "$app/_CodeSignature"
-          test -e "$app/Web/worker-iphone/privacy.html"
-          test -e "$app/Web/worker-iphone/support.html"
-          find "$app/Web" -type f | sort > evidence/bundle.txt
-          ditto -c -k --keepParent "$RUNNER_TEMP/Koretail.xcarchive" "$RUNNER_TEMP/Koretail-unsigned.zip"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: iPhone-unsigned-Release
-          path: ${{ runner.temp }}/Koretail-unsigned.zip
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-      - name: Exercise installed Release on iPhone and capture four screens
-        run: bash native/worker/ios/qa/capture.sh
-      - if: always()
-        run: |
-          mkdir -p evidence/preview
-          cp public/worker-iphone/*.html evidence/preview/
-          cp docs/app-store/worker-{listing-ko,release-ko,iphone-disclosures}.md evidence/
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: KORETAIL-iPhone-AppStore-Preflight
-          path: evidence/
   web:
     runs-on: ubuntu-24.04
     steps:
