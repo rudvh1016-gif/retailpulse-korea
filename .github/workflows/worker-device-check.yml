@@ -50,10 +50,6 @@ jobs:
         with:
           name: ios-unsigned-release
           path: ${{ runner.temp }}/Koretail-unsigned.zip
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
       - name: Exercise installed Release on iPhone and capture four screens
         run: bash native/worker/ios/qa/capture.sh
       - name: Keep the existing iPhone media artifact

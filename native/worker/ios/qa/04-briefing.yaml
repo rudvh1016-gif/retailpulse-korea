@@ -1,7 +1,0 @@
-appId: com.koretaildata.worker.candidate
----
-- tapOn: "^브리핑·준비$"
-- extendedWaitUntil:
-    visible: "도착국 반입 한도.*"
-    timeout: 35000
-- waitForAnimationToEnd

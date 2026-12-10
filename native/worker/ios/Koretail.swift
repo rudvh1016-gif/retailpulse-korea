@@ -41,9 +41,9 @@ struct BriefingView: UIViewRepresentable {
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
             guard let url = action.request.url else { decisionHandler(.cancel); return }
-            if url.isFileURL, let root = Bundle.main.resourceURL,
-               url.standardizedFileURL.path.hasPrefix(root.appendingPathComponent("Web/").path + "/") ||
-               url.standardizedFileURL.path == root.appendingPathComponent("Web/worker-preview/live.html").path {
+            let webRoot = Bundle.main.resourceURL?.appendingPathComponent("Web", isDirectory: true).standardizedFileURL
+            if url.isFileURL, let webRoot,
+               url.standardizedFileURL.pathComponents.starts(with: webRoot.pathComponents) {
                 decisionHandler(.allow)
                 return
             }

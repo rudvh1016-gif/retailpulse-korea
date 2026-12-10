@@ -18,3 +18,5 @@
 PR의 **Employee app device check → iphone** 검사에서 동일 커밋의 iPhone unsigned Release와 `KORETAIL-iPhone-AppStore-Preflight` 자료를 받습니다. 웹 회귀 검사는 **iPhone prepayment verification → web**에 따로 있습니다. build.txt는 정확한 커밋·Xcode·SDK·MinimumOSVersion, screens.csv는 시뮬레이터 기기·런타임·각 JPEG 픽셀입니다. screens의 네 장은 설치된 Release 앱만 캡처합니다. 전체 검사가 실패한 실행은 결과 파일별로 확인합니다. 빈 화면·실패 상태·다른 SHA의 이미지는 제출 보류입니다. qa의 큰 글씨·다크모드 이미지는 품질 점검용입니다.
 
 지원·방침 시안은 같은 자료의 preview 폴더에서 열 수 있습니다. 실제 주소에 반영하기 전 운영 로그·권리 범위와 개인정보 답안을 확정합니다. 무료·한국 우선·승인 후 수동 공개는 검토용이며 실제 설정은 미입력입니다. 공개·유료 결제·약관·배포 서명·업로드는 이 검사 범위 밖입니다.
+
+iPhone 캡처는 기기에 설치한 Release 앱의 WebKit 화면에서 기존 버튼·설정 폼을 실행하고, 선택 탭과 보이는 섹션이 일치할 때 CoreSimulator가 화면 전체를 저장합니다. 테스트 모듈은 시뮬레이터에서만 로드합니다. 기기용 archive에는 포함하지 않습니다. 외부 브라우저 복귀는 앱이 실제 비활성화됐다가 복귀하는지 확인하며, 오프라인 시험은 기기 라디오 조작 대신 원래 데이터로 정상 조회한 뒤 네이티브 조회 경로에 오류를 주입하고 복원합니다. 접근성 이름 검사와 실제 VoiceOver 음성 탐색 결과를 구분합니다.

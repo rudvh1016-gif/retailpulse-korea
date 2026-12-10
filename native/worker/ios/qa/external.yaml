@@ -1,8 +1,0 @@
-appId: com.koretaildata.worker.candidate
----
-- tapOn: "신라 인터넷면세점 환율.*"
-- assertNotVisible: "^브리핑·준비$"
-- launchApp:
-    appId: com.koretaildata.worker.candidate
-    stopApp: false
-- assertVisible: "도착국 반입 한도.*"

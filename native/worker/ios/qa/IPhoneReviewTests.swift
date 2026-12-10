@@ -1,0 +1,125 @@
+import XCTest
+import UIKit
+import WebKit
+
+final class OfflineBridge: NSObject, WKScriptMessageHandlerWithReply {
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage,
+                               replyHandler: @escaping (Any?, String?) -> Void) {
+        replyHandler(nil, "시험 중 연결 끊김")
+    }
+}
+
+@MainActor
+final class IPhoneReviewTests: XCTestCase {
+    private var web: WKWebView!
+    private var folder: URL!
+    private func webView(in view: UIView) -> WKWebView? {
+        if let w = view as? WKWebView { return w }
+        for child in view.subviews { if let w = webView(in: child) { return w } }
+        return nil
+    }
+    private func value(_ expression: String) async throws -> String {
+        let result = try await web.evaluateJavaScript("String(" + expression + ")")
+        return result as? String ?? ""
+    }
+    private func run(_ statement: String) async throws {
+        _ = try await web.evaluateJavaScript("(()=>{" + statement + ";return true})()")
+    }
+    private func check(_ expression: String, _ label: String, seconds: Int = 15) async throws -> Bool {
+        for _ in 0..<(seconds * 4) {
+            if (try? await value(expression)) == "true" {
+                print("IPHONE_OK \(label)")
+                return true
+            }
+            try await Task.sleep(nanoseconds: 250_000_000)
+        }
+        let state = try? await value("JSON.stringify({hash:location.hash,title:document.querySelector('h1')?.innerText,tab:document.querySelector('[aria-current=page]')?.textContent,peak:document.getElementById('peak')?.innerText,notice:document.getElementById('state')?.innerText})")
+        XCTFail("\(label) · \(state ?? "")")
+        return false
+    }
+    private func command(_ name: String) async throws {
+        let done = folder.appendingPathComponent(name + ".done")
+        try name.write(to: folder.appendingPathComponent("request"), atomically: true, encoding: .utf8)
+        for _ in 0..<200 {
+            if FileManager.default.fileExists(atPath: done.path) { return }
+            try await Task.sleep(nanoseconds: 250_000_000)
+        }
+        throw NSError(domain: "review.capture", code: 1, userInfo: [NSLocalizedDescriptionKey: name])
+    }
+    private func select(_ tab: String) async throws {
+        try await run("document.querySelector('[data-tab=\"\(tab)\"]').click()")
+    }
+    func testInstalledRelease() async throws {
+        folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("iphone-review")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for _ in 0..<100 {
+            let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap { $0.windows }
+            web = windows.compactMap { webView(in: $0) }.first
+            if web != nil, (try? await value("document.getElementById('title') !== null")) == "true" { break }
+            try await Task.sleep(nanoseconds: 250_000_000)
+        }
+        guard web != nil else { XCTFail("Candidate web view did not appear"); return }
+        guard try await check("document.getElementById('title').textContent==='인천공항 한눈에'", "first-launch-no-account") else { return }
+        let viewport = try await value("innerWidth")
+        print("IPHONE_VIEWPORT \(viewport)")
+        if let width = Int(viewport), width < 400 {
+            _ = try await check("document.documentElement.scrollWidth<=innerWidth", "compact-layout")
+            try await command("small-home")
+            return
+        }
+        for place in ["T1", "CONCOURSE", "T2"] {
+            try await run("document.getElementById('edit').click();document.getElementById('shift-place').value='\(place)';const full=document.getElementById('all-day');if(full.checked)full.click();document.getElementById('open').value='07:00';document.getElementById('close').value='15:00';document.querySelector('#settings button[type=submit]').click()")
+            _ = try await check("document.documentElement.dataset.place==='\(place)' && document.getElementById('shift-hours').textContent==='07:00–15:00'", "shift-\(place)")
+        }
+        _ = try await check("document.getElementById('peak').innerText.length>0 && !document.getElementById('peak').innerText.includes('불러오는 중')","settled-forecast",seconds:35)
+        for (tab, title, panel, shot) in [("work","인천공항 한눈에","forecast","01-home"),("airport","터미널·대기","airport","02-terminal"),("countries","국가·노선","countries-panel","03-countries"),("guide","브리핑·준비","guide","04-briefing")] {
+            try await select(tab)
+            let active = try await check("document.querySelector('[aria-current=page]').dataset.tab==='\(tab)' && document.getElementById('title').textContent==='\(title)' && !document.getElementById('\(panel)').hidden","tab-\(tab)")
+            if active {
+                if tab == "airport" {
+                    _ = try await check("document.querySelectorAll('#hours tbody tr').length===8 && !document.getElementById('hours').hidden","eight-hour-table")
+                }
+                if tab == "countries" {
+                    _ = try await check("!document.getElementById('route-date').innerText.includes('불러오는 중')","settled-monthly-data",seconds:35)
+                }
+                try await run("window.scrollTo(0,0)")
+                try await Task.sleep(nanoseconds: 450_000_000)
+                try await command(shot)
+            }
+        }
+        var left = false
+        let token = NotificationCenter.default.addObserver(forName:UIApplication.willResignActiveNotification, object:nil,queue:.main) { _ in left = true }
+        // The host brings the installed app back after allowing the system browser to open.
+        try "external".write(to:folder.appendingPathComponent("request"),atomically:true,encoding:.utf8)
+        try await run("document.querySelector('#guide a[href*=shilladfs]').click()")
+        try await command("external")
+        NotificationCenter.default.removeObserver(token)
+        XCTAssertTrue(left,"External browser did not take focus")
+        _ = try await check("document.querySelector('[aria-current=page]').dataset.tab==='guide'","return-from-browser")
+        try await select("work")
+        let controller = web.configuration.userContentController
+        if let live = web.navigationDelegate as? WKScriptMessageHandlerWithReply {
+            controller.removeScriptMessageHandler(forName:"forecast",contentWorld:.page)
+            controller.addScriptMessageHandler(OfflineBridge(),contentWorld:.page,name:"forecast")
+            try await run("window.dispatchEvent(new Event('online'))")
+            _ = try await check("document.getElementById('state').innerText.includes('저장본')","native-transport-failure-saved")
+            controller.removeScriptMessageHandler(forName:"forecast",contentWorld:.page)
+            controller.addScriptMessageHandler(live,contentWorld:.page,name:"forecast")
+            try await run("window.dispatchEvent(new Event('online'))")
+            _ = try await check("document.getElementById('state').innerText==='' && document.querySelector('#peak.time')!==null","native-transport-recovery",seconds:35)
+        } else { XCTFail("Live bridge missing") }
+        try await run("document.querySelector('#notice').open=true;document.querySelector('#notice a[href*=support]').click()")
+        if try await check("document.querySelector('h1')?.textContent==='도움말 및 문의'","offline-support") {
+            try await run("document.querySelector('a[href=\"privacy.html\"]').click()")
+            if try await check("document.querySelector('h1')?.textContent==='개인정보 처리 안내'","offline-privacy") {
+                try await run("document.querySelector('a[href*=live]').click()")
+            }
+        }
+        guard try await check("document.querySelector('html').dataset.place==='T2'","retained-shift-after-return") else { return }
+        let normal = try await value("parseFloat(getComputedStyle(document.documentElement).fontSize)")
+        try await command("appearance")
+        _ = try await check("matchMedia('(prefers-color-scheme:dark)').matches && parseFloat(getComputedStyle(document.documentElement).fontSize)>\(normal)","dark-and-larger-text")
+        try await command("dark-large")
+        _ = try await check("document.querySelectorAll('nav a').length===4 && [...document.querySelectorAll('nav a')].every(a=>a.innerText.trim().length>0) && document.querySelector('#prefs[aria-labelledby]')!==null","accessible-tab-and-dialog-names")
+    }
+}

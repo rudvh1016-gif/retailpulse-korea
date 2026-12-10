@@ -1,8 +1,0 @@
-appId: com.koretaildata.worker.candidate
----
-- tapOn: ".*근무 변경.*"
-- tapOn: ".*하루 전체.*"
-- tapOn: "^저장$"
-- assertVisible: ".*07:00.*15:00.*"
-- tapOn: "^터미널·대기$"
-- assertVisible: "시간대별 예상 출국객"
