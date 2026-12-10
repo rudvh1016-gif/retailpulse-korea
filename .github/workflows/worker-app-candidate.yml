@@ -1,0 +1,51 @@
+name: Employee app candidate
+on:
+  pull_request:
+    paths:
+      - 'native/worker/**'
+      - 'public/worker-preview/**'
+      - '.github/workflows/worker-app-candidate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - run: gradle -p native/worker/android :app:lintRelease :app:bundleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: koretail-unsigned-android
+          path: native/worker/android/app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
+  screens:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser for design verification
+        run: |
+          mkdir -p "$RUNNER_TEMP/koretail-qa"
+          npm install --prefix "$RUNNER_TEMP/koretail-qa" playwright@1.56.1
+          "$RUNNER_TEMP/koretail-qa/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Exercise mobile tabs and capture the reference date
+        run: |
+          python3 -m http.server 4182 --directory public --bind 127.0.0.1 > "$RUNNER_TEMP/koretail-web.log" 2>&1 &
+          NODE_PATH="$RUNNER_TEMP/koretail-qa/node_modules" node native/worker/check-ui.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: koretail-mobile-screens
+          path: worker-screens/*.png
+          if-no-files-found: error

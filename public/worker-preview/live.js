@@ -4,7 +4,7 @@
   const touch = (el, event, listener) => el.addEventListener(event, listener);
   const places = ['T1', 'CONCOURSE', 'T2'];
   const label = {T1:'T1 본관', CONCOURSE:'탑승동', T2:'T2'};
-  const section = {work:'인천공항 한눈에', airport:'공항현황', guide:'미리 준비'};
+  const section = {work:'인천공항 한눈에', airport:'터미널·대기', countries:'국가·노선', guide:'브리핑·준비'};
   const settingKey = 'koretail-worker-preview-preferences-v1';
   const time = hour => String(hour).padStart(2, '0') + ':00';
   const bandText = hour => time(hour) + '–' + time(hour + 1);
@@ -43,7 +43,9 @@
   function render() {
     const {place,shift} = settings;
     const forecast = window.KoretailWorkerData.readForecast(loaded?.summary, activeDay, place, shift);
-    byId('filters').hidden = tab === 'guide';
+    byId('filters').hidden = ['guide','countries'].includes(tab);
+    byId('countries-panel').hidden = tab !== 'countries';
+    document.documentElement.dataset.place = place || '';
     byId('forecast').hidden = tab !== 'work';
     byId('airport').hidden = tab !== 'airport';
     byId('guide').hidden = tab !== 'guide';
@@ -63,6 +65,28 @@
         byId('wait-line').textContent = checkpoint + ' · 현재 관측을 확인할 수 없어요';
       }
     }
+    const daily = byId('day-summary');
+    daily.replaceChildren();
+    const terminal = place==='CONCOURSE'?'T1':place;
+    const whole = window.KoretailWorkerData.readForecast(loaded?.summary,activeDay,place,null);
+    if (['flat','ready'].includes(whole.status)) {
+      const add = (label,value) => {
+        const item=document.createElement('div'), title=document.createElement('span'), number=document.createElement('strong');
+        title.textContent=label; number.textContent=value; item.append(title,number); daily.append(item);
+      };
+      add(terminal+' 하루 예상 출국객',number.format(whole.bands.reduce((sum,b)=>sum+b.people,0))+'명');
+      const air=loaded.summary.airport;
+      const sched=air.scheduledBriefing;
+      const flights=sched?.scheduled?.find(row=>row.terminal===terminal);
+      if(sched?.serviceDateKst===activeDay && sched.basis==='OFFICIAL_DEPARTURE_SCHEDULE' && !sched.capped && Number.isSafeInteger(flights?.flights))
+        add('출발 예정',number.format(flights.flights)+'편');
+      for (const [days,label] of [[7,'전주 같은 요일'],[28,'4주 전 같은 요일']]) {
+        const change=air.periodComparisons?.[terminal]?.[days]?.passengers;
+        if(Number.isFinite(change?.minPercent) && change.minPercent===change.maxPercent)
+          add(label,(change.minPercent>0?'+':'')+number.format(Math.round(change.minPercent))+'%');
+      }
+    }
+    daily.hidden = !daily.childElementCount;
     byId('title').textContent = section[tab];
     byId('edit').hidden = !place;
     byId('edit').textContent = (shift ? shift.open + '–' + shift.close : '하루 전체') + ' · 근무시간 변경';
@@ -106,6 +130,7 @@
       }
     }
     byId('summary').textContent = description;
+    byId('summary').classList.toggle('ready', forecast.status === 'ready');
     byId('state').textContent = saved;
     byId('retry-airport').hidden = byId('retry').hidden = !enableRetry && !saved;
     const hasBands = forecast.bands.length > 0;
@@ -129,12 +154,42 @@
     }
     byId('hours').hidden = !hasBands;
     byId('table-caption').textContent = [!hasBands ? primary : '', sourceLine, saved].filter(Boolean).join(' · ');
-    const url = new URL('/ko/airport',location.href);
+    const url = new URL('/ko/airport','https://koretaildata.com');
     url.searchParams.set('date',activeDay);
     if (place) url.searchParams.set('terminal',place === 'CONCOURSE' ? 'T1' : place);
     if (place === 'CONCOURSE') url.searchParams.set('building','CONCOURSE');
     byId('more-airport').href = url.pathname + url.search;
   }
+  async function readApi(path, options) {
+    const bridge = window.webkit?.messageHandlers?.forecast;
+    if (bridge && document.querySelector('meta[name="koretail-native"]')) {
+      const json = await bridge.postMessage(path);
+      return {ok:true, json:() => JSON.parse(json)};
+    }
+    return fetch(path,options);
+  }
+  let fxRequest = 0;
+  async function showExchange() {
+    const seq = ++fxRequest;
+    byId('fx').showModal();
+    byId('fx-value').textContent = '환율을 불러오는 중입니다.';
+    try {
+      const res = await readApi('/api/live/duty-free-exchange',{cache:'no-cache'});
+      if (!res.ok) throw Error();
+      const snapshot = await res.json();
+      const group = snapshot.sources?.find(item=>item.vendor==='shilla');
+      const row = [group?.observation,...(group?.observations||[])].filter(item=>item?.vendor==='shilla' && item.scope==='INTERNET_SHOP'
+        && item.currency==='USD' && item.verified===true && item.sourceUrl==='https://www.shilladfs.com/estore/kr/ko/'
+        && item.serviceDateKst===dateOf(0) && Number.isFinite(item.krwPerUnit) && item.krwPerUnit>0
+        && Date.parse(item.verifiedAt)<=Date.now() && Date.now()-Date.parse(item.verifiedAt)<86400000)
+        .sort((a,b)=>Date.parse(b.verifiedAt)-Date.parse(a.verifiedAt))[0];
+      if(seq!==fxRequest)return;
+      byId('fx-value').textContent = row ? '1달러 '+number.format(row.krwPerUnit)+'원 · '+stamp.format(new Date(row.verifiedAt))+' 확인'
+        : '오늘 확인된 환율이 없습니다.';
+      byId('fx-open').textContent = row ? 'USD '+number.format(row.krwPerUnit)+'원' : '면세환율';
+    } catch { if(seq===fxRequest)byId('fx-value').textContent='지금 환율을 불러올 수 없습니다.'; }
+  }
+  touch(byId('fx-open'),'click',showExchange);
   async function refresh() {
     if(request) request.abort();
     const controller = new AbortController();
@@ -144,7 +199,7 @@
     render();
     if (!settings.place || tab === 'guide') return;
     try {
-      const data = await window.KoretailWorkerData.loadDay(activeDay,{signal:controller.signal});
+      const data = await window.KoretailWorkerData.loadDay(activeDay,{signal:controller.signal,fetcher:readApi});
       if (controller !== request) return;
       loaded = data; render();
     } catch {
@@ -162,6 +217,7 @@
   document.querySelectorAll('[data-place]').forEach(el => touch(el,'click',()=>{
     settings = {...settings,place:el.dataset.place}; persist(); if (!loaded) refresh(); else render();
   }));
+  touch(byId('source-info'),'click',()=>byId('method').showModal());
   touch(byId('retry'),'click',refresh);
   touch(byId('retry-airport'),'click',refresh);
   for(let hour=0;hour<24;hour++){
@@ -189,9 +245,17 @@
   });
   touch(window,'hashchange',navigate);
   touch(window,'online',()=>{if(tab!=='guide') refresh();});
-  touch(document,'visibilitychange',()=>{if(!document.hidden){if(activeDay!==dateOf(dayOffset)) refresh();else render();}});
+  touch(document,'visibilitychange',()=>{if(!document.hidden){byId('fx-open').textContent='면세환율';if(activeDay!==dateOf(dayOffset)||tab==='work'||tab==='airport') refresh();else render();}});
   if ('serviceWorker' in navigator && window.isSecureContext) {
     navigator.serviceWorker.register('./worker-preview-sw.js', {scope:'./'}).catch(() => {});
+  }
+  if(document.querySelector('meta[name="koretail-native"]')){
+    // Only the bundled shell uses the native transport. Public links open the original site.
+    document.addEventListener('click', event=>{
+      const link = event.target.closest('a');
+      const route = link?.getAttribute('href');
+      if(route?.startsWith('/') && !route.startsWith('//')) link.href = new URL(route,'https://koretaildata.com').href;
+    },true);
   }
   navigate();
 })();

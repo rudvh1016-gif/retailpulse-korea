@@ -1,5 +1,5 @@
 /* This scope only serves the opt-in worker preview's live app shell. */
-const cacheName = 'koretail-worker-live-shell-v4';
+const cacheName = 'koretail-worker-live-shell-v5';
 const assets = ['live.html', 'live.css', 'visual.css', 'live.js', 'worker-data.js', 'resources.js', 'operating-content.js', 'fonts/PretendardVariable.woff2', '../fonts/koretail-sans-variable.woff2?v=8a8517c9e1a9'];
 const cacheable = new Set(assets.map(path => new URL(path, self.registration.scope).href));
 

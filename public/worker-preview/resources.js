@@ -10,9 +10,10 @@
     ['airport-resources','터미널·노선 비교',[
       ['gates','구역·게이트','/ko/airport'],['windows','시간대별 집중','/ko?insight=rhythm'],
       ['terminalTrend','주말·터미널 변화','/ko?insight=terminal'],
-      ['monthly','월별 여객 실적','/ko/airport?section=history'],
-      ['routes','목적지별 출발편','/ko/airport-countries?mode=flights']]],
-    ['airport-resources','국가별 일정·쇼핑',[
+      
+      ]],
+    ['country-resources','목적지별 출발편과 월 실적',[['routes','목적지별 출발편','/ko/airport-countries?mode=flights'],['monthly','월별 여객 실적','/ko/airport?section=history']]],
+    ['country-resources','국가별 일정·쇼핑',[
       ['calendar','국가별 공휴일','/ko/airport-prepare'],['shopping','외국인 구매 품목·쇼핑 장소','/shopping-report/']]],
     ['guide-resources','응대·매장 운영',[
       ['allowance','도착국 반입 한도','/ko/airport-prepare#arrival-allowances'],
@@ -29,7 +30,7 @@
   }
   function link(label, raw) {
     try {
-      const url = new URL(raw, location.origin);
+      const url = new URL(raw, 'https://koretaildata.com');
       if ((url.protocol !== 'https:' && !(url.protocol === 'http:' && url.origin === location.origin)) || url.username || url.password) return null;
       const a = node('a',label + ' ↗');
       a.href = url.href;
