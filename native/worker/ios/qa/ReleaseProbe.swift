@@ -1,4 +1,3 @@
-import XCTest
 import UIKit
 import WebKit
 
@@ -10,14 +9,22 @@ final class OfflineBridge: NSObject, WKScriptMessageHandlerWithReply {
 }
 
 @MainActor
-final class IPhoneReviewTests: XCTestCase {
-    private var web: WKWebView!
-    private var folder: URL!
-    private func webView(in view: UIView) -> WKWebView? {
-        if let w = view as? WKWebView { return w }
-        for child in view.subviews { if let w = webView(in: child) { return w } }
-        return nil
+final class IPhoneReleaseProbe {
+    private let web: WKWebView
+    private var failures = 0
+    init(web: WKWebView) { self.web = web }
+    func log(_ message: String) {
+        guard let folder else { return }
+        let file = folder.appendingPathComponent("results.log")
+        let previous = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+        try? (previous + message + "\n").write(to:file,atomically:true,encoding:.utf8)
     }
+    func failed(_ label: String) { failures += 1; log("IPHONE_FAIL " + label) }
+    func start() async {
+        do { try await testInstalledRelease() } catch { failed(String(describing:error)) }
+        try? String(failures).write(to:folder.appendingPathComponent("complete"),atomically:true,encoding:.utf8)
+    }
+    private var folder: URL!
     private func value(_ expression: String) async throws -> String {
         let result = try await web.evaluateJavaScript("String(" + expression + ")")
         return result as? String ?? ""
@@ -28,13 +35,13 @@ final class IPhoneReviewTests: XCTestCase {
     private func check(_ expression: String, _ label: String, seconds: Int = 15) async throws -> Bool {
         for _ in 0..<(seconds * 4) {
             if (try? await value(expression)) == "true" {
-                print("IPHONE_OK \(label)")
+                log("IPHONE_OK \(label)")
                 return true
             }
             try await Task.sleep(nanoseconds: 250_000_000)
         }
         let state = try? await value("JSON.stringify({hash:location.hash,title:document.querySelector('h1')?.innerText,tab:document.querySelector('[aria-current=page]')?.textContent,peak:document.getElementById('peak')?.innerText,notice:document.getElementById('state')?.innerText})")
-        XCTFail("\(label) · \(state ?? "")")
+        failed("\(label) · \(state ?? "")")
         return false
     }
     private func command(_ name: String) async throws {
@@ -53,15 +60,12 @@ final class IPhoneReviewTests: XCTestCase {
         folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("iphone-review")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         for _ in 0..<100 {
-            let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap { $0.windows }
-            web = windows.compactMap { webView(in: $0) }.first
-            if web != nil, (try? await value("document.getElementById('title') !== null")) == "true" { break }
+            if (try? await value("document.getElementById('title') !== null")) == "true" { break }
             try await Task.sleep(nanoseconds: 250_000_000)
         }
-        guard web != nil else { XCTFail("Candidate web view did not appear"); return }
         guard try await check("document.getElementById('title').textContent==='인천공항 한눈에'", "first-launch-no-account") else { return }
         let viewport = try await value("innerWidth")
-        print("IPHONE_VIEWPORT \(viewport)")
+        log("IPHONE_VIEWPORT \(viewport)")
         if let width = Int(viewport), width < 400 {
             _ = try await check("document.documentElement.scrollWidth<=innerWidth", "compact-layout")
             try await command("small-home")
@@ -94,7 +98,7 @@ final class IPhoneReviewTests: XCTestCase {
         try await run("document.querySelector('#guide a[href*=shilladfs]').click()")
         try await command("external")
         NotificationCenter.default.removeObserver(token)
-        XCTAssertTrue(left,"External browser did not take focus")
+        if !left { failed("External browser did not take focus") }
         _ = try await check("document.querySelector('[aria-current=page]').dataset.tab==='guide'","return-from-browser")
         try await select("work")
         let controller = web.configuration.userContentController
@@ -107,7 +111,7 @@ final class IPhoneReviewTests: XCTestCase {
             controller.addScriptMessageHandler(live,contentWorld:.page,name:"forecast")
             try await run("window.dispatchEvent(new Event('online'))")
             _ = try await check("document.getElementById('state').innerText==='' && document.querySelector('#peak.time')!==null","native-transport-recovery",seconds:35)
-        } else { XCTFail("Live bridge missing") }
+        } else { failed("Live bridge missing") }
         try await run("document.querySelector('#notice').open=true;document.querySelector('#notice a[href*=support]').click()")
         if try await check("document.querySelector('h1')?.textContent==='도움말 및 문의'","offline-support") {
             try await run("document.querySelector('a[href=\"privacy.html\"]').click()")

@@ -44,50 +44,62 @@ def run_device(model, udid, runtime, kind):
     sim("bootstatus",udid,"-b")
     sim("status_bar",udid,"override","--time","9:41")
     sim("ui",udid,"appearance","light")
-    log = qa / (kind + "-xctest.log")
-    args = ["xcodebuild","-project","native/worker/ios/Koretail.xcodeproj","-scheme","IPhoneReview",
-            "-configuration","Release","-destination","id="+udid,"-derivedDataPath",str(temp / "iphone-hosted"),
-            "-parallel-testing-enabled","NO","-only-testing:IPhoneReviewTests","CODE_SIGNING_ALLOWED=NO","test"]
-    code = 1
-    with log.open("w") as output:
-        process = subprocess.Popen(args,stdout=output,stderr=subprocess.STDOUT)
-        try:
-            deadline = time.monotonic()+1000
-            folder = None
-            handled = set()
-            while process.poll() is None:
-                if time.monotonic() > deadline:
-                    raise TimeoutError("Hosted test deadline: "+model)
-                if folder is None or not folder.exists():
-                    result = subprocess.run(["xcrun","simctl","get_app_container",udid,bundle,"data"],capture_output=True,text=True)
-                    if result.returncode==0:
-                        folder = Path(result.stdout.strip()) / "Documents/iphone-review"
-                if folder and (folder / "request").exists():
-                    name = (folder / "request").read_text().strip()
-                    if name not in handled:
-                        if name in names | {"small-home","dark-large"}:
-                            capture(udid,name,model,runtime)
-                        elif name == "appearance":
-                            sim("ui",udid,"appearance","dark")
-                            sim("ui",udid,"content_size","accessibility-extra-large")
-                        elif name == "external":
-                            time.sleep(4)
-                            sim("launch",udid,bundle)
-                        else:
-                            raise ValueError("Unknown test request")
-                        handled.add(name)
-                        (folder / (name + ".done")).touch()
-                time.sleep(0.35)
-            code = process.returncode
-        finally:
-            if process.poll() is None:
-                process.terminate()
-                process.wait(timeout=20)
-            diagnostic = log.read_text(errors="replace").splitlines()
-            for line in diagnostic:
-                if any(token in line for token in ("IPHONE_", "error:", "failed", "Executed ", "TEST SUCCEEDED", "TEST FAILED")):
-                    print(line[:1200],flush=True)
-    return code
+    sim("install",udid,str(sim_app))
+    sim("launch",udid,bundle,"-AppleLanguages","(ko)")
+    folder = Path(sim("get_app_container",udid,bundle,"data")) / "Documents/iphone-review"
+    deadline = time.monotonic()+360
+    handled = set()
+    try:
+        while not (folder / "complete").exists():
+            if time.monotonic() > deadline:
+                raise TimeoutError("Installed app test deadline: "+model)
+            if (folder / "request").exists():
+                name = (folder / "request").read_text().strip()
+                if name not in handled:
+                    if name in names | {"small-home","dark-large"}:
+                        capture(udid,name,model,runtime)
+                    elif name == "appearance":
+                        sim("ui",udid,"appearance","dark")
+                        sim("ui",udid,"content_size","accessibility-extra-large")
+                    elif name == "external":
+                        time.sleep(4)
+                        sim("launch",udid,bundle)
+                    else:
+                        raise ValueError("Unknown test request: "+name)
+                    handled.add(name)
+                    (folder / (name + ".done")).touch()
+            time.sleep(0.35)
+    finally:
+        log = folder / "results.log"
+        if log.exists():
+            text = log.read_text()
+            (qa / (kind + "-results.txt")).write_text(text)
+            print(text,flush=True)
+    return int((folder / "complete").read_text())
+
+# The device archive is already complete. Only the simulator compilation below receives the QA driver.
+# It acts on the displayed Release view and has no fixtures or alternate screen implementation.
+from hashlib import sha256
+swift = Path("native/worker/ios/Koretail.swift")
+original = swift.read_text()
+anchor = "        web.loadFileURL(entry, allowingReadAccessTo: root)"
+if original.count(anchor) != 1:
+    raise RuntimeError("Unknown iPhone entrypoint")
+probe = Path("native/worker/ios/qa/ReleaseProbe.swift").read_text()
+try:
+    swift.write_text(original.replace(anchor,anchor+"\n        Task { @MainActor in await IPhoneReleaseProbe(web: web).start() }") + "\n" + probe)
+    cmd("xcodebuild","-quiet","-project","native/worker/ios/Koretail.xcodeproj","-scheme","Koretail",
+        "-configuration","Release","-destination","generic/platform=iOS Simulator","-derivedDataPath",str(temp / "iphone-probe"),
+        "CODE_SIGNING_ALLOWED=NO","build")
+finally:
+    swift.write_text(original)
+sim_app = temp / "iphone-probe/Build/Products/Release-iphonesimulator/Koretail.app"
+def fingerprints(root):
+    return {str(path.relative_to(root)):sha256(path.read_bytes()).hexdigest() for path in root.rglob("*") if path.is_file()}
+device_web = temp / "Koretail.xcarchive/Products/Applications/Koretail.app/Web"
+if not device_web.is_dir() or fingerprints(device_web)!=fingerprints(sim_app/"Web"):
+    raise RuntimeError("Release simulator UI resources differ from the device archive")
+print("IPHONE_OK simulator/device UI asset hashes match",flush=True)
 
 devices = json.loads(sim("list","devices","available","-j"))["devices"]
 def runtime_version(key):
