@@ -2,8 +2,8 @@
   'use strict';
   const byId = id => document.getElementById(id);
   const touch = (el, event, listener) => el.addEventListener(event, listener);
-  const places = ['T1', 'CONCOURSE', 'T2'];
-  const label = {T1:'T1 본관', CONCOURSE:'탑승동', T2:'T2'};
+  const places = ['ALL','T1', 'CONCOURSE', 'T2'];
+  const label = {ALL:'공항 전체',T1:'T1 본관', CONCOURSE:'탑승동', T2:'T2'};
   const section = {work:'인천공항 한눈에', airport:'터미널·대기', countries:'국가·노선', guide:'브리핑·준비'};
   const settingKey = 'koretail-worker-preview-preferences-v1';
   const time = hour => String(hour).padStart(2, '0') + ':00';
@@ -25,7 +25,7 @@
     if (old?.version === 1 && old.place === 'airport' && ['T1','T2'].includes(old.terminal)) {
       return {place:old.terminal, shift:validShift(old.hours) && old.hours.open !== old.hours.close ? old.hours : null};
     }
-    return {place:null, shift:null};
+    return {place:'ALL', shift:null};
   }
   let settings = readSettings();
   let tab, dayOffset = 0, activeDay = dateOf(0), request, loaded = null;
@@ -53,8 +53,8 @@
     byId('forecast').hidden = tab !== 'work';
     byId('airport').hidden = tab !== 'airport';
     byId('guide').hidden = tab !== 'guide';
-    byId('checkpoint').hidden = !place;
-    if (place) {
+    byId('checkpoint').hidden = !place || place==='ALL';
+    if (place && place!=='ALL') {
       const wait = window.KoretailWorkerData.readCheckpoint(loaded?.status === 'live' ? loaded.summary : null, activeDay, place);
       byId('wait-official').href = wait.url;
       const checkpoint = wait.scope + (place === 'CONCOURSE' ? ' 공통' : '') + ' 출국장';
@@ -78,14 +78,14 @@
         const item=document.createElement('div'), title=document.createElement('span'), number=document.createElement('strong');
         title.textContent=label; number.textContent=value; item.append(title,number); daily.append(item);
       };
-      add(terminal+' 하루 예상 출국객',number.format(whole.bands.reduce((sum,b)=>sum+b.people,0))+'명');
+      add((terminal==='ALL'?'공항 전체':terminal)+' 하루 예상 출국객',number.format(whole.bands.reduce((sum,b)=>sum+b.people,0))+'명');
       const air=loaded.summary.airport;
       const sched=air.scheduledBriefing;
       const flights=sched?.scheduled?.find(row=>row.terminal===terminal);
       if(sched?.serviceDateKst===activeDay && sched.basis==='OFFICIAL_DEPARTURE_SCHEDULE' && !sched.capped && Number.isSafeInteger(flights?.flights))
         add('출발 예정',number.format(flights.flights)+'편');
       for (const [days,label] of [[7,'전주 같은 요일'],[28,'4주 전 같은 요일']]) {
-        const change=air.periodComparisons?.[terminal]?.[days]?.passengers;
+        const change=air.periodComparisons?.[terminal==='ALL'?'all':terminal]?.[days]?.passengers;
         if(Number.isFinite(change?.minPercent) && change.minPercent===change.maxPercent)
           add(label,(change.minPercent>0?'+':'')+number.format(Math.round(change.minPercent))+'%');
       }
@@ -100,8 +100,8 @@
     }
     for (const e of document.querySelectorAll('[data-place]')) e.setAttribute('aria-pressed', String(e.dataset.place === place));
     for (const e of document.querySelectorAll('[data-day]')) e.setAttribute('aria-pressed', String(Number(e.dataset.day) === dayOffset));
-    const source = place ? (place === 'T2' ? 'T2' : 'T1 본관·탑승동 공통') + ' 출국객 예보' : '';
-    const asOf = forecast.asOf ? ' · ' + stamp.format(new Date(forecast.asOf)) + ' 수집' : '';
+    const source = place ? (place === 'ALL' ? '공항 전체' : place === 'T2' ? 'T2' : 'T1 본관·탑승동 공통') + ' 출국객 예보' : '';
+    const asOf = forecast.asOf ? ' · ' + stamp.format(new Date(forecast.asOf)) + (place==='ALL'?' 먼저 수집한 터미널 기준':' 수집') : '';
     let primary, description, enableRetry = false;
     if (!place) { primary='근무지를 선택해 주세요'; description='선택한 근무지의 예보를 볼 수 있어요'; }
     else if (!loaded) { primary='예보를 불러오는 중이에요'; description=''; }
@@ -160,7 +160,7 @@
     byId('table-caption').textContent = [!hasBands ? primary : '', sourceLine, saved].filter(Boolean).join(' · ');
     const url = new URL('/ko/airport','https://koretaildata.com');
     url.searchParams.set('date',activeDay);
-    if (place) url.searchParams.set('terminal',place === 'CONCOURSE' ? 'T1' : place);
+    if (place && place!=='ALL') url.searchParams.set('terminal',place === 'CONCOURSE' ? 'T1' : place);
     if (place === 'CONCOURSE') url.searchParams.set('building','CONCOURSE');
     byId('more-airport').href = url.pathname + url.search;
   }

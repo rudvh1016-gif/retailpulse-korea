@@ -30,7 +30,9 @@ const assert = require('node:assert/strict');
     status:'READY',current:{ROUTE_COUNTRY_PASSENGERS:{month:'2026-11',rows:Array.from({length:8},(_,i)=>({label:'시험 '+i,departures:20+i,aggregate:false}))}}
   }}));
   await page.goto(base+'live.html');
-  await page.locator('[data-place="T2"]').click();
+  await page.locator('#edit').click();
+  await page.locator('#shift-place').selectOption('T2');
+  await page.locator('#settings button[type=submit]').click();
   await page.locator('#source-info').click();
   assert.ok(await page.locator('#method').isVisible());
   await page.keyboard.press('Escape');

@@ -37,6 +37,17 @@
   function readForecast(summary, day, place, shift, asOfIso = new Date().toISOString()) {
     const scope = place === 'CONCOURSE' ? 'T1' : place;
     const result = {status:'missing', scope, asOf:null, bands:[], peaks:[]};
+    if (place === 'ALL') {
+      const terminals = ['T1','T2'].map(id => readForecast(summary,day,id,shift,asOfIso));
+      const unusable = terminals.find(item => !['ready','flat'].includes(item.status));
+      if (unusable) return {...result, status:unusable.status};
+      const [one,two] = terminals;
+      const bands = one.bands.map((band,index) => ({hour:band.hour, people:band.people+two.bands[index].people}));
+      const high = Math.max(...bands.map(b => b.people));
+      const peaks = bands.filter(b => b.people===high).map(b => b.hour);
+      return {scope, bands, asOf:instant(one.asOf)<instant(two.asOf)?one.asOf:two.asOf,
+        status:peaks.length===bands.length?'flat':'ready', peaks:peaks.length===bands.length?[]:peaks};
+    }
     if (scope !== 'T1' && scope !== 'T2') return result;
     if (sourceFailed(summary) || summary?.clientRefresh) return {...result, status:'failed'};
     if (!matchingDate(summary, day)) return result;

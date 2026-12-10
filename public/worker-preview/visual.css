@@ -106,3 +106,4 @@ body,.wrap,.shell,.main{background:var(--canvas);color:var(--type)}
 :root[data-place=T1] .shell #place-label,:root[data-place=CONCOURSE] .shell #place-label{color:#9f3344;background:#fce8eb}
 .shell #country-resources{margin-top:12px}.shell #route-five{margin:12px 0}.shell .route-row>span:first-child{color:var(--action)}.shell #route-sheet{max-height:82dvh;overflow:auto}
 @media(max-width:640px){.shell dialog[open]{position:fixed;inset:auto 0 0;margin:0 auto;width:100%;max-width:640px;box-sizing:border-box;border-radius:20px 20px 0 0;padding-bottom:calc(22px + env(safe-area-inset-bottom));background:var(--sheet);color:var(--type)}}
+:root[data-place=ALL] .shell #place-label{background:#e4e9ed;color:#465464}
