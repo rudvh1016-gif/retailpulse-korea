@@ -1,0 +1,7 @@
+appId: com.koretaildata.worker.candidate
+---
+- tapOn: "^홈$"
+- extendedWaitUntil:
+    visible: "인천공항 한눈에"
+    timeout: 35000
+- waitForAnimationToEnd

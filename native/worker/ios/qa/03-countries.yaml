@@ -1,0 +1,7 @@
+appId: com.koretaildata.worker.candidate
+---
+- tapOn: "^국가·노선$"
+- extendedWaitUntil:
+    visible: "노선 국가별 출발 여객"
+    timeout: 35000
+- waitForAnimationToEnd

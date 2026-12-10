@@ -7,6 +7,7 @@ struct KoretailApp: App {
 }
 
 struct BriefingView: UIViewRepresentable {
+    @Environment(\.sizeCategory) var sizeCategory
     func makeCoordinator() -> Coordinator { Coordinator() }
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
@@ -22,12 +23,21 @@ struct BriefingView: UIViewRepresentable {
         web.loadFileURL(entry, allowingReadAccessTo: root)
         return web
     }
-    func updateUIView(_ web: WKWebView, context: Context) {}
+    func updateUIView(_ web: WKWebView, context: Context) {
+        context.coordinator.applyTextSize(web)
+    }
     static func dismantleUIView(_ web: WKWebView, coordinator: Coordinator) {
         web.configuration.userContentController.removeScriptMessageHandler(forName: "forecast", contentWorld: .page)
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandlerWithReply {
+        func applyTextSize(_ web: WKWebView) {
+            let size = UIFontMetrics(forTextStyle: .body).scaledValue(for: 16, compatibleWith: web.traitCollection)
+            web.evaluateJavaScript("document.documentElement.style.fontSize = '\(size)px'")
+        }
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            applyTextSize(webView)
+        }
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
             guard let url = action.request.url else { decisionHandler(.cancel); return }
@@ -37,7 +47,7 @@ struct BriefingView: UIViewRepresentable {
                 decisionHandler(.allow)
                 return
             }
-            if action.navigationType == .linkActivated, url.scheme == "https" {
+            if action.navigationType == .linkActivated, (url.scheme == "https" || url.absoluteString == "mailto:gaeo1016@gmail.com") {
                 UIApplication.shared.open(url)
             }
             decisionHandler(.cancel)

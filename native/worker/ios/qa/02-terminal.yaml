@@ -1,0 +1,7 @@
+appId: com.koretaildata.worker.candidate
+---
+- tapOn: "^터미널·대기$"
+- extendedWaitUntil:
+    visible: "시간대별 예상 출국객"
+    timeout: 35000
+- waitForAnimationToEnd

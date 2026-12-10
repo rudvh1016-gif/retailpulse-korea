@@ -8,7 +8,7 @@
   100000000000000000000014 = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = AppIcon.xcassets; sourceTree = "<group>"; };
   100000000000000000000006 = {isa = PBXSourcesBuildPhase; files = (100000000000000000000008); };
   100000000000000000000016 = {isa = PBXResourcesBuildPhase; files = (100000000000000000000018); };
-  100000000000000000000007 = {isa = PBXShellScriptBuildPhase; name = "Bundle live briefing"; alwaysOutOfDate = 1; files = (); inputPaths = (); outputPaths = (); shellPath = /bin/sh; shellScript = "set -eu\n/usr/bin/python3 \"$SRCROOT/../bundle.py\" \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Web\"\n"; };
+  100000000000000000000007 = {isa = PBXShellScriptBuildPhase; name = "Bundle live briefing"; alwaysOutOfDate = 1; files = (); inputPaths = (); outputPaths = (); shellPath = /bin/sh; shellScript = "set -eu\n/usr/bin/python3 \"$SRCROOT/bundle_iphone.py\" \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Web\"\n"; };
   100000000000000000000008 = {isa = PBXBuildFile; fileRef = 100000000000000000000004; };
   100000000000000000000018 = {isa = PBXBuildFile; fileRef = 100000000000000000000014; };
   10000000000000000000000A = {isa = XCConfigurationList; buildConfigurations = (10000000000000000000000C,10000000000000000000000D); defaultConfigurationName = Release; };
