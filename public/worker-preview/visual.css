@@ -107,3 +107,90 @@ body,.wrap,.shell,.main{background:var(--canvas);color:var(--type)}
 .shell #country-resources{margin-top:12px}.shell #route-five{margin:12px 0}.shell .route-row>span:first-child{color:var(--action)}.shell #route-sheet{max-height:82dvh;overflow:auto}
 @media(max-width:640px){.shell dialog[open]{position:fixed;inset:auto 0 0;margin:0 auto;width:100%;max-width:640px;box-sizing:border-box;border-radius:20px 20px 0 0;padding-bottom:calc(22px + env(safe-area-inset-bottom));background:var(--sheet);color:var(--type)}}
 :root[data-place=ALL] .shell #place-label{background:#e4e9ed;color:#465464}
+
+/* Shared type, navigation material and sheet behavior for the worker app. */
+:root {
+  --toolbar: rgb(255 255 255 / .91);
+  --hairline: #d5dfe3;
+}
+.mobile-basis, .sheet-grip { display: none }
+.page-head h1, .shell #title {
+  font-size: clamp(1.65rem, 6.4vw, 2.35rem);
+  font-weight: 730;
+  line-height: 1.16;
+  letter-spacing: -.045em;
+  word-break: keep-all;
+}
+.hero .ticket-face .bignum, .brief .ticket-face #peak.time {
+  font-size: clamp(2rem, 10.7vw, 3.9rem);
+  font-weight: 570;
+  line-height: 1.13;
+  letter-spacing: -.052em;
+}
+.hero .ticket-face .meta, .brief .ticket-face #summary { line-height: 1.5 }
+.hero .ticket-face .peakdesc, .brief .ticket-face #metric { margin: 9px 0 5px }
+.hero .ticket-face .eyedate, .brief .ticket-face #range-note { letter-spacing: .01em }
+:where(button, a, select, summary):focus-visible {
+  outline: 3px solid var(--action);
+  outline-offset: 2px;
+}
+dialog::backdrop { background: rgb(8 20 30 / .42) }
+@media(max-width:780px) {
+  .wrap > .top, .shell > header {
+    padding-block: max(6px, env(safe-area-inset-top)) 6px;
+    min-height: 56px;
+    background: var(--sheet);
+  }
+  .topright .sample {display:none}
+  .mobile-basis {display:inline;color:var(--secondary);font-size:.76rem;line-height:1.5}
+  .day-label:not(:empty) + .mobile-basis::before {content:' · '}
+  .topright, .shell > header {gap:4px}
+  .top .brand-descriptor {margin-top:2px}
+  .fx-chip {white-space:nowrap;word-break:keep-all;min-width:44px}
+  .page-head, .live-heading {align-items:center;flex-wrap:wrap;row-gap:8px;margin-top:22px}
+  .page-head .seg, .live-heading .when {flex:none}
+  .hero .ticket-face, .brief .ticket-face {padding:12px 20px 19px}
+  .hero .chart, .brief #chart {padding:14px 20px 0}
+  .hero .bars, .brief #bars {height:53px;gap:4px}
+  .mobile-nav, .shell nav {
+    border-top:1px solid var(--hairline);
+    background:var(--sheet);
+  }
+  .mobile-nav .navitem, .shell nav a {background:transparent;font-weight:600}
+  .mobile-nav .navitem.active, .shell nav a[aria-current=page] {font-weight:740}
+  .mobile-nav .nav-symbol, .shell nav .nav-symbol {border-radius:9px}
+  @supports (backdrop-filter: blur(1px)) {
+    .mobile-nav, .shell nav {background:var(--toolbar);backdrop-filter:blur(16px)}
+  }
+}
+@media(max-width:640px) {
+  .dialog::before {display:none}
+  dialog .sheet-grip {
+    display:grid;place-items:center;height:30px;flex:none;
+    touch-action:none;cursor:grab;user-select:none;
+  }
+  dialog .sheet-grip::after {content:'';width:36px;height:4px;border-radius:3px;background:var(--secondary);opacity:.55}
+  dialog .sheet-grip:active {cursor:grabbing}
+  .dialog header {padding-top:0}
+  .shell dialog[open] {padding-top:0}
+  .shell dialog form h2 {margin-top:0}
+  dialog[open] {overscroll-behavior:contain}
+  body:has(dialog[open]) {overflow:hidden}
+}
+@media(prefers-color-scheme:dark) {
+  :root {--toolbar:rgb(23 25 30 / .92);--hairline:#39434d}
+}
+@media(prefers-reduced-transparency:reduce), (prefers-contrast:more) {
+  .mobile-nav, .shell nav {background:var(--sheet);backdrop-filter:none}
+}
+@media(prefers-contrast:more) {
+  .mobile-nav, .shell nav, .card, .hero, .shell .brief {outline:1px solid var(--type)}
+  dialog .sheet-grip::after {opacity:1}
+}
+@media(prefers-reduced-motion:no-preference) {
+  :is(.seg,.when,.where,.choicebar,.actions) button:active,
+  .fx-chip:active,.iconbtn:active { transform:scale(.97) }
+}
+@media(prefers-reduced-motion:reduce) {
+  .seg button,.nav-symbol,.fx-chip,.iconbtn {transition:none}
+}
