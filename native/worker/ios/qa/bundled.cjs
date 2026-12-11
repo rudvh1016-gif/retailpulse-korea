@@ -59,6 +59,32 @@
       assert.equal(response.status(),200);
       assert.match(await response.text(), /iPhone 근무 앱/);
     }
+    // The approved visual layer is present in the installed iPhone web assets only.
+    assert.equal(await page.locator('link[href="./approved-ui.css"]').count(), 1);
+    await page.emulateMedia({colorScheme:'light'});
+    for (const width of [320,390]) {
+      await page.setViewportSize({width,height:844});
+      for (const tab of ['work','airport','countries','guide']) {
+        const link=page.locator('[data-tab="'+tab+'"]');
+        await link.click();
+        await page.locator('[data-tab="'+tab+'"][aria-current="page"]').waitFor();
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'approved light UI overflow '+width+' '+tab);
+        assert.equal(await page.locator('.shell').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(255, 255, 255)');
+        assert.equal(await link.evaluate(e=>getComputedStyle(e,'::before').height),'1px');
+        assert.ok(await link.evaluate(e=>e.getBoundingClientRect().height>=44),'tab touch target '+tab);
+      }
+    }
+    await page.locator('[data-tab="work"]').click();
+    await page.locator('#peak.time').waitFor();
+    assert.equal(await page.locator('.brief').evaluate(e=>getComputedStyle(e).boxShadow),'none');
+    for (const [zone,color] of [['T1','rgb(217, 45, 32)'],['T2','rgb(37, 99, 235)']]) {
+      await page.locator('#edit').click();
+      await page.locator('#shift-place').selectOption(zone);
+      await page.locator('#settings [type=submit]').click();
+      assert.equal(await page.locator('html').getAttribute('data-place'),zone);
+      assert.equal(await page.locator('#bars i.peak').first().evaluate(e=>getComputedStyle(e).backgroundColor),color);
+    }
+    console.log('Approved iPhone visual layer: white light canvas, thin active-tab marker, 44px navigation, T1/T2 peaks and no overflow at 320/390px.');
     assert.deepEqual(failures,[]);
     console.log('Installed web assets: three zones, shift persistence, hourly table, tabs, 320px dark, offline cache/recovery, consented local support routes passed.');
   } finally {await browser.close();}

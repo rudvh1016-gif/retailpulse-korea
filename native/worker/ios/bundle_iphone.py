@@ -22,6 +22,12 @@ for slug, old in (("support", "worker-help"), ("privacy", "worker-privacy")):
     html, count = re.subn(r'href="https://github\.com/[^"]*/' + old + r'\.md"', 'href="../worker-iphone/' + dest.name + '"', html)
     if count != 1:
         raise SystemExit("Missing help link: " + old)
+# iPhone-only design alignment; the shared live and Android assets remain untouched.
+stylesheet = '<link rel="stylesheet" href="./visual.css">'
+if html.count(stylesheet) != 1:
+    raise SystemExit("Missing shared visual stylesheet marker")
+shutil.copyfile(here / "approved-ui.css", entry.parent / "approved-ui.css")
+html = html.replace(stylesheet, stylesheet + '<link rel="stylesheet" href="./approved-ui.css">')
 entry.write_text(html)
 notices = sorted((root / "docs/licenses").glob("*OFL*.txt")) + [
     root / "docs/licenses/famicons-MIT.txt", root / "docs/licenses/ionicons-MIT.txt"]
