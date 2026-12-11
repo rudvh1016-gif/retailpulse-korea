@@ -1,0 +1,88 @@
+/* iPhone-only visual alignment to the approved 2026-12-11 prototype.
+   Keep the shared data contract, native bridge and Android client unchanged. */
+:root {
+  --t1-terminal: #d92d20;
+  --t2-terminal: #2563eb;
+  --terminal-accent: var(--type);
+}
+:root[data-place="T1"] { --terminal-accent: var(--t1-terminal) }
+:root[data-place="T2"] { --terminal-accent: var(--t2-terminal) }
+@media (prefers-color-scheme: light) {
+  :root {
+    --canvas: #fff; --sheet: #fff; --type: #111827; --secondary: #646a73;
+    --keyline: #e5e7eb; --hairline: #e5e7eb; --action: #111827;
+    --quiet-bar: #e5e7eb; --ink: var(--type); --sub: var(--secondary);
+    --blue: var(--type); --line: var(--keyline);
+    background: var(--canvas);
+  }
+}
+@media (prefers-color-scheme: dark) {
+  :root { --t1-terminal: #ff8d84; --t2-terminal: #91b7ff; }
+}
+html { scrollbar-gutter: auto }
+body, .shell { background: var(--canvas); color: var(--type); font-variant-numeric: tabular-nums }
+.shell { max-width: 480px; padding-inline: clamp(15px,5vw,20px); box-shadow: none; }
+.shell > header { min-height: 56px; gap: 6px; border-bottom: 1px solid var(--hairline) }
+.shell > header .brand { align-items: flex-start; font-size: 1.125rem; font-weight: 800; letter-spacing: .04em }
+.shell > header .brand-descriptor { color: var(--secondary); font-size: .625rem; letter-spacing: 0 }
+.shell .fx-chip { color: var(--type); min-height: 44px; font-size: .8rem; padding-inline: 4px; }
+.shell .live-heading { margin: 18px 0 12px; gap: 8px; }
+.shell #title { font-size: 1.25rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.3 }
+.shell #day-label { color: var(--secondary); font-size: .8125rem; }
+.shell .live-heading .when { background: transparent; border: 0; border-radius: 0; box-shadow: none; padding: 0 }
+.shell .live-heading .when button { min-width: 44px; min-height: 44px; border: 0; border-radius: 0; border-bottom: 1px solid transparent; color: var(--secondary); background: transparent; box-shadow: none; padding: 0 8px }
+.shell .live-heading .when button[aria-pressed=true] { color: var(--type); border-bottom: 1px solid var(--type); background: transparent; box-shadow: none; font-weight: 700 }
+.shell #filters .shift-pass { min-height: 72px; background: var(--sheet); border: 0; border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline); border-radius: 0; margin-bottom: 0; padding: 10px 0; box-shadow: none; color: var(--type); }
+.shell .shift-pass::after { display: none; }
+.shell .shift-pass .pass-label, .shell .shift-pass .pass-time { color: var(--secondary); }
+:root[data-place] .shell .shift-pass #place-label { color: var(--type); font-weight: 700; font-size: 1rem; letter-spacing: -.02em; background: none; padding: 0; }
+:root[data-place="T1"] .shell #place-label::before,
+:root[data-place="T2"] .shell #place-label::before {
+  content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; vertical-align: 2px; background: var(--terminal-accent);
+}
+.shell .pass-edit { color: var(--secondary); background: none; border-radius: 0; padding: 0; align-self: center; }
+.shell .where button, .shell .where button[data-place][aria-pressed=true] {
+  min-height: 44px; border: 0; border-bottom: 1px solid transparent; border-radius: 0; background: transparent; color: var(--secondary); box-shadow: none; }
+.shell .where button[data-place][aria-pressed=true] { border-bottom-color: var(--type); color: var(--type); font-weight: 700; }
+.shell .brief { border: 0; border-bottom: 1px solid var(--hairline); border-radius: 0; box-shadow: none; margin: 0; padding: 0; background: var(--sheet); overflow: visible; }
+.shell .brief .ticket-face { background: var(--sheet); color: var(--type); padding: 16px 0 8px; }
+.shell .brief .ticket-face #scope { background: transparent !important; color: var(--secondary) !important; padding: 0 !important; border-radius: 0 !important; }
+.shell .brief .ticket-face #range-note { color: var(--secondary); }
+.shell .brief .ticket-face #metric { color: var(--secondary); font-size: .875rem; font-weight: 600; margin: 6px 0; }
+.shell .brief .source-info { top: 5px; right: -4px; color: var(--secondary); }
+.shell .brief .ticket-face #peak.time { display: flex; font-size: 1.75rem; font-weight: 700; line-height: 1.3; letter-spacing: -.02em; color: var(--type); gap: 8px; }
+.shell .brief .ticket-face #peak:not(.time) { font-size: 1.125rem; line-height: 1.3; color: var(--type); }
+.shell .brief .ticket-face #summary, .shell .brief .ticket-face #summary.ready { font-size: .875rem; color: var(--type); line-height: 1.5; }
+.shell .ticket-rule::before { border-color: var(--secondary); }
+.shell .ticket-rule i { background: var(--secondary); }
+.shell .brief #chart { padding: 8px 0 0; background: var(--sheet); }
+.shell .brief #bars { height: 56px; gap: 4px; border: 0; }
+.shell .brief #bars i { background: var(--quiet-bar); border-radius: 2px 2px 0 0; }
+.shell .brief #bars i.peak { background: var(--terminal-accent); }
+.shell .brief .foot { background: var(--sheet); border: 0; margin: 6px 0 0; padding: 0; }
+.shell .brief .foot #to-hours { color: var(--type); min-height: 44px; }
+.shell #day-summary:not([hidden]) { background: var(--sheet); border: 0; border-bottom: 1px solid var(--hairline); border-radius: 0; margin: 0; padding: 16px 0; gap: 12px; }
+.shell #checkpoint, .shell .card, .shell .resources { background: var(--sheet); color: var(--type); border: 0; border-bottom: 1px solid var(--hairline); border-radius: 0; box-shadow: none; padding: 16px 0; margin: 0; }
+.shell h2, .shell #checkpoint h3 { color: var(--type); font-size: 1.0625rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.3; }
+.shell .shift-links { background: var(--sheet); border: 0; border-bottom: 1px solid var(--hairline); border-radius: 0; margin: 0; gap: 6px; }
+.shell .shift-links a { color: var(--type); text-decoration: none; min-height: 44px; }
+.shell .route-row { border-color: var(--hairline); min-height: 49px; color: var(--type); }
+.shell .route-row > span:first-child { color: var(--secondary); }
+.shell .route-meter::after { background: var(--quiet-bar); }
+.shell #route-five .route-meter:first-child::after, #route-full .route-meter:first-child::after { background: var(--type); }
+.shell table { background: var(--sheet); color: var(--type); }
+.shell tr.max { background: transparent; color: var(--terminal-accent); }
+.shell nav { width: min(100%,480px); background: var(--sheet); border-top: 1px solid var(--hairline); box-shadow: none; backdrop-filter: none; }
+.shell nav a, .shell nav a[aria-current=page] { position: relative; min-height: 56px; border: 0; background: transparent; color: var(--secondary); font-size: .6875rem; font-weight: 500; white-space: normal; }
+.shell nav a[aria-current=page] { color: var(--type); font-weight: 700; }
+.shell nav a[aria-current=page]::before { content: ""; position: absolute; width: 30px; height: 1px; background: currentColor; top: 0; left: 50%; transform: translateX(-50%); }
+.shell nav [aria-current=page] .nav-symbol, .shell nav .nav-symbol { color: inherit; background: transparent; border-radius: 0; }
+dialog { background: var(--sheet); color: var(--type); border: 1px solid var(--hairline); border-radius: 12px; }
+dialog .actions button { min-height: 44px; }
+dialog .primary { background: var(--type); color: var(--sheet); border-color: var(--type); }
+:where(button,a,select,summary):focus-visible { outline: 2px solid var(--type); outline-offset: 2px; }
+@media (max-width: 360px) {
+  .shell .brief .ticket-face #peak.time { gap: 4px; }
+  .shell .live-heading { align-items: flex-start; }
+  .shell .live-heading .when button { padding-inline: 4px; }
+}
