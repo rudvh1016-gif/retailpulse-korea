@@ -44,7 +44,9 @@ import { observedUsage, scoreRecoveryAttempts, regressionCandidates, evaluateSha
 import { capabilityFor, SOURCE_RECOVERY_CAPABILITIES, PRODUCTION_SOURCE_IDS } from '../lib/recovery-capability';
 import { centralRecoveryActivation } from '../lib/operational-recovery-runner';
 import { provesIndependentPlatform, classifyTriggerEvidence } from '../lib/trigger-evidence';
-import { censusSources, CENSUSED_SOURCE_IDS } from '../lib/source-census';
+import { storageQuota } from '../lib/storage-inventory';
+import { RETIRED_KOREAN_HOLIDAY_SOURCE_ID } from '../lib/korean-holiday-feed';
+import { censusSources, CENSUSED_SOURCE_IDS, isCurrentOperationalSource } from '../lib/source-census';
 import { evaluateSource, type SourceVerdict } from "../lib/source-lifecycle";
 import { buildWatchdogReport, type Heartbeat } from "../lib/watchdog";
 import { observeQuota, type QuotaObservation, type QuotaVerdict } from "../lib/quota-observation";
@@ -134,13 +136,19 @@ async function readLiveState() {
   try { config=resolveProductionDatabaseConfig('production'); } catch { return null; }
   const database=new CloudflareD1RestDatabase(config.accountId,config.databaseId,config.apiToken);
   const db=database as unknown as D1Database;
-  const a4Overflow=productionA4Overflow(config) as unknown as D1Database | undefined;
+  const overflow=productionA4Overflow(config);
+  const a4Overflow=overflow as unknown as D1Database | undefined;
   const health=await database.prepare('SELECT source_id FROM source_health ORDER BY source_id LIMIT 100').all<{source_id:string}>();
   // What Production ACTUALLY has, before any table of ours is consulted. This
   // is the census's observation, and it is the only list that can reveal a
   // source the harness has never heard of.
   const observedSourceIds=health.results.map(row=>row.source_id).filter(id => SEOUL_ENABLED || !isSeoulOnlySourceId(id));
-  const ids=[...new Set([...Object.values(DIAGNOSTIC_SOURCE_IDS),'SEOUL_CITYDATA_CMRCL',...observedSourceIds])].filter(id => SEOUL_ENABLED || !isSeoulOnlySourceId(id));
+  const ids=[...new Set([...Object.values(DIAGNOSTIC_SOURCE_IDS),'SEOUL_CITYDATA_CMRCL',...observedSourceIds])].filter(isCurrentOperationalSource);
+  const overflowProbe=await overflow?.prepare('SELECT 1 AS ok').all<{ok:number}>().catch(()=>null);
+  const storage=[
+    storageQuota('DB',health.success ? health.meta?.size_after : null),
+    storageQuota('A4_OVERFLOW_DB',overflowProbe?.success && overflowProbe.results[0]?.ok===1 ? overflowProbe.meta?.size_after : null),
+  ];
   const measurements:SourceMeasurement[]=[];
   for(const id of ids)measurements.push(await measureSource(db,id,new Date().toISOString(),{a4Overflow}));
   if(process.argv.includes('--production')) {
@@ -148,7 +156,10 @@ async function readLiveState() {
     catch { /* unavailable public measurement remains null; never a false pass */ }
   }
   const memory=new OperationalMemory(db), available=await memory.available();
-  const incidents=available?(await memory.incidents()).filter(row => SEOUL_ENABLED || !isSeoulOnlySourceId(row.sourceId)):[];
+  const ledger=available?await memory.incidents():[];
+  const incidents=ledger.filter(row=>isCurrentOperationalSource(row.sourceId));
+  const retiredHolidayIncidents=ledger.filter(row=>row.sourceId===RETIRED_KOREAN_HOLIDAY_SOURCE_ID)
+    .map(({fingerprint,currentState,occurrenceCount,lastSeen})=>({fingerprint,currentState,occurrenceCount,lastSeen}));
   const attempts=available?(await Promise.all(ids.map(id=>memory.attempts(id,new Date(Date.now()-30*86400000).toISOString().slice(0,10))))).flat():[];
   const usage=available?(await database.prepare('SELECT * FROM operational_usage_daily WHERE day=? ORDER BY source_id').bind(new Date().toISOString().slice(0,10)).all()).results:[];
   const states=available?(await database.prepare('SELECT source_id,logical_job,checked_at,last_good_at,execution_platform,trigger_evidence FROM operational_source_state ORDER BY source_id LIMIT 100').all()).results:[];
@@ -156,7 +167,7 @@ async function readLiveState() {
   const inFlight=available?(await memory.inFlightControlled()).filter(row=>SEOUL_ENABLED||!isSeoulOnlySourceId(row.sourceId)):[];
   let forecast: Awaited<ReturnType<typeof readForecastEvidence>>=[];
   try {if(SEOUL_ENABLED)forecast=await readForecastEvidence(db,new Date().toISOString());}catch {forecast=[{targetDate:new Date().toISOString().slice(0,10),state:'UNKNOWN',performanceClaimAllowed:false,detail:'forecast evidence query unavailable'}];}
-  return {measurements,incidents,attempts,usage,states,forecast,stuck,inFlight,observedSourceIds,memoryState:available?'PERSISTED_READ':'DORMANT_MIGRATION_UNAVAILABLE'};
+  return {storage,retiredHolidayIncidents,measurements,incidents,attempts,usage,states,forecast,stuck,inFlight,observedSourceIds,memoryState:available?'PERSISTED_READ':'DORMANT_MIGRATION_UNAVAILABLE'};
 }
 
 const nowIso = new Date().toISOString();
@@ -267,6 +278,8 @@ const quota: QuotaVerdict[] = ([
   { resource: "cloudflare_d1_rows_written", used: null, limit: 100_000, basis: "UNKNOWN", measurementSource: null },
   { resource: "data_go_kr_daily_calls", used: null, limit: 500, basis: "UNKNOWN", measurementSource: null },
 ] satisfies QuotaObservation[]).map(observeQuota);
+// Storage is independent of the four daily budgets. Missing metadata stays UNKNOWN.
+if (live) quota.push(...live.storage);
 
 /**
  * Defences that exist in code and are wired to nothing.
@@ -364,7 +377,7 @@ const activation = centralRecoveryActivation(nowIso);
 // what withholds readiness, so it must be able to see one.
 const observedSourceIds = [...new Set([...PRODUCTION_SOURCE_IDS,
   ...(live?.incidents ?? []).map((incident) => incident.sourceId),
-  ...(live?.measurements ?? []).map((measured) => measured.sourceId)])].filter(id => SEOUL_ENABLED || !isSeoulOnlySourceId(id)).sort();
+  ...(live?.measurements ?? []).map((measured) => measured.sourceId)])].filter(isCurrentOperationalSource).sort();
 const unclassified = observedSourceIds.filter((id) => capabilityFor(id).logicalJob === 'UNKNOWN');
 const stuckAttempts = live?.stuck ?? [];
 const centralRecoveryReadiness = {
@@ -394,12 +407,13 @@ const centralRecoveryReadiness = {
 // needs a person when the next year's arrangement is due. Reported, never failing.
 const holidayCalendar = calendarCoverage(new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10));
 const report = {...buildHealthReport(inputs),holidayCalendar,phase2:{
+  retiredHolidayIncidents:live?.retiredHolidayIncidents??[],
   memory:live?.memoryState??'UNKNOWN_NO_DATABASE',sourceEvidence:live?.measurements.map(({sample,run,health,...facts})=>({...facts,sampleRows:sample.length,collectorStatus:run?.status??null,sourceStatus:health?.status??null,
     freshnessEvidence:sourceFreshnessEvidence({...facts,sample})}))??[],
   lastGood:live?.states??[],scorecard:scoreRecoveryAttempts(live?.attempts??[]),usage:observedUsage(live?.usage??[]),
   regressionCandidates:regressionCandidates(live?.incidents??[]),automaticPolicyChangeAllowed:false,automaticCodeChangeAllowed:false,
   centralRecovery:'DORMANT',shadow,
-},phase3:{centralRecoveryReadiness,sourceCapabilities:SOURCE_RECOVERY_CAPABILITIES,
+},phase3:{centralRecoveryReadiness,sourceCapabilities:SOURCE_RECOVERY_CAPABILITIES.filter(entry=>isCurrentOperationalSource(entry.sourceId)),
   stuckControlledAttempts:stuckAttempts,inFlightControlledAttempts:live?.inFlight??[]}};
 /**
  * Two verdicts, never one.
