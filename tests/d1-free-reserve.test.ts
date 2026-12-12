@@ -10,6 +10,7 @@ function fixture(n = 7) {
   }));
   const ops = {
     list: async () => ({ success: true, result: list.slice(), result_info: { total_count: list.length } }),
+    wait: async () => {},
     create: async (name: string) => {
       const result = { name, uuid: uuid(list.length), file_size: 4096 };
       list.push(result);
@@ -58,4 +59,39 @@ test('incomplete, unmeasured or foreign inventories and ambiguous creation fail 
   ops.create = async name => ({ success: true, result: { ...list[0], uuid: uuid(7), name } });
   await assert.rejects(run(true), /CONFIRMATION_UNVERIFIED/);
   assert.equal(list.length, 7);
+});
+
+test('delayed D1 inventory retries only GET and confirms each new database before creating another', async () => {
+  const { list, ops, run } = fixture();
+  const snapshot = ops.list, create = ops.create;
+  let posts = 0, reads = 0;
+  ops.create = async name => { posts++; reads = 0; return create(name); };
+  ops.list = async () => {
+    const body = await snapshot();
+    if (posts && ++reads === 1) {
+      body.result.pop();
+      body.result_info.total_count--;
+    } else if (posts && reads === 2) {
+      body.result[body.result.length-1] = { ...list.at(-1)!, file_size: NaN };
+    }
+    return body;
+  };
+  const report = await run(true);
+  assert.equal(report.metadataRetries,6);
+  assert.equal(report.checked.length,3);
+  assert.equal(posts,3);
+});
+
+test('an ambiguous CREATE response or permanent inconsistent listing never leads to another POST', async () => {
+  const {ops, run} = fixture();
+  let posts = 0;
+  const create = ops.create, snapshot = ops.list;
+  ops.create = async name => { posts++; return create(name); };
+  ops.list = async () => {
+    const result = await snapshot();
+    if (posts) result.result_info.total_count++;
+    return result;
+  };
+  await assert.rejects(run(true),/CONFIRMATION_UNVERIFIED/);
+  assert.equal(posts,1);
 });
