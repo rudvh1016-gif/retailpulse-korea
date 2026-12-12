@@ -191,3 +191,8 @@ still carries a warning. Check freshness independently of the workflow badge.
 No new credentials. The flight, congestion and weather APIs use
 DATA_GO_KR_SERVICE_KEY directly. Local health cannot certify live D1 usage
 or provider quota. Roll back the workflow and collector changes together.
+
+Customs RSS can retry on a fresh runner only if a connection timed out
+during the eight initial index reads, before any article or storage operation.
+The 28-request limit includes both runners. A retry can read fewer articles.
+HTTP refusals, parser errors and article failures do not restart collection.

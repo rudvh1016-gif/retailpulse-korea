@@ -114,14 +114,34 @@ async function reviewedWithdrawal(item:CustomsFeedItem,html:string,reviews:reado
   ||review.sourceFingerprint!==await customsWithdrawalFingerprint(html))throw Error('NEWS_WITHDRAWAL_REVIEW_UNBOUND');
  return true;
 }
+export class CustomsIndexTimeout extends Error {
+ constructor(readonly spent:number){super('CUSTOMS_INDEX_CONNECT_TIMEOUT');}
+}
+
 /** Node-only collector. Explicit activation is mandatory, even after scope review.
  * The production CLI checks reviewed scope and runtime switches. Never called by visitors. */
-export async function collectCustomsNews(db:Pick<D1Database,'prepare'|'batch'>,options:{fetchImpl?:typeof fetch;now?:()=>Date;activation?:boolean;metadataLinks?:boolean;documentReviews?:readonly {review:CustomsDocumentReview;bytes:Uint8Array}[];withdrawalReviews?:readonly CustomsWithdrawalReview[]}={}){
+export async function collectCustomsNews(db:Pick<D1Database,'prepare'|'batch'>,options:{priorIndexRequests?:number;fetchImpl?:typeof fetch;now?:()=>Date;activation?:boolean;metadataLinks?:boolean;documentReviews?:readonly {review:CustomsDocumentReview;bytes:Uint8Array}[];withdrawalReviews?:readonly CustomsWithdrawalReview[]}={}){
  if(!(options.activation??false))return {state:'DORMANT',requests:0,currentChanges:0,revisionChanges:0,reviewChanges:0,blockedChanges:0};
  const fetchImpl=options.fetchImpl??fetch,now=options.now??(()=>new Date());let requests=0;
- const read=async(url:string)=>{if(++requests>28)throw Error('NEWS_REQUEST_LIMIT');return boundedText(await fetchImpl(url,{redirect:'error',signal:AbortSignal.timeout(15000),headers:{accept:'application/xml,text/html'}}));};
+ const spent=options.priorIndexRequests??0;
+ if(!Number.isSafeInteger(spent)||spent<0||spent>8)throw Error('NEWS_INVALID_BUDGET');
+ const remaining=28-spent;
+ const read=async(url:string)=>{
+  if(requests>=remaining)throw Error('NEWS_REQUEST_LIMIT');
+  requests++;
+  try {
+   return await boundedText(await fetchImpl(url,{redirect:'error',signal:AbortSignal.timeout(15000),headers:{accept:'application/xml,text/html'}}));
+  } catch(error) {
+   // All eight index reads precede the first article and any storage mutation.
+   if(!spent && requests<=8 && error instanceof TypeError &&
+      (error.cause as {code?:string}|undefined)?.code==='UND_ERR_CONNECT_TIMEOUT') {
+    throw new CustomsIndexTimeout(requests);
+   }
+   throw error;
+  }
+ };
  const queues:CustomsFeedItem[][]=[],feedUrls=new Map<string,string>();
- // Reserve the eight index reads before sharing the twenty article reads fairly.
+ // Count index calls on both runners before dividing the remaining article reads.
  for(const board of BOARDS){
   const feedUrl=`${ORIGIN}/kcs/selectBoardRss.do?mi=${board.rssMi}&bbsId=${board.id}`;
   const feed=parseCustomsRss(await read(feedUrl));
@@ -131,18 +151,18 @@ export async function collectCustomsNews(db:Pick<D1Database,'prepare'|'batch'>,o
    const url=new URL(item.url);url.searchParams.set('nttSnUrl',key);if(!feedUrls.has(item.id))feedUrls.set(item.id,feedUrl);return [{...item,url:url.href}];
   }));
  }
- const seen=new Set<string>();let articleReads=0,currentChanges=0,revisionChanges=0,reviewChanges=0,blockedChanges=0;
- while(articleReads<20){
+ const seen=new Set<string>();let currentChanges=0,revisionChanges=0,reviewChanges=0,blockedChanges=0;
+ while(requests<remaining){
   let selected=false;
   for(const queue of queues){
    while(queue.length&&seen.has(queue[0].id))queue.shift();
    const item=queue.shift();if(!item)continue;
-   selected=true;seen.add(item.id);articleReads++;
+   selected=true;seen.add(item.id);
    const html=await read(item.url);
    const withdrawn=await reviewedWithdrawal(item,html,(options.withdrawalReviews??[]).filter(review=>review.articleId===item.id));
    // Commit the publication block before parsing, candidate storage or another request.
    if(withdrawn)blockedChanges+=await blockStoredOfficialNews(db,'customs',item.id);
-   if(!customsArticleIdentity(item,html)){if(articleReads>=20)break;continue;}
+   if(!customsArticleIdentity(item,html)){if(requests>=remaining)break;continue;}
    const metadata=customsArticleMetadata(html);
    const prepared=await prepareCustomsNews(item,html,now().toISOString(),{deepLinkVerified:true,namedAuthor:metadata.namedAuthor});
    let reviewed:OfficialNews={...prepared,topic:airportCustomsScope(item.title),modifiedAt:metadata.modifiedAt,attachments:metadata.attachments,attachmentListComplete:metadata.attachmentsComplete,attachmentNeedsReview:metadata.attachments.length>0||!metadata.attachmentsComplete};
@@ -155,7 +175,7 @@ export async function collectCustomsNews(db:Pick<D1Database,'prepare'|'batch'>,o
       rssLinkEvidence:{directoryUrl:ORIGIN+'/kcs/selectBoardRssList.do?mi=7424',feedUrl:feedUrls.get(item.id)!,verifiedAt:reviewed.receivedAt},
       contentFingerprint:await sha256({id:item.id,title:item.title,url:item.url,publishedAt:item.publishedAt}),facts:[],changes:[],audience:[],attachmentNeedsReview:false};
      const saved=await storeCustomsRssLink(db,link);
-     if(saved){currentChanges+=saved.currentChanges;revisionChanges+=saved.revisionChanges;if(articleReads>=20)break;continue;}
+     if(saved){currentChanges+=saved.currentChanges;revisionChanges+=saved.revisionChanges;if(requests>=remaining)break;continue;}
     }else if(previous?.presentation==='official-rss-link'){
      // An observed loss of relevance/date is not a transport outage. Do not
      // keep presenting the old link as if the current source still matched.
@@ -176,7 +196,7 @@ export async function collectCustomsNews(db:Pick<D1Database,'prepare'|'batch'>,o
    // Keep each observed candidate even if a later provider response fails.
    const stored=await storeCollectedNews(db,reviewed);
    currentChanges+=stored.currentChanges;revisionChanges+=stored.revisionChanges;reviewChanges+=stored.reviewChanges;blockedChanges+=stored.blockedChanges;
-   if(articleReads>=20)break;
+   if(requests>=remaining)break;
   }
   if(!selected)break;
  }

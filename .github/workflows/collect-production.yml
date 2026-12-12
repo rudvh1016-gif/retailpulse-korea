@@ -38,6 +38,7 @@ jobs:
     # A1's bounded scan can read up to 150 sequential pages; generous margin
     # keeps a slow provider day from false-failing the whole daily group.
     outputs:
+      customs_spent: ${{ steps.customs.outputs.spent }}
       retry_population: ${{ steps.daily.outputs.handoff }}
       target: ${{ steps.daily.outputs.target }}
     timeout-minutes: 30
@@ -68,6 +69,7 @@ jobs:
           RPK_A1_MAX_REQUESTS: "125"
           RPK_A1_RESCAN_TODAY: "true"
       - name: Collect official customs RSS links
+        id: customs
         # Same daily run and concurrency lock. No new cron, AI or paid API.
         # Isolate provider failures from the existing production collectors.
         if: ${{ !cancelled() }}
@@ -75,6 +77,7 @@ jobs:
         run: npx tsx scripts/collect-customs-news.ts
         env:
           ENABLE_PRODUCTION_COLLECTOR: "true"
+          RPK_CUSTOMS_INDEX_HANDOFF: "true"
           RPK_CUSTOMS_NEWS_COLLECTION_ENABLED: "true"
           RPK_CUSTOMS_RSS_LINKS_ENABLED: "true"
           CLOUDFLARE_D1_WRITE_TOKEN: ${{ secrets.CLOUDFLARE_D1_WRITE_TOKEN }}
@@ -143,3 +146,25 @@ jobs:
       a1_rescan_today: true
       a1_max_requests: "125"
     secrets: inherit
+
+  retry_customs:
+    needs: collect
+    if: ${{ !cancelled() && vars.ENABLE_PRODUCTION_COLLECTOR == 'true' && needs.collect.outputs.customs_spent != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.13.1
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Retry official customs RSS within the original request allowance
+        run: node --import tsx scripts/collect-customs-news.ts
+        env:
+          ENABLE_PRODUCTION_COLLECTOR: "true"
+          RPK_CUSTOMS_INDEX_SPENT: ${{ needs.collect.outputs.customs_spent }}
+          RPK_CUSTOMS_NEWS_COLLECTION_ENABLED: "true"
+          RPK_CUSTOMS_RSS_LINKS_ENABLED: "true"
+          CLOUDFLARE_D1_WRITE_TOKEN: ${{ secrets.CLOUDFLARE_D1_WRITE_TOKEN }}
