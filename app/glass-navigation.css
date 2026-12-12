@@ -1,7 +1,7 @@
 /* Mobile tab bar after the owner's reference (2026-10-14): noah0316 wedding-invitation
    (MIT, docs/licenses/wedding-invitation-MIT.txt), Public/appstore.css .tabbar/.tab-ind/.tab —
    floating grey glass bar 12px above the safe area, 14px from the sides, 62px tall, a grey
-   glass pill behind the current menu, 24px filled icons (app/navigation-icon.tsx) over 10px
+   glass pill behind the current menu, 24px KORETAIL icons (app/navigation-icon.tsx) over 10px
    labels, ink when idle and the site blue when current. The pill carries no backdrop blur of its
    own: it sits on the bar's blurred glass, and the white-first rule (e2e/pure-white.spec.ts) admits
    one backdrop filter, the bar's. The top (PC) navigation is untouched. */

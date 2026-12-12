@@ -1,0 +1,265 @@
+import {useContext, useEffect, useRef, useState} from 'react';
+import {createPortal} from 'react-dom';
+import {GlanceSlots} from './glance-slots';
+import {GlanceIcon as Icon} from './glance-icons';
+import {GlanceSearch, homeText, countryName} from './glance-search';
+import type {MapFlight} from '../lib/airport-departure-map';
+import { glanceLongestWait, type GlanceScope } from '../lib/airport-glance';
+import type { QueueHeatReading } from '../lib/airport-queue-heat';
+import { friendlyCheckpointName } from '../lib/airport-today-summary';
+import { kstNowIsoOf } from '../lib/kst';
+import type { ForecastBand } from './live-signals';
+import type { Lang } from './retailpulse-data';
+
+const labels = {
+  ko: { passengers: '출국장 예상 승객', excludes: '환승 제외', collected: '수집', people: '명', peak: '예상 피크', wait: '출국장 최장 대기', minute: '분', observed: '관측', checking: '자료 확인 중' },
+  en: { passengers: 'Departure forecast', excludes: 'Excludes transfers', collected: 'collected', people: ' passengers', peak: 'Peak hour', wait: 'Longest waits by terminal', minute: ' min', observed: 'observed', checking: 'Checking data' },
+  zh: { passengers: '出境大厅预计旅客', excludes: '不含中转', collected: '采集', people: '人', peak: '预计高峰', wait: '出境大厅最长等候', minute: '分钟', observed: '观测', checking: '数据确认中' },
+  ja: { passengers: '出国場の予想旅客数', excludes: '乗継客を除く', collected: '取得', people: '人', peak: '予想ピーク', wait: '出国場の最長待ち時間', minute: '分', observed: '観測', checking: 'データ確認中' },
+};
+
+type Props = {
+  lang: Lang;
+  day: string;
+  scope: GlanceScope;
+  now: number;
+  pending: boolean;
+  queues: QueueHeatReading[];
+  passengers: number | null;
+  forecastHref: string;
+  forecastAt?: string | null;
+  timeline?: ForecastBand[];
+  generatedAt?: string | null;
+  departures?: MapFlight[];
+  destinations?: {country:string|null;flights:number}[];
+  flightDate?: string | null;
+  scheduled?: number | null;
+  transfers?: number | null;
+  interrupted?: boolean;
+  isToday?: boolean;
+  onScope?: (scope: GlanceScope) => void;
+  onDate?: (day:string|null) => void;
+};
+
+// Only an unbroken KST day can use the evenly spaced axis. The day total
+// comes from the verified API aggregate, never from adding up these bars.
+function hourlyProfile(day: string, bands?: ForecastBand[]) {
+  const midnight = Date.parse(day + 'T00:00:00+09:00');
+  const hour = 3_600_000;
+  if (bands?.length !== 24 || !bands.every((band, i) =>
+    Date.parse(band.targetStartAt) === midnight + i * hour &&
+    Date.parse(band.targetEndAt) === midnight + (i + 1) * hour &&
+    Number.isFinite(band.expectedPassengers) && band.expectedPassengers >= 0
+  )) return null;
+  const counts = bands.map(band => band.expectedPassengers);
+  const peak = Math.max(...counts);
+  if (!peak) return null;
+  const first = counts.indexOf(peak);
+  const hh = (n: number) => String(n).padStart(2, '0') + ':00';
+  return { counts, peak, first, interval: hh(first) + '–' + hh(first + 1) };
+}
+
+type Sheet='search'|'settings'|'info'|'hours'|'date'|'countries';
+
+const two=(n:number)=>String(n).padStart(2,'0');
+const range=(h:number)=>two(h)+':00–'+two(h+1)+':00';
+const stamp=(value?:string|null)=>value&&Number.isFinite(Date.parse(value))?kstNowIsoOf(value).slice(0,16).replace('T',' '):null;
+
+export function DepartureOverview(props:Props) {
+  const {lang,day,scope,now,pending,forecastHref,forecastAt,timeline,departures,destinations,isToday}=props;
+  const passengers=pending?null:props.passengers;
+  const queues=pending||isToday===false?[]:props.queues;
+  const {actions,mountRate,mountSettings}=useContext(GlanceSlots)??{};
+  const c=labels[lang],t=homeText(lang);
+  const [sheet,setSheet]=useState<Sheet|null>(null);
+  const [country,setCountry]=useState<string>();
+  const [selected,setSelected]=useState<number>();
+  const dialog=useRef<HTMLDialogElement>(null);
+  const search=(code?:string)=>{setCountry(code);setSheet('search');};
+  useEffect(()=>{
+    if(!sheet||!dialog.current)return;
+    if(!dialog.current.open)dialog.current.showModal();
+    dialog.current.scrollTop=0;
+    if(sheet==='search'&&!country)dialog.current.querySelector('input')?.focus();
+    else dialog.current.querySelector('button')?.focus();
+  },[sheet,country]);
+
+  const terminals=scope==='all'?['T1','T2']:[scope==='T2'?'T2':'T1'];
+  const readings=terminals.flatMap(terminal=>{
+    const wait=glanceLongestWait(queues.filter(row=>row.terminal===terminal),now);
+    return wait?[wait]:[];
+  });
+  // Historical, incomplete and unavailable data stay distinct from a real zero.
+  const profile=passengers!==null?hourlyProfile(day,timeline):null;
+  const format=new Intl.NumberFormat(lang).format;
+  const retrieved=stamp(forecastAt);
+  const elapsed=new Intl.RelativeTimeFormat(lang,{style:'narrow',numeric:'auto'});
+  const asOf=stamp(props.generatedAt);
+  const dayText=day&&Number.isFinite(Date.parse(day))?new Intl.DateTimeFormat(lang==='ko'?'ko-KR':lang,{
+    month:lang==='ko'?'long':'short',day:'numeric',weekday:'short',timeZone:'Asia/Seoul',
+  }).format(new Date(day)):c.checking;
+  const all=t('전체','All','全部','すべて');
+  const scopeNames={all,T1:t('T1 본관','T1 main','T1主楼','T1 本館'),CONCOURSE:t('탑승동','Concourse','登机楼','コンコース'),T2:'T2'};
+  const titles={
+    search:t('항공편 검색','Flight search','航班搜索','フライト検索'),
+    settings:t('조회 설정','Settings','查看设置','表示設定'),
+    info:t('자료 기준과 출처','Data and sources','数据来源','データの出典'),
+    hours:t('시간대별 출국장 예보','Hourly departure forecast','每小时出境预测','時間帯別出国予測'),
+    date:t('조회 날짜','Select date','选择日期','日付を選択'),
+    countries:t('목적지별 출발편','Departures by destination','按目的地出发','目的地別出発便'),
+  };
+  const allLink=t('전체 보기','View all','查看全部','すべて見る');
+  const airport=t('인천국제공항공사','Incheon International Airport','仁川国际机场','仁川国際空港');
+  const prepare=t('근무 준비','My shift','上班准备','勤務準備');
+  const minuteLabel=t('출국장 대기 시간','Departure hall waits','出境等候时间','出国場の待ち時間');
+  const forecastLabel=scope==='T1'||scope==='CONCOURSE'?t('탑승동 포함 · T1 공통 예보','Shared T1 forecast incl. concourse','含登机楼 · T1共用预测','コンコースを含むT1共通予測'):t('인천공항 공식 예보','Official forecast','仁川机场官方预测','仁川空港公式予測');
+  const missing=pending?c.checking:t('자료 미확인','Unavailable','暂无数据','データなし');
+  const waitHref='/'+lang+'/airport?terminal='+(scope==='CONCOURSE'?'T1':scope)+'&date='+day+'#airport-checkpoints-title';
+  const brief=()=>{
+    dialog.current?.close();
+    const trigger=document.getElementById('airport-insight-tab-briefing');
+    trigger?.click();
+    window.scrollTo({top:0,behavior:'instant'});
+  };
+  const exchange=()=>{
+    const button=document.querySelector<HTMLElement>('.k-exchange summary');
+    if(button){
+      button.focus({preventScroll:true});
+      button.scrollIntoView({block:'nearest'});
+      if(!button.closest('details')?.open)button.click();
+    }
+  };
+  const languageAndInstall=()=>{
+    dialog.current?.close();
+    const control=document.querySelector<HTMLSelectElement>('.k-settings-row .language-control select');
+    control?.focus({preventScroll:true});
+    control?.scrollIntoView({block:'center'});
+  };
+  const count=(value?:number|null)=>value==null?'—':format(value);
+  const unit=t('편',' flights','班','便');
+  const hour=selected??profile?.first??0;
+  const periods=[t('새벽','Dawn','凌晨','未明'),t('오전','Morning','上午','午前'),t('오후','Afternoon','下午','午後'),t('저녁','Evening','晚上','夜')];
+  const names=new Intl.DisplayNames([lang],{type:'region'});
+  const destinationsList=(full:boolean)=>(destinations??[]).filter(row=>row.country).slice(0,full?undefined:5).map(({country:code,flights})=>{
+    const label=countryName(code,lang,names);
+    return <button className="k-country" key={code} onClick={()=>search(code!)}>
+      <span className="k-flag" aria-hidden="true">{code?.split('').map(ch=>String.fromCodePoint(127397+ch.charCodeAt(0))).join('')}</span>
+      <b>{label}</b><span className="k-share"><i style={{width:100*flights/(destinations?.[0]?.flights||1)+'%'}}/></span>
+      <span>{count(flights)}{unit}</span><span>{departures?.length?Math.round(100*flights/departures.length)+'%':'—'}</span>
+    </button>;
+  });
+  const searchButton=<button className="k-search" onClick={()=>search()} aria-label={titles.search}><Icon name="search" size={18}/><span>{t('항공편명, 도시, 국가 검색','Flight, city or country','搜索航班名、城市、国家','便名・都市・国を検索')}</span></button>;
+
+  return <>
+    {actions&&createPortal(<>
+      {asOf&&<button className="k-asof" onClick={()=>setSheet('info')}>{asOf.slice(5).replace('-','.')} KST {t('기준','', '更新','時点')}</button>}
+      {searchButton}
+      <button className="k-round" onClick={()=>setSheet('settings')} aria-label={titles.settings}><Icon name="settings" size={21}/></button>
+      <div className="k-exchange" ref={mountRate}/>
+    </>,actions)}
+    <div className="k-home" aria-busy={pending}>
+      <button className="k-date" onClick={()=>setSheet('date')}><Icon name="date" size={18}/>{dayText}<Icon name="down" size={14}/></button>
+      <div className="k-tools">
+        <div role="radiogroup" className="k-tabs" aria-label={t('요약 범위','Summary area','摘要范围','概要の範囲')}>
+          {(Object.keys(scopeNames) as GlanceScope[]).map(value=><label key={value}>
+            <input type="radio" name="summary-terminal" checked={scope===value} onChange={()=>{setSelected(undefined);props.onScope?.(value);}}/>
+            <span>{scopeNames[value]}</span>
+          </label>)}
+        </div>
+        {searchButton}
+      </div>
+      <div className="k-grid">
+        <div className="k-hero">
+          <div className="k-mascot" aria-hidden="true"/>
+          <div className="k-forecast">
+            <button className="k-label" onClick={()=>setSheet('info')}>{c.passengers}<Icon name="info" size={15}/></button>
+            {passengers===null?<div className="k-empty-count">—</div>:<a className="departure-reading" href={forecastHref}>{count(passengers)}<small>{c.people}</small></a>}
+            <p>{passengers!==null?forecastLabel:missing}{passengers!==null&&<> · {c.excludes}</>}</p>
+          </div>
+          <div className="k-metrics">
+            <button onClick={()=>search()}><span>{props.interrupted?t('수집 운항편','Stored flights','已采集航班','収集便'):t('출발편','Departures','出发航班','出発便')}</span><b>{count(props.scheduled)}{props.scheduled!=null&&<small>{unit}</small>}</b></button>
+            <button onClick={()=>setSheet('info')}><span>{t('환승 예상','Transfers','预计中转','乗継予測')}</span><b>{count(props.transfers)}{props.transfers!=null&&lang!=='en'&&<small>{c.people}</small>}</b></button>
+            <button onClick={()=>setSheet('hours')}><span>{c.peak}</span><b>{profile?two(profile.first)+'–'+two(profile.first+1):'—'}{profile&&<small>{t('시','h','时','時')}</small>}</b></button>
+          </div>
+        </div>
+        <nav className="k-quick" aria-label={t('바로가기','Shortcuts','快捷入口','ショートカット')}>
+          <button onClick={()=>search()}><i><Icon name="board" size={24}/></i>{t('항공편','Flights','航班','フライト')}</button>
+          <a href={waitHref}><i><Icon name="clock" size={24}/></i>{t('대기 시간','Wait times','等候时间','待ち時間')}</a>
+          <button onClick={exchange}><i><Icon name="exchange" size={24}/></i>{t('면세환율','FX rates','免税汇率','免税レート')}</button>
+          <button onClick={brief}><i><Icon name="tasks" size={24}/></i>{prepare}</button>
+        </nav>
+        <section className="k-panel k-waits" aria-label={minuteLabel}>
+          <div className="k-between"><a href={waitHref} className="k-heading">{minuteLabel}<Icon name="right" size={17}/></a><a href={waitHref} className="k-link">{allLink}</a></div>
+          <p className="k-hint">{t('터미널별 가장 긴 대기','Longest wait by terminal','各航站楼最长等候时间','ターミナル別の最長待ち時間')}</p>
+          <div className="k-wait-list">
+          {readings.map(({row,minutes})=>{
+            const age=Math.floor((now-Date.parse(row.observedAt))/60_000);
+            return <a className="departure-wait" key={row.terminal} href={`/${lang}/airport?terminal=${row.terminal}&date=${day}#airport-checkpoints-title`}>
+              <span className="departure-terminal" data-terminal={row.terminal}>{row.terminal}</span>
+              <strong>{friendlyCheckpointName(row.zone,lang)}</strong>
+              <time dateTime={row.observedAt}>{kstNowIsoOf(row.observedAt).slice(11,16)} · {age>0?elapsed.format(-age,'minute'):c.observed}</time>
+              <span className="departure-minutes">{minutes}{row.waitTimeRaw?.trim()==='60+'?'+':''}<small>{c.minute}</small></span>
+              <Icon name="right" size={15}/>
+            </a>;
+          })}
+          {!readings.length&&<p className="k-note">{pending||isToday?missing:t('오늘 관측한 대기 시간만 제공합니다.','Wait times are only available today.','仅提供今日观测的等候时间。','待ち時間は本日のみです。')}</p>}
+          </div>
+        </section>
+        <section className="k-panel k-trend" aria-label={titles.hours}>
+          <div className="k-between"><span className="k-heading">{titles.hours}</span><button className="k-link" onClick={()=>setSheet('hours')}>{t('표로 보기','View table','查看表格','表で見る')}</button></div>
+          <p className="k-hint">{t('공식 예상 승객 · 1시간 단위','Official forecast · Hourly','官方预测 · 每小时','公式予測・1時間単位')}</p>
+          {profile?<div className="departure-chart">
+            <div className="departure-bars">
+              {profile.counts.map((n,i)=><button key={i} aria-pressed={hour===i} onClick={()=>setSelected(i)}
+                aria-label={periods[Math.floor(i/6)]+' · '+range(i)+' · '+format(n)+c.people}><i data-period={Math.floor(i/6)} data-peak={profile.peak===n} style={{height:(n/profile.peak*92)+'%'}}/></button>)}
+            </div>
+            <div className="departure-hours" aria-hidden="true">{periods.map((period,i)=><span key={period}>{period} <b>{two(i*6)}–{two(i*6+6)}</b></span>)}</div>
+            <div className="departure-peak" aria-live="polite">
+              <div><span>{c.peak}</span><b>{profile.interval}</b><b>{format(profile.peak)}{c.people}</b></div>
+              {hour!==profile.first&&<div><span>{t('선택 시간','Selected','已选时间','選択時間')}</span><b>{range(hour)}</b><b>{format(profile.counts[hour])}{c.people}</b></div>}
+            </div>
+          </div>:<p className="k-note">{missing}</p>}
+        </section>
+        <section className="k-panel k-countries" aria-label={titles.countries}>
+          <div className="k-between"><span className="k-heading">{t('주요 목적지','Top destinations','主要目的地','主な行き先')}</span><button className="k-link" onClick={()=>setSheet('countries')}>{allLink}</button></div>
+          <p className="k-hint">{departures?.length?t('출발 '+departures.length+'편 중 목적지별 비중','Share of '+departures.length+' departures',departures.length+'班出发航班的占比','出発'+departures.length+'便の行き先別割合'):missing}</p>
+          {destinationsList(false)}
+        </section>
+      </div>
+      <div className="k-sources">
+        <span>{airport}{retrieved&&<> · {retrieved.slice(0,4)===day.slice(0,4)?retrieved.slice(5):retrieved} {c.collected}</>}</span>
+        <button className="k-link" onClick={()=>setSheet('info')}>{t('자료 기준','Sources','资料来源','データ基準')}<Icon name="right" size={14}/></button>
+      </div>
+      <div ref={mountSettings} className="k-settings-row"/>
+    </div>
+    <dialog className="k-sheet" ref={dialog} aria-labelledby="k-title" onClose={()=>setSheet(null)} onClick={e=>{
+      if(e.target===e.currentTarget){const box=e.currentTarget.getBoundingClientRect();
+        if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)e.currentTarget.close();}
+    }}>
+      {sheet&&<>
+        <div className="k-between"><strong id="k-title">{titles[sheet]}</strong><button className="k-round" onClick={()=>dialog.current?.close()} aria-label={t('닫기','Close','关闭','閉じる')}><Icon name="close"/></button></div>
+        {sheet==='search'&&<GlanceSearch lang={lang} departures={departures} scopeLabel={dayText+' · '+scopeNames[scope]} initialCountry={country} collectedAt={props.flightDate} pending={pending}/>}
+        {sheet==='countries'&&<div className="k-results">{destinationsList(true)}{!destinations?.length&&missing}</div>}
+        {sheet==='hours'&&<div className="k-results">{profile?profile.counts.map((n,i)=><button className="k-option" key={i} onClick={()=>{setSelected(i);dialog.current?.close();document.querySelector('.departure-chart')?.scrollIntoView({block:'center'});}}><span>{range(i)}</span><b>{format(n)}{c.people}</b></button>):missing}</div>}
+        {sheet==='date'&&<>
+          <p className="k-note">{t('조회일을 바꿔도 면세환율은 최근 확인 기준입니다.','Duty-free rates always show the latest verified rate.','免税汇率始终显示最近确认的数据。','免税レートは常に直近の確認値です。')}</p>
+          <input className="k-search-input" aria-label={titles.date} type="date" value={day} onChange={e=>{if(e.currentTarget.value){setSelected(undefined);props.onDate?.(e.currentTarget.value);dialog.current?.close();}}}/>
+          <button className="k-option" onClick={()=>{props.onDate?.(null);setSelected(undefined);dialog.current?.close();}}>{t('오늘로 돌아가기','Today','回到今天','今日に戻る')}<Icon name="right"/></button>
+        </>}
+        {sheet==='settings'&&<>
+          <button className="k-option" onClick={()=>setSheet('date')}>{titles.date}<b>{dayText}</b></button>
+          <button className="k-option" onClick={brief}>{prepare}<Icon name="right"/></button>
+          <button className="k-option" onClick={()=>setSheet('info')}>{titles.info}<Icon name="right"/></button>
+          <button className="k-option" onClick={languageAndInstall}>{t('언어 및 앱 설치','Language and install','语言及安装','言語とインストール')}<Icon name="right"/></button>
+        </>}
+        {sheet==='info'&&<>
+          <p className="k-note">{airport} · {day} · {scopeNames[scope]}</p>
+          {asOf&&<p className="k-note">{t('자료 기준','As of','更新时间','更新基準')} · {asOf} KST</p>}
+          <p className="k-note">{forecastLabel} · {c.excludes}<br/>{retrieved?retrieved+' KST · '+c.collected:missing}</p>
+          <p className="k-note">{t('운항 기록','Flight records','航班记录','運航記録')} · {stamp(props.flightDate)??'—'} KST</p>
+          <a className="k-option" href={forecastHref}>{titles.hours}<Icon name="right"/></a>
+        </>}
+      </>}
+    </dialog>
+  </>;
+}

@@ -1,7 +1,7 @@
 {
   "name": "KORETAIL",
   "short_name": "KORETAIL",
-  "description": "Retail Demand Signals for Korea — 오늘과 내일의 서울 쇼핑·관광 수요를 한눈에.",
+  "description": "인천공항 여객 예고, 출국장 대기 현황과 항공편을 한눈에 확인하세요.",
   "id": "/",
   "start_url": "/ko",
   "scope": "/",
@@ -11,25 +11,25 @@
   "lang": "ko",
   "icons": [
     {
-      "src": "/favicon-20261007.svg",
+      "src": "/favicon-20261213.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
     },
     {
-      "src": "/icon-192-20261007.png",
+      "src": "/icon-192-20261213.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icon-512-20261007.png",
+      "src": "/icon-512-20261213.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icon-maskable-512-20261007.png",
+      "src": "/icon-maskable-512-20261213.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
