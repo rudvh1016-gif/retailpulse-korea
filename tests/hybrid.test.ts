@@ -281,11 +281,11 @@ test("a retry attempt repeats the workflow's own source and only after an outrig
     const attempts = [...workflow.matchAll(/^\s*uses: \.\/\.github\/workflows\/collect-attempt\.yml$/gm)];
     assert.equal(attempts.length, 3, `${file} should chain exactly three attempts`);
 
-    // Every attempt after the first is conditional on the previous FAILING, so
+    // Every attempt after the first is conditional on explicit failure handoff, so
     // a healthy cycle makes exactly one and costs the provider nothing extra.
     const pattern = file === "collect-weather-recovery.yml"
       ? /needs\.(\w+)\.result == 'success' && needs\.\1\.outputs\.retry_weather == 'true'/g
-      : /needs\.(\w+)\.result == 'failure'/g;
+      : /needs\.(\w+)\.result == 'success' && needs\.\1\.outputs\.retry_forecast == 'true'/g;
     const guards = [...workflow.matchAll(pattern)].map((match) => match[1]);
     assert.deepEqual(guards, ["collect", "retry_1"],
       `${file} must gate each retry on the previous attempt, in order`);

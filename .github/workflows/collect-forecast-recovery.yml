@@ -69,23 +69,28 @@ jobs:
     uses: ./.github/workflows/collect-attempt.yml
     with:
       sources: airport_passenger_forecast_recovery
+      handoff_mode: forecast
       attempt: 1
     secrets: inherit
 
   retry_1:
     needs: collect
-    if: ${{ always() && vars.ENABLE_PRODUCTION_COLLECTOR == 'true' && needs.collect.result == 'failure' && needs.collect.outputs.retry_forecast == 'true' }}
+    if: ${{ vars.ENABLE_PRODUCTION_COLLECTOR == 'true' && needs.collect.result == 'success' && needs.collect.outputs.retry_forecast == 'true' }}
     uses: ./.github/workflows/collect-attempt.yml
     with:
       sources: airport_passenger_forecast_recovery
+      handoff_mode: forecast
+      expected_forecast_date: ${{ needs.collect.outputs.target }}
       attempt: 2
     secrets: inherit
 
   retry_2:
     needs: [collect, retry_1]
-    if: ${{ always() && vars.ENABLE_PRODUCTION_COLLECTOR == 'true' && needs.retry_1.result == 'failure' && needs.retry_1.outputs.retry_forecast == 'true' }}
+    if: ${{ vars.ENABLE_PRODUCTION_COLLECTOR == 'true' && needs.retry_1.result == 'success' && needs.retry_1.outputs.retry_forecast == 'true' }}
     uses: ./.github/workflows/collect-attempt.yml
     with:
       sources: airport_passenger_forecast_recovery
+      handoff_mode: forecast
+      expected_forecast_date: ${{ needs.retry_1.outputs.target }}
       attempt: 3
     secrets: inherit

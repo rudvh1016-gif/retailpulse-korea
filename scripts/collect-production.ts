@@ -104,6 +104,9 @@ const issuance = baseDate + baseTime;
 if (mode === "weather" && attempt > 1 && issuance !== process.env.RPK_EXPECTED_ISSUANCE) {
   throw new Error("weather_retry_issuance_changed");
 }
+if (mode === "forecast" && attempt > 1 && kstDate(collectionNow) !== process.env.RPK_EXPECTED_FORECAST_DATE) {
+  throw new Error("forecast_retry_date_changed");
+}
 const usage = () => {
   const primary = database.usageSnapshot(), shard = overflow?.usageSnapshot();
   return {
@@ -164,7 +167,8 @@ for (const notice of attentionNotices(results)) {
 // A retry must actually repair the failure. A skipped reservation, partial
 // response or empty provider result is not a successful repair.
 if (!handoff && attempt > 1 && mode && results.some(r =>
-  r.status !== "SUCCESS" && !(r.source === "weather_recovery" && r.status === "SKIPPED_ALREADY_HEALTHY")
+  r.status !== "SUCCESS" && !(r.status === "SKIPPED_ALREADY_HEALTHY" &&
+    (r.source === "weather_recovery" || r.source === "airport_passenger_forecast_recovery"))
 )) {
   annotate("error", "Collection retry", "The requested recovery did not complete.");
   process.exitCode = 1;

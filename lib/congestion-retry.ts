@@ -261,6 +261,20 @@ export function weatherAttemptLimit(source: string, attempt: number): 1 | 2 | 3 
  * Read typed results before printing, never infer success from a log or old data.
  */
 export function collectionHandoff(mode: string | undefined, results: readonly ResultLine[], attempt: number): string {
+  if (mode === 'forecast') {
+    const [row] = results;
+    if (results.length !== 1 || (attempt !== 1 && attempt !== 2) ||
+      !['airport_passenger_forecast', 'airport_passenger_forecast_recovery'].includes(row.source) ||
+      !(row.providerRequests && row.providerRequests > 0) || !classifiedTransientFailure(row) ||
+      !row.detail?.includes('; normalized rows 0; changed rows 0; storage writes 0;') ||
+      row.detail.includes('d1ReadFailed=true')) return '';
+    // A recovery may only have requested one day. Every requested day must
+    // have failed transiently, including when an unclassified failure is mixed in.
+    const dates = /; selectdates (0,1|0|1);/.exec(row.detail)?.[1].split(',');
+    const failures = row.detail.split('; failed ')[1]?.split(' | ');
+    return dates && failures?.length === dates.length && failures.every((failure, i) =>
+      failure.startsWith(`selectdate=${dates[i]}: failureClass=`)) ? 'true' : '';
+  }
   if (mode === 'weather' && results.length === 1 && (results[0].providerRequests ?? 0) > 0 &&
     results[0].detail?.includes('grids ok 0/') && classifiedTransientFailure(results[0])) {
     const source = results[0].source;

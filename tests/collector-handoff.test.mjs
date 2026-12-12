@@ -39,3 +39,23 @@ test('daily restart is restricted to the exact pre-storage population change',()
  assert.equal(collectionHandoff('daily',[{...row,detail:row.detail.replace('FETCH','STORE')}],1),'');
  assert.equal(collectionHandoff('daily',[timeout('airport_recent')],1),'');
 });
+
+test('A5 delegates only a completely failed, transient first or second attempt', () => {
+  const failed = 'failureClass=NETWORK causeCode=UND_ERR_CONNECT_TIMEOUT attempts=2';
+  for (const [source, dates] of [['airport_passenger_forecast', ['0', '1']], ['airport_passenger_forecast_recovery', ['1']]]) {
+    const detail = `mode=PRIMARY; selectdates ${dates}; requests 4; normalized rows 0; changed rows 0; storage writes 0; coverage unavailable; failed ${dates.map(d => 'selectdate=' + d + ': ' + failed).join(' | ')}`;
+    const row = { source, detail, status: 'ERROR', providerRequests: 4 };
+    for (const attempt of [1, 2, 3]) {
+      assert.equal(collectionHandoff('forecast', [row], attempt), attempt < 3 ? 'true' : '');
+    }
+    assert.equal(collectionHandoff('forecast', [row, row], 1), '');
+    for (const change of [{ source: 'weather' }, { providerRequests: 0 }, { status: 'PARTIAL' },
+      { detail: detail.replace('rows 0', 'rows 24') }, { detail: detail.replace('storage writes 0', 'storage writes 1') },
+      { detail: detail.replace(failed, 'unknown') }, { detail: detail.replace(failed, 'failureClass=AUTH') },
+      { detail: detail.replace(failed, 'failureClass=HTTP httpStatus=429') },
+      { detail: detail.replace('unavailable', 'd1ReadFailed=true') }, { detail: detail + ' retryDeferred=true' },
+      { detail: detail + ' | row: invalid' }, { detail: detail.replace('selectdate=1', 'selectdate=0') }]) {
+      assert.equal(collectionHandoff('forecast', [{ ...row, ...change }], 1), '', JSON.stringify(change));
+    }
+  }
+});
