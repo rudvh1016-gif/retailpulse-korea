@@ -76,12 +76,14 @@ final class IPhoneReleaseProbe {
             _ = try await check("document.documentElement.dataset.place==='\(place)' && document.getElementById('shift-hours').textContent==='07:00–15:00'", "shift-\(place)")
         }
         _ = try await check("document.getElementById('peak').innerText.length>0 && !document.getElementById('peak').innerText.includes('불러오는 중')","settled-forecast",seconds:35)
-        for (tab, title, panel, shot) in [("work","인천공항 한눈에","forecast","01-home"),("airport","터미널·대기","airport","02-terminal"),("countries","국가·노선","countries-panel","03-countries"),("guide","브리핑·준비","guide","04-briefing")] {
+        for (tab, title, panel, shot) in [("work","인천공항 한눈에","forecast","01-home"),("airport","터미널·대기","airport","02-terminal"),("countries","국가·노선","countries-panel","03-countries"),("guide","근무 브리핑","guide","04-briefing")] {
             try await select(tab)
             let active = try await check("document.querySelector('[aria-current=page]').dataset.tab==='\(tab)' && document.getElementById('title').textContent==='\(title)' && !document.getElementById('\(panel)').hidden","tab-\(tab)")
             if active {
                 if tab == "airport" {
-                    _ = try await check("document.querySelectorAll('#hours tbody tr').length===8 && !document.getElementById('hours').hidden","eight-hour-table")
+                    try await run("document.getElementById('to-hours').click()")
+                    _ = try await check("document.getElementById('hours-sheet').open && document.querySelectorAll('#hours tbody tr').length===8 && !document.getElementById('hours').hidden","eight-hour-table")
+                    try await run("document.getElementById('hours-sheet').close()")
                 }
                 if tab == "countries" {
                     _ = try await check("!document.getElementById('route-date').innerText.includes('불러오는 중')","settled-monthly-data",seconds:35)
@@ -90,6 +92,33 @@ final class IPhoneReleaseProbe {
                 try await Task.sleep(nanoseconds: 450_000_000)
                 try await command(shot)
             }
+        }
+        try await select("work")
+        try await run("document.getElementById('flight-open').click()")
+        if try await check("document.getElementById('flight-sheet').open && document.querySelector('#flight-results .flight')!==null", "live-flight-index", seconds: 30) {
+            try await run("const field=document.getElementById('flightquery'); field.value='도쿄'; field.dispatchEvent(new Event('input',{bubbles:true})); field.blur()")
+            _ = try await check("document.getElementById('flight-results').textContent.includes('도쿄')", "destination-search")
+            try await Task.sleep(nanoseconds: 700_000_000)
+            try await command("05-search")
+        }
+        try await run("document.getElementById('flight-sheet').close()")
+        try await select("guide")
+        // Verify UIKit presentation on the installed simulator app. No activity
+        // is selected and the sheet is never included in the store screenshots.
+        if try await check("!document.getElementById('share').disabled", "share-available") {
+            try await run("document.getElementById('share').click()")
+            var presented = false
+            for _ in 0..<40 {
+                try await Task.sleep(nanoseconds: 250_000_000)
+                if let sheet = web.window?.rootViewController?.presentedViewController as? UIActivityViewController,
+                   sheet.viewIfLoaded?.window != nil, !sheet.isBeingPresented {
+                    presented = true
+                    sheet.dismiss(animated: false)
+                    log("IPHONE_OK native-share-sheet")
+                    break
+                }
+            }
+            if !presented { failed("Native share sheet did not open") }
         }
         var left = false
         let token = NotificationCenter.default.addObserver(forName:UIApplication.willResignActiveNotification, object:nil,queue:.main) { _ in left = true }

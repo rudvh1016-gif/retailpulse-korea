@@ -1,15 +1,19 @@
 // !$*UTF8*$!
 { archiveVersion = 1; classes = {}; objectVersion = 56; objects = {
   100000000000000000000001 = {isa = PBXProject; buildConfigurationList = 10000000000000000000000A; compatibilityVersion = "Xcode 14.0"; developmentRegion = ko; knownRegions = (ko,Base); mainGroup = 100000000000000000000002; targets = (100000000000000000000003); };
-  100000000000000000000002 = {isa = PBXGroup; children = (100000000000000000000004,100000000000000000000014,100000000000000000000005); sourceTree = "<group>"; };
+  100000000000000000000002 = {isa = PBXGroup; children = (100000000000000000000004,100000000000000000000019,10000000000000000000001A,100000000000000000000014,100000000000000000000005); sourceTree = "<group>"; };
   100000000000000000000003 = {isa = PBXNativeTarget; name = Koretail; productName = Koretail; productReference = 100000000000000000000005; productType = "com.apple.product-type.application"; buildConfigurationList = 10000000000000000000000B; buildPhases = (100000000000000000000006,100000000000000000000016,100000000000000000000007); dependencies = (); buildRules = (); };
   100000000000000000000004 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Koretail.swift; sourceTree = "<group>"; };
   100000000000000000000005 = {isa = PBXFileReference; explicitFileType = wrapper.application; path = Koretail.app; sourceTree = BUILT_PRODUCTS_DIR; };
+  100000000000000000000019 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BridgePolicy.swift; sourceTree = "<group>"; };
+  10000000000000000000001A = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
   100000000000000000000014 = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = AppIcon.xcassets; sourceTree = "<group>"; };
-  100000000000000000000006 = {isa = PBXSourcesBuildPhase; files = (100000000000000000000008); };
-  100000000000000000000016 = {isa = PBXResourcesBuildPhase; files = (100000000000000000000018); };
+  100000000000000000000006 = {isa = PBXSourcesBuildPhase; files = (100000000000000000000008,10000000000000000000001B); };
+  100000000000000000000016 = {isa = PBXResourcesBuildPhase; files = (100000000000000000000018,10000000000000000000001C); };
   100000000000000000000007 = {isa = PBXShellScriptBuildPhase; name = "Bundle live briefing"; alwaysOutOfDate = 1; files = (); inputPaths = (); outputPaths = (); shellPath = /bin/sh; shellScript = "set -eu\n/usr/bin/python3 \"$SRCROOT/bundle_iphone.py\" \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Web\"\n"; };
   100000000000000000000008 = {isa = PBXBuildFile; fileRef = 100000000000000000000004; };
+  10000000000000000000001B = {isa = PBXBuildFile; fileRef = 100000000000000000000019; };
+  10000000000000000000001C = {isa = PBXBuildFile; fileRef = 10000000000000000000001A; };
   100000000000000000000018 = {isa = PBXBuildFile; fileRef = 100000000000000000000014; };
   10000000000000000000000A = {isa = XCConfigurationList; buildConfigurations = (10000000000000000000000C,10000000000000000000000D); defaultConfigurationName = Release; };
   10000000000000000000000B = {isa = XCConfigurationList; buildConfigurations = (10000000000000000000000E,10000000000000000000000F); defaultConfigurationName = Release; };

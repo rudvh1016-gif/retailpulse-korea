@@ -14,7 +14,7 @@ for path in [qa, shots]:
     path.mkdir(parents=True, exist_ok=True)
 temp = Path(os.environ["RUNNER_TEMP"])
 bundle = "com.koretaildata.worker.candidate"
-names = {"01-home", "02-terminal", "03-countries", "04-briefing"}
+names = {"01-home", "02-terminal", "03-countries", "04-briefing", "05-search"}
 def cmd(*args, **kwargs):
     return subprocess.run(args, check=True, text=True, **kwargs)
 

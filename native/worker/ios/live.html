@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="koretail-native" content="true">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' file:; script-src 'self' file:; img-src 'self' file:; font-src 'self' file:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>KORETAIL</title>
+  <link rel="stylesheet" href="./approved-ui.css">
+  <script defer src="./worker-data.js"></script>
+  <script defer src="./strings.js"></script>
+  <script defer src="./destinations.js"></script>
+  <script defer src="./live.js"></script>
+</head>
+<body>
+<div class="shell">
+  <a class="skip" href="#main" data-t="skip"></a>
+  <header>
+    <a class="brand" href="#work" data-go="work"><img src="./kori.svg" width="30" height="30" alt="">KORETAIL</a>
+    <div class="actions">
+      <button id="flight-open" data-name="flightSearch" data-search aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 10.5a7.5 7.5 0 11-15 0 7.5 7.5 0 0115 0Zm-2 5.5 5 5"/></svg></button>
+      <button id="edit" data-name="setup" data-dialog="prefs" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h7M16 6h4M4 12h2M11 12h9M4 18h10M19 18h1M16 6a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0ZM11 12a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0ZM19 18a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0Z"/></svg></button>
+    </div>
+    <button id="fx-head" data-dialog="fx" aria-haspopup="dialog">
+      <span id="fx-label"></span>
+      <strong id="fx-short"></strong>
+    </button>
+  </header>
+  <main id="main">
+    <div class="line heading">
+      <h1 id="title" tabindex="-1"></h1>
+      <button id="calendar-open" data-dialog="calendar" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16a1 1 0 011 1v14a1 1 0 01-1 1H4a1 1 0 01-1-1V6a1 1 0 011-1ZM7 3v4M17 3v4M3 10h18M7 15h2M14 15h2"/></svg><span id="day-label"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+    </div>
+    <div id="filters" class="places" role="group" data-name="where">
+      <button data-place="ALL" data-t="ALL"></button><button data-place="T1" data-t="T1"></button>
+      <button data-place="CONCOURSE" data-t="CONCOURSE"></button><button data-place="T2">T2</button>
+    </div>
+    <p id="warning" role="alert" hidden></p>
+    <p id="state" role="status"></p>
+    <section id="forecast">
+      <div class="brief">
+        <div class="skyline" aria-hidden="true"></div>
+        <img class="welcome" src="./kori-welcome.webp" alt="">
+        <div class="hero-copy">
+          <h2><button id="source-info" data-dialog="method" aria-haspopup="dialog"><span id="metric"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12a10 10 0 11-20 0 10 10 0 0120 0ZM12 11v6M12 7v.2"/></svg></button></h2>
+          <div class="figure" id="daily" aria-live="polite"></div><p id="source"></p>
+        </div>
+        <div class="metrics">
+          <button data-search aria-haspopup="dialog"><span id="count-label" data-t="scheduled"></span><b id="scheduled"></b></button>
+          <button data-dialog="method" aria-haspopup="dialog"><span data-t="transfers"></span><b id="transfers"></b></button>
+          <button data-go="airport"><span data-t="peak"></span><b id="peak"></b></button>
+        </div>
+      </div>
+      <div class="quick" role="group" data-name="shortcuts">
+        <button data-search aria-haspopup="dialog"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 0 0-4ZM15 5v2m0 4v2m0 4v2M7 10h4m-4 4h2"/></svg></i><span data-t="flightsLink"></span></button>
+        <button data-go="airport"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12a10 10 0 11-20 0 10 10 0 0120 0ZM12 6v6l4 2"/></svg></i><span data-t="wait"></span></button>
+        <button id="fx-open" data-dialog="fx" aria-haspopup="dialog"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12a10 10 0 11-20 0 10 10 0 0120 0ZM15.5 8.5c-.7-2.2-7-2.6-7 .9S16 11.2 16 15s-7 3-7.6.3M12 5v14"/></svg></i><span data-t="currency"></span></button>
+        <button data-go="guide"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5H6a2 2 0 00-2 2v13a2 2 0 002 2h12a2 2 0 002-2V7a2 2 0 00-2-2h-2M8 3h8v4H8zM8 14l3 3 5-6"/></svg></i><span data-t="prep"></span></button>
+      </div>
+      <div id="home-sections"></div>
+      <div class="details">
+        <button id="shift" class="line next" data-dialog="prefs" aria-haspopup="dialog"><span id="shift-label"></span><span id="shift-hours"></span></button>
+        <dl id="day-summary" class="stats"></dl>
+      </div>
+    </section>
+    <section id="airport" hidden>
+      <div id="airport-sections">
+        <section id="trend" class="panel">
+          <div class="line cardhead"><h2 data-t="forecast"></h2><button class="link" id="to-hours" aria-haspopup="dialog" data-t="table"></button></div>
+          <p class="hint" id="forecast-basis"></p>
+          <figure id="chart" hidden><div id="bars" role="group" data-name="forecast"></div><figcaption id="axis"></figcaption></figure>
+          <div id="summary" aria-live="polite"></div>
+        </section>
+        <section id="waiting" class="panel">
+          <div class="line cardhead">
+            <h2><button data-dialog="wait-sheet" aria-haspopup="dialog"><span data-t="checkpoint"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></h2>
+            <button class="link" data-dialog="wait-sheet" data-t="seeAll" aria-haspopup="dialog"></button>
+          </div>
+          <p class="hint" id="wait-basis"></p><div id="wait-line"></div>
+        </section>
+      </div>
+      <details id="gate-list" hidden><summary data-t="gateTimes"></summary><div id="gate-rows"></div></details>
+      <div id="airport-links"></div>
+    </section>
+    <section id="countries-panel" hidden>
+      <div id="flight-sections">
+        <section id="destinations" class="panel">
+          <div class="line cardhead">
+            <h2 id="destination-title"></h2><button class="link" id="expand"></button>
+          </div>
+          <p class="hint" id="flight-total"></p><div id="country-rows"></div>
+        </section>
+        <section class="panel">
+          <div class="line cardhead"><h2 data-t="departures"></h2><button class="link" data-search aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 10.5a7.5 7.5 0 11-15 0 7.5 7.5 0 0115 0Zm-2 5.5 5 5"/></svg><span data-t="find"></span></button></div>
+          <p class="hint" id="flight-day"></p>
+          <div id="flight-rows"></div>
+        </section>
+      </div>
+      <div class="panel">
+      <h2 data-t="monthly"></h2>
+      <p class="note" id="route-date" role="status"></p>
+      <label class="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+        <input type="search" name="country" id="search" data-name="search" autocomplete="off" spellcheck="false">
+      </label>
+      <p id="route-basis" class="note"></p>
+      <ol id="route-five"></ol>
+      <p id="no-result" role="status" hidden data-t="empty"></p>
+      <button id="routes-all" class="soft" hidden></button>
+      </div>
+      <div id="country-links"></div>
+    </section>
+    <section id="guide" hidden>
+      <div class="panel">
+        <h2 data-t="myShift"></h2>
+        <div id="fields">
+          <label><span data-t="position"></span><select id="guide-place" name="guide-place"></select></label>
+          <label><span data-t="open"></span><select id="guide-open" name="guide-open"></select></label>
+          <label><span data-t="close"></span><select id="guide-close" name="guide-close"></select></label>
+        </div>
+        <p id="guide-error" role="alert"></p>
+        <div class="shiftbox" id="briefing" aria-live="polite"></div>
+        <p class="note" data-t="shiftNote"></p>
+      </div>
+      <div class="panel">
+        <div class="line"><h2 data-t="tasks"></h2><b id="progress" role="status"></b></div>
+        <div id="tasks"></div>
+        <p class="note" data-t="private"></p>
+      </div>
+      <h2 id="briefing-title"></h2>
+      <dl id="comparisons"></dl>
+      <button id="share" class="primary" data-t="share"></button>
+      <p class="note" id="share-state" role="status"></p>
+      <button class="soft" id="setup" data-dialog="prefs" aria-haspopup="dialog" data-t="setup"></button>
+      <div id="guide-links"></div>
+      <a class="external row" href="https://www.shilladfs.com/estore/kr/ko/" data-t="shilla"></a>
+    </section>
+  </main>
+  <div class="line utility">
+    <button data-t="menu" data-dialog="menu" aria-haspopup="dialog"></button>
+    <button id="language" data-name="language" data-dialog="languages" aria-haspopup="dialog"></button>
+    <button id="refresh" data-t="refresh"></button>
+  </div>
+  <details id="notice">
+    <summary data-t="help"></summary>
+    <p class="note" data-t="method"></p>
+    <a class="row" href="../worker-iphone/support.html" data-t="support"></a>
+    <a class="row" href="../worker-iphone/privacy.html" data-t="privacy"></a>
+    <button data-dialog="menu" data-t="menu" aria-haspopup="dialog"></button>
+  </details>
+</div>
+<nav data-name="menu">
+  <a data-tab="work" href="#work"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10 12 2l9 8v10a1 1 0 01-1 1h-5v-8H9v8H4a1 1 0 01-1-1Z"/></svg><span data-t="home"></span></a>
+  <a data-tab="airport" href="#airport"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21h16M9 21l1-11h4l1 11M6 10h12l2-6H4zM12 4V1M6 13h12"/></svg><span data-t="terminal"></span></a>
+  <a data-tab="countries" href="#countries"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12a10 10 0 11-20 0 10 10 0 0120 0ZM2 12h20M12 2c-6 5-6 15 0 20 6-5 6-15 0-20Z"/></svg><span data-t="routes"></span></a>
+  <a data-tab="guide" href="#guide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5H6a2 2 0 00-2 2v13a2 2 0 002 2h12a2 2 0 002-2V7a2 2 0 00-2-2h-2M8 3h8v4H8zM8 14l3 3 5-6"/></svg><span data-t="brief"></span></a>
+</nav>
+<dialog id="flight-sheet" aria-labelledby="flight-title">
+  <h2 id="flight-title" data-t="flightSearch"></h2>
+  <p class="hint" id="flight-caption"></p>
+  <input id="flightquery" type="search" name="flight" data-name="flightSearch" spellcheck="false" autocomplete="off">
+  <div class="mini" tabindex="0" role="region" data-name="departures"><b id="result-count" role="status"></b><div id="flight-results"></div></div>
+  <p class="note" id="flight-source"></p>
+</dialog>
+<dialog id="wait-sheet" aria-labelledby="wait-title">
+  <h2 id="wait-title" data-t="checkpoint"></h2><div id="gates"></div>
+</dialog>
+<dialog id="hours-sheet" aria-labelledby="hours-title">
+  <h2 id="hours-title" data-t="forecast"></h2>
+  <div id="table-filter" class="days">
+    <button id="table-shift" data-t="myShift"></button><button id="table-all" data-t="allDay"></button>
+  </div>
+  <p class="hint" id="table-caption"></p>
+  <table id="hours">
+    <caption class="sr" data-t="forecast"></caption>
+    <thead><tr><th scope="col" data-t="hourly"></th><th scope="col" data-t="expected"></th></tr></thead>
+    <tbody></tbody>
+  </table>
+</dialog>
+<dialog id="languages" aria-labelledby="language-title">
+  <h2 id="language-title" data-t="language"></h2>
+  <button class="row" lang="ko" data-lang="ko">한국어</button>
+  <button class="row" lang="en" data-lang="en">English</button>
+  <button class="row" lang="zh" data-lang="zh">简体中文</button>
+  <button class="row" lang="ja" data-lang="ja">日本語</button>
+</dialog>
+<dialog id="prefs" aria-labelledby="prefs-title">
+  <h2 id="prefs-title" data-t="setup"></h2>
+  <form id="settings">
+    <label><span data-t="where"></span>
+      <select id="shift-place" name="place"><option value="ALL" data-t="allAirport"></option><option value="T1" data-t="T1"></option><option value="CONCOURSE" data-t="CONCOURSE"></option><option value="T2">T2</option></select>
+    </label>
+    <label><span data-t="position"></span><select id="position" name="position"></select></label>
+    <label><span data-t="sector"></span><select id="sector" name="sector"></select></label>
+    <label class="check"><input type="checkbox" id="all-day" name="allDay"><span data-t="allDay"></span></label>
+    <div class="times">
+      <label><span data-t="open"></span><select id="open" name="open"></select></label>
+      <label><span data-t="close"></span><select id="close" name="close"></select></label>
+    </div>
+    <p class="note" data-t="shiftRule"></p>
+    <p id="errors" role="alert"></p>
+    <button type="submit" class="primary" data-t="save"></button>
+  </form>
+  <button class="row" data-dialog="languages" data-t="language" aria-haspopup="dialog"></button>
+  <button class="row" data-dialog="menu" data-t="menu" aria-haspopup="dialog"></button>
+  <button data-dialog="reset" class="danger" data-t="clear" aria-haspopup="dialog"></button>
+</dialog>
+<dialog id="reset" aria-labelledby="reset-title">
+  <h2 id="reset-title" data-t="clear"></h2><p data-t="confirm"></p>
+  <button class="danger" id="confirm" data-t="remove"></button>
+</dialog>
+<dialog id="calendar" aria-labelledby="calendar-title">
+  <h2 id="calendar-title" data-t="date"></h2>
+  <div class="days">
+    <button data-offset="-1" data-t="yesterday"></button><button data-offset="0" data-t="today"></button><button data-offset="1" data-t="tomorrow"></button>
+  </div>
+  <form id="day-form">
+    <input name="date" id="day-input" data-name="date" type="date" required>
+    <button type="submit" class="primary" data-t="apply"></button>
+  </form>
+</dialog>
+<dialog id="method" aria-labelledby="method-title">
+  <h2 id="method-title" data-t="metric"></h2>
+  <p id="basis" class="note"></p><p data-t="method"></p><p class="note" data-t="transferNote"></p>
+</dialog>
+<dialog id="fx" aria-labelledby="fx-title">
+  <h2 id="fx-title" data-t="currency"></h2>
+  <p id="fx-value" role="status"></p>
+  <p id="fx-detail" class="note"></p>
+  <a class="row external" href="https://www.shilladfs.com/estore/kr/ko/" data-t="shilla"></a>
+</dialog>
+<dialog id="menu" aria-labelledby="menu-title">
+  <h2 id="menu-title" data-t="menu"></h2>
+  <p class="note" data-t="browser"></p>
+  <div id="web-links"></div>
+  <a class="row" href="../worker-iphone/support.html" data-t="support"></a>
+  <a class="row" href="../worker-iphone/privacy.html" data-t="privacy"></a>
+</dialog>
+<template id="flag-JP"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5.8" fill="#d32143"/></svg></template>
+<template id="flag-CN"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" fill="#ed3030"/><path fill="#ffdf38" d="m7 4 3 8-7-5h8l-7 5Zm6 0h1v1h-1zm3 3h1v1h-1zm0 3h1v1h-1zm-3 3h1v1h-1z"/></svg></template>
+<template id="flag-VN"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" fill="#e92932"/><path d="M12 5l4.5 13L5 10h14L7.5 18z" fill="#ffdf47"/></svg></template>
+<template id="flag-US"><svg viewBox="0 0 24 24" aria-hidden="true"><path stroke="#da334a" stroke-width="2" d="M0 1h24M0 5h24M0 9h24M0 13h24M0 17h24M0 21h24"/><path fill="#234581" d="M0 0h12v13H0z"/><path stroke="white" stroke-dasharray="1 2" d="M1 3h11M1 6h11M1 9h11"/></svg></template>
+<template id="flag-TH"><svg viewBox="0 0 24 24" aria-hidden="true"><path stroke="#e7344d" stroke-width="4" d="M0 2h24M0 22h24"/><path stroke="#303e79" stroke-width="8" d="M0 12h24"/></svg></template>
+</body>
+</html>

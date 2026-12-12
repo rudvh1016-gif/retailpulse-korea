@@ -24,6 +24,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Check iPhone metadata, privacy resources and verification rules
+        run: |
+          python3 native/worker/ios/qa/store_readiness.py
+          python3 -B native/worker/ios/qa/test_store_readiness.py
       - run: |
           npm install --prefix "$RUNNER_TEMP/qa" playwright@1.56.1
           "$RUNNER_TEMP/qa/node_modules/.bin/playwright" install --with-deps chromium

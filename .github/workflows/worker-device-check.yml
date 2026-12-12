@@ -30,6 +30,8 @@ jobs:
               except (ValueError,subprocess.SubprocessError): pass
           with open(os.environ['GITHUB_ENV'],'a') as f: print('DEVELOPER_DIR='+max(candidates)[1],file=f)
           PY
+      - name: Verify listing, bundled resources and native bridge policy
+        run: python3 native/worker/ios/qa/store_readiness.py
       - name: Build unsigned iPhone Release and inspect the actual app
         run: |
           set -eo pipefail
@@ -40,13 +42,14 @@ jobs:
           test ! -e "$app/_CodeSignature"
           test -e "$app/Web/worker-iphone/privacy.html"
           test -e "$app/Web/worker-iphone/support.html"
+          python3 native/worker/ios/qa/store_readiness.py --app "$app"
           find "$app/Web" -type f | sort > evidence/bundle.txt
           ditto -c -k --keepParent "$RUNNER_TEMP/Koretail.xcarchive" "$RUNNER_TEMP/Koretail-unsigned.zip"
       - uses: actions/upload-artifact@v4
         with:
           name: ios-unsigned-release
           path: ${{ runner.temp }}/Koretail-unsigned.zip
-      - name: Exercise installed Release on iPhone and capture four screens
+      - name: Exercise installed Release on iPhone and capture five screens including airport search
         run: bash native/worker/ios/qa/capture.sh
       - name: Keep the existing iPhone media artifact
         uses: actions/upload-artifact@v4
@@ -60,6 +63,8 @@ jobs:
           mkdir -p evidence/preview
           cp public/worker-iphone/*.html evidence/preview/
           cp docs/app-store/worker-{listing-ko,release-ko,iphone-disclosures}.md evidence/
+          cp docs/app-store/iphone-ko.json evidence/
+          cp native/worker/ios/AppIcon.xcassets/AppIcon.appiconset/icon.png evidence/Kori-1024.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:
