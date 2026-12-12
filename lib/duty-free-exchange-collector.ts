@@ -107,9 +107,14 @@ export function parseDutyFreeHtml(vendor: DutyFreeVendor, html: string, serviceD
   return current.krwPerUnit;
 }
 
-async function readHtml(response: Response) {
-  if(!/^(?:text\/html|application\/xhtml\+xml)\b/i.test(response.headers.get('content-type')??''))throw new RateFailure('CONTENT_TYPE_MISMATCH',true);
-  const length=Number(response.headers.get('content-length'));if(length>DUTY_FREE_HTML_MAX_BYTES)throw new RateFailure('HTML_TOO_LARGE',true);
+async function readHtml(response: Response, nowMs: number) {
+  const mime = response.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase();
+  const validType = mime === 'text/html' || mime === 'application/xhtml+xml';
+  if (!validType || Number(response.headers.get('content-length')) > DUTY_FREE_HTML_MAX_BYTES) {
+    try { await response.body?.cancel(); } catch { /* Keep the contract error and its cooldown. */ }
+    throw new RateFailure(validType ? 'HTML_TOO_LARGE' : 'CONTENT_TYPE_MISMATCH', true,
+      dutyFreeRetryAfter(response.headers.get('retry-after'), nowMs));
+  }
   if(!response.body)throw new RateFailure('EMPTY_HTML',true);
   const reader=response.body.getReader(),parts:Uint8Array[]=[];let size=0;
   try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;
@@ -139,7 +144,7 @@ export async function collectDutyFreeExchange(db: Pick<D1Database,'prepare'|'bat
         try{await response.body?.cancel();}catch{/* Preserve the HTTP failure and cooldown even if body cancellation fails. */}
         throw new RateFailure(`HTTP_${response.status}`,response.status!==429&&response.status<500,retryAfterAt);
       }
-      const html=await readHtml(response),verifiedAt=clock().toISOString(),serviceDateKst=kstExchangeDate(Date.parse(verifiedAt))!;
+      const html=await readHtml(response,clock().getTime()),verifiedAt=clock().toISOString(),serviceDateKst=kstExchangeDate(Date.parse(verifiedAt))!;
       const parsed=parseDutyFreeDatedHtml(vendor,html,requestDay);
       // A page requested yesterday is not proof of today's undated widget after midnight.
       if(requestDay!==serviceDateKst&&parsed.some(row=>row.dateEvidence==='CURRENT_WIDGET'))throw new RateFailure('SOURCE_DATE_ROLLOVER',false);

@@ -283,7 +283,10 @@ test("a retry attempt repeats the workflow's own source and only after an outrig
 
     // Every attempt after the first is conditional on the previous FAILING, so
     // a healthy cycle makes exactly one and costs the provider nothing extra.
-    const guards = [...workflow.matchAll(/needs\.(\w+)\.result == 'failure'/g)].map((match) => match[1]);
+    const pattern = file === "collect-weather-recovery.yml"
+      ? /needs\.(\w+)\.result == 'success' && needs\.\1\.outputs\.retry_weather == 'true'/g
+      : /needs\.(\w+)\.result == 'failure'/g;
+    const guards = [...workflow.matchAll(pattern)].map((match) => match[1]);
     assert.deepEqual(guards, ["collect", "retry_1"],
       `${file} must gate each retry on the previous attempt, in order`);
     assert.match(workflow, /vars\.ENABLE_PRODUCTION_COLLECTOR == 'true' && needs\.collect\.result/,
@@ -434,7 +437,9 @@ test("Cloudflare is the single authoritative WEATHER scheduler and GitHub stays 
   assert.doesNotMatch(weather, /^\s*schedule:/m);
   assert.doesNotMatch(weather, /- cron:/);
   assert.match(weather, /^\s*workflow_dispatch:/m);
-  assert.match(weather, /RPK_PRODUCTION_SOURCES: weather/);
+  assert.deepEqual(declaredSources(weather), ["weather"]);
+  assert.match(weather, /needs\.collect\.outputs\.retry_weather == 'true'/);
+  assert.match(weather, /expected_issuance: \$\{\{ needs\.collect\.outputs\.target \}\}/);
 });
 
 test("production smoke requires A5 picker dates whenever A5 reports LIVE", () => {
@@ -551,11 +556,23 @@ test("the A1 windows cannot exceed the documented 500 calls a day", async () => 
   const earlyCeilings = ceilings(early);
   const dailyCeilings = ceilings(daily);
   assert.equal(earlyCeilings.length, 3, "the early window runs three attempts, one job apiece");
-  assert.equal(dailyCeilings.length, 1, "the daily group runs one");
-
-  const worstCase = [...earlyCeilings, ...dailyCeilings].reduce((sum, value) => sum + value, 0);
-  assert.ok(worstCase <= 500, `A1 documents 500 calls/day; this day's worst case is ${worstCase}`);
-  assert.equal(worstCase, 500, "the budget is spent deliberately, so a drift in either direction should be noticed");
+  assert.deepEqual(dailyCeilings, [125,125], "one regular job and one population-change-only restart");
+  assert.match(daily, /needs\.collect\.outputs\.retry_population == 'true'/);
+  assert.match(daily, /a1_expected_target_date: \$\{\{ needs\.collect\.outputs\.target \}\}/);
+  assert.equal([...earlyCeilings, dailyCeilings[0]].reduce((sum,n)=>sum+n), 500);
+  // The daily restart can only use unspent capacity. Exercise the actual
+  // reservation boundary, including an interrupted read on page 75.
+  const { SqliteD1 } = await import("./helpers/operational-sqlite.mjs");
+  const { reserveAirportRequestBudget, settleAirportRequestBudget } = await import("../lib/airport-request-budget");
+  const db = new SqliteD1() as unknown as D1Database;
+  const now = '2026-12-10T09:23:43Z';
+  for (const used of [125,125,76]) {
+    const id = crypto.randomUUID();
+    assert.ok(await reserveAirportRequestBudget(db,now,125,id));
+    await settleAirportRequestBudget(db,id,used);
+  }
+  assert.equal(await reserveAirportRequestBudget(db,now,125),true);
+  assert.equal(await reserveAirportRequestBudget(db,now,125),false);
 
   // Each ceiling has to clear the ~118 pages the D-3..today window needs, or a
   // scan would abort mid-way and the extra windows would buy nothing.

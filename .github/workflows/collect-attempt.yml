@@ -43,6 +43,9 @@ on:
       retry_forecast:
         description: This attempt's A5 failure is transient and permits the next existing job
         value: ${{ jobs.collect.outputs.retry_forecast }}
+      target:
+        description: KMA issuance required by the next weather job
+        value: ${{ jobs.collect.outputs.target }}
       retry_weather:
         description: This attempt's W1 failure is transient and permits the next existing job
         value: ${{ jobs.collect.outputs.retry_weather }}
@@ -50,6 +53,12 @@ on:
         description: Weekly Seoul sources whose own failure this attempt was the per-runner connect timeout
         value: ${{ jobs.collect.outputs.retry_weekly_seoul }}
     inputs:
+      handoff_mode:
+        type: string
+        default: ""
+      expected_issuance:
+        type: string
+        default: ""
       a1_midnight_recovery:
         type: boolean
         required: false
@@ -72,7 +81,7 @@ on:
         default: 1
         type: number
       timeout_minutes:
-        description: Job bound; weather asks for more because it walks three grids
+        description: Job bound including setup, provider waits and storage
         required: false
         default: 5
         type: number
@@ -114,7 +123,8 @@ jobs:
       retry_airport: ${{ steps.airport_retry_decision.outputs.retry_airport }}
       recheck_airport_publication: ${{ steps.airport_retry_decision.outputs.recheck_airport_publication }}
       retry_forecast: ${{ steps.retry_decision.outputs.retry_forecast }}
-      retry_weather: ${{ steps.weather_retry_decision.outputs.retry_weather }}
+      retry_weather: ${{ inputs.handoff_mode == 'weather' && steps.collect.outputs.handoff || '' }}
+      target: ${{ steps.collect.outputs.target }}
       retry_weekly_seoul: ${{ steps.weekly_seoul_retry_decision.outputs.retry_weekly_seoul }}
     steps:
       - uses: actions/checkout@v4
@@ -145,12 +155,15 @@ jobs:
         env:
           ENABLE_PRODUCTION_COLLECTOR: "true"
           RPK_PRODUCTION_SOURCES: ${{ inputs.sources }}
+          RPK_HANDOFF: ${{ inputs.handoff_mode }}
+          RPK_EXPECTED_ISSUANCE: ${{ inputs.expected_issuance }}
           RPK_OPERATIONAL_ATTEMPT: ${{ inputs.attempt }}
           CLOUDFLARE_D1_WRITE_TOKEN: ${{ secrets.CLOUDFLARE_D1_WRITE_TOKEN }}
           DATA_GO_KR_SERVICE_KEY: ${{ secrets.DATA_GO_KR_SERVICE_KEY }}
           # Only the weekly Seoul retries receive the Seoul key; every other caller gets nothing.
           SEOUL_OPEN_DATA_KEY: ${{ (contains(inputs.sources, 'seoul_sales') || contains(inputs.sources, 'store_dynamics')) && secrets.SEOUL_OPEN_DATA_KEY || '' }}
           RPK_A1_MAX_REQUESTS: ${{ inputs.a1_max_requests }}
+          RPK_RETAIN_FLIGHT_CHANGE_HISTORY: ${{ inputs.handoff_mode == 'daily' && vars.RPK_RETAIN_FLIGHT_CHANGE_HISTORY || 'false' }}
           RPK_A1_RESCAN_TODAY: ${{ inputs.a1_rescan_today }}
           RPK_A1_EXPECTED_TARGET_DATE: ${{ inputs.a1_expected_target_date }}
           RPK_A1_MIDNIGHT_RECOVERY: ${{ inputs.a1_midnight_recovery }}
@@ -168,27 +181,19 @@ jobs:
         id: retry_decision
         if: ${{ always() && startsWith(inputs.sources, 'airport_passenger_forecast') }}
         run: npx tsx scripts/decide-congestion-retry.ts "$RUNNER_TEMP/collector.log" --forecast
-      - name: Classify this weather attempt before spending a fresh runner
-        id: weather_retry_decision
-        if: ${{ always() && startsWith(inputs.sources, 'weather') }}
-        run: npx tsx scripts/decide-congestion-retry.ts "$RUNNER_TEMP/collector.log" --weather
       - name: Classify this weekly Seoul attempt before spending a fresh runner
         id: weekly_seoul_retry_decision
         if: ${{ always() && (contains(inputs.sources, 'seoul_sales') || contains(inputs.sources, 'store_dynamics')) }}
         run: npx tsx scripts/decide-congestion-retry.ts "$RUNNER_TEMP/collector.log" --weekly-seoul
-      # Informational only: never continue-on-error, never touches this job's
-      # own conclusion or the caller workflow's `needs.<job>.result`. GitHub
-      # computes a workflow run's overall red/green from ALL of its jobs, so
-      # this attempt's own failure still makes the run read "failure" even
-      # when a later attempt (a separate job, a fresh runner) succeeds -- that
-      # is correct and must not be hidden. What this step adds is the one
-      # thing the run badge cannot say: this attempt's OWN result, and where
-      # the round's actual, evidence-checked result lives instead.
+      # The job may have delegated a failed collection to another runner.
       - name: Record this attempt's own result (not the round's final verdict)
         if: always()
         run: |
           {
             echo "### Attempt ${{ inputs.attempt }} — ${{ inputs.sources }}"
+            if [ -n "${{ steps.collect.outputs.handoff }}" ]; then
+              echo "- Collection failed. A fresh runner must complete the recovery."
+            fi
             echo "- This job's own result: \`${{ steps.collect.outcome }}\`."
             echo "- This is one attempt, not the collection round. A prior attempt failing and this one succeeding (or vice versa) is normal for the fresh-runner retry design documented in this workflow's header."
             echo "- The round's actual outcome — whether data was re-validated, storage re-counted and the public surface re-checked — is decided by \`lib/recovery-orchestration.ts\` (\`verifyRecovery\`) against Production D1, never by this GitHub Actions run's overall conclusion badge."

@@ -247,3 +247,17 @@ test('A1 population drift alone earns a bounded fresh scan and unblocks the next
  assert.equal(planAirportMidnightRecovery('2026-10-10T15:07:00Z',MISSING,{complete:true,early:[],active:[]},false).eligible,true);
  assert.equal(planAirportMidnightRecovery('2026-10-10T19:22:00Z',MISSING,{complete:true,early:[],active:[]},false).eligible,true);
 });
+
+test('a racing Actions count gets one fresh read, persistent truncation fails closed',async()=>{
+ for(const persistent of [false,true]){
+  let reads=0;
+  const snapshot=readAirportRunSnapshot(NOW,async url=>{
+   const queued=url.includes('status=queued');
+   if(queued)reads++;
+   return Response.json({total_count:queued&&(persistent||reads===1)?1:0,workflow_runs:[]});
+  });
+  if(persistent)await assert.rejects(snapshot,/active_runs_truncated/);
+  else assert.equal((await snapshot).complete,true);
+  assert.equal(reads,2);
+ }
+});

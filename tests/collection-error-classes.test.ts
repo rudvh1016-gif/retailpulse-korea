@@ -277,12 +277,14 @@ test("the weather ladder retries only a classified transient failure", () => {
 
 test("the weather recovery workflow consumes that classification for both extra jobs", async () => {
   const recovery = await readFile(new URL("../.github/workflows/collect-weather-recovery.yml", import.meta.url), "utf8");
-  assert.match(recovery, /needs\.collect\.result == 'failure' && needs\.collect\.outputs\.retry_weather == 'true'/);
-  assert.match(recovery, /needs\.retry_1\.result == 'failure' && needs\.retry_1\.outputs\.retry_weather == 'true'/);
+  assert.match(recovery, /needs\.collect\.result == 'success' && needs\.collect\.outputs\.retry_weather == 'true'/);
+  assert.match(recovery, /needs\.retry_1\.result == 'success' && needs\.retry_1\.outputs\.retry_weather == 'true'/);
   const attempt = await readFile(new URL("../.github/workflows/collect-attempt.yml", import.meta.url), "utf8");
   assert.match(attempt, /retry_weather:\n\s+description: [^\n]+\n\s+value: \$\{\{ jobs\.collect\.outputs\.retry_weather \}\}/);
-  assert.match(attempt, /retry_weather: \$\{\{ steps\.weather_retry_decision\.outputs\.retry_weather \}\}/);
-  assert.match(attempt, /scripts\/decide-congestion-retry\.ts "\$RUNNER_TEMP\/collector\.log" --weather/);
+  assert.match(attempt, /retry_weather: \$\{\{ inputs\.handoff_mode == 'weather' && steps\.collect\.outputs\.handoff \|\| '' \}\}/);
+  assert.match(attempt, /RPK_HANDOFF: \$\{\{ inputs\.handoff_mode \}\}/);
+  assert.equal((recovery.match(/handoff_mode: weather/g) ?? []).length, 3);
+  assert.equal((recovery.match(/expected_issuance:/g) ?? []).length, 2);
 });
 
 // ---------------------------------------------------------------------------
