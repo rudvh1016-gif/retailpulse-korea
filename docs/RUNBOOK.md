@@ -160,3 +160,34 @@ waits normally; coverage accounting still runs.
 Owner requested removal of the recurring manual deployment step. Deploy Cloudflare now follows successful CI for pushes to main. It deploys the exact tested revision, rejects outdated revisions, and retains environment protection, serialized deployments, D1 recovery bookmark and migration checks. Failed CI and pull-request/fork runs never deploy. Existing manual staging/production controls remain available.
 
 Observe CI, then Deploy Cloudflare, then verify koretaildata.com. A merge alone is not a deployment success. If deployment fails, inspect its failed step; fix the cause and merge through CI. To disable automatic releases, remove only the workflow_run trigger from deploy-cloudflare.yml; retain manual deployment. No credentials, collectors, paid services, or environment approval settings were changed.
+
+## Collector handoffs (2026-12-12)
+
+For realtime, weather and the daily flight scan, inspect the structured source
+lines and the successor job. A warning with "retry pending" records an ERROR
+in the first attempt and delegates that work. The successor must succeed.
+A failed, incomplete or skipped retry stays red, except a weather recovery
+whose same issuance is already complete in D1. A primary PARTIAL or NO_DATA
+still carries a warning. Check freshness independently of the workflow badge.
+
+- A4 hands off only a first-request connect timeout. The cycle remains
+  serialized and allows one request per affected terminal on one fresh runner.
+- W1 keeps four sequential grids and a 15s client deadline with failure phase
+  diagnostics. Per grid the primary uses up to 2 + 1 requests, each recovery
+  up to 2 + 2 + 3. At eight primary and sixteen recovery windows, the
+  conservative ceiling is 544 requests/day before manual runs. No new alarm.
+  Never treat a new issuance as the repair of the old one.
+- A1 rejects a changed totalCount and discards all pages. Only this specific
+  pre-write failure can restart the daily scan once, from page one for the
+  same KST date. A new atomic reservation of 125 must fit the shared 500
+  rolling limit. A denied reservation does not prove recovery. Other sources
+  and supplemental context are not repeated.
+- An inconsistent active-run count gets one extra GitHub read per affected
+  status. A still incomplete snapshot stops midnight collection.
+- Shilla non-HTML responses stay BLOCKED. Preserve verified prices, release the
+  response body, and respect the 24h guard or a longer Retry-After. Inspect
+  CONTENT_TYPE_MISMATCH before investigating selectors. Never bypass the guard.
+
+No new credentials. The flight, congestion and weather APIs use
+DATA_GO_KR_SERVICE_KEY directly. Local health cannot certify live D1 usage
+or provider quota. Roll back the workflow and collector changes together.

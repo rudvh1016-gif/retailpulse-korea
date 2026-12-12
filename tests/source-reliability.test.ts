@@ -290,3 +290,10 @@ test('phase diagnostics describe the final failed attempt after a different firs
   });
   assert.equal(calls, 2);
 });
+
+test("the last 5xx cooldown also stops a fresh-runner handoff", async () => {
+  const sequence = sequenceFetch([new Response("wait", {status: 503, headers: {"retry-after": "90"}})]);
+  await assert.rejects(fetchOfficialJson(URL_FIXTURE, {fetchImpl: sequence.fetchImpl, maxAttempts: 1}),
+    (error: unknown) => error instanceof SourceFetchError && error.retryDeferred && error.retryExhausted);
+  assert.equal(sequence.calls(), 1);
+});

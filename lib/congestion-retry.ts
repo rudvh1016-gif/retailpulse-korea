@@ -112,10 +112,14 @@ export function shouldRetryWeather(log: string): boolean {
 }
 
 /** A1 success plus a context failure (e.g. holidays 403) never repeats A1/A2. */
+export function airportPopulationChanged(result: {status: string; detail?: string | null}): boolean {
+  return result.status === 'ERROR' && /^failureStage=FETCH failureClass=VALIDATION causeCode=A1_TODAY_POPULATION_CHANGED_PAGE_[1-9]\d* attempts=1 elapsedMs=0 retryExhausted=false$/.test(result.detail ?? '');
+}
+
 export function shouldRetryAirport(log: string): boolean {
   const result = parseCollectorResults(log).filter((item) => item.source === "airport_recent").at(-1);
   return !!result?.detail?.includes("failureStage=FETCH") && (classifiedTransientFailure(result) ||
-    (result.status === 'ERROR' && /^failureStage=FETCH failureClass=VALIDATION causeCode=A1_TODAY_POPULATION_CHANGED_PAGE_[1-9]\d* attempts=1 elapsedMs=0 retryExhausted=false$/.test(result.detail)));
+    airportPopulationChanged(result));
 }
 
 /** Publication is checked on the two existing jobs, spaced apart, within the same KST early window.
@@ -151,11 +155,11 @@ function classifiedTransientFailure(result: ResultLine | undefined): boolean {
  * and re-requesting it would not fix the other.
  */
 export function isFreshRunnerFailure(detail: string | undefined): boolean {
-  if (!detail) return false;
+  if (!detail || detail.includes("retryDeferred=true")) return false;
   const classes = [...detail.matchAll(/failureClass=([A-Za-z0-9_]+)/g)].map((match) => match[1]);
   const causes = [...detail.matchAll(/causeCode=([A-Za-z0-9_]+)/g)].map((match) => match[1]);
   if (classes.length === 0 || causes.length === 0) return false;
-  return classes.every((value) => value === "NETWORK")
+  return classes.length === causes.length && classes.every((value) => value === "NETWORK")
     && causes.every((value) => value === "UND_ERR_CONNECT_TIMEOUT");
 }
 
@@ -244,4 +248,38 @@ export function decideWeeklySeoulRetry(log: string): { sources: RetryableWeeklyS
     }
   }
   return { sources, decisions };
+}
+
+/** Per grid. Primary still spends at most three requests across both runners. */
+export function weatherAttemptLimit(source: string, attempt: number): 1 | 2 | 3 {
+  if (source === 'weather') return attempt === 1 ? 2 : 1;
+  return attempt < 3 ? 2 : 3;
+}
+
+/**
+ * A nonempty output delegates the remaining work to a required job.
+ * Read typed results before printing, never infer success from a log or old data.
+ */
+export function collectionHandoff(mode: string | undefined, results: readonly ResultLine[], attempt: number): string {
+  if (mode === 'weather' && results.length === 1 && (results[0].providerRequests ?? 0) > 0 &&
+    results[0].detail?.includes('grids ok 0/') && classifiedTransientFailure(results[0])) {
+    const source = results[0].source;
+    return (source === 'weather' && attempt === 1) ||
+      (source === 'weather_recovery' && (attempt === 1 || attempt === 2)) ? 'true' : '';
+  }
+  if (attempt !== 1) return '';
+  if (mode === 'daily') {
+    const failures = results.filter(r => r.status === 'ERROR' || r.status === 'NEEDS_KEY');
+    return failures.length === 1 && failures[0].source === 'airport_recent' &&
+      airportPopulationChanged(failures[0]) ? 'true' : '';
+  }
+  if (mode !== 'realtime' || results.length !== RETRYABLE_A4_SOURCES.length) return '';
+  const retry = [];
+  for (const source of RETRYABLE_A4_SOURCES) {
+    const row = results.find(r => r.source === source);
+    if (row?.status === 'SUCCESS') continue;
+    if (row?.status !== 'ERROR' || row.providerRequests !== 1 || !isFreshRunnerFailure(row.detail)) return '';
+    retry.push(source);
+  }
+  return retry.join(',');
 }

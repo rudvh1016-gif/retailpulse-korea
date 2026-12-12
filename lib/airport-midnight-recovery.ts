@@ -89,7 +89,13 @@ export async function readAirportRunSnapshot(nowIso: string, fetcher: typeof fet
       !early.workflow_runs!.some(run => Date.parse(run.created_at) < dayStart)) throw new Error('early_runs_truncated');
   const active: AirportWorkflowRun[] = [];
   for (const status of ['queued', 'pending', 'waiting', 'requested', 'in_progress']) {
-    const body = await read(`${API}/runs?status=${status}&per_page=100`);
+    const url = `${API}/runs?status=${status}&per_page=100`;
+    let body = await read(url);
+    // A queue transition can race GitHub's count. Re-read only a small,
+    // inconsistent page once. Never infer absence from a truncated response.
+    if (body.total_count! >= 0 && body.total_count! <= 100 && body.total_count !== body.workflow_runs!.length) {
+      body = await read(url);
+    }
     if (body.total_count! > 100 || body.total_count !== body.workflow_runs!.length) throw new Error('active_runs_truncated');
     for (const run of body.workflow_runs!) {
       if (!Number.isSafeInteger(run.workflow_id)) throw new Error('active_run_contract_mismatch');

@@ -1,3 +1,6 @@
+import { appendFileSync } from "node:fs";
+import { collectionHandoff, weatherAttemptLimit } from "../lib/congestion-retry";
+import { kstDate } from "../lib/airport-today";
 import { safeSourceFailureDetail } from "../lib/source-adapters";
 import { collectAirportComposition } from "../lib/airport-composition-history";
 import { runPopulationPredictions } from "../lib/population-predictions";
@@ -19,7 +22,7 @@ import { refreshCommercialMonths } from '../lib/commercial-monthly-store';
  * SKIPPED_ALREADY_COMPLETE_TODAY. A legacy first-page-only success never
  * satisfies this guard. See lib/airport-today.ts:hasCompleteA1RecentHistoryToday.
  */
-import { pruneOperationalHistory } from "../lib/collector";
+import { latestKmaIssuance, pruneOperationalHistory } from "../lib/collector";
 import { CloudflareD1RestDatabase } from "../lib/d1-rest";
 import {
   attentionNotices,
@@ -63,7 +66,10 @@ if (!requested.length) throw new Error("no_sources_selected");
 
 const overflow = requested.some(source => source === 'airport_congestion' || source === 'airport_congestion_t2')
   ? productionA4Overflow(config) : undefined;
+const attempt = Math.max(1, Number(process.env.RPK_OPERATIONAL_ATTEMPT) || 1);
+const mode = process.env.RPK_HANDOFF;
 const env = {
+  KMA_ATTEMPT_LIMIT: mode === "weather" ? weatherAttemptLimit(requested[0], attempt) : undefined,
   A1_SHARED_REQUEST_BUDGET: true,
   DB: database as unknown as D1Database,
   A4_OVERFLOW_DB: overflow as unknown as D1Database | undefined,
@@ -73,8 +79,7 @@ const env = {
   SEOUL_OPEN_DATA_KEY: process.env.SEOUL_OPEN_DATA_KEY?.trim() || undefined,
   FOREIGN_PURPOSE_SOURCE: createForeignPurposeMobilitySource(),
   retainChangeHistory: process.env.RPK_RETAIN_FLIGHT_CHANGE_HISTORY === "true",
-  // A1 request budget for this invocation. The recovery window sets 200 so
-  // primary (≤300) + recovery (≤200) can never exceed A1's 500/day quota.
+  // Each scan reserves up to 125 within the shared rolling 500-request ceiling.
   A1_MAX_REQUESTS: Number.isSafeInteger(Number(process.env.RPK_A1_MAX_REQUESTS)) && Number(process.env.RPK_A1_MAX_REQUESTS) > 0
     ? Number(process.env.RPK_A1_MAX_REQUESTS)
     : undefined,
@@ -94,6 +99,11 @@ const env = {
 
 const results = [];
 const collectionNow = new Date();
+const { baseDate, baseTime } = latestKmaIssuance(collectionNow);
+const issuance = baseDate + baseTime;
+if (mode === "weather" && attempt > 1 && issuance !== process.env.RPK_EXPECTED_ISSUANCE) {
+  throw new Error("weather_retry_issuance_changed");
+}
 const usage = () => {
   const primary = database.usageSnapshot(), shard = overflow?.usageSnapshot();
   return {
@@ -109,7 +119,6 @@ for (const source of requested) {
   const completedAt = new Date().toISOString(), after = usage();
   // Bookkeeping is outside the collector result. Failure never causes an extra provider retry.
   try {
-    const attempt = Math.max(1, Number(process.env.RPK_OPERATIONAL_ATTEMPT) || 1);
     const runId = `${process.env.GITHUB_RUN_ID ?? crypto.randomUUID()}-${process.env.GITHUB_RUN_ATTEMPT ?? '1'}-${attempt}:${source}`;
     const measured = after.unmeasuredStatements === before.unmeasuredStatements;
     const memory = await recordExistingCompletion(env.DB, result, {runId, startedAt, completedAt, attempt,
@@ -138,13 +147,28 @@ for (const result of results) {
   }));
 }
 
-// A source is only a real failure at ERROR/NEEDS_KEY; SKIPPED_* is an
-// intentional, healthy outcome. Every selected source has already attempted
-// collection above, so failing the job here preserves source isolation while
-// making any partial outage visible to GitHub Actions monitoring.
-if (hasProductionSourceFailure(results)) process.exitCode = 1;
-// PARTIAL / NO_DATA stay green but are announced: a green run is not "all fine".
-for (const notice of attentionNotices(results)) annotate(notice.level, notice.title, notice.message);
+// Only delegate classified failures to a required successor. Keep the failed
+// attempt in D1 and the structured logs. Context and maintenance errors still fail.
+const output = process.env.GITHUB_OUTPUT;
+const handoff = output && collectionHandoff(mode, results, attempt);
+if (handoff && output) {
+  const target = mode === "weather" ? issuance : kstDate(collectionNow);
+  appendFileSync(output, `handoff=${handoff}\ntarget=${target}\n`);
+} else if (hasProductionSourceFailure(results)) {
+  process.exitCode = 1;
+}
+for (const notice of attentionNotices(results)) {
+  annotate(handoff ? "warning" : notice.level, notice.title,
+    handoff ? `${notice.message} — retry pending on a fresh runner` : notice.message);
+}
+// A retry must actually repair the failure. A skipped reservation, partial
+// response or empty provider result is not a successful repair.
+if (!handoff && attempt > 1 && mode && results.some(r =>
+  r.status !== "SUCCESS" && !(r.source === "weather_recovery" && r.status === "SKIPPED_ALREADY_HEALTHY")
+)) {
+  annotate("error", "Collection retry", "The requested recovery did not complete.");
+  process.exitCode = 1;
+}
 
 // Bounded maintenance, decoupled from which sources ran this invocation.
 // This only prunes the optional flight change-history log (empty unless
@@ -166,7 +190,7 @@ if ((now.getUTCHours() + 9) % 24 === 3) {
 }
 
 // Additional user-authorized context stays in the existing runner; no duplicate scheduler.
-if (requested.includes("airport_recent")) {
+if (requested.includes("airport_recent") && !(mode === "daily" && attempt > 1)) {
   try { console.log(JSON.stringify({context:'commercial_months',...await refreshCommercialMonths(env.DB)})); }
   catch { console.error(JSON.stringify({context:'commercial_months',status:'ERROR',lastGoodPreserved:true})); process.exitCode=1; }
   try { console.log(JSON.stringify({context:'airport_composition',...await collectAirportComposition(env.DB)})); }

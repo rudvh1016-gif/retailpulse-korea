@@ -37,6 +37,9 @@ jobs:
     runs-on: ubuntu-latest
     # A1's bounded scan can read up to 150 sequential pages; generous margin
     # keeps a slow provider day from false-failing the whole daily group.
+    outputs:
+      retry_population: ${{ steps.daily.outputs.handoff }}
+      target: ${{ steps.daily.outputs.target }}
     timeout-minutes: 30
     environment: production
     steps:
@@ -47,7 +50,9 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm run collect:production
+        id: daily
         env:
+          RPK_HANDOFF: daily
           ENABLE_PRODUCTION_COLLECTOR: "true"
           RPK_PRODUCTION_SOURCES: airport_recent,airport_enrichment,airport_facilities,airport_scheduled,subway_ridership,airport_monthly_stats
           CLOUDFLARE_D1_WRITE_TOKEN: ${{ secrets.CLOUDFLARE_D1_WRITE_TOKEN }}
@@ -58,8 +63,8 @@ jobs:
           # run is the day's refresh, not its first sight of the day: gate
           # assignments firm up through the morning and the busiest-gate
           # ranking is what the departures screen is for, so it rescans instead
-          # of skipping. The ceiling keeps the day's worst case at exactly A1's
-          # documented 500 calls -- 3 x 125 early + 1 x 125 here.
+          # of skipping. Each scan must reserve 125 against the same
+          # rolling 500-request ledger, including any restart below.
           RPK_A1_MAX_REQUESTS: "125"
           RPK_A1_RESCAN_TODAY: "true"
       - name: Collect official customs RSS links
@@ -122,3 +127,19 @@ jobs:
         env:
           ENABLE_PRODUCTION_COLLECTOR: "true"
           CLOUDFLARE_D1_WRITE_TOKEN: ${{ secrets.CLOUDFLARE_D1_WRITE_TOKEN }}
+
+  # Never combine pages across a change in totalCount. The failed scan has
+  # settled its exact usage. A new reservation is mandatory even on restart.
+  retry_population:
+    needs: collect
+    if: ${{ vars.ENABLE_PRODUCTION_COLLECTOR == 'true' && needs.collect.outputs.retry_population == 'true' && needs.collect.outputs.target != '' }}
+    uses: ./.github/workflows/collect-attempt.yml
+    with:
+      sources: airport_recent
+      handoff_mode: daily
+      attempt: 2
+      timeout_minutes: 25
+      a1_expected_target_date: ${{ needs.collect.outputs.target }}
+      a1_rescan_today: true
+      a1_max_requests: "125"
+    secrets: inherit
