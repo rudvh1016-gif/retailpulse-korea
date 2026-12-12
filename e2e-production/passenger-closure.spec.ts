@@ -1,3 +1,4 @@
+import { expectAirportOnly } from '../e2e/airport-only-fixture';
 import { test, expect } from '@playwright/test';
 import {expectHeadline,expectSelectedForecast} from './passenger-closure-assertions';
 import { PREFERENCE_KEY } from '../lib/personal-briefing';
@@ -21,7 +22,8 @@ for(const width of [390,1280]) test(`production Seoul and airport truth closure 
   await expect(page.getByTestId('personal-briefing')).toHaveCount(0);
   for(const area of ['myeongdong','hongdae','seongsu','itaewon']){
     await page.goto('/ko/'+area);
-    await expect(page.locator('.area-current-brief').first()).toBeVisible();
+    await expectAirportOnly(page,'ko');
+    await expect(page.getByTestId('airport-glance-preview')).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await page.screenshot({path:`production-visual-results/closure-${area}-${width}.png`,fullPage:false});
   }
@@ -31,8 +33,8 @@ for(const width of [390,1280]) test(`production Seoul and airport truth closure 
   await page.goto('/ko/airport');
   await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
   for(const terminal of ['T1','T2']) {
-    await page.getByRole('tab',{name:terminal,exact:true}).click();
-    await expect(page.getByRole('tab',{name:terminal,exact:true})).toHaveAttribute('aria-selected','true');
+    await page.locator('#airport-data-flow').getByRole('tab',{name:terminal,exact:true}).click();
+    await expect(page.locator('#airport-data-flow').getByRole('tab',{name:terminal,exact:true})).toHaveAttribute('aria-selected','true');
     await expectHeadline(page.locator('.airport-current-brief'));
     await page.screenshot({path:`production-visual-results/closure-${terminal}-${width}.png`,fullPage:false});
   }
@@ -40,7 +42,7 @@ for(const width of [390,1280]) test(`production Seoul and airport truth closure 
     const url = new URL(response.url());
     return url.pathname === '/api/live/summary' && Boolean(url.searchParams.get('date')) && response.ok();
   });
-  await page.getByRole('button',{name:'내일',exact:true}).click();
+  await page.locator('.airport-date-reserved .date-nav-shortcuts button').last().click();
   const selected = await (await selectedResponse).json();
   await expectSelectedForecast(page.locator('.airport-current-brief'),selected);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -48,7 +50,7 @@ for(const width of [390,1280]) test(`production Seoul and airport truth closure 
   await page.screenshot({path:`production-visual-results/closure-tomorrow-${width}.png`,fullPage:false});
   for(const path of ['/ko/more','/ko/about']) {
     await page.goto(path);
-    await expect(page.getByText(path==='/ko/more'?'한눈에의 예상 인원은 출국장 예고와 별도 환승 예고의 단순 합계입니다. 출국장 예고에는 내·외국인 구분이 없습니다.':passengerCopy.limitation.ko,{exact:false}).first()).toBeVisible();
+    await expect(page.getByText('한눈에의 예상 인원은 출국장 예고와 별도 환승 예고의 단순 합계입니다. 출국장 예고에는 내·외국인 구분이 없습니다.',{exact:false}).first()).toBeVisible();
     await expect(page.getByText(passengerCopy.noSum.ko,{exact:false}).first()).toBeVisible();
     await expect(page.locator('body')).not.toContainText('공항 승객에는 내국인과 환승객 등이 포함');
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
