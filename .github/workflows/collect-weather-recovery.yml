@@ -1,72 +1,9 @@
 name: Collect Weather Forecasts (Recovery)
 
-# W1 RECOVERY WINDOW — the temporal half of collector self-healing.
-#
-# KMA publishes 단기예보 eight times a day, and the primary collection runs
-# once per issuance at :10. A provider timeout there loses that issuance for
-# up to three hours. This window gives it a second chance inside the same
-# issuance: :10 primary, :25 recovery, :40 recovery.
-#
-# BOTH recovery windows run without a sixth Cron Trigger. Workers Free caps
-# triggers at 5 PER ACCOUNT and a sixth is rejected outright (Cloudflare code
-# 10072, which failed a deploy on 2026-09-01) — but the cap counts CONFIGURED
-# EXPRESSIONS, and the cron minute field takes a comma list, so `25,40 ...` is
-# one trigger that fires twice. The account stays at five, on the free plan.
-#
-# This is NOT a blind repeat. The run reads Production D1 first
-# (lib/collection-recovery.ts:planWeatherRecovery) and requests ONLY the grid
-# cells that still lack the expected issuance:
-#   · all three grids already stored -> ZERO provider requests, status
-#     SKIPPED_ALREADY_HEALTHY
-#   · one grid missing -> ONE request
-#   · all three missing -> three requests, one primary cycle's cost
-#
-# QUOTA — typical day: the primary's 3 calls, both recovery windows skipping,
-# so 24 calls/day unchanged. Absolute worst case (every issuance fully failing,
-# both recovery windows firing, each grid taking its two spaced retries):
-# 8 issuances x 3 windows x 3 grids x 3 attempts = 216 calls/day, against the
-# 10,000/day dev quota for data.go.kr 15084084 (2.16 %). The second window
-# costs nothing when healthy: recovery reads D1 before it decides to call.
-#
-# A failed recovery never deletes or zeroes stored rows; last-good weather is
-# preserved and source_health becomes STALE rather than ERROR.
-#
-# SCHEDULER OWNERSHIP — Cloudflare Production Cron
-# `25,40 2,5,8,11,14,17,20,23 * * *` is the only automatic alarm, and it
-# fires at both :25 and :40. Each firing performs one allowlisted
-# workflow_dispatch and no provider or D1 work. Both firings deliver the same
-# configured expression to the handler, so both route through the one
-# allowlist entry in lib/realtime-dispatch.ts.
-#
-# SELF-HEALING ACROSS RUNNERS — added after A5 lost an entire day.
-#
-# Every failure in that outage was NETWORK_UND_ERR_CONNECT_TIMEOUT with
-# `requests 0`: the TCP connection to apis.data.go.kr never completed, so the
-# provider never saw us. Minutes after the last of them, the credential-free
-# smoke reached seven endpoints on that same host from a GitHub runner in
-# under two seconds each. Retrying inside the job cannot help with that — it
-# keeps the same runner and the same egress address, which is why the
-# congestion collector exhausted all four of its in-process retries in the
-# same window. A fresh JOB is a fresh runner, and that is the one thing an
-# in-process retry can never be.
-#
-# So a failed attempt is followed by up to two more, each its own job.
-#
-# They cost nothing on a healthy run, and they cannot become a blind repeat:
-# an attempt only starts after the previous one failed OUTRIGHT, which for
-# these collectors means nothing at all was normalized and nothing was stored.
-# A partial collection reports PARTIAL, not ERROR, and starts no retry — that
-# case belongs to the recovery window, which reads Production D1 first and
-# asks only for what is still missing.
-#
-# And only a TRANSIENT failure earns the next job (retry_weather, the same
-# rule as A5): connect/timeout or HTTP 5xx. KMA resultCode 03 is reported as
-# NO_DATA (not ERROR) and an AUTH/SCHEMA answer is permanent; a fresh runner
-# changes neither. On 2026-10-14 14:25 KST (run 38516560664) a 03 answer alone
-# spent two more jobs and twelve more KMA requests (15 in all).
-#
-# Every attempt names the same single source this workflow owns. A retry is
-# not a second scheduler and must never smuggle in another source.
+# Cloudflare dispatches :25 and :40. D1 selects only missing grids each time.
+# Each grid gets at most 2 + 2 + 3 requests. A handoff means the collector
+# returned a transient ERROR, recorded in the ledger, and delegated to the
+# next runner. A new issuance, a partial retry or exhaustion fails the run.
 
 on:
   workflow_dispatch:
@@ -86,26 +23,31 @@ jobs:
     uses: ./.github/workflows/collect-attempt.yml
     with:
       sources: weather_recovery
+      handoff_mode: weather
       attempt: 1
-      timeout_minutes: 7
+      timeout_minutes: 9
     secrets: inherit
 
   retry_1:
     needs: collect
-    if: ${{ always() && vars.ENABLE_PRODUCTION_COLLECTOR == 'true' && needs.collect.result == 'failure' && needs.collect.outputs.retry_weather == 'true' }}
+    if: ${{ vars.ENABLE_PRODUCTION_COLLECTOR == 'true' && needs.collect.result == 'success' && needs.collect.outputs.retry_weather == 'true' }}
     uses: ./.github/workflows/collect-attempt.yml
     with:
       sources: weather_recovery
+      handoff_mode: weather
+      expected_issuance: ${{ needs.collect.outputs.target }}
       attempt: 2
-      timeout_minutes: 7
+      timeout_minutes: 9
     secrets: inherit
 
   retry_2:
     needs: [collect, retry_1]
-    if: ${{ always() && vars.ENABLE_PRODUCTION_COLLECTOR == 'true' && needs.retry_1.result == 'failure' && needs.retry_1.outputs.retry_weather == 'true' }}
+    if: ${{ vars.ENABLE_PRODUCTION_COLLECTOR == 'true' && needs.retry_1.result == 'success' && needs.retry_1.outputs.retry_weather == 'true' }}
     uses: ./.github/workflows/collect-attempt.yml
     with:
       sources: weather_recovery
+      handoff_mode: weather
+      expected_issuance: ${{ needs.retry_1.outputs.target }}
       attempt: 3
-      timeout_minutes: 7
+      timeout_minutes: 13
     secrets: inherit

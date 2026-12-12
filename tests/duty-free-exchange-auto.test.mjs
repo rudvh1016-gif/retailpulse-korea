@@ -430,3 +430,16 @@ test('new parser does not release an existing selector/security guard or overwri
    for(const key of ['serviceDateKst','krwPerUnit','verifiedAt'])assert.equal(retained[key],lastGood[key]);
  }
 });
+
+test('Shilla rejects a non-HTML 200 before parsing and releases the response without another request',async t=>{
+ const {db}=localDb(t);
+ let cancelled=false;
+ const [result]=await collectDutyFreeExchange(db,{now:()=>new Date(now),fetchImpl:async()=>new Response(
+   new ReadableStream({cancel(){cancelled=true;}}),{headers:{'content-type':'application/json','retry-after':'100000'}})});
+ assert.equal(result.status,'BLOCKED');
+ assert.equal(result.errorCode,'CONTENT_TYPE_MISMATCH');
+ assert.equal(result.providerRequests,1);
+ assert.equal(cancelled,true);
+ const [skip]=await collectDutyFreeExchange(db,{now:()=>new Date(now+86_400_001),fetchImpl:async()=>{throw new Error('too early');}});
+ assert.equal(skip.providerRequests,0);
+});

@@ -95,6 +95,10 @@ treated as zero stores.
 ## D1 quota or migration issue
 
 1. Open Cloudflare → D1 → Metrics and check rows read/written and storage.
+   Production health also reads query metadata for DB and A4_OVERFLOW_DB.
+   Review both storage levels separately. At 95% the verdict is EMERGENCY
+   even when the other database or the account has plenty of space.
+   Missing measurements stay UNKNOWN. The inspection does not delete data.
 2. At high usage, reduce collector frequency and stop nonessential collection.
 3. Before a migration, confirm the Free plan Time Travel window; restore if the migration damages data.
 4. Never delete the database to fix a schema problem without an export/recovery check.
@@ -130,14 +134,10 @@ this procedure.
 - Existing A1 runner also refreshes compact airline/country daily aggregates for
   last29days only when collector-run evidence proves a completed bounded scan.
   Comparisons describe collected flight records, not a whole-day operational census.
-- Holiday source: KASI getRestDeInfo, current+next month, one daily successful
-  refresh. Source Health shows failed/unauthorized access; preserve previous rows.
-  An AUTH refusal (`AUTH_BLOCKED`, e.g. HTTP 403) is a warning on the airport
-  runs, not a red run, and is asked at most once per 20 h by schedule. After
-  the owner fixes the 한국천문연구원_특일 정보 (15012690) application, a manual
-  **One-shot Data Import** with sources `holidays` and confirmation `IMPORT`
-  checks once immediately (1–2 KASI requests, no airport calls); otherwise the
-  next scheduled window does.
+- Korean holidays use the reviewed KASA annual calendar for 2026–27.
+  KASI is retired. Do not rotate a key or import a month to clear its old
+  incidents. Production health keeps those under phase2.retiredHolidayIncidents.
+  Follow the calendar renewal checks before the reviewed window ends.
 - Context snapshots90days (max400pruned/day); forecast/input/outcome/aggregate
   history preserved. A5 aggregate revision archive is immutable and starts at
   migration; old historical source-issued versions cannot be reconstructed.
@@ -149,14 +149,54 @@ this procedure.
 - Long-term canonical history stays in D1. No public GitHub dump of database rows,
   no new paid storage, no claim that this supplies an off-account long-term backup.
 
-For initial activation after migration, use the existing manual One-shot Data
-Import with sources `seoul_realtime,population_predictions,airport_composition,holidays`
-and confirmation IMPORT. This reuses the same functions, adds no scheduler, and
-avoids rerunning unrelated airport/provider sources. Before18KST prediction creation
-waits normally; coverage accounting still runs.
-
 ## Automatic production deployment (2026-09-09 KST)
 
 Owner requested removal of the recurring manual deployment step. Deploy Cloudflare now follows successful CI for pushes to main. It deploys the exact tested revision, rejects outdated revisions, and retains environment protection, serialized deployments, D1 recovery bookmark and migration checks. Failed CI and pull-request/fork runs never deploy. Existing manual staging/production controls remain available.
 
 Observe CI, then Deploy Cloudflare, then verify koretaildata.com. A merge alone is not a deployment success. If deployment fails, inspect its failed step; fix the cause and merge through CI. To disable automatic releases, remove only the workflow_run trigger from deploy-cloudflare.yml; retain manual deployment. No credentials, collectors, paid services, or environment approval settings were changed.
+
+## Collector handoffs (2026-12-12)
+
+For realtime, weather and the daily flight scan, inspect the structured source
+lines and the successor job. A warning with "retry pending" records an ERROR
+in the first attempt and delegates that work. The successor must succeed.
+A failed, incomplete or skipped retry stays red, except a weather recovery
+whose same issuance is already complete in D1. A primary PARTIAL or NO_DATA
+still carries a warning. Check freshness independently of the workflow badge.
+
+- A4 hands off only a first-request connect timeout. The cycle remains
+  serialized and allows one request per affected terminal on one fresh runner.
+- W1 keeps four sequential grids and a 15s client deadline with failure phase
+  diagnostics. Per grid the primary uses up to 2 + 1 requests, each recovery
+  up to 2 + 2 + 3. At eight primary and sixteen recovery windows, the
+  conservative ceiling is 544 requests/day before manual runs. No new alarm.
+  Never treat a new issuance as the repair of the old one.
+- A1 rejects a changed totalCount and discards all pages. Only this specific
+  pre-write failure can restart the daily scan once, from page one for the
+  same KST date. A new atomic reservation of 125 must fit the shared 500
+  rolling limit. A denied reservation does not prove recovery. Other sources
+  and supplemental context are not repeated.
+- An inconsistent active-run count gets one extra GitHub read per affected
+  status. A still incomplete snapshot stops midnight collection.
+- Shilla non-HTML responses stay BLOCKED. Preserve verified prices, release the
+  response body, and respect the 24h guard or a longer Retry-After. Inspect
+  CONTENT_TYPE_MISMATCH before investigating selectors. Never bypass the guard.
+
+No new credentials. The flight, congestion and weather APIs use
+DATA_GO_KR_SERVICE_KEY directly. Local health cannot certify live D1 usage
+or provider quota. Roll back the workflow and collector changes together.
+
+Customs RSS can retry on a fresh runner only if a connection timed out
+during the eight initial index reads, before any article or storage operation.
+The 28-request limit includes both runners. A retry can read fewer articles.
+HTTP refusals, parser errors and article failures do not restart collection.
+
+### Passenger forecast runner recovery
+
+The hourly A5 job and its recovery window keep their existing three-attempt
+limit and minimum 10-second delay. A transient failure on every requested day
+with no rows or writes hands off to the next runner. Look for the original
+ERROR in the attempt log and ledger. A retry crossing midnight KST stops
+before calling the provider. Only complete, current coverage or a recovery
+plan that verified both days as already healthy can finish a retry successfully.
+Partial data, throttling, deferred requests and storage failures do not delegate.

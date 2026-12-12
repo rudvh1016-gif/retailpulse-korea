@@ -32,8 +32,8 @@ test('whole-airport official hourly comparison live 1440', async ({ page }, test
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/ko/airport?terminal=all#airport-hourly-comparison');
   await expect(page.locator('.app')).toHaveAttribute('data-hydrated', 'true');
-  await expect(page.getByRole('tablist', { name: '터미널 선택', exact: true })
-    .getByRole('tab', { name: /전체/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#airport-data-flow')
+    .getByRole('tab', { name: '전체 T1·T2', exact: true })).toHaveAttribute('aria-selected', 'true');
   const section = page.locator('.airport-forecast');
   await expect(section.locator('#airport-hourly-comparison')).toBeVisible();
   // A terminal-only chart cannot satisfy this check: official historical

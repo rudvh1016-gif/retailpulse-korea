@@ -1,3 +1,4 @@
+import { expectAirportOnly } from '../e2e/airport-only-fixture';
 import { expect, test } from "@playwright/test";
 import {waitForRenderedRoute} from './route-readiness';
 
@@ -155,48 +156,8 @@ for (const locale of locales) {
   }
 }
 
-const tourismAreas = [
-  {
-    id: "myeongdong",
-    name: "명동",
-    heading: "명동 관광안내",
-    station: "명동역 4호선",
-    otherStations: ["홍대입구역 2호선", "성수역 2호선", "이태원역 6호선"],
-  },
-  {
-    id: "hongdae",
-    name: "홍대",
-    heading: "홍대 관광안내",
-    station: "홍대입구역 2호선",
-    otherStations: ["명동역 4호선", "성수역 2호선", "이태원역 6호선"],
-  },
-  {
-    id: "seongsu",
-    name: "성수",
-    heading: "성수 관광안내",
-    station: "성수역 2호선",
-    otherStations: ["명동역 4호선", "홍대입구역 2호선", "이태원역 6호선"],
-  },
-  {
-    id: "itaewon",
-    name: "이태원",
-    heading: "이태원 관광안내",
-    station: "이태원역 6호선",
-    otherStations: ["명동역 4호선", "홍대입구역 2호선", "성수역 2호선"],
-  },
-] as const;
-
-const tourismSectionHeadings = [
-  "오늘 근무 브리핑",
-  "오늘 안내할 것",
-  "교통 흐름 참고",
-  "지금 지역 상황",
-  "관광 흐름 배경 참고",
-  "자료 기준과 한계",
-] as const;
-
 for (const width of viewports) {
-  test(`production Tourism guide workflow · ${width}px`, async ({ page, baseURL }, testInfo) => {
+  test(`production airport guide and legacy Tourism routes · ${width}px`, async ({ page, baseURL }, testInfo) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width, height: width <= 430 ? 900 : 1000 });
 
@@ -229,137 +190,28 @@ for (const width of viewports) {
       else writes.push(record);
     });
 
-    // Enter by the navigation a real worker sees at this width.
-    await openRoute(page, "/ko/myeongdong");
-    await expect(page.locator(".app")).toHaveAttribute("data-hydrated", "true");
-    if (width > 820) {
-      const topNav = page.locator("nav.top-nav");
-      await expect(topNav).toBeVisible();
-      await topNav.getByRole("link", { name: "더보기", exact: true }).click();
-      await page.locator('.more-section-links a[href="/ko/tourism-desk/myeongdong"]').click();
-      await expect(page).toHaveURL(/\/ko\/tourism-desk\/myeongdong$/);
-      await expect(topNav.getByRole("link", { name: "더보기", exact: true })).toHaveAttribute("aria-current", "location");
-      await testInfo.attach(`tourism-desktop-nav-${width}.png`, {
-        body: await page.locator(".topbar").screenshot({ animations: "disabled", caret: "hide" }),
-        contentType: "image/png",
-      });
-    } else {
-      const bottomNav = page.locator("nav.bottom-nav");
-      await expect(bottomNav).toBeVisible();
-      await expect(bottomNav.locator("a")).toHaveCount(5);
-      await expect(bottomNav.getByRole("link", { name: /내\s*브리핑/ })).toHaveCount(0);
-      const moreLink=bottomNav.getByRole("link", { name: /더보기/ });
-      const areaQuery={place:'area',area:'myeongdong'},moreUrl=new URL((await moreLink.getAttribute('href'))!,page.url());
-      expect(moreUrl.pathname).toBe('/ko/more');
-      expect(Object.fromEntries(moreUrl.searchParams)).toEqual(areaQuery);
-      await moreLink.click();
-      await expect(page).toHaveURL(url=>url.pathname==='/ko/more');
-      expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual(areaQuery);
-      const business=page.locator('.more-section-links').getByRole('link').filter({hasText:/^매장$/});
-      await expect(business).toHaveText('매장');
-      const businessUrl=new URL((await business.getAttribute('href'))!,page.url());
-      expect(businessUrl.pathname).toBe('/ko/business');
-      expect(Object.fromEntries(businessUrl.searchParams)).toEqual(areaQuery);
-      await business.click();
-      await expect(page).toHaveURL(url=>url.pathname==='/ko/business');
-      expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual(areaQuery);
-      await expect(page.getByTestId('business-prep')).toHaveAttribute('data-place','area');
-      await expect(page.getByTestId('business-prep').getByTestId('prep-place')).toHaveText('명동');
-      await page.goBack();
-      await expect(page).toHaveURL(url=>url.pathname==='/ko/more');
-      expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual(areaQuery);
-      await expect(page.locator(".tourism-link-block")).toHaveCount(0);
-      await expect(page.locator(".site-usage-guide h2")).toHaveText("누가, 어떻게 쓰면 좋을까요?");
-      const tourismLink = page.locator(".footer-links a").filter({ hasText: "관광안내 데스크" });
-      await expect(tourismLink).toHaveAttribute("href", "/ko/tourism-desk/myeongdong");
-      await testInfo.attach(`tourism-mobile-more-${width}.png`, {
-        body: await page.screenshot({ animations: "disabled", caret: "hide" }),
-        contentType: "image/png",
-      });
-      await tourismLink.click();
-      await expect(page).toHaveURL(/\/ko\/tourism-desk\/myeongdong$/);
-      await expect(bottomNav.getByRole("link", { name: /더보기/ })).toHaveAttribute("aria-current", "location");
+    for (const area of ['myeongdong', 'hongdae', 'seongsu', 'itaewon']) {
+      await page.goto(`/ko/tourism-desk/${area}`);
+      await expectAirportOnly(page, 'ko');
+      await expect(page.getByTestId('airport-glance-preview')).toBeVisible();
     }
-
-    const desk = page.locator(".tourism-desk");
-    const sectionHeadings = desk.locator(".tourism-guide-section > .tourism-section-head h2");
-    await expect(sectionHeadings).toHaveCount(tourismSectionHeadings.length, { timeout: 30_000 });
-    expect(await sectionHeadings.allInnerTexts()).toEqual([...tourismSectionHeadings]);
-
-    // All four links reuse the same module, preserve the locale and swap the
-    // exact station scope. Other station names must not leak into the panel.
-    for (const area of tourismAreas) {
-      const link = desk.locator(".tourism-area-switcher").getByRole("link", { name: area.name, exact: true });
-      if (area.id !== "myeongdong") await link.click();
-      await expect(page).toHaveURL(new RegExp(`/ko/tourism-desk/${area.id}$`));
-      await expect(link).toHaveAttribute("aria-current", "page");
-      await expect(desk.getByRole("heading", { level: 1, name: area.heading })).toBeVisible();
-      const subway = desk.locator(".tourism-subway");
-      await expect(subway.getByRole("heading", { level: 3, name: area.station })).toBeVisible();
-      for (const otherStation of area.otherStations) await expect(subway).not.toContainText(otherStation);
-      expect(await tofuCharacters(desk), `${area.id} @${width}px contains missing-glyph boxes`).toEqual([]);
+    const nav = page.locator('.top-nav:visible,.bottom-nav:visible');
+    await nav.getByRole('link', { name: '더보기', exact: true }).click();
+    await expect(page).toHaveURL(url => url.pathname === '/ko/more');
+    await expect(page.locator('.more-section-links a[href*="tourism-desk"]')).toHaveCount(0);
+    await page.locator('.more-section-links').getByRole('button', { name: '인천공항 이용 방법' }).click();
+    const guide = page.getByTestId('airport-usage-guide');
+    await expect(guide).toHaveAttribute('open', '');
+    for (const name of ['공항한눈에','공항현황','국가별 흐름','미리 준비']) {
+      await expect(guide.getByRole('link', { name, exact: true })).toBeVisible();
     }
-
-    await desk.locator(".tourism-area-switcher").getByRole("link", { name: "명동", exact: true }).click();
-    await expect(page).toHaveURL(/\/ko\/tourism-desk\/myeongdong$/);
-    const overflow = await page.evaluate(() => ({
-      page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      switcher: (() => {
-        const element = document.querySelector<HTMLElement>(".tourism-area-switcher");
-        return element ? element.scrollWidth - element.clientWidth : Infinity;
-      })(),
-    }));
-    expect(overflow.page).toBeLessThanOrEqual(1);
-    expect(overflow.switcher).toBeLessThanOrEqual(1);
-    await testInfo.attach(`tourism-guide-myeongdong-${width}.png`, {
-      body: await page.screenshot({ fullPage: true, animations: "disabled", caret: "hide" }),
-      contentType: "image/png",
+    expect(await tofuCharacters(guide)).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    await testInfo.attach(`airport-guide-${width}.png`, {
+      body: await guide.screenshot(), contentType: 'image/png',
     });
 
-    // Visitor Show exists only when the official payload has an eligible
-    // event. An empty official result is valid and must never be fabricated.
-    const visitorLaunches = desk.locator(".tourism-visitor-launches button");
-    if (await visitorLaunches.count()) {
-      const before = page.url();
-      await visitorLaunches.first().click();
-      const visitor = page.locator("dialog.tourism-visitor-show");
-      await expect(visitor).toBeVisible();
-      const languageButtons = visitor.getByRole("group", { name: "표시 언어" }).getByRole("button");
-      await expect(languageButtons).toHaveCount(4);
-      for (const locale of ["ko", "en", "zh", "ja"] as const) {
-        await visitor.locator(`button[lang="${locale}"]`).click();
-        await expect(visitor).toHaveAttribute("lang", locale);
-        expect(await tofuCharacters(visitor),
-          `Visitor Show ${locale} @${width}px contains missing-glyph boxes`).toEqual([]);
-      }
-      await visitor.getByRole("button", { name: "English", exact: true }).click();
-      await expect(visitor.locator("dd[lang='ko']").first()).not.toBeEmpty();
-      expect(page.url()).toBe(before);
-
-      const scriptFonts = await visitor.evaluate((element) => {
-        const fontOf = (lang: string) => getComputedStyle(element.querySelector<HTMLElement>(`button[lang="${lang}"]`)!).fontFamily;
-        return { zh: fontOf("zh"), ja: fontOf("ja") };
-      });
-      expect(scriptFonts.zh).toContain("Noto Sans SC Variable");
-      expect(scriptFonts.ja).toContain("Noto Sans JP Variable");
-
-      const visitorOverflow = await visitor.evaluate((element) => ({
-        dialog: element.scrollWidth - element.clientWidth,
-        page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      }));
-      expect(visitorOverflow.dialog).toBeLessThanOrEqual(1);
-      expect(visitorOverflow.page).toBeLessThanOrEqual(1);
-      await testInfo.attach(`tourism-visitor-show-${width}.png`, {
-        body: await page.screenshot({ animations: "disabled", caret: "hide" }),
-        contentType: "image/png",
-      });
-      await visitor.locator(".tourism-visitor-show-close").click();
-      await expect(visitor).toBeHidden();
-      expect(page.url()).toBe(before);
-    }
-
-    // PWA guidance remains reachable from Tourism without invoking install.
-    await page.locator(".topbar .install-app-button").click();
+    await page.locator(".header-meta .install-app-button").click();
     const install = page.locator(".install-modal");
     await expect(install).toBeVisible();
     await expect(install).toContainText("플레이스토어나 앱스토어에서 내려받는 앱은 아니며");

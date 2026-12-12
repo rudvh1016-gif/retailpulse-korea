@@ -75,3 +75,25 @@ test('metadata preserves named author, excludes photos/external links and never 
  assert.equal(airportCustomsScope('원유 수입선 다변화 관세행정 지원대책 확대'),'unclassified');assert.equal(airportCustomsScope('2026년 9월 수출입 현황 [잠정치]'),'unclassified');assert.equal(airportCustomsScope('출국장 면세점 특허 공고'),'customs');
 });
 
+
+test('customs list connect timeout hands off before storage and debits both runners',async()=>{
+ const db=new SqliteD1();
+ const timeout=new TypeError('fetch failed',{cause:{code:'UND_ERR_CONNECT_TIMEOUT'}});
+ let calls=0;
+ await assert.rejects(collectCustomsNews(db,{activation:true,fetchImpl:async()=>{
+  if(++calls===2)throw timeout;
+  return new Response(xml);
+ }}),error=>error.message==='CUSTOMS_INDEX_CONNECT_TIMEOUT'&&error.spent===2);
+ assert.equal(db.calls.length,0);
+ const ids=Array.from({length:25},(_,i)=>String(1000+i));
+ const result=await collectCustomsNews(db,{activation:true,priorIndexRequests:calls,fetchImpl:async url=>{
+  calls++;
+  if(url.includes('selectBoardRss'))return new Response('<rss>'+ids.map(id=>'<item><title>Fixture</title><link>https://www.customs.go.kr/kcs/na/ntt/selectNttInfo.do?nttSn='+id+'</link></item>').join('')+'</rss>');
+  if(url.includes('selectNttList'))return new Response(ids.map(id=>'<a class="nttInfoBtn" data-id="'+id+'" data-url="'+key+'">Fixture</a>').join(''));
+  return new Response('Unlicensed item');
+ }});
+ assert.equal(result.requests,26);assert.equal(calls,28);
+ await assert.rejects(collectCustomsNews(db,{activation:true,priorIndexRequests:2,fetchImpl:async()=>{throw timeout;}}),error=>error===timeout);
+ await assert.rejects(collectCustomsNews(db,{activation:true,priorIndexRequests:-1}),/NEWS_INVALID_BUDGET/);
+ db.raw.close();
+});

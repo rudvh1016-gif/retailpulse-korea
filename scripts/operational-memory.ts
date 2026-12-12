@@ -1,4 +1,4 @@
-import { SEOUL_ENABLED, isSeoulOnlySourceId } from "../lib/product-scope";
+import { isCurrentOperationalSource } from "../lib/source-census";
 /** Manual / existing post-deployment bookkeeping. No provider credentials or dispatch capability. */
 import { CloudflareD1RestDatabase } from '../lib/d1-rest';
 import { productionA4Overflow, resolveProductionDatabaseConfig } from './production-database';
@@ -26,8 +26,8 @@ if(mode==='recover') {
     let publicBody: Awaited<ReturnType<typeof readPublicEvidence>>={today:null,tomorrow:null};
     try {publicBody=await readPublicEvidence(new Date().toISOString());}catch { /* no publication proof */ }
     const sources=(await database.prepare('SELECT source_id FROM source_health ORDER BY source_id LIMIT 100').all<{source_id:string}>()).results;
-    for(const {source_id} of sources) {
-      if(!SEOUL_ENABLED && isSeoulOnlySourceId(source_id))continue;
+    const active=sources.filter(row=>isCurrentOperationalSource(row.source_id));
+    for(const {source_id} of active) {
       const now=new Date().toISOString(),measurement=await measureSource(db,source_id,now,{a4Overflow});
       verifyPublicMeasurement(measurement,publicBody);
       // Existing run identity prevents inspecting the same failure twice from inventing recurrence.
@@ -35,7 +35,7 @@ if(mode==='recover') {
         {providerRequests:null,rowsRead:null,rowsWritten:null},'MANUAL_INSPECTION');
     }
     const after=database.usageSnapshot();
-    console.log(JSON.stringify({recordedSources:sources.length,providerCalls:0,observedD1RowsRead:after.rowsRead-before.rowsRead,
+    console.log(JSON.stringify({recordedSources:active.length,providerCalls:0,observedD1RowsRead:after.rowsRead-before.rowsRead,
       observedD1RowsWritten:after.rowsWritten-before.rowsWritten,usageBasis:'OBSERVED_QUERY_METADATA'}));
   }
   if(mode==='release_abandoned') {
@@ -54,9 +54,10 @@ if(mode==='recover') {
     const nowIso=new Date().toISOString();
     const before=database.usageSnapshot();
     const from=new Date(Date.now()-30*86400000).toISOString().slice(0,10);
-    const sourceIds=[...new Set(incidents.map(row=>row.sourceId))].sort();
+    const current=incidents.filter(row=>isCurrentOperationalSource(row.sourceId));
+    const sourceIds=[...new Set(current.map(row=>row.sourceId))].sort();
     const attempts=(await Promise.all(sourceIds.map(id=>memory.attempts(id,from)))).flat();
-    const plan=buildOrchestrationPlan({nowIso,incidents,attempts,
+    const plan=buildOrchestrationPlan({nowIso,incidents:current,attempts,
       inFlight:await memory.inFlightControlled(),
       stuck:await memory.stuckControlledAttempts(nowIso),
       activation:centralRecoveryActivation(nowIso)});

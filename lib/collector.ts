@@ -133,6 +133,7 @@ export interface CollectorEnv {
   DATA_GO_KR_SERVICE_KEY?: string;
   SEOUL_OPEN_DATA_KEY?: string;
   KMA_SERVICE_KEY?: string;
+  KMA_ATTEMPT_LIMIT?: 1 | 2 | 3;
   FOREIGN_PURPOSE_SOURCE?: ForeignPurposeMobilitySource;
   SUBWAY_RIDERSHIP_SOURCE?: SubwayRidershipSource;
   retainChangeHistory?: boolean;
@@ -1603,7 +1604,12 @@ export async function collectWeatherForecasts(
       { pageNo: "1", numOfRows: "1000", dataType: "JSON", base_date: baseDate, base_time: baseTime, nx: String(grid.nx), ny: String(grid.ny) },
     );
     {
-      const payload = await fetchOfficialJson(url, { ...KMA_GRID_RETRY_POLICY, fetchImpl: countedFetch });
+      const payload = await fetchOfficialJson(url, {
+        ...KMA_GRID_RETRY_POLICY,
+        maxAttempts: env.KMA_ATTEMPT_LIMIT ?? KMA_GRID_RETRY_POLICY.maxAttempts,
+        diagnoseResponsePhase: true,
+        fetchImpl: countedFetch,
+      });
       const root = payload as { response?: { header?: { resultCode?: string }; body?: { items?: { item?: unknown[] } } } };
       const resultCode = root?.response?.header?.resultCode;
       if (resultCode !== "00") throw new Error(`kma_result_${String(resultCode ?? "missing")}`);
@@ -2123,7 +2129,7 @@ export async function collectAirportCongestionT2(env: CollectorEnv, overflowOpti
     // congestion rows remain exactly as they were.
     await writeCollectorStatus(env.DB, sourceId, "ERROR", detail);
     await writeSourceHealth(env.DB, sourceId, "ERROR", detail);
-    return { status: "ERROR", records: 0, detail };
+    return { status: "ERROR", records: 0, detail, providerRequests };
   }
   if(overflowRows){
    const publication=await tryA4Overflow(env.DB,overflow,'T2',overflowRows,

@@ -24,6 +24,7 @@
  * their outcomes to recover free-tier space.
  */
 
+import { observeQuota } from './quota-observation';
 import { evaluateQuotaUsage } from './quota-guard';
 
 export type RecordClass =
@@ -375,6 +376,17 @@ export function d1StorageHeadroom(sizeAfter: unknown) {
   const { level } = evaluateQuotaUsage(usedBytes, limitBytes, 'OFFICIAL_USAGE');
   return { basis: 'CLOUDFLARE_D1_QUERY_META', level, usedBytes, limitBytes,
     remainingBytes: Math.max(0, limitBytes - usedBytes) } as const;
+}
+
+/** A database-size limit is per binding. Account totals cannot establish
+ * remaining space on the database that receives collection writes. */
+export function storageQuota(binding: 'DB' | 'A4_OVERFLOW_DB', sizeAfter: unknown) {
+  const { usedBytes, limitBytes } = d1StorageHeadroom(sizeAfter);
+  const measured = usedBytes !== null && usedBytes > 0;
+  return observeQuota({
+    resource: 'cloudflare_d1_storage_' + binding, used: measured ? usedBytes : null, limit: limitBytes,
+    basis: measured ? 'OFFICIAL_USAGE' : 'UNKNOWN', measurementSource: 'Cloudflare D1 meta.size_after',
+  });
 }
 
 export const GUARDRAIL_STEPS = [

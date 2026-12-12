@@ -185,9 +185,9 @@ export const DATA_GO_KR_PAGED_POLICY = Object.freeze({
   maxRetryAfterMs: 60_000,
 });
 
-/** W1 has three sequential grid calls, so it uses a smaller per-grid budget. */
+/** Allow the transport's ~10s connect failure to surface before the client deadline. */
 export const KMA_GRID_RETRY_POLICY = Object.freeze({
-  timeoutMs: 10_000,
+  timeoutMs: 15_000,
   maxAttempts: 3,
   retryDelaysMs: [5_000, 30_000] as const,
   jitterMs: 500,
@@ -340,6 +340,12 @@ async function fetchOfficialJsonWithRecheck(
 
     const retryable = payloadRecheck || isTransientSourceFailure(failure!);
     const exhausted = retryable && attempt === maxAttempts - 1;
+    // A runner handoff must not bypass a cooldown on the final request.
+    if (exhausted && (retryAfterDelayMs(retryAfter, nowMs()) ?? 0) > 0) {
+      throw new SourceFetchError(failure!.code, failure!.status, failure!.causeCode, {
+        ...failure, attempts: attempt + 1, elapsedMs: nowMs() - startedAt, retryExhausted: true, retryDeferred: true,
+      });
+    }
     if (!retryable || exhausted) {
       throw withFetchContext(failure!, attempt + 1, nowMs() - startedAt, exhausted);
     }

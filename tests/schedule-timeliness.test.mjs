@@ -60,7 +60,7 @@ test('observer is independent of collection and recovery, without secrets, dispa
   assert.match(observer,/npx --no-install/);
   const cycle = await readFile(new URL('../.github/workflows/collect-realtime-cycle.yml',import.meta.url),'utf8');
   assert.doesNotMatch(cycle,/check-schedule-timeliness|continue-on-error/);
-  assert.match(cycle,/needs\.collect\.result == 'failure' && needs\.collect\.outputs\.retry_sources != ''/);
+  assert.match(cycle,/needs\.collect\.result == 'success' && needs\.collect\.outputs\.retry_sources != ''/);
   const script = await readFile(new URL('../scripts/check-schedule-timeliness.ts',import.meta.url),'utf8');
   assert.doesNotMatch(script,/process\.env\.(?:GITHUB_TOKEN|GH_TOKEN|CLOUDFLARE|DATA_GO)|method:\s*['"]POST/);
   assert.match(script,/per_page=5/);
