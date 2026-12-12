@@ -22,11 +22,16 @@ type Plan = { table: (typeof scope)[number]['table']; predicate: string; areas: 
 const isCount = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 
+// Preserve the original UTC claim. A deployment in the middle of a billing
+// day may consume only the unused second slot, even if analytics are delayed.
+export const cleanupSlots = { primary: 8_000, additional: 32_000 } as const;
+type Slot = keyof typeof cleanupSlots;
+
 export function seoulDailyAllowance(usage: Usage | null) {
   if (!usage || !isCount(usage.rowsRead) || !isCount(usage.rowsWritten) || usage.rowsRead > 3_500_000) return 0;
   // Leave at least 30,000 daily writes for collection, analytics lag and indexing.
-  // The cleanup itself is capped at 8,000 billable writes, including its ledger.
-  return Math.max(0, Math.min(8_000, 70_000 - usage.rowsWritten));
+  // The cleanup itself is capped at 40,000 billable writes, including its ledger.
+  return Math.max(0, Math.min(cleanupSlots.primary + cleanupSlots.additional, 70_000 - usage.rowsWritten));
 }
 
 export function seoulCleanupSkipReason({ retired, enabled, scheduled, usage }: {
@@ -42,7 +47,7 @@ export function seoulCleanupSkipReason({ retired, enabled, scheduled, usage }: {
 }
 
 export async function planSeoulCleanup(db: Db, allowance: number) {
-  if (!isCount(allowance) || allowance > 8_000) throw Error('SEOUL_INVALID_BUDGET');
+  if (!isCount(allowance) || allowance > cleanupSlots.additional) throw Error('SEOUL_INVALID_BUDGET');
   const before = db.usageSnapshot();
   const schema = await db.prepare(
     "SELECT type, name, tbl_name AS tableName, sql FROM sqlite_master WHERE type IN ('table','trigger','index') ORDER BY name",
@@ -68,7 +73,7 @@ export async function planSeoulCleanup(db: Db, allowance: number) {
     // D1 charges index entries as writes. Count primary/autoindexes too, then
     // add slack per record. Never rely on the logical SQLite change count.
     const perRow = 2 + schema.results.filter(row => row.type === 'index' && row.tableName === table).length;
-    const limit = allowance === 0 ? 1 : Math.min(1500, Math.max(1, Math.floor(balance / perRow)));
+    const limit = allowance === 0 ? 1 : Math.min(10_000, Math.max(1, Math.floor(balance / perRow)));
     const selected = await db.prepare(`SELECT COUNT(*) AS planned, MAX(id) AS maxRowid FROM (
       SELECT rowid AS id FROM "${table}" WHERE ${predicate} ORDER BY rowid LIMIT ?
     )`).bind(...areas, limit).all<{ planned: number; maxRowid: number | null }>();
@@ -91,19 +96,24 @@ export async function planSeoulCleanup(db: Db, allowance: number) {
   return { plans, inventory };
 }
 
-export async function applySeoulCleanup(db: Db, utcDay: string, runId: string, bookmark: string, plans: readonly Plan[], allowance: number) {
+export async function applySeoulCleanup(db: Db, utcDay: string, runId: string, bookmark: string, plans: readonly Plan[], allowance: number, slot: Slot = 'primary') {
   if (!plans.length) return { deleted: 0, rowsWritten: 0, status: 'COMPLETE' };
   const bound = plans.reduce((total, plan) => total + plan.writeBound, 16);
-  if (!isCount(allowance) || allowance > 8_000 || bound > allowance) throw Error('SEOUL_WRITE_BUDGET');
+  if (!isCount(allowance) || !Object.hasOwn(cleanupSlots, slot) || allowance > cleanupSlots[slot] || bound > allowance) throw Error('SEOUL_WRITE_BUDGET');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(utcDay) || !bookmark) throw Error('SEOUL_CLAIM_UNVERIFIED');
+  const key = slot === 'primary' ? utcDay : utcDay + '/additional';
+  // Fresh per invocation, including a retried job with the same run ID.
+  const claim = runId + '/' + crypto.randomUUID();
   const statements = [
-    db.prepare(`INSERT OR IGNORE INTO retired_seoul_cleanup_days (day, run_id, recovery_bookmark) VALUES (?, ?, ?)`)
-      .bind(utcDay, runId, bookmark),
+    db.prepare(`INSERT OR IGNORE INTO retired_seoul_cleanup_days (day, run_id, recovery_bookmark)
+      SELECT ?, ?, ? WHERE ? = 'primary' OR EXISTS (SELECT 1 FROM retired_seoul_cleanup_days WHERE day = ?)`)
+      .bind(key, claim, bookmark, slot, utcDay),
     ...plans.map(({ table, predicate, areas, maxRowid, planned }) =>
       db.prepare(`DELETE FROM "${table}" WHERE rowid IN (
         SELECT rowid FROM "${table}" WHERE ${predicate} AND rowid <= ? ORDER BY rowid LIMIT ?
       ) AND EXISTS (SELECT 1 FROM retired_seoul_cleanup_days WHERE day = ? AND run_id = ?)`)
-        .bind(...areas, maxRowid, planned, utcDay, runId)),
-    db.prepare("DELETE FROM retired_seoul_cleanup_days WHERE day < date(?, '-14 days') AND day = (SELECT MIN(day) FROM retired_seoul_cleanup_days) AND EXISTS (SELECT 1 FROM retired_seoul_cleanup_days WHERE day = ? AND run_id = ?)").bind(utcDay, utcDay, runId),
+        .bind(...areas, maxRowid, planned, key, claim)),
+    db.prepare("DELETE FROM retired_seoul_cleanup_days WHERE day < date(?, '-14 days') AND day = (SELECT MIN(day) FROM retired_seoul_cleanup_days) AND EXISTS (SELECT 1 FROM retired_seoul_cleanup_days WHERE day = ? AND run_id = ?)").bind(utcDay, key, claim),
   ];
   const results = await db.batch(statements);
   const recorded = results[0]?.meta?.changes;
