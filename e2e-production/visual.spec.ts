@@ -7,11 +7,12 @@ import { AIRLINE_REGISTRY } from "../lib/airline-registry";
 import { tofuCharacters } from "../e2e/font-glyphs";
 
 /**
- * Production visual acceptance: PURE WHITE (computed colour AND sampled
- * pixels) and airline-country visibility, on the live site, KO/EN/ZH/JA,
+ * Production visual acceptance: white surfaces, desktop glance gutters
+ * and airline-country visibility, on the live site, KO/EN/ZH/JA,
  * six viewports. Screenshots are kept as artifacts for the report.
  */
 const WHITE = "rgb(255, 255, 255)";
+const GLANCE_GUTTER = [245, 247, 251] as const;
 const locales = ["ko", "en", "zh", "ja"] as const;
 const viewports = [390, 430, 768, 1280, 1440, 1920] as const;
 const routes = [
@@ -20,6 +21,7 @@ const routes = [
 ] as const;
 const surfaces = [
   "html", "body", ".app", ".page-shell", ".topbar", ".top-nav", ".bottom-nav",
+  ".glance-stage .k-metrics", ".glance-stage .k-panel",
   ".airport-context-nav", ".hero", ".signal-group", ".terminal-brief-card",
   ".airport-today-grid article", ".airport-detail-section", ".airport-composition",
   ".airport-composition-tabs", ".airport-composition-panel", ".business-pro",
@@ -143,8 +145,15 @@ for (const locale of locales) {
           expect(geometry.y).toBeLessThan(geometry.viewportHeight);
           gutterY = geometry.y;
         }
-        for (const x of airportGutter ? [2, width - 3] : [2]) {
-          expect(await samplePixel(page, x, gutterY), `${locale}${route} gutter pixel (${x},${gutterY})`).toEqual([255, 255, 255]);
+        // Retired district URLs redirect to the same localized home. Only
+        // its desktop ::before paints #f5f7fb beyond the white page shell.
+        const home = new URL(page.url()).pathname.replace(/\/$/, "") === `/${locale}`;
+        if (route === "") expect(home).toBe(true);
+        if (home) await expect(page.locator(".glance-stage .k-metrics")).toBeVisible();
+        const desktopHome = home && width > 820;
+        const gutter = desktopHome ? GLANCE_GUTTER : [255, 255, 255];
+        for (const x of airportGutter || desktopHome ? [2, width - 3] : [2]) {
+          expect(await samplePixel(page, x, gutterY), `${locale}${route} gutter pixel (${x},${gutterY})`).toEqual(gutter);
         }
         const corner = await samplePixel(page, width - 3, 3);
         expect(corner, `${locale}${route} header corner pixel`).toEqual([255, 255, 255]);
