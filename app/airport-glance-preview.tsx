@@ -2,11 +2,14 @@
 import {currentCountryComparison,type CountryDayChange} from '../lib/glance-current-country-comparison';
 import type {ComparisonBasis} from '../lib/comparison-basis';
 import {chineseText} from '../lib/chinese-ui';
-import {useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
+import {useContext,useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import {deviceAirportScope,saveAirportScope} from '../lib/airport-scope-preference';
 import {useChoiceMotion} from './use-choice-motion';
 import type {Lang} from './retailpulse-data';
 import {useLiveSummary} from './live-summary';
+import {DepartureOverview} from './departure-overview';
+import {createPortal} from 'react-dom';
+import {GlanceStage} from './glance-slots';
 import {loadFlights,useFlights} from './flights-client';
 import {primePreparedMonth,usePreparedMonth} from './use-prepared-month';
 import {usePresentationClock} from './presentation-clock';
@@ -86,6 +89,7 @@ const flightFallbackCopy={
 export interface GlanceOverviewContext {exactFlightScan?:boolean;interruptedFlights?:{retrievedAt:string|null;referenceMean:number|null;referenceBasis?:string};comparisonPending?:boolean;weekPending?:boolean;weekReference?:GlanceWeekReference|null;eventFlights?:EventFlightContext;passengerBaseline?:PassengerReferenceMonth|null;selectedCountryChanges?:Array<{country:string;label:string;count:number;mean:number;delta:number;percent:number|null;month:string;days:number;basis?:string}>;day:string;scope:GlanceScope;flights:number|null;passengers:number|null;transferPassengers:number|null;tomorrowTransferStatus?:ReturnType<typeof tomorrowTransferStatus>;referenceSum:number|null;flightComparison:{mean:number;delta:number;percent:number}|null;flightBaseline:{mean:number;delta:number;percent:number|null;days:number;start:string;end:string;previous:boolean;basis?:string;evidence?:ComparisonBasis}|null}
 export default function AirportGlancePreview({lang,artworkSrc=null,published=false,selectedDate=null,onDateChange,overviewHeading,overviewExtras,trailingContent,hideTitle=false,hideRepeatedFlightSummary=false,hideRepeatedPassengerSummary=false,artworkSrcSet,artworkSizes,artworkNote,onScopeChange,sharedWeekReference}:{lang:Lang;hideTitle?:boolean;artworkSrc?:string|null;published?:boolean;selectedDate?:string|null;onDateChange?:(date:string|null)=>void;overviewHeading?:(context:GlanceOverviewContext)=>ReactNode;overviewExtras?:ReactNode;trailingContent?:ReactNode|((context:{summary:ReturnType<typeof useLiveSummary>;now:number;scope:GlanceScope})=>ReactNode);hideRepeatedFlightSummary?:boolean;hideRepeatedPassengerSummary?:boolean;artworkSrcSet?:string;artworkSizes?:string;artworkNote?:string;industry?:IndustryId|null;onIndustryChange?:(id:IndustryId|null)=>void;onScopeChange?:(scope:GlanceScope)=>void;sharedWeekReference?:{reply?:{data:GlanceWeekReference|null}|null;pending:boolean}}){
  const c=copy[lang],ui=interfaceCopy[lang],dc=destinationCopy[lang],ic=insightCopy[lang];
+ const stage=useContext(GlanceStage);
  const [futureHours,setFutureHours]=useState<1|3|6>(1);
  const [previewDate,setPreviewDate]=useState<string|null>(null),[scope,setScope]=useState<GlanceScope>('all');
  useEffect(()=>{
@@ -236,12 +240,23 @@ export default function AirportGlancePreview({lang,artworkSrc=null,published=fal
  const selectedCountryChanges=staffCountryChanges.slice(0,2).map(row=>({...row,basis:airportMonthPeriodLabel(previous,row.month,lang)}));
  const countryRow=(row:{country:string|null;flights:number},desktopExtra=false)=><li key={row.country??'UNKNOWN'} data-country={row.country??'UNKNOWN'} data-desktop-extra={desktopExtra||undefined}><span>{row.country===null?dc.unknown:countryLabel(row.country)}</span><span>{fmt.format(row.flights)} {c.unit}</span><strong>{data&&data.total>0?`${integer.format(row.flights/data.total*100)}%`:'—'}</strong></li>;
  const waitValue=(value:NonNullable<typeof wait>)=>`${value.minutes}${value.row.waitTimeRaw==='60+'?'+':''} ${ic.minute}`;
+ // Keep the platform date picker and keyboard editing. In the Korean view
+ // the resting caption follows KST even when the browser uses US date order.
+ const dateCaption=published&&lang==='ko'&&day&&Number.isFinite(Date.parse(day))
+  ?new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',weekday:'short'}).format(new Date(day)):null;
  const Container=published?'section':'main';
  return <Container ref={motionRoot} className="glance-preview" data-testid="airport-glance-preview">
   {!published&&<header className="glance-header"><a href={`/${lang}/airport`} className="glance-brand">KORETAIL<span>Retail Demand Signals for Korea</span></a><nav aria-label={ui.main}><a href={details}>{c.detail}</a></nav></header>}
   {!hideTitle&&<div className="glance-heading"><h1 data-heading="page"><span className="heading-marker" aria-hidden="true"/>{c.title}</h1>{!published&&<small>{c.preview}</small>}</div>}
-  <div className="glance-controls"><div role="group" aria-label={ui.terminal}>{(['all','T1','CONCOURSE','T2'] as const).map(value=><button key={value} aria-label={value==='all'?c.all:value==='CONCOURSE'?c.concourse:value} aria-pressed={scope===value} onClick={()=>chooseScope(value)}>{value==='all'?c.all:value==='T1'?mainLabel:value==='CONCOURSE'?c.concourse:value}{scope===value&&<i className="glance-selection-rule" aria-hidden="true"/>}</button>)}</div><label className="glance-date-control">{c.date}<input name="airport-date" autoComplete="off" type="date" value={day} onChange={event=>{if(event.target.value)setDate(event.target.value);}}/></label><button className="glance-today" data-current={date===null} onClick={()=>setDate(null)}>{c.today}</button><span>KST</span></div>
+  <div className="glance-controls"><div role="group" aria-label={ui.terminal}>{(['all','T1','CONCOURSE','T2'] as const).map(value=><button key={value} aria-label={value==='all'?c.all:value==='CONCOURSE'?c.concourse:value} aria-pressed={scope===value} onClick={()=>chooseScope(value)}>{value==='all'?c.all:value==='T1'?mainLabel:value==='CONCOURSE'?c.concourse:value}{scope===value&&<i className="glance-selection-rule" aria-hidden="true"/>}</button>)}</div><label className="glance-date-control">{c.date}<input name="airport-date" autoComplete="off" type="date" value={day} onChange={event=>{if(event.target.value)setDate(event.target.value);}}/>{dateCaption&&<span className="glance-date-caption" aria-hidden="true">{dateCaption}</span>}</label><button className="glance-today" data-current={date===null} onClick={()=>setDate(null)}>{c.today}</button><span>KST</span></div>
   <p className="glance-shared-note" data-testid="glance-shared-processing">{sharedNote}</p>
+  {published&&overviewHeading&&stage&&createPortal(<DepartureOverview
+   lang={lang} day={day} scope={scope} now={clock} pending={summary===undefined} queues={forecastAirport?queues:[]}
+   onScope={chooseScope} onDate={setDate} generatedAt={summary?.generatedAt} isToday={isToday} flightDate={payload?.retrievedAt}
+   departures={data?.departures} destinations={data?.countries} scheduled={cardTotal} transfers={transferPassengers} interrupted={interruptedFlights}
+   passengers={forecastPassengers} forecastHref={targets.forecast} forecastAt={forecastAt}
+   timeline={scope==='all'?forecastAirport?.passengerForecastTimeline:forecastAirport?.passengerForecastTimelineByTerminal?.[forecastTerminal]}
+  />,stage)}
   {overviewHeading?.({exactFlightScan:!!cardScan,interruptedFlights:interruptedFlights?{retrievedAt:validHeldSchedule?.retrievedAt??null,referenceMean:overviewMean,referenceBasis:overviewMonth?airportMonthPeriodLabel(overviewMonth,overviewMonth.month,lang):undefined}:undefined,comparisonPending:settling||referenceMonth.pending||monthRequest.pending,weekPending:weekReference.pending||settling,weekReference:cardReference?.day===day?cardReference:null,eventFlights,passengerBaseline:referenceMonth.reply?.data?.[scope==='all'?'all':forecastTerminal]??null,selectedCountryChanges,day,scope,flights:cardTotal,passengers:forecastPassengers,transferPassengers,tomorrowTransferStatus:lang==='ko'?tomorrowTransferStatus(day,clock,transferPassengers,summary!==undefined):null,referenceSum:referenceSum?.total??null,flightComparison:dailyComparison,flightBaseline})}
   <section className="glance-insights" aria-label={overviewHeading?undefined:ui.summary} aria-labelledby={overviewHeading?'airport-staff-briefing-title':undefined}>
    {!hideRepeatedPassengerSummary&&<div className="glance-passenger-pair">

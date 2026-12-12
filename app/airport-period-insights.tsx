@@ -1,4 +1,5 @@
 'use client';
+import {GlanceStage} from './glance-slots';
 import { ShoppingMobileEntry } from './shopping-entry';
 import {useEffect,useLayoutEffect,useRef,useState,useSyncExternalStore,type ReactNode,type KeyboardEvent} from 'react';
 import dynamic from 'next/dynamic';
@@ -71,10 +72,13 @@ function GlanceTabNavigation({view,lang}:{view:string;lang:Lang}){
 }
 function LocalizedGlance({children,briefing,date,lang}:{children:ReactNode;briefing?:ReactNode;date?:string|null;lang:Lang}){
  const t=(value:string)=>airportAnalysisText(lang,value);
+ const [stage,setStage]=useState<HTMLDivElement|null>(null);
  const query=useQuery(),raw=query.get('insight'),view=glanceTabs(lang).some(([key])=>key===raw)?raw!:'overview';
- return <section className="airport-insight-shell" aria-label={t('인천공항 한눈에')}><div className="glance-heading"><h1 data-heading="page"><span className="heading-marker" aria-hidden="true"/>{t('인천공항 한눈에')}</h1>{lang === 'ko' && <ShoppingMobileEntry />}</div>
+ return <section className="airport-insight-shell" aria-label={t('인천공항 한눈에')}><div className="glance-heading"><h1 data-heading="page"><span className="heading-marker" aria-hidden="true"/>{t('인천공항 한눈에')}</h1>{lang === 'ko' && view!=='overview' && <ShoppingMobileEntry />}</div>
+  {view==='overview'&&<div className="glance-stage" ref={setStage}/>}
+  {lang === 'ko' && view==='overview' && <ShoppingMobileEntry />}
   <GlanceTabNavigation view={view} lang={lang}/>
-  <div id="airport-insight-overview" role="tabpanel" aria-labelledby="airport-insight-tab-overview" hidden={view!=='overview'}>{children}</div>
+  <div id="airport-insight-overview" role="tabpanel" aria-labelledby="airport-insight-tab-overview" hidden={view!=='overview'}><GlanceStage.Provider value={stage}>{children}</GlanceStage.Provider></div>
   {view==='briefing'&&<div id="airport-insight-briefing" role="tabpanel" aria-labelledby="airport-insight-tab-briefing">{briefing}</div>}
   {view!=='overview'&&view!=='briefing'&&<div id="airport-insight-analysis" role="tabpanel" aria-labelledby={'airport-insight-tab-'+view}><PeriodFrame key={lang+':'+(date??'today')} lang={lang} date={date} view={view as View}/></div>}
  </section>;

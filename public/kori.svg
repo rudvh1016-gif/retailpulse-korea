@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>수달 후드를 쓴 코리</title>
+  <defs>
+    <radialGradient id="fur" cx=".32" cy=".1" r=".92">
+      <stop stop-color="#f5fbff"/>
+      <stop offset=".6" stop-color="#dceefa"/>
+      <stop offset="1" stop-color="#abcce6"/>
+    </radialGradient>
+  </defs>
+  <path stroke="#abcbe2" stroke-width="2" fill="url(#fur)" d="M19 39C12 23 29 8 42 23Q64 14 86 23C99 8 116 23 109 39 119 50 125 64 125 78 125 105 99 114 64 114S3 105 3 78Q3 57 19 39Z"/>
+  <path fill="#ffebe7" stroke="#ffffff" stroke-width="5" d="M16 79C16 52 39 34 64 34S112 52 112 79Q112 106 64 106T16 79Z"/>
+  <path fill="#533730" d="M16 77C16 51 37 34 64 34S112 51 112 77C105 60 81 58 64 41 46 58 23 60 16 77Z"/>
+  <path d="M38 65Q43 62 48 64M80 64Q85 62 90 65" stroke="#794838" stroke-width="3.25" stroke-linecap="round" fill="none"/>
+  <g fill="#4c2e24">
+    <path d="M43 70Q39 70 38 67M41 72Q37 72 36 69M85 70Q89 70 90 67M87 72Q91 72 92 69" stroke="#4c2e24" stroke-width="1.65" stroke-linecap="round" fill="none"/>
+    <circle cx="44" cy="74" r="4.7"/>
+    <circle cx="84" cy="74" r="4.7"/>
+    <circle fill="#fff" cx="42.8" cy="72.5" r="1.2"/>
+    <circle fill="#fff" cx="82.8" cy="72.5" r="1.2"/>
+    <path d="M49 82Q64 96 79 82" stroke="#85442d" stroke-width="3.8" stroke-linecap="round" fill="none"/>
+  </g>
+</svg>

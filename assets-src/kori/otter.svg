@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>코리</title>
+  <defs>
+    <radialGradient id="fur" cx=".3" cy=".12" r=".88">
+      <stop stop-color="#ffc47f"/>
+      <stop offset=".58" stop-color="#e69549"/>
+      <stop offset="1" stop-color="#bc692f"/>
+    </radialGradient>
+  </defs>
+  <path fill="url(#fur)" d="M36 26C26 18 12 26 16 40 8 50 2 65 3 78 5 103 31 109 64 109S123 103 125 78C126 65 120 50 112 40 116 26 102 18 92 26 83 21 74 19 64 19S45 21 36 26Z"/>
+  <path fill="#ffebcc" d="M18 67C18 51 31 42 43 44 52 45 56 48 64 48S76 45 85 44C97 42 110 51 110 67S92 88 82 86C75 85 71 83 64 83S53 85 46 86C36 88 18 83 18 67Z"/>
+  <g fill="#432416">
+    <circle cx="41" cy="63" r="4.7"/>
+    <circle cx="87" cy="63" r="4.7"/>
+    <path d="M57.6 66.5Q64 73.4 70.4 66.5" fill="none" stroke="#432416" stroke-width="3.7" stroke-linecap="round"/>
+  </g>
+</svg>

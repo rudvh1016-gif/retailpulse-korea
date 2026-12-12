@@ -1,4 +1,6 @@
 "use client";
+import {createPortal} from 'react-dom';
+import {GlanceSlots} from './glance-slots';
 import {isSeoulOnlySourceId} from "../lib/product-scope";
 import { airportOnlyDestination } from "./airport-only-routes";
 import {formatDisplayInteger} from "../lib/display-number";
@@ -561,6 +563,26 @@ export default function Home({ initialLang = "ko", initialView = "airport-glance
     window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   }
 
+  const [glanceActions,setGlanceActions]=useState<HTMLDivElement|null>(null);
+  const [glanceSettings,setGlanceSettings]=useState<HTMLDivElement|null>(null);
+  const [glanceRate,setGlanceRate]=useState<HTMLDivElement|null>(null);
+  const headerTools=(
+        <div className="header-meta">
+          <KstTodayChip lang={lang} date={view==='where-to'||view==='consumption'?null:serviceDate} />
+          <InstallAppButton lang={lang} />
+          <AirportDutyFreeExchange lang={lang} slot={glanceRate} date={serviceDate} initialRate={initialTravelSnapshot?.rate} initialAt={initialTravelAt}/>
+          <label className="language-control">
+            <span className="sr-only">Language</span>
+            <select value={lang} onChange={(event) => changeLanguage(event.target.value as Lang)} aria-label="Language">
+              <option value="ko">한국어</option>
+              <option value="en">English</option>
+              <option value="zh">简体中文</option>
+              <option value="ja">日本語</option>
+            </select>
+          </label>
+        </div>
+  );
+
   function goHome() {
     setHomeVisible(true);
     setBusinessEntry('airport');
@@ -585,25 +607,15 @@ export default function Home({ initialLang = "ko", initialView = "airport-glance
             <Fragment key={item}>{item === "more" && lang === "ko" && <ShoppingDesktopEntry />}<a key={item} href={navigationHref(item)} className={view === item || (item === "more" && ["today","where-to","consumption","business","tourism-desk","forecast","about"].includes(view)) ? "active" : ""} onClick={(event) => { event.preventDefault(); navigate(item); }} onPointerEnter={item === "airport" ? prepareAirport : item === "airport-glance" ? prepareAirportGlance : item === "business" ? prepareBusinessView : item === "today" ? prepareTodaySignals : item === "where-to" || item === "consumption" ? prepareSeoulComparison : undefined} onFocus={item === "airport" ? prepareAirport : item === "airport-glance" ? prepareAirportGlance : item === "business" ? prepareBusinessView : item === "today" ? prepareTodaySignals : item === "where-to" || item === "consumption" ? prepareSeoulComparison : undefined} aria-current={view === item ? "page" : item === "more" && ["today","where-to","consumption","business","tourism-desk","forecast","about"].includes(view) ? "location" : undefined}>{navLabel(item)}</a></Fragment>
           ))}
         </nav>
-        <div className="header-meta">
-          <KstTodayChip lang={lang} date={view==='where-to'||view==='consumption'?null:serviceDate} />
-          <InstallAppButton lang={lang} />
-          <AirportDutyFreeExchange lang={lang} date={serviceDate} initialRate={initialTravelSnapshot?.rate} initialAt={initialTravelAt}/>
-          <label className="language-control">
-            <span className="sr-only">Language</span>
-            <select value={lang} onChange={(event) => changeLanguage(event.target.value as Lang)} aria-label="Language">
-              <option value="ko">한국어</option>
-              <option value="en">English</option>
-              <option value="zh">简体中文</option>
-              <option value="ja">日本語</option>
-            </select>
-          </label>
-        </div>
+        {view === "airport-glance" && <div className="k-header-actions" ref={setGlanceActions} />}
+        {glanceSettings ? createPortal(headerTools,glanceSettings) : headerTools}
       </header>
       </div>
 
       <main className="page-shell">
-        {view === "airport-glance" && <AirportGlance lang={lang} industry={industry} onIndustryChange={setIndustry} onScopeChange={next=>{setTerminal(next==='CONCOURSE'?'T1':next);setConcourse(next==='CONCOURSE');}} published selectedDate={serviceDate} onDateChange={changeDate} artworkSrc="/images/airport-glance/approved-v1-1448.webp"/>}
+        {view === "airport-glance" && <GlanceSlots.Provider value={{actions:glanceActions,mountSettings:setGlanceSettings,mountRate:setGlanceRate}}>
+          <AirportGlance lang={lang} industry={industry} onIndustryChange={setIndustry} onScopeChange={next=>{setTerminal(next==='CONCOURSE'?'T1':next);setConcourse(next==='CONCOURSE');}} published selectedDate={serviceDate} onDateChange={changeDate} artworkSrc="/images/airport-glance/approved-v1-1448.webp"/>
+        </GlanceSlots.Provider>}
         {view === "today" && (
           <>
             <section className="hero demand-hero" aria-labelledby="hero-title">

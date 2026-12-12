@@ -303,6 +303,13 @@ assert.deepEqual(Object.keys(krHolidayPatches),["app/api/live/summary/route.ts",
 for(const [file,patches] of Object.entries(krHolidayPatches)){
  approvedCanonicalPatches[file]=[...patches,...(approvedCanonicalPatches[file]??[])];
 }
+// Owner-requested Kori brand update. Undo only the exact metadata, header and CSS
+// import changes, then apply all older canonical comparisons unchanged.
+const koriPatches=JSON.parse(readFileSync('tests/fixtures/kori-20261213-approved-patches.json','utf8'));
+assert.deepEqual(Object.keys(koriPatches),['app/layout.tsx','app/seo-config.ts','app/retailpulse-app.tsx']);
+for(const [file,patches] of Object.entries(koriPatches)){
+ approvedCanonicalPatches[file]=[...patches,...(approvedCanonicalPatches[file]??[])];
+}
 function protectedUiBytes(file){
  const bytes=readFileSync(file);if(!approvedCanonicalPatches[file])return bytes;
  let source=bytes.toString('utf8');
