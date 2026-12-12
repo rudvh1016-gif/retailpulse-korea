@@ -34,7 +34,7 @@ function fixture() {
 test('cleanup allowance is account-wide, leaves operating reserve, and fails closed on missing evidence', () => {
   assert.equal(seoulDailyAllowance(null), 0);
   assert.equal(seoulDailyAllowance({ rowsRead: 3_500_001, rowsWritten: 0 }), 0);
-  assert.equal(seoulDailyAllowance({ rowsRead: 900_000, rowsWritten: 4_000 }), 8_000);
+  assert.equal(seoulDailyAllowance({ rowsRead: 900_000, rowsWritten: 4_000 }), 40_000);
   assert.equal(seoulDailyAllowance({ rowsRead: 100, rowsWritten: 69_975 }), 25);
   assert.equal(seoulDailyAllowance({ rowsRead: 100, rowsWritten: 70_000 }), 0);
 });
@@ -107,5 +107,30 @@ test('a new delete trigger stops cleanup before touching any historical records'
   sqlite.exec("CREATE TRIGGER protected_seoul BEFORE DELETE ON seoul_context BEGIN SELECT RAISE(ABORT, 'protected'); END;");
   await assert.rejects(planSeoulCleanup(db, 8000), /SEOUL_SCOPE_UNVERIFIED/);
   assert.equal(db.usageSnapshot().rowsWritten, 0);
+  sqlite.close();
+});
+
+test('old daily claim and new supplemental claim cannot overspend on retries or stale analytics', async () => {
+  const { sqlite, db } = fixture();
+  sqlite.exec(`WITH RECURSIVE seed(i) AS (VALUES (1) UNION ALL SELECT i+1 FROM seed WHERE i<20000)
+    INSERT INTO seoul_context SELECT 'hongdae', CAST(i AS TEXT), CAST(i AS TEXT), '{}', 'h' FROM seed;`);
+  const day = '2026-12-12';
+  const allowance = seoulDailyAllowance({ rowsRead: 100, rowsWritten: 24_000 });
+  const first = await planSeoulCleanup(db, 8000);
+  await applySeoulCleanup(db, day, 'prior', 'old', first.plans, 8000);
+  const extra = await planSeoulCleanup(db, allowance - 8000);
+  assert.ok(extra.plans[0].planned > 1500);
+  assert.ok(extra.plans.reduce((sum, p) => sum + p.writeBound, 16) <= 32_000);
+  const apply = (dayKey: string, id: string, cap = 32000) =>
+    applySeoulCleanup(db, dayKey, id, 'new', extra.plans, cap, 'additional');
+  await assert.rejects(apply(day, 'excess', 32_001), /SEOUL_WRITE_BUDGET/);
+  await assert.rejects(applySeoulCleanup(db, day, 'bad', 'new', first.plans, 8001), /SEOUL_WRITE_BUDGET/);
+  assert.equal((await apply('2026-12-13', 'no-base')).deleted, 0);
+  assert.equal((await apply(day, 'extra')).deleted, extra.plans[0].planned);
+  const retry = await planSeoulCleanup(db, 32000);
+  for (const id of ['extra', 'repeat']) {
+    assert.equal((await applySeoulCleanup(db, day, id, 'new', retry.plans, 32000, 'additional')).deleted, 0);
+  }
+  assert.deepEqual(sqlite.prepare("SELECT recovery_bookmark FROM retired_seoul_cleanup_days ORDER BY day").all().map(r => r.recovery_bookmark), ['old', 'new']);
   sqlite.close();
 });
