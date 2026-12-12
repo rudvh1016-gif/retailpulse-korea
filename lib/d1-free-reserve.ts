@@ -1,5 +1,6 @@
 // Provisioning does not change the account entitlement or route a live reader.
 // The only permitted mutations are CREATEs of these three empty D1 databases.
+import { setTimeout as sleep } from 'node:timers/promises';
 import { D1_FREE_PLANNING_LIMITS } from './storage-inventory';
 
 export const historyStores = {
@@ -39,12 +40,14 @@ type Operations = {
   list(): Promise<unknown>;
   create(name: string): Promise<unknown>;
   probe(databaseId: string): Promise<number>;
+  wait?(milliseconds: number): Promise<void>;
 };
 
 export async function prepareHistoryStores(ops: Operations, primary: string, overflow: string, apply: boolean) {
   const snapshot = async () => verifiedInventory(await ops.list(), primary, overflow);
   let inventory = await snapshot();
   const created: HistoryRole[] = [];
+  let metadataRetries = 0;
   if (apply) {
     for (const role of roles) {
       if (!inventory.creatable.includes(role)) continue;
@@ -56,12 +59,33 @@ export async function prepareHistoryStores(ops: Operations, primary: string, ove
       if (!res?.success || res.result?.name !== name || !id || !uuid.test(id) || inventory.list.some(e => e.uuid === id)) {
         throw Error('RESERVE_CREATION_UNVERIFIED');
       }
-      const next = await snapshot();
-      if (next.list.length !== inventory.list.length + 1 || !next.list.some(e => e.name === name && e.uuid === id)
-          || inventory.list.some(e => !next.list.some(other => other.uuid === e.uuid && other.name === e.name))) {
-        throw Error('RESERVE_CONFIRMATION_UNVERIFIED');
+      // A successful CREATE can precede a usable list response. Poll only
+      // GET, never POST. A changed pre-existing identity fails immediately.
+      let confirmed: typeof inventory | undefined;
+      for (const delay of [0, 2000, 5000, 10000, 20000]) {
+        if (delay) {
+          metadataRetries++;
+          await (ops.wait ?? sleep)(delay);
+        }
+        let next: typeof inventory;
+        try {
+          next = await snapshot();
+        } catch (error) {
+          if (error instanceof Error && error.message === 'RESERVE_INVENTORY_UNVERIFIED') continue;
+          throw error;
+        }
+        if (inventory.list.some(e => !next.list.some(other => other.uuid === e.uuid && other.name === e.name))) {
+          throw Error('RESERVE_CONFIRMATION_UNVERIFIED');
+        }
+        if (next.list.length === inventory.list.length) continue;
+        if (next.list.length !== inventory.list.length + 1 || !next.list.some(e => e.name === name && e.uuid === id)) {
+          throw Error('RESERVE_CONFIRMATION_UNVERIFIED');
+        }
+        confirmed = next;
+        break;
       }
-      inventory = next;
+      if (!confirmed) throw Error('RESERVE_CONFIRMATION_UNVERIFIED');
+      inventory = confirmed;
       created.push(role);
     }
   }
@@ -77,7 +101,7 @@ export async function prepareHistoryStores(ops: Operations, primary: string, ove
   return {
     databaseCount: inventory.list.length, accountBytes, usedBytes: inventory.used,
     unallocatedSlots: maxDatabases - inventory.list.length, eligible: inventory.creatable,
-    created, checked, verifiedReserveBytes: Math.max(0, Math.min(accountBytes - inventory.used,
+    created, checked, metadataRetries, verifiedReserveBytes: Math.max(0, Math.min(accountBytes - inventory.used,
       checked.reduce((n, e) => n + e.freeBytes, 0))),
   };
 }
