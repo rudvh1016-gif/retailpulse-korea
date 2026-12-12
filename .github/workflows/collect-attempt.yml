@@ -44,7 +44,7 @@ on:
         description: This attempt's A5 failure is transient and permits the next existing job
         value: ${{ jobs.collect.outputs.retry_forecast }}
       target:
-        description: KMA issuance required by the next weather job
+        description: KMA issuance or A5 KST date required by the next job
         value: ${{ jobs.collect.outputs.target }}
       retry_weather:
         description: This attempt's W1 failure is transient and permits the next existing job
@@ -54,6 +54,9 @@ on:
         value: ${{ jobs.collect.outputs.retry_weekly_seoul }}
     inputs:
       handoff_mode:
+        type: string
+        default: ""
+      expected_forecast_date:
         type: string
         default: ""
       expected_issuance:
@@ -122,7 +125,7 @@ jobs:
     outputs:
       retry_airport: ${{ steps.airport_retry_decision.outputs.retry_airport }}
       recheck_airport_publication: ${{ steps.airport_retry_decision.outputs.recheck_airport_publication }}
-      retry_forecast: ${{ steps.retry_decision.outputs.retry_forecast }}
+      retry_forecast: ${{ inputs.handoff_mode == 'forecast' && steps.collect.outputs.handoff || '' }}
       retry_weather: ${{ inputs.handoff_mode == 'weather' && steps.collect.outputs.handoff || '' }}
       target: ${{ steps.collect.outputs.target }}
       retry_weekly_seoul: ${{ steps.weekly_seoul_retry_decision.outputs.retry_weekly_seoul }}
@@ -156,6 +159,7 @@ jobs:
           ENABLE_PRODUCTION_COLLECTOR: "true"
           RPK_PRODUCTION_SOURCES: ${{ inputs.sources }}
           RPK_HANDOFF: ${{ inputs.handoff_mode }}
+          RPK_EXPECTED_FORECAST_DATE: ${{ inputs.expected_forecast_date }}
           RPK_EXPECTED_ISSUANCE: ${{ inputs.expected_issuance }}
           RPK_OPERATIONAL_ATTEMPT: ${{ inputs.attempt }}
           CLOUDFLARE_D1_WRITE_TOKEN: ${{ secrets.CLOUDFLARE_D1_WRITE_TOKEN }}
@@ -177,10 +181,6 @@ jobs:
         id: airport_retry_decision
         if: ${{ always() && inputs.a1_midnight_recovery != true && startsWith(inputs.sources, 'airport_recent') }}
         run: npx tsx scripts/decide-congestion-retry.ts "$RUNNER_TEMP/collector.log" --airport
-      - name: Classify this A5 attempt before spending a fresh runner
-        id: retry_decision
-        if: ${{ always() && startsWith(inputs.sources, 'airport_passenger_forecast') }}
-        run: npx tsx scripts/decide-congestion-retry.ts "$RUNNER_TEMP/collector.log" --forecast
       - name: Classify this weekly Seoul attempt before spending a fresh runner
         id: weekly_seoul_retry_decision
         if: ${{ always() && (contains(inputs.sources, 'seoul_sales') || contains(inputs.sources, 'store_dynamics')) }}

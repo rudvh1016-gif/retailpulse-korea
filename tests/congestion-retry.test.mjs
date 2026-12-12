@@ -61,6 +61,9 @@ test("the existing A5 job ladder retries classified transient failures only", ()
 test("A5 workflow retries consume their own result classification and stay spaced/bounded", async () => {
   for (const file of ["collect-forecast.yml", "collect-forecast-recovery.yml"]) {
     const workflow = await readFile(new URL(`../.github/workflows/${file}`, import.meta.url), "utf8");
+    assert.equal((workflow.match(/handoff_mode: forecast/g) ?? []).length, 3);
+    assert.match(workflow, /expected_forecast_date: .*needs\.collect\.outputs\.target/);
+    assert.match(workflow, /expected_forecast_date: .*needs\.retry_1\.outputs\.target/);
     assert.match(workflow, /needs\.collect\.outputs\.retry_forecast == 'true'/);
     assert.match(workflow, /needs\.retry_1\.outputs\.retry_forecast == 'true'/);
     assert.equal((workflow.match(/uses: \.\/\.github\/workflows\/collect-attempt\.yml/g) ?? []).length, 3);
@@ -68,7 +71,8 @@ test("A5 workflow retries consume their own result classification and stay space
   const shared = await readFile(new URL("../.github/workflows/collect-attempt.yml", import.meta.url), "utf8");
   assert.match(shared, /set -o pipefail/);
   assert.match(shared, /jobs\.collect\.outputs\.retry_forecast/);
-  assert.match(shared, /scripts\/decide-congestion-retry\.ts .*--forecast/);
+  assert.match(shared, /retry_forecast: .*inputs\.handoff_mode == 'forecast' && steps\.collect\.outputs\.handoff/);
+  assert.match(shared, /RPK_EXPECTED_FORECAST_DATE: .*inputs\.expected_forecast_date/);
   assert.match(shared, /inputs\.attempt > 1 && startsWith\(inputs\.sources, 'airport_passenger_forecast'\)/);
   assert.match(shared, /run: sleep 10/);
 });

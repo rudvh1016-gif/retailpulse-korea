@@ -196,3 +196,13 @@ Customs RSS can retry on a fresh runner only if a connection timed out
 during the eight initial index reads, before any article or storage operation.
 The 28-request limit includes both runners. A retry can read fewer articles.
 HTTP refusals, parser errors and article failures do not restart collection.
+
+### Passenger forecast runner recovery
+
+The hourly A5 job and its recovery window keep their existing three-attempt
+limit and minimum 10-second delay. A transient failure on every requested day
+with no rows or writes hands off to the next runner. Look for the original
+ERROR in the attempt log and ledger. A retry crossing midnight KST stops
+before calling the provider. Only complete, current coverage or a recovery
+plan that verified both days as already healthy can finish a retry successfully.
+Partial data, throttling, deferred requests and storage failures do not delegate.
