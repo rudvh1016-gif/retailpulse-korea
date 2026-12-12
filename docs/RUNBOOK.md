@@ -95,6 +95,10 @@ treated as zero stores.
 ## D1 quota or migration issue
 
 1. Open Cloudflare → D1 → Metrics and check rows read/written and storage.
+   Production health also reads query metadata for DB and A4_OVERFLOW_DB.
+   Review both storage levels separately. At 95% the verdict is EMERGENCY
+   even when the other database or the account has plenty of space.
+   Missing measurements stay UNKNOWN. The inspection does not delete data.
 2. At high usage, reduce collector frequency and stop nonessential collection.
 3. Before a migration, confirm the Free plan Time Travel window; restore if the migration damages data.
 4. Never delete the database to fix a schema problem without an export/recovery check.
@@ -130,14 +134,10 @@ this procedure.
 - Existing A1 runner also refreshes compact airline/country daily aggregates for
   last29days only when collector-run evidence proves a completed bounded scan.
   Comparisons describe collected flight records, not a whole-day operational census.
-- Holiday source: KASI getRestDeInfo, current+next month, one daily successful
-  refresh. Source Health shows failed/unauthorized access; preserve previous rows.
-  An AUTH refusal (`AUTH_BLOCKED`, e.g. HTTP 403) is a warning on the airport
-  runs, not a red run, and is asked at most once per 20 h by schedule. After
-  the owner fixes the 한국천문연구원_특일 정보 (15012690) application, a manual
-  **One-shot Data Import** with sources `holidays` and confirmation `IMPORT`
-  checks once immediately (1–2 KASI requests, no airport calls); otherwise the
-  next scheduled window does.
+- Korean holidays use the reviewed KASA annual calendar for 2026–27.
+  KASI is retired. Do not rotate a key or import a month to clear its old
+  incidents. Production health keeps those under phase2.retiredHolidayIncidents.
+  Follow the calendar renewal checks before the reviewed window ends.
 - Context snapshots90days (max400pruned/day); forecast/input/outcome/aggregate
   history preserved. A5 aggregate revision archive is immutable and starts at
   migration; old historical source-issued versions cannot be reconstructed.
@@ -148,12 +148,6 @@ this procedure.
   Keep the workflow log/time/bookmark for recovery within that window.
 - Long-term canonical history stays in D1. No public GitHub dump of database rows,
   no new paid storage, no claim that this supplies an off-account long-term backup.
-
-For initial activation after migration, use the existing manual One-shot Data
-Import with sources `seoul_realtime,population_predictions,airport_composition,holidays`
-and confirmation IMPORT. This reuses the same functions, adds no scheduler, and
-avoids rerunning unrelated airport/provider sources. Before18KST prediction creation
-waits normally; coverage accounting still runs.
 
 ## Automatic production deployment (2026-09-09 KST)
 

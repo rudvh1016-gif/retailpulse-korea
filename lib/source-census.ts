@@ -39,6 +39,12 @@ import { RETIRED_KOREAN_HOLIDAY_SOURCE_ID } from "./korean-holiday-feed";
 import { DIAGNOSTIC_SOURCE_IDS } from "./production-diagnostics";
 import { PRODUCTION_SOURCE_NAMES } from "./production-runner";
 
+/** Archived source_health rows are still available for audit. Keep unknown
+ * provider ids in scope so the coverage watchdog can detect a new source. */
+export function isCurrentOperationalSource(id: string): boolean {
+  return id !== RETIRED_KOREAN_HOLIDAY_SOURCE_ID && (SEOUL_ENABLED || !isSeoulOnlySourceId(id));
+}
+
 /** A source that reaches D1 without passing through `DEFAULT_RUNNERS`. */
 export interface DirectCollector {
   sourceId: string;
