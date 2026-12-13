@@ -106,7 +106,7 @@
   font-size:19px;
   letter-spacing:-.04em;
 }
-.duty-free-rate-detail .duty-free-panel-heading strong {font-weight:750}
+.duty-free-rate-detail .duty-free-panel-heading strong {font-weight:600}
 .duty-free-rate-detail .duty-free-close {
   margin-right:-6px;
   width:44px;
@@ -123,7 +123,7 @@
   background:#ecf4ff;
 }
 .duty-free-rate-detail .duty-free-today-heading {font-size:14px;flex-wrap:wrap}
-.duty-free-rate-detail .duty-free-today-heading strong {color:#114fa8;font-weight:670}
+.duty-free-rate-detail .duty-free-today-heading strong {color:#114fa8;font-weight:600}
 .duty-free-rate-detail .duty-free-today-heading time {font-size:13px}
 .duty-free-rate-detail .duty-free-today-value {
   display:flex;
@@ -134,7 +134,7 @@
   line-height:1.3;
   font-size:15px;
 }
-.duty-free-rate-detail .duty-free-today-value strong {font-size:18px;font-weight:720;letter-spacing:-.035em}
+.duty-free-rate-detail .duty-free-today-value strong {font-size:18px;font-weight:600;letter-spacing:-.035em}
 .duty-free-rate-detail .duty-free-today[data-state=VERIFIED] .duty-free-today-value strong {
   font-size:clamp(23px,6vw,28px);font-weight:780;white-space:nowrap;
 }

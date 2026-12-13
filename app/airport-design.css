@@ -7,8 +7,7 @@
   --k-bg:#f5f7fb;
 }
 .app.lang-ko :is(.airport-view,.airport-country-insights) {
-  --font-ui:"Pretendard Variable",Pretendard,sans-serif;
-  font-family:"Pretendard Variable",Pretendard,sans-serif;
+  font-family:var(--font-ui);
   color:var(--k-ink);
   position:relative;
   max-width:1176px;
@@ -165,10 +164,6 @@
 }
 
 /* Shared controls for the airport and destination views. */
-.app.lang-ko:has(.airport-view,.airport-country-insights) :is(.site-header,.glass-nav) {
-  font-family:"Pretendard Variable",Pretendard,sans-serif;
-  color:var(--k-ink);
-}
 .app.lang-ko:has(.airport-view,.airport-country-insights) .header-meta .airport-duty-free-exchange {
   order:2;flex:0 0 auto;min-width:0;color:var(--k-ink);font-size:13px;font-weight:620;
 }
@@ -213,7 +208,10 @@
   display:grid;grid-template-columns:minmax(0,1fr);margin:0;padding:0;gap:10px;
   background:none;align-items:start;
 }
-.app.lang-ko .airport-approved .airport-hero>.airport-forecast:has(.airport-flow) {display:contents}
+.app.lang-ko .airport-approved .airport-hero:has(.airport-flow)>:not(.airport-forecast) {margin:0}
+.app.lang-ko .airport-approved .airport-hero>.airport-forecast:has(.airport-flow) {
+  display:block;min-width:0;width:100%;margin:10px 0 0;padding:0;
+}
 .app.lang-ko .airport-approved .airport-hero>.airport-forecast>.airport-flow {
   margin:0;width:100%;padding:0;min-width:0;color:var(--k-ink);
 }
@@ -233,23 +231,14 @@
   .app.lang-ko .airport-view>.airport-context-nav {width:49%}
   .app.lang-ko .airport-view>.airport-today {clear:both}
   .app.lang-ko .airport-approved .airport-current-brief>.airport-hero:has(.airport-flow) {
-    grid-template-columns:minmax(280px,4fr) minmax(0,7fr);
-    grid-template-rows:repeat(5,auto) 1fr;column-gap:42px;
     border-top:1px solid var(--k-line);padding-top:26px;
   }
-  .app.lang-ko .airport-approved .airport-hero:has(.airport-flow)>:not(.airport-forecast) {grid-column:1;margin:0}
-  .app.lang-ko .airport-approved .airport-hero>.airport-forecast:has(.airport-flow)>* {grid-column:1/-1;order:0}
-  .app.lang-ko .airport-approved .airport-hero>.airport-forecast>.airport-detail-head:has(~.airport-flow) {grid-area:1/2/2/3}
-  .app.lang-ko .airport-approved .airport-hero>.airport-forecast>.airport-flow {grid-area:2/2/7/3}
 }
 @media(max-width:959px) {
   .app.lang-ko .airport-country-insights .country-tabs {margin-top:14px}
   .app.lang-ko .airport-country-zones>label {position:absolute;right:0;top:8px;font-size:0;gap:0}
   .app.lang-ko .airport-country-zones>label input {font-size:14px;color:var(--k-ink);font-weight:580;padding:4px 7px}
   .app.lang-ko .airport-view .airport-date-reserved .date-nav {gap:4px}
-  .app.lang-ko .airport-approved .airport-hero>.airport-forecast>.airport-detail-head:has(~.airport-flow) {grid-row:1}
-  .app.lang-ko .airport-approved .airport-hero>.airport-forecast>.airport-flow {grid-row:2}
-  .app.lang-ko .airport-approved .airport-hero:has(.airport-flow)>:not(.airport-forecast) {margin:0}
 }
 @media(max-width:510px) {
   .app.lang-ko:has(.airport-view,.airport-country-insights) .header-meta {gap:5px}
@@ -262,8 +251,6 @@
   .app.lang-ko .airport-view .flow-waits>p {margin-bottom:9px}
 }
 
-.app.lang-ko:has(.airport-view,.airport-country-insights) nav.glass-nav a:not(.active) {color:var(--k-sub)}
-.app.lang-ko:has(.airport-view,.airport-country-insights) nav.glass-nav a.active {color:var(--k-blue)}
 .app.lang-ko .airport-country-zones>.airport-period-modes:not(:first-child) button[aria-pressed=true]::after {background:var(--k-blue)}
 .app.lang-ko .airport-country-zones .flow-ranking summary {
   display:block;padding:14px 0 0;list-style:none;
@@ -443,7 +430,7 @@
 .app.lang-ko #airport-insight-overview .home-checkpoint-waits h2 {max-width:780px;margin-inline:auto}
 .app.lang-ko #airport-insight-overview .kt-map {margin-block:12px;border-block:1px solid #e6ecf4}
 @media(min-width:961px){
-  .app.lang-ko #airport-insight-overview .glance-preview {background:transparent}
+  .app.lang-ko #airport-insight-overview .glance-preview {background:white}
   .app.lang-ko #airport-insight-overview :is(.glance-future,.home-checkpoint-waits,.kt-map) {background:white;padding:24px 26px;border-radius:22px;border:0}
   .app.lang-ko #airport-insight-overview .kt-map {padding-block:3px}
   .app.lang-ko .k-home .glance-ranking-list.glance-ranking-decline table {margin-top:55px}
