@@ -2,7 +2,7 @@ import { placement, distributePartition, weatherPreview, type Partition } from '
 import { compareRange } from '../lib/history-reader';
 import { historyDate } from '../lib/d1-history';
 import { historyStores, verifiedInventory } from '../lib/d1-free-reserve';
-import { inspectRoles, maintenanceLimits } from '../lib/d1-maintenance-guard';
+import { inspectIsolation, inspectRoles, maintenanceLimits } from '../lib/d1-maintenance-guard';
 import { CloudflareD1RestDatabase } from '../lib/d1-rest';
 import { accountUsage, fetchOnce } from './d1-maintenance';
 import { resolveProductionDatabaseConfig } from './production-database';
@@ -35,10 +35,15 @@ export async function inspectD1Roles(rehearse = false) {
   if (rows.some(row => row.connection === 'UNVERIFIED')) throw Error('D1_INSPECTION_UNVERIFIED');
   if (!rehearse) return;
   if (usage && usage.rowsRead > 3_000_000) throw Error('HISTORY_BUDGET');
-  // Only check project labels against account metadata. No foreign database probe.
-  const known = new Set<string>(['retailpulse-korea-production','retailpulse-korea-production-overflow',...Object.values(historyStores)]);
-  const unknown = inventory.list.filter(e => !known.has(e.name));
-  console.log(JSON.stringify({ unboundProjectLabel:unknown.some(e=>/^(retailpulse-korea|koretail)(-|$)/i.test(e.name)) }));
+  const isolated = await inspectIsolation(inventory, async id => {
+    const db = new CloudflareD1RestDatabase(accountId,id,apiToken,fetchOnce);
+    const result = await db.prepare(`SELECT name FROM sqlite_master WHERE type='table'
+      AND name IN ('a4_pointer','a4_cutover','airport_congestion','collector_runs','source_health','a4_generation') LIMIT 6`)
+      .all<{name:string}>();
+    if (!result.success || result.meta?.rows_written !== 0 || db.usageSnapshot().unmeasuredStatements) throw Error();
+    return result.results.map(r => r.name);
+  });
+  console.log(JSON.stringify({ isolated }));
   const primary = new CloudflareD1RestDatabase(accountId,databaseId,apiToken,fetchOnce);
   const archive = (role: keyof typeof historyStores) => {
     const entry = inventory.list.find(e => e.name === historyStores[role]);

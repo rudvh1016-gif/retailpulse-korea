@@ -46,3 +46,26 @@ export async function inspectRoles(inventory: Inventory, primary: string, overfl
   }
   return rows;
 }
+
+// These exact two disposable fixtures belong to verify-a4-staging.ts. They
+// must never enter the archive pool: its test runner resets their tables.
+export async function inspectIsolation(inventory: Inventory,
+  schema: (id:string) => Promise<readonly string[]>) {
+  const known = new Set<string>(['retailpulse-korea-production','retailpulse-korea-production-overflow',...Object.values(historyStores)]);
+  const isolated = [];
+  for (const {name,uuid} of inventory.list) {
+    if (known.has(name)) continue;
+    const primary = name === 'retailpulse-korea-a4-verification-primary';
+    if (primary || name === 'retailpulse-korea-a4-verification-overflow') {
+      const expected = primary ? ['a4_pointer','a4_cutover','airport_congestion','collector_runs','source_health'] : ['a4_generation'];
+      const tables: readonly string[] = await schema(uuid).catch(() => []);
+      isolated.push({ role: primary ? 'A4_TEST_PRIMARY' : 'A4_TEST_OVERFLOW',
+        state:expected.every(t => tables.includes(t)) ? 'SCHEMA_MATCH' : 'UNVERIFIED' });
+    } else {
+      const role = name === 'retailpulse-korea-staging' ? 'STAGING_LABEL_ONLY'
+        : /^(retailpulse-korea|koretail)(-|$)/i.test(name) ? 'PROJECT_LABEL_ONLY' : 'UNKNOWN';
+      isolated.push({role,state:'NOT_PROBED'});
+    }
+  }
+  return isolated;
+}

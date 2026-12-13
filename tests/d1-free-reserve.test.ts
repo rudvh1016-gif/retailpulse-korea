@@ -120,3 +120,22 @@ test('only bound and provisioned stores can be queried, including on partial fai
   assert.equal(maintenanceLimits({ ...low, rowsWritten: 70_000 }, 0).writes, 'NOTICE');
   assert.equal(maintenanceLimits({ ...low, rowsWritten: 95_000 }, 0).writes, 'EMERGENCY');
 });
+
+test('A4 test stores are isolated even after schema confirmation and near matches receive no SQL', async () => {
+  const { inspectIsolation } = await import('../lib/d1-maintenance-guard');
+  const { list, ops } = fixture();
+  list[2].name = 'retailpulse-korea-a4-verification-primary';
+  list[3].name = 'retailpulse-korea-a4-verification-overflow';
+  list[4].name = 'retailpulse-korea-a4-verification-primary-copy';
+  list[5].name = 'retailpulse-korea-staging';
+  const inventory = verifiedInventory(await ops.list(), uuid(0), uuid(1));
+  const calls: string[] = [];
+  const report = await inspectIsolation(inventory, async id => {
+    calls.push(id);
+    if (id === uuid(2)) throw Error('private-account-db');
+    return ['a4_generation'];
+  });
+  assert.deepEqual(calls,[uuid(2),uuid(3)]);
+  assert.deepEqual(report.map(r=>r.state),['UNVERIFIED','SCHEMA_MATCH','NOT_PROBED','NOT_PROBED','NOT_PROBED']);
+  assert.doesNotMatch(JSON.stringify(report), /private-account-db|12345678-abcd|retailpulse-korea/);
+});
