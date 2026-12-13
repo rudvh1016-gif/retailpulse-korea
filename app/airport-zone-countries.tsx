@@ -37,7 +37,7 @@ function DestinationRanking({zones,total}:{zones:ReturnType<typeof zoneCountries
   </li>;
  };
  return <section className="flow-ranking" aria-labelledby="flow-ranking-title">
-   <div className="flow-card-head"><h2 id="flow-ranking-title">목적지별 출발편</h2><strong>총 {total.toLocaleString('ko-KR')}편</strong></div>
+   <div className="flow-card-head"><h2 data-heading="section" id="flow-ranking-title"><span className="heading-marker" aria-hidden="true"/>목적지별 출발편</h2><strong>총 {total.toLocaleString('ko-KR')}편</strong></div>
    <p>선택한 시간의 전체 출발편 대비 비중</p>
    <ol>{ranked.slice(0,5).map(item)}</ol>
    {ranked.length>5&&<details><summary>전체 {ranked.length}개 목적지 국가 보기</summary>

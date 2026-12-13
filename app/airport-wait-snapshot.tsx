@@ -12,7 +12,7 @@ export function AirportWaitSnapshot({rows,terminal,now}:{
   const terminals=terminal==='all'?['T1','T2']:[terminal];
   return <section className="flow-waits" aria-label="출국장 대기 시간">
     <div className="flow-card-head">
-      <h2>출국장 대기 시간</h2>
+      <h2 data-heading="section"><span className="heading-marker" aria-hidden="true"/>출국장 대기 시간</h2>
       <a href="#airport-checkpoints-title">전체 보기<GlanceIcon name="right" size={15}/></a>
     </div>
     <p>터미널별 가장 긴 대기 · 관측 시각 기준</p>
