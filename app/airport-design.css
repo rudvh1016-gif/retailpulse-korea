@@ -219,7 +219,7 @@
 }
 .app.lang-ko .airport-approved .airport-hero .airport-forecast>.airport-detail-head {margin:0;padding:0;border:0}
 .app.lang-ko .airport-approved .airport-hero .airport-forecast>.airport-detail-head h3 {color:var(--k-ink);font-weight:740}
-.app.lang-ko .airport-approved .airport-hero>.airport-forecast>.airport-flow .airport-model-scope {margin:3px 0 0;color:var(--k-sub);font-size:13px}
+.app.lang-ko .airport-approved .airport-hero>.airport-forecast>.airport-flow .airport-model-scope {margin:3px 0 0;color:#000;font-size:13px}
 .app.lang-ko .airport-approved .airport-hero>.airport-forecast>.airport-flow .airport-flow-legend {margin:8px 0;color:var(--k-sub);font-size:12px}
 .app.lang-ko .airport-approved .airport-hero>.airport-forecast>.airport-flow .airport-flow-reference-details {margin-inline:0}
 .app.lang-ko .airport-approved .airport-hero>.airport-forecast>.airport-flow .airport-flow-now-label,
