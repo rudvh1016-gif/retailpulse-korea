@@ -1,0 +1,38 @@
+{
+  "name": "KORETAIL",
+  "short_name": "KORETAIL",
+  "description": "인천공항 여객 예고, 출국장 대기 현황과 항공편을 한눈에 확인하세요.",
+  "id": "/",
+  "start_url": "/ko",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#FFFFFF",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "/favicon-20261213b.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-192-20261213b.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512-20261213b.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable-512-20261213b.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

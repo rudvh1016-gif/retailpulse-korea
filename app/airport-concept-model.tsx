@@ -8,6 +8,7 @@ import { zoneShareCopy } from '../lib/airport-zone-share-copy';
 import { airportModelScope } from '../lib/airport-model-scope';
 import { AirportSceneModel, AirportSceneArtwork, airportLightingBasis } from './airport-scene-model';
 import { gateIntervals, registeredGateRegions, type RegisteredBuilding } from '../lib/airport-gate-regions';
+import {GatePicker} from './gate-picker';
 import { AirportGateRegionRegister } from './airport-gate-region-register';
 
 
@@ -20,6 +21,7 @@ export function AirportConceptModel({ map, lang, evidence,compactEvidence=false 
     const gates = gateIntervals(registeredGateRegions(building).filter(gate => gate.side === side).map(gate => gate.gate));
     return gates ? (scope === 'all' ? copy.building[building][lang] + ' ' : '') + '(' + gates + ')' : '';
   }).filter(Boolean).join(' · ');
+  const exactRanges=<div className="airport-concept-ranges">{(['WEST', 'CENTER', 'EAST'] as const).map(side => <div key={side} data-side={side}>{copy.side[side][lang]}<span className="airport-concept-gate-range" data-testid={`zone-range-${side}`}>{ranges(side)}</span></div>)}</div>;
   const denominator = map.sides.total;
   const shares = selectedZoneShares(map.sides);
   const perBuilding = scope === 'all' ? buildingZoneCounts(map) : null;
@@ -43,9 +45,10 @@ export function AirportConceptModel({ map, lang, evidence,compactEvidence=false 
       </div>;
     })}
     </AirportSceneModel>
-    <div className="airport-concept-ranges">{(['WEST', 'CENTER', 'EAST'] as const).map(side => <div key={side} data-side={side}>{copy.side[side][lang]}<span className="airport-concept-gate-range" data-testid={`zone-range-${side}`}>{ranges(side)}</span></div>)}</div>
+    {lang==='ko'?<GatePicker scope={scope} flights={map.flights} period={windowText(map.window,lang)}/>:exactRanges}
     {!compactEvidence&&zoneNote}
     <AirportGateRegionRegister scope={scope} lang={lang}>
+      {lang==='ko'&&exactRanges}
       {compactEvidence&&evidence&&<p className="prep-note" data-testid="model-source-evidence">{evidence}</p>}
       {compactEvidence&&zoneNote}
       <p className="prep-note" data-testid="model-share-basis">{text.concept} {text.basis} ({denominator}{unit}) {text.rounding}</p>

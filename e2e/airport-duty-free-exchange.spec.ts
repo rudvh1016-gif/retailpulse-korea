@@ -25,13 +25,17 @@ for(const lang of ['ko','en','zh','ja'] as const)for(const width of[360,390,430,
   const positions=await Promise.all([install.boundingBox(),strip.boundingBox(),language.boundingBox()]);
   expect(positions.every(Boolean)).toBe(true);
   const [installBox,rateBox,languageBox]=positions as Array<{x:number;y:number;width:number;height:number}>;
-  expect(rateBox.x+rateBox.width).toBeLessThanOrEqual(languageBox.x+1);
-  expect(installBox.x+installBox.width).toBeLessThanOrEqual(rateBox.x+1);
+  // Korean status pages put the rate at the far right, after language.
+  const [middle,last] = lang==='ko' ? [languageBox,rateBox] : [rateBox,languageBox];
+  expect(installBox.x+installBox.width).toBeLessThanOrEqual(middle.x+1);
+  expect(middle.x+middle.width).toBeLessThanOrEqual(last.x+1);
+  expect(last.x+last.width).toBeLessThanOrEqual(width+1);
   expect(Math.abs(installBox.y+installBox.height/2-rateBox.y-rateBox.height/2)).toBeLessThanOrEqual(2);
   const equation=strip.locator('summary .duty-free-rate'),equals=strip.locator('.duty-free-rate-equals');
   const [equationBox,equalsBox]=await Promise.all([equation.boundingBox(),equals.boundingBox()]);
   expect(equationBox).not.toBeNull();expect(equalsBox).not.toBeNull();expect(equalsBox!.width).toBeGreaterThanOrEqual(5);
-  expect(equationBox!.x+equationBox!.width).toBeLessThanOrEqual(languageBox.x+1);
+  expect(equationBox!.x).toBeGreaterThanOrEqual(rateBox.x-1);
+  expect(equationBox!.x+equationBox!.width).toBeLessThanOrEqual(rateBox.x+rateBox.width+1);
   expect(await equals.evaluate(el=>getComputedStyle(el).transform)).toBe('none');
   expect(await equation.evaluate(el=>{const range=document.createRange();range.selectNodeContents(el);const tops=[...range.getClientRects()].map(r=>r.top);return Math.max(...tops)-Math.min(...tops)<4;})).toBe(true);
   if(width<=820){expect(installBox.width).toBeGreaterThanOrEqual(44);expect(installBox.height).toBeGreaterThanOrEqual(44);expect((await install.locator('.install-app-compact-label').boundingBox())!.height).toBeLessThan(32);}

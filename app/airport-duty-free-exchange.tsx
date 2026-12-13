@@ -6,6 +6,7 @@ import type { Lang } from './retailpulse-data';
 import { activeDutyFreeVendors, DUTY_FREE_CACHE_KEY, dutyFreeDatedPresentation, dutyFreeReadDelay, dutyFreeRetryAfter, dutyFreeSources, kstExchangeDate, mergeDutyFreeSnapshot, nextKstExchangeMidnight, validDutyFreeSnapshot, type DutyFreeExchangeSnapshot } from '../lib/duty-free-exchange';
 import './airport-duty-free-exchange.css';
 import type { AirportTravelSnapshot } from '../lib/airport-travel-snapshot';
+import {GlanceIcon} from './glance-icons';
 import { DutyFreeMonthlyTrend } from './duty-free-monthly-trend';
 
 const copy = {
@@ -134,14 +135,14 @@ export function AirportDutyFreeExchange({lang,initialRate,initialAt,slot}:{lang:
         </span>
       </summary>
       <div className="duty-free-rate-detail">
-        <div className="duty-free-panel-heading"><strong>{words.title}</strong><button type="button" className="duty-free-close" onClick={event=>{const details=event.currentTarget.closest('details');if(details){details.open=false;details.querySelector('summary')?.focus();}}}>{words.collapse} <span aria-hidden="true">⌃</span></button></div>
-        <p className="prep-note">{words.internet} · {words.source} <a href={dutyFreeSources.shilla} target="_blank" rel="noopener noreferrer">{words.shilla}</a></p>
+        <div className="duty-free-panel-heading"><strong>{words.title}</strong><button type="button" className="duty-free-close" aria-label={words.collapse} onClick={event=>{const details=event.currentTarget.closest('details');if(details){details.open=false;details.querySelector('summary')?.focus();}}}><GlanceIcon name="close" size={18}/></button></div>
+        <DutyFreeDayRates snapshot={snapshot} now={now} readFailed={readFailed} lang={lang} verified={verifiedToday}/>
         {readFailed&&<p className="prep-note" role="status">{verified?words.readFailed:words.readUnavailable}</p>}
         {(source?.lastAttemptStatus==='ERROR'||source?.lastAttemptStatus==='BLOCKED')&&<p className="prep-note">{words.failed}{source.lastAttemptAt&&Number.isFinite(Date.parse(source.lastAttemptAt))&&<> · {words.attempt} <time dateTime={source.lastAttemptAt}>{clock.format(new Date(source.lastAttemptAt))} KST</time></>}</p>}
         {(source?.lastAttemptStatus==='ERROR'||source?.lastAttemptStatus==='BLOCKED')&&source.nextAttemptAt&&Number.isFinite(Date.parse(source.nextAttemptAt))&&<p className="prep-note">{words.nextAttempt} <time dateTime={source.nextAttemptAt}>{clock.format(new Date(source.nextAttemptAt))} KST</time></p>}
         {previous&&<p className="prep-note" data-rate-day="previous"><strong>{previousLabel} · {rate(previous.value)}</strong> · {words.applies} <time dateTime={previous.day}>{previous.day}</time> · {words.checked} <time dateTime={previous.checkedAt}>{clock.format(new Date(previous.checkedAt))} KST</time></p>}
-        <DutyFreeDayRates snapshot={snapshot} now={now} readFailed={readFailed} lang={lang} verified={verifiedToday}/>
         <DutyFreeMonthlyTrend lang={lang}/>
+        <p className="prep-note duty-free-origin">{words.internet} · {words.source} <a href={dutyFreeSources.shilla} target="_blank" rel="noopener noreferrer">{words.shilla}</a></p>
       </div>
     </details>
   </aside>;

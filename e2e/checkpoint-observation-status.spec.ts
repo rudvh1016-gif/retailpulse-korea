@@ -9,7 +9,7 @@ for(const lang of ['ko','en','zh','ja'])for(const width of [390,1440])test(`fail
   {...base,terminal:'T2',zone:'DG1_A',observedAt:future,waitTimeMinutes:40,waitTimeRaw:'40',freshness:'LIVE'}] as typeof summary.airport.congestion;
  await page.clock.setFixedTime(new Date(now));await page.setViewportSize({width,height:1000});
  await page.route('**/api/**',r=>r.fulfill({status:503,json:{}}));await page.route('**/api/live/summary*',r=>r.fulfill({json:summary}));await page.goto(`/${lang}`);
- const section=page.locator('.home-checkpoint-waits');await section.scrollIntoViewIfNeeded();
+ const section=page.locator('.home-checkpoint-waits');await section.scrollIntoViewIfNeeded();if(lang==='ko')await section.locator('.kt-diagrams>summary').click();
  await expect(section).toContainText(checkpointMethodCopy(lang));await expect(section).toContainText(checkpointTimingCopy(lang));
  const t1=section.locator('figure[data-terminal=T1]'),t2=section.locator('figure[data-terminal=T2]');
  await expect(t1.locator('[data-checkpoint="2E"]')).toHaveAttribute('data-state','failed');
