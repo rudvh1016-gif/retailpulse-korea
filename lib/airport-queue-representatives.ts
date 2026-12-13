@@ -17,7 +17,7 @@ export function displayedQueueMinutes(row: QueueHeatReading): number | null {
  * is the longer-wait central row. Duplicate identities use their latest record;
  * contradictory records at the same latest timestamp are withheld from comparison.
  */
-export function selectQueueRepresentatives<T extends QueueHeatReading>(rows: T[], now: number) {
+export function selectQueueRepresentatives<T extends QueueHeatReading>(rows: T[], now: number, {positiveOnly=false}={}) {
   const latest = new Map<string, {row:T; ambiguous:boolean}>();
   for (const row of rows) {
     const key = queueKey(row), previous = latest.get(key);
@@ -31,7 +31,7 @@ export function selectQueueRepresentatives<T extends QueueHeatReading>(rows: T[]
   }
   const candidates = [...latest.values()].flatMap(({row, ambiguous}) => {
     const state = queueHeat(row, now).state, minutes = displayedQueueMinutes(row);
-    return !ambiguous && row.terminal && row.zone && minutes !== null && (state === 'current' || state === 'unverified' || state === 'zero')
+    return !ambiguous && row.terminal && row.zone && minutes !== null && (state === 'current' || state === 'unverified' || (!positiveOnly && state === 'zero'))
       ? [{row, minutes}] : [];
   }).sort((a,b) => b.minutes-a.minutes || (queueKey(a.row)<queueKey(b.row)?-1:queueKey(a.row)>queueKey(b.row)?1:0));
   const count = candidates.length;

@@ -3,7 +3,7 @@
 import {readFile, writeFile} from 'node:fs/promises';
 import sharp from 'sharp';
 
-const version = '20261213';
+const version = '20261213b';
 const mark = await readFile('public/kori.svg');
 const plush = await readFile('assets-src/kori/hood.png');
 await sharp(plush).resize(480).webp({quality:92,alphaQuality:95}).toFile("public/kori-welcome.webp");
@@ -22,9 +22,9 @@ async function publish(name, data) {
   await writeFile('public/' + name.replace('.', '-' + version + '.'), data);
 }
 for (const [name, size, scale] of [
-  ['apple-touch-icon',180,.94],['icon-192',192,.94],['icon-512',512,.94],['icon-maskable-512',512,.78],
+  ['apple-touch-icon',180,.846],['icon-192',192,.846],['icon-512',512,.846],['icon-maskable-512',512,.702],
 ]) await publish(name + '.png', await render(size, scale));
-await writeFile('assets-src/kori/icon-1024.png', await render(1024,.94));
+await writeFile('assets-src/kori/icon-1024.png', await render(1024,.846));
 
 const sizes = [16,32,48];
 const header = Buffer.alloc(6 + sizes.length * 16);
@@ -48,5 +48,5 @@ const raster = (await render(128)).toString('base64');
 await publish('favicon.svg','<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><image width="128" height="128" href="data:image/png;base64,'+raster+'"/></svg>\n');
 const manifest = JSON.parse(await readFile('public/manifest.webmanifest','utf8'));
 manifest.description = '인천공항 여객 예고, 출국장 대기 현황과 항공편을 한눈에 확인하세요.';
-for (const icon of manifest.icons) icon.src = icon.src.replace(/-\d{8}\./,'-' + version + '.');
+for (const icon of manifest.icons) icon.src = icon.src.replace(/-\d{8}[a-z]?\./,'-' + version + '.');
 await publish('manifest.webmanifest', JSON.stringify(manifest,null,2)+'\n');

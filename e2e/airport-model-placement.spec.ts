@@ -27,3 +27,40 @@ test('one moved model follows time filters and exposes exact gate evidence witho
  await expect(register.locator('.gate-region-columns [data-side=EAST]')).toContainText('291');
  expect(reads).toBe(1);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
+
+for(const width of [320,390,1280])test('one horizontal row selects only real gates and assigned flights '+width,async({page})=>{
+ const day='2026-08-31';
+ const flights=['208','215','248','249','291'].map((gate,i)=>({
+   physicalFlightId:'gate-'+gate,flightNumber:'KE'+gate,terminal:'T2',gate,direction:'departure',
+   scheduledAt:day+'T09:1'+i+':00+09:00',retrievedAt:day+'T03:00:00Z',status:'scheduled',airportCode:'NRT'
+ }));
+ await page.setViewportSize({width,height:880});
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.clock.setFixedTime(new Date(SUMMARY_FIXTURE.generatedAt));
+ await page.route('**/api/**',r=>r.fulfill({status:503,json:{}}));
+ await page.route('**/api/live/summary*',routeSummary(SUMMARY_FIXTURE));
+ await page.route('**/api/live/flights*',r=>r.fulfill({json:{mode:'live-flights',basis:'COLLECTED_FLIGHT_RECORDS',serviceDateKst:day,generatedAt:SUMMARY_FIXTURE.generatedAt,flights,truncated:false,retrievedAt:day+'T03:00:00Z'}}));
+ await page.goto('/ko?terminal=T2');
+ await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
+ await page.locator('.kt-gates>summary').click();
+ const picker=page.locator('.kt-picker'),numbers=picker.locator('.kt-numbers');
+ const output=picker.locator('.kt-schedule');
+ await expect(picker.locator('.kt-sides')).toContainText('208~248번');
+ await expect(output).toContainText('KE208');
+ await expect(numbers.getByText('228',{exact:true})).toHaveCount(0);
+ expect(await numbers.evaluate(row=>row.scrollWidth>row.clientWidth && row.clientHeight<58)).toBe(true);
+ await numbers.getByText('208',{exact:true}).press('End');
+ await expect(output).toContainText('KE248');
+ await expect(output).not.toContainText('KE208');
+ await expect.poll(()=>numbers.evaluate(row=>row.scrollLeft)).toBeGreaterThan(0);
+ await picker.getByRole('button',{name:'이전 탑승구'}).click();
+ await expect(output).toContainText('247번');
+ await expect(output).not.toContainText('KE248');
+ await picker.getByRole('button',{name:/중앙/}).click();
+ await expect(output).toContainText('KE249');
+ await picker.getByRole('button',{name:/동편/}).click();
+ await expect(numbers.getByText('271',{exact:true})).toHaveCount(0);
+ await numbers.getByText('291',{exact:true}).click();
+ await expect(output).toContainText('KE291');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});

@@ -21,7 +21,7 @@ for(const width of [390,1280])test(`white airport ground and restrained action s
  for(const tab of await tabs.all())await expect(tab).toHaveCSS('background-color',await tab.getAttribute('aria-selected')==='true'?'rgb(255, 255, 255)':'rgba(0, 0, 0, 0)');
  await tabs.nth(2).click();await expect(tabs.nth(2)).toHaveAttribute('aria-selected','true');
  await page.mouse.move(0,0);
- await expect(tabs.nth(2)).toHaveCSS('background-color','rgb(255, 255, 255)');await expect(tabs.nth(2)).toHaveCSS('border-bottom-width','1px');
+ await expect(tabs.nth(2)).toHaveCSS('background-color','rgb(255, 255, 255)');await expect(tabs.nth(2)).toHaveCSS('border-bottom','2px solid rgb(7, 93, 228)');
  const news=page.getByTestId('airport-customs-news-entry');
  await expect(news).toHaveCSS('background-color','rgb(255, 255, 255)');
  await expect(news).toHaveCSS('border-radius','0px');await expect(news).toHaveCSS('box-shadow','none');

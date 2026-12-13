@@ -12,6 +12,7 @@ import { type TerminalFlightFallback } from "../lib/airport-flight-scope";
 import { RateText } from "./change-rate";
 import { formatChangeRate, formatCountChange } from "../lib/change-rate";
 import { airportCompositionCopy } from "../lib/airport-composition-copy";
+import {AirportWaitSnapshot} from "./airport-wait-snapshot";
 import { usePresentationClock } from "./area-demand-card";
 import { AirportFlowFigure } from "./airport-flow-figure";
 import { useTimeBandReference } from "./airport-passenger-stats-client";
@@ -436,6 +437,7 @@ export function AirportTodaySummary({ lang, terminal = "all", date = null }: { l
   const perMetric = (value: string | null) => (sharesOneFreshness ? null : value);
 
   return <section className="airport-today airport-approved" aria-label={airportTodayText.title[lang]}>
+    {lang==='ko' && summary.dayRelation==="TODAY" && <AirportWaitSnapshot rows={airport.congestion??[]} terminal={terminal} now={presentationNow}/>}
     {/* LOCK 4. The day's official size and the hour-by-hour shape of that same
         size are one question, so they are one block — and the chart has to sit
         INSIDE the brief to land between the limitation note and the at-a-glance

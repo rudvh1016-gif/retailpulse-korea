@@ -8,6 +8,15 @@ export default function AirportCheckpointDeferred(props:Parameters<typeof Airpor
  const anchor=useRef<HTMLDivElement>(null),[near,setNear]=useState(false);
  useEffect(()=>{
   const node=anchor.current;if(!node)return;
+  // Both terminals must be ready after a single explicit expansion, even if
+  // the first diagram fills the viewport and the second is still off screen.
+  const details=node.closest('details');
+  if(details){
+   const reveal=()=>{if(details.open)setNear(true);};
+   details.addEventListener('toggle',reveal);
+   reveal();
+   return()=>details.removeEventListener('toggle',reveal);
+  }
   if(!window.IntersectionObserver){const task=window.setTimeout(()=>setNear(true),0);return()=>clearTimeout(task);}
   const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){setNear(true);observer.disconnect();}},{rootMargin:'100px'});
   observer.observe(node);return()=>observer.disconnect();

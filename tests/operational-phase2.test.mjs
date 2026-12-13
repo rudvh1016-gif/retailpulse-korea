@@ -310,6 +310,11 @@ assert.deepEqual(Object.keys(koriPatches),['app/layout.tsx','app/seo-config.ts',
 for(const [file,patches] of Object.entries(koriPatches)){
  approvedCanonicalPatches[file]=[...patches,...(approvedCanonicalPatches[file]??[])];
 }
+// Pin the Korean same-day wait links separately from the existing detail view.
+approvedCanonicalPatches['app/airport-live-signals.tsx'].unshift(
+ [`import {AirportWaitSnapshot} from "./airport-wait-snapshot";\n`, ''],
+ [`    {lang==='ko' && summary.dayRelation==="TODAY" && <AirportWaitSnapshot rows={airport.congestion??[]} terminal={terminal} now={presentationNow}/>}\n`, ''],
+);
 function protectedUiBytes(file){
  const bytes=readFileSync(file);if(!approvedCanonicalPatches[file])return bytes;
  let source=bytes.toString('utf8');

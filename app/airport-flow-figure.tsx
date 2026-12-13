@@ -38,6 +38,7 @@ export function AirportFlowFigure({ chartId, timeline, layers = null, lang = "ko
   /** Past official actuals per hour (whole airport), drawn as a grey reference line; never a forecast error. */
   reference?: FlowReference | null;
 }) {
+  const departures = chartId === "airport-hourly-comparison";
   const figureRef = useRef<HTMLElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [width, setWidth] = useState(720);
@@ -122,8 +123,9 @@ export function AirportFlowFigure({ chartId, timeline, layers = null, lang = "ko
           const finish = band.now ? "now" : layout.now && band.x >= layout.now.x ? "ahead" : "elapsed";
           const lower = layout.stacked ? layout.layers[0].values[index] / layout.maxBand * (base - top) : 0;
           return barHeight > 0 && <g className="chart-fill-y-svg" key={`${band.start}-${barHeight}-${lower}`} data-start={band.start} data-value={band.value} data-height={barHeight} data-finish={finish}>
-            <rect x={x} y={y} width={w} height={barHeight} rx={Math.min(1.5,barHeight/2)} style={{fill:finish==='now'?'#80b2a4':finish==='ahead'?'#aec5d8':'#43617f'}}/>
-            {lower>0&&<rect x={x} y={base-lower} width={w} height={lower} style={{fill:band.now?'#b8d6ca':'#7194b2'}}/>}
+            <rect x={x} y={y} width={w} height={barHeight} rx={Math.min(1.5,barHeight/2)} style={{fill:departures?'#4483ee':finish==='now'?'#80b2a4':finish==='ahead'?'#aec5d8':'#43617f'}}/>
+            {departures && lower > 0 && lower < barHeight && <line x1={x} x2={x+w} y1={base-lower} y2={base-lower} stroke="#fff" strokeWidth="1.5" />}
+            {!departures&&lower>0&&<rect x={x} y={base-lower} width={w} height={lower} style={{fill:band.now?'#b8d6ca':'#7194b2'}}/>}
           </g>;
         })}
       </g>
@@ -168,9 +170,12 @@ export function AirportFlowFigure({ chartId, timeline, layers = null, lang = "ko
     </svg>
     <ul className="av-legend airport-flow-legend">
       {reference&&<li data-testid="airport-flow-forecast-legend"><i style={{background:'#294864',blockSize:2,alignSelf:'center'}}/>{({ko:'선택일 공식 예상',en:'Official forecast for selected day',zh:'所选日官方预测',ja:'選択日の公式予測'})[lang]}</li>}
-      {layout.now && <li><i className="past" />{copy.past[lang]}</li>}
-      {layout.now && <li><i className="ahead" />{copy.ahead[lang]}</li>}
-      {layout.stacked && layout.layers.map((layer, index) => <li key={layer.key}><i className={index === 0 ? "stack-lower" : "stack-upper"} />{layer.key}</li>)}
+      {!departures && layout.now && <li><i className="past" />{copy.past[lang]}</li>}
+      {!departures && layout.now && <li><i className="ahead" />{copy.ahead[lang]}</li>}
+      {layout.stacked && departures && <li>{layout.layers.map((layer,index)=>
+        layer.key + " " + (index===0 ? {ko:"하단",en:"below",ja:"下段",zh:"下层"} : {ko:"상단",en:"above",ja:"上段",zh:"上层"})[lang]
+      ).join(" · ")}</li>}
+      {layout.stacked && !departures && layout.layers.map((layer, index) => <li key={layer.key}><i className={index === 0 ? "stack-lower" : "stack-upper"} />{layer.key}</li>)}
       {reference && <li data-testid="airport-flow-reference-legend"><i className="reference" style={{ background: "#7d858c", blockSize: 2, alignSelf: "center" }} />{reference.label}</li>}
     </ul>
     {reference && <details className="airport-flow-reference-details"><summary>{({ko:'회색선 기준 보기',en:'Grey-line reference',zh:'查看灰线依据',ja:'灰色線の基準を見る'})[lang]}</summary><p className="prep-note airport-flow-reference-note">{reference.note} <a href="https://www.data.go.kr/data/15095070/openapi.do" target="_blank" rel="noreferrer">{({ko:'출처: 인천국제공항공사',en:'Source: Incheon International Airport Corporation',zh:'来源：仁川国际机场公社',ja:'出典: 仁川国際空港公社'})[lang]} ↗</a></p></details>}
