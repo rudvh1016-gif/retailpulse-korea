@@ -68,7 +68,18 @@ for(const width of [390,1440]){
   await expect(glance.getByRole('button',{name:'탑승동',exact:true})).toBeVisible();
   await glance.getByRole('button',{name:'탑승동',exact:true}).click();
   await expect(glance.getByTestId('glance-shared-processing')).toContainText('탑승동도 T1에서 출국수속');
-  await expect(glance.locator('.glance-detail-link').first()).toHaveAttribute('href',/building=CONCOURSE/);
+  // The destination comparison is rendered in the home overview, above the briefing.
+  const destinations=page.locator('.k-home .kt-destination-detail');
+  await destinations.locator(':scope > summary').click();
+  const detail=destinations.locator('.glance-destinations .glance-detail-link');
+  await expect(detail).toBeVisible();
+  await expect(detail).toHaveAttribute('href',/building=CONCOURSE/);
+  const target=new URL((await detail.getAttribute('href'))!,page.url());
+  expect(target.pathname).toBe('/ko/airport-countries');
+  expect(target.searchParams.get('building')).toBe('CONCOURSE');
+  await destinations.locator(':scope > summary').click();
+  await glance.locator('.kt-map > summary').click();
+  await expect(glance.locator('.glance-art-frame>img')).toBeVisible();
   await expect.poll(()=>glance.locator('.glance-art-frame>img').evaluate(e=>(e as HTMLImageElement).complete&&(e as HTMLImageElement).naturalWidth>0)).toBe(true);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   await testInfo.attach(`approved-release-${width}.png`,{body:await page.screenshot({fullPage:true}),contentType:'image/png'});
