@@ -1,6 +1,7 @@
 import { appendFile } from 'node:fs/promises';
 import { historyStores, verifiedInventory, type HistoryRole } from '../lib/d1-free-reserve';
 import { maintenanceLimits } from '../lib/d1-maintenance-guard';
+import { distributePartition, placement, type Partition } from '../lib/history-distribution';
 import { historyBudget, storeDay, readHistory, historyDate } from '../lib/d1-history';
 import { CloudflareD1RestDatabase } from '../lib/d1-rest';
 import { accountUsage, fetchOnce, recoveryBookmark } from './d1-maintenance';
@@ -24,21 +25,25 @@ async function distribute() {
   const usage = await accountUsage(day, config);
   await report({ day, apply, usage });
   if (!usage) throw Error('HISTORY_USAGE_UNAVAILABLE');
-  if (apply && !historyBudget(usage)) return report({ status: 'DEFERRED_ACCOUNT_RESERVE' });
   const response = await fetchOnce('https://api.cloudflare.com/client/v4/accounts/' + accountId + '/d1/database?per_page=100',
     { headers: { authorization: 'Bearer ' + apiToken } });
   const { list, used } = verifiedInventory(await response.json(), databaseId, overflow.databaseId);
   const limits = maintenanceLimits(usage, used);
   await report({ limits, used });
+  for (const resource of ['reads','writes','storage'] as const) {
+    if (limits[resource] !== 'NORMAL') console.warn('::warning title=D1 ' + resource + '::' + limits[resource]);
+  }
+  if (apply && !historyBudget(usage)) return report({ status: 'DEFERRED_ACCOUNT_RESERVE' });
   if (apply && !limits.allowCopies) return report({status:'DEFERRED_STORAGE_RESERVE'});
   const database = (id: string) => new CloudflareD1RestDatabase(accountId,id,apiToken,fetchOnce);
   const primary = database(databaseId);
   const archives = (Object.keys(historyStores) as HistoryRole[]).map(role => {
     const entry = list.find(e => e.name === historyStores[role]);
-    if (!entry || (apply && entry.file_size >= 420_000_000)) throw Error('HISTORY_STORE_UNAVAILABLE');
+    if (!entry || (apply && entry.file_size + 2_000_000 >= 420_000_000)) throw Error('HISTORY_STORE_UNAVAILABLE');
     return { role, db: database(entry.uuid) };
   });
-  await reportProductionD1StorageHeadroom();
+  const before = await reportProductionD1StorageHeadroom();
+  if (apply && before.some(row => !row.usedBytes || row.usedBytes >= 500_000_000)) throw Error('HISTORY_STORAGE_UNKNOWN');
   let archiveWrites = 0;
   for (const {role, db} of archives) {
     const date = historyDate(role, day);
@@ -59,6 +64,15 @@ async function distribute() {
     await report({ role, archive, cumulativeSource: source });
     if (archive.unmeasuredStatements || source.unmeasuredStatements || archiveWrites > 500 ||
         source.rowsWritten > 12000 || source.rowsRead > 100000) throw Error('HISTORY_BUDGET');
+  }
+  // No workflow supplies this release gate. Enabling it requires separate
+  // owner approval and review of the read-only rehearsal and entitlement.
+  if (apply && process.env.RPK_APPROVED_ROLE_COPIES === 'true') {
+    const grant = { usage, accountBytes:used, archiveWrites, utcDay:day };
+    for (const name of Object.keys(placement) as Partition[]) {
+      const target = archives.find(a => a.role === placement[name])!;
+      await report(await distributePartition(primary,target.db,name,day,grant));
+    }
   }
   if (apply) await reportProductionD1StorageHeadroom();
 }

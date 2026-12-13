@@ -1,11 +1,14 @@
-import { verifiedInventory } from '../lib/d1-free-reserve';
+import { placement, distributePartition, weatherPreview, type Partition } from '../lib/history-distribution';
+import { compareRange } from '../lib/history-reader';
+import { historyDate } from '../lib/d1-history';
+import { historyStores, verifiedInventory } from '../lib/d1-free-reserve';
 import { inspectRoles, maintenanceLimits } from '../lib/d1-maintenance-guard';
 import { CloudflareD1RestDatabase } from '../lib/d1-rest';
 import { accountUsage, fetchOnce } from './d1-maintenance';
 import { resolveProductionDatabaseConfig } from './production-database';
 
 // Fixed metadata and read-only SQL only. No provider, provisioning, or handoff to a collector.
-export async function inspectD1Roles() {
+export async function inspectD1Roles(rehearse = false) {
   const config = resolveProductionDatabaseConfig('production');
   const { accountId, databaseId, apiToken } = config;
   const overflow = resolveProductionDatabaseConfig('production', 'A4_OVERFLOW_DB').databaseId;
@@ -18,7 +21,7 @@ export async function inspectD1Roles() {
   const rows = await inspectRoles(inventory, databaseId, overflow, async (id, history) => {
     const db = new CloudflareD1RestDatabase(accountId, id, apiToken, fetchOnce);
     const sql = history
-      ? 'SELECT COUNT(*) AS n FROM (SELECT day FROM airport_history_v1 WHERE role=? LIMIT 1000)'
+      ? 'SELECT COUNT(*) AS n FROM (SELECT role FROM airport_history_v1 ORDER BY day DESC LIMIT 1000) WHERE role=?'
       : 'SELECT 1 AS n';
     const stmt = db.prepare(sql);
     const result = await (history ? stmt.bind(history) : stmt).all<{n: number}>();
@@ -27,7 +30,36 @@ export async function inspectD1Roles() {
         !Number.isSafeInteger(n) || n < 0 || n > 1000 || (!history && n !== 1)) throw Error();
     return { bytes: result.meta.size_after!, days: history ? n : undefined };
   });
-  console.log(JSON.stringify({ event: 'D1_ROLE_INSPECTION', utcDay, usage, limits,
-    accountListBytes: inventory.used, rows }));
-  if (rows.some(row => row.connection === 'UNVERIFIED')) process.exitCode = 1;
+  if (!rehearse) console.log(JSON.stringify({ event: 'D1_ROLE_INSPECTION', utcDay, limits,
+    stores: rows.map(({role,connection,binding,level}) => ({role,connection,binding,level})) }));
+  if (rows.some(row => row.connection === 'UNVERIFIED')) throw Error('D1_INSPECTION_UNVERIFIED');
+  if (!rehearse) return;
+  if (usage && usage.rowsRead > 3_000_000) throw Error('HISTORY_BUDGET');
+  // Only check project labels against account metadata. No foreign database probe.
+  const known = new Set<string>(['retailpulse-korea-production','retailpulse-korea-production-overflow',...Object.values(historyStores)]);
+  const unknown = inventory.list.filter(e => !known.has(e.name));
+  console.log(JSON.stringify({ unboundProjectLabel:unknown.some(e=>/^(retailpulse-korea|koretail)(-|$)/i.test(e.name)) }));
+  const primary = new CloudflareD1RestDatabase(accountId,databaseId,apiToken,fetchOnce);
+  const archive = (role: keyof typeof historyStores) => {
+    const entry = inventory.list.find(e => e.name === historyStores[role]);
+    if (!entry) throw Error('HISTORY_STORE_UNAVAILABLE');
+    return new CloudflareD1RestDatabase(accountId,entry.uuid,apiToken,fetchOnce);
+  };
+  const stores = { flights:archive('flights'), passengerForecast:archive('passengerForecast'), weather:archive('weather') };
+  for (const role of ['flights','passengerForecast'] as const) {
+    const day = historyDate(role,utcDay);
+    for await (const check of compareRange(primary,stores[role],role,day,day,utcDay,true)) {
+      console.log(JSON.stringify({ role, day, parity:check.status }));
+      if (check.status !== 'MATCH') process.exitCode = 1;
+    }
+  }
+  for (const name of Object.keys(placement) as Partition[]) {
+    const { status } = await distributePartition(primary,stores[placement[name]],name,utcDay);
+    console.log(JSON.stringify({ name, status }));
+  }
+  const preview = await weatherPreview(primary,stores.weather,utcDay);
+  console.log(JSON.stringify({ weather:preview.status, receiptCoversSource:preview.receiptCoversSource }));
+  if ([primary,...Object.values(stores)].some(db => db.usageSnapshot().rowsWritten || db.usageSnapshot().unmeasuredStatements)) {
+    throw Error('D1_INSPECTION_UNVERIFIED');
+  }
 }
