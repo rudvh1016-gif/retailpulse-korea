@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { FLOW_HOURS, flowLayout, type FlowBand } from "../lib/airport-flow-geometry";
 import type { Lang } from "./retailpulse-data";
 import type { FlowReference } from "./airport-passenger-stats-client";
@@ -64,19 +64,21 @@ export function AirportFlowFigure({ chartId, timeline, layers = null, lang = "ko
   }).join(' ');
   const referenceAt = (iso: string) => reference?.hours.find((hour) => hour.startHour === hourOf(iso)) ?? null;
 
-  const [hover, setHover] = useState<{ index: number; x: number; y: number } | null>(null);
-  const hoverBand = useCallback((index: number) => {
-    const band = layout.bands[index];
-    if (!band) { setHover(null); return; }
-    setHover({ index, x: band.mid, y: layout.base-band.value/layout.maxBand*(layout.base-layout.top) });
-  }, [layout]);
+  // Touch ends with pointerleave. Keep the focused hour independently of mouse hover.
+  const [pointerStart, setPointerStart] = useState<string | null>(null);
+  const [focusedStart, setFocusedStart] = useState<string | null>(null);
+  const index = layout.bands.findIndex(band => band.start === (pointerStart ?? focusedStart));
+  const active = layout.bands[index];
+  const hover = active ? {
+    index, x: active.mid, y: layout.base - active.value / layout.maxBand * (layout.base - layout.top),
+  } : null;
   const onPointerMove = (event: ReactPointerEvent<SVGSVGElement>) => {
     const svg = svgRef.current;
-    if (!svg) return;
+    if (!svg || event.pointerType === "touch") return;
     const box = svg.getBoundingClientRect();
     const x = (event.clientX - box.left) * (width / Math.max(1, box.width));
-    const index = layout.bands.findIndex((band) => x >= band.x && x < band.x + band.width);
-    if (index < 0) setHover(null); else if (index !== hover?.index) hoverBand(index);
+    const band = layout.bands.find(band => x >= band.x && x < band.x + band.width);
+    setPointerStart(band?.start ?? null);
   };
 
   const numberFormat = useMemo(() => new Intl.NumberFormat(numberLocale), [numberLocale]);
@@ -111,7 +113,7 @@ export function AirportFlowFigure({ chartId, timeline, layers = null, lang = "ko
         rects inside are real keyboard stops that an image role would hide. */}
     <svg id={chartId} ref={svgRef} width="100%" height={height} viewBox={`0 0 ${width} ${height}`}
       data-day-left={left} data-day-width={right - left}
-      onPointerMove={onPointerMove} onPointerLeave={() => setHover(null)} onPointerCancel={() => setHover(null)}>
+      onPointerMove={onPointerMove} onPointerLeave={() => setPointerStart(null)} onPointerCancel={() => setPointerStart(null)}>
       <g className="airport-hourly-prisms" aria-hidden="true" pointerEvents="none">
         {layout.bands.map((band, index) => {
           const barHeight = band.value / layout.maxBand * (base - top);
@@ -151,10 +153,15 @@ export function AirportFlowFigure({ chartId, timeline, layers = null, lang = "ko
         {tip.lines.map((line, index) => <text key={index} x={tip.x} y={tip.y + 17 + index * 15} textAnchor="middle" className={index === 1 ? "strong" : undefined}>{line}</text>)}
       </g>}
 
-      {/* One keyboard stop per published band; pointer reading happens on the whole figure. */}
-      {layout.bands.map((band, index) => <rect key={band.start} className={["airport-flow-band", band.now ? "now" : "", band.peak ? "peak" : ""].filter(Boolean).join(" ")}
-        x={band.x} y={top} width={band.width} height={base - top} tabIndex={0} pointerEvents="none"
-        onFocus={() => hoverBand(index)} onBlur={() => setHover(null)}
+      {/* The full column is a target, including short bars. Missing hours remain empty. */}
+      {layout.bands.map(band => <rect key={band.start} className={["airport-flow-band", band.now ? "now" : "", band.peak ? "peak" : ""].filter(Boolean).join(" ")}
+        x={band.x} y={top} width={band.width} height={base - top} tabIndex={0} pointerEvents="all" cursor="pointer"
+        onClick={event => event.currentTarget.focus({preventScroll:true})}
+        onFocus={() => { setPointerStart(null); setFocusedStart(band.start); }}
+        onBlur={() => setFocusedStart(null)}
+        onKeyDown={event => {
+          if (event.key === "Escape") { setPointerStart(null); event.currentTarget.blur(); }
+        }}
         data-start={band.start} aria-label={`${clock(band.start)} ~ ${clock(band.end)} KST · ${people(band.value)}${referenceAt(band.start) && reference ? ` · ${reference.short} ${people(referenceAt(band.start)!.value)}` : ""}`}>
         <title>{`${clock(band.start)} ~ ${clock(band.end)} KST · ${people(band.value)}${referenceAt(band.start) && reference ? ` · ${reference.short} ${people(referenceAt(band.start)!.value)}` : ""}`}</title>
       </rect>)}
