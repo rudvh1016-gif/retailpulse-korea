@@ -371,8 +371,10 @@
 
 
 /* Continue the overview through the existing live comparison and briefing. */
-.app.lang-ko :is(.k-home .glance-brief-data,#airport-insight-overview,.kt-prep) {
+.app.lang-ko :is(.k-home .glance-brief-data,.kt-prep) {
   --font-ui:"Pretendard Variable",Pretendard,sans-serif;
+}
+.app.lang-ko :is(.k-home .glance-brief-data,#airport-insight-overview,.kt-prep) {
   color:var(--k-ink,#121e35);font-family:var(--font-ui);
   font-variant-numeric:tabular-nums;letter-spacing:-.022em;
 }
@@ -414,7 +416,7 @@
 .app.lang-ko .airport-insight-shell:has(.glance-stage) .airport-insight-tabs button[aria-selected=true]::after {background:var(--k-blue)}
 .app.lang-ko .airport-insight-shell:has(.glance-stage) .glance-today {background:#eef5ff;color:var(--k-blue);border-radius:12px}
 .app.lang-ko #airport-insight-overview .focus-brief-emblem {color:#075de4;background:#edf5ff}
-.app.lang-ko #airport-insight-overview .focus-report {border-color:#e6ebf2;box-shadow:none;border-radius:21px}
+.app.lang-ko #airport-insight-overview .focus-report {border-color:#e6ebf2;box-shadow:none}
 .app.lang-ko #airport-insight-overview .focus-report .focus-core-metric .focus-metric-total {color:#0b2d53;letter-spacing:-.04em}
 .app.lang-ko #airport-insight-overview :is(.glance-preview,.glance-future,.home-checkpoint-waits) {max-width:none;min-width:0}
 .app.lang-ko #airport-insight-overview .glance-future .glance-future-heading [role=group] {
