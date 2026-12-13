@@ -210,8 +210,14 @@ export function DepartureOverview(props:Props) {
           <p className="k-hint">{t('공식 예상 승객 · 1시간 단위','Official forecast · Hourly','官方预测 · 每小时','公式予測・1時間単位')}</p>
           {profile?<div className="departure-chart">
             <div className="departure-bars">
-              {profile.counts.map((n,i)=><button key={i} aria-pressed={hour===i} onClick={()=>setSelected(i)}
+              {profile.counts.map((n,i)=><button key={i} aria-pressed={hour===i}
+                onClick={event=>{event.currentTarget.focus({preventScroll:true});setSelected(i);}}
+                onKeyDown={event=>{if(event.key==='Escape')event.currentTarget.blur();}}
                 aria-label={periods[Math.floor(i/6)]+' · '+range(i)+' · '+format(n)+c.people}><i data-period={Math.floor(i/6)} data-peak={profile.peak===n} style={{height:(n/profile.peak*92)+'%'}}/></button>)}
+              {selected!==undefined&&<span className="departure-count-tip" aria-hidden="true"
+                style={{left:`clamp(86px, ${(hour+.5)/24*100}%, 100% - 86px)`,bottom:`calc(${profile.counts[hour]/profile.peak*92}% + 7px)`}}>
+                {range(hour)} <b>{format(profile.counts[hour])}{c.people}</b>
+              </span>}
             </div>
             <div className="departure-hours" aria-hidden="true">{periods.map((period,i)=><span key={period}>{period} <b>{two(i*6)}–{two(i*6+6)}</b></span>)}</div>
             <div className="departure-peak" aria-live="polite">
