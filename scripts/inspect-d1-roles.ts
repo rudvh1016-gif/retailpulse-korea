@@ -1,0 +1,33 @@
+import { verifiedInventory } from '../lib/d1-free-reserve';
+import { inspectRoles, maintenanceLimits } from '../lib/d1-maintenance-guard';
+import { CloudflareD1RestDatabase } from '../lib/d1-rest';
+import { accountUsage, fetchOnce } from './d1-maintenance';
+import { resolveProductionDatabaseConfig } from './production-database';
+
+// Fixed metadata and read-only SQL only. No provider, provisioning, or handoff to a collector.
+export async function inspectD1Roles() {
+  const config = resolveProductionDatabaseConfig('production');
+  const { accountId, databaseId, apiToken } = config;
+  const overflow = resolveProductionDatabaseConfig('production', 'A4_OVERFLOW_DB').databaseId;
+  const utcDay = new Date().toISOString().slice(0, 10);
+  const usage = await accountUsage(utcDay, config);
+  const response = await fetchOnce('https://api.cloudflare.com/client/v4/accounts/' + accountId + '/d1/database?per_page=100',
+    { headers: { authorization: 'Bearer ' + apiToken } });
+  const inventory = verifiedInventory(await response.json(), databaseId, overflow);
+  const limits = maintenanceLimits(usage, inventory.used);
+  const rows = await inspectRoles(inventory, databaseId, overflow, async (id, history) => {
+    const db = new CloudflareD1RestDatabase(accountId, id, apiToken, fetchOnce);
+    const sql = history
+      ? 'SELECT COUNT(*) AS n FROM (SELECT day FROM airport_history_v1 WHERE role=? LIMIT 1000)'
+      : 'SELECT 1 AS n';
+    const stmt = db.prepare(sql);
+    const result = await (history ? stmt.bind(history) : stmt).all<{n: number}>();
+    const n = result.results[0]?.n;
+    if (!result.success || result.meta?.rows_written !== 0 || db.usageSnapshot().unmeasuredStatements ||
+        !Number.isSafeInteger(n) || n < 0 || n > 1000 || (!history && n !== 1)) throw Error();
+    return { bytes: result.meta.size_after!, days: history ? n : undefined };
+  });
+  console.log(JSON.stringify({ event: 'D1_ROLE_INSPECTION', utcDay, usage, limits,
+    accountListBytes: inventory.used, rows }));
+  if (rows.some(row => row.connection === 'UNVERIFIED')) process.exitCode = 1;
+}

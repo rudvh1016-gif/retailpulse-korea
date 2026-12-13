@@ -1,8 +1,8 @@
 import { appendFile } from 'node:fs/promises';
 import { historyStores, verifiedInventory, type HistoryRole } from '../lib/d1-free-reserve';
+import { maintenanceLimits } from '../lib/d1-maintenance-guard';
 import { historyBudget, storeDay, readHistory, historyDate } from '../lib/d1-history';
 import { CloudflareD1RestDatabase } from '../lib/d1-rest';
-import { D1_FREE_PLANNING_LIMITS } from '../lib/storage-inventory';
 import { accountUsage, fetchOnce, recoveryBookmark } from './d1-maintenance';
 import { resolveProductionDatabaseConfig } from './production-database';
 import { reportProductionD1StorageHeadroom } from './report-d1-storage-headroom';
@@ -28,7 +28,9 @@ async function distribute() {
   const response = await fetchOnce('https://api.cloudflare.com/client/v4/accounts/' + accountId + '/d1/database?per_page=100',
     { headers: { authorization: 'Bearer ' + apiToken } });
   const { list, used } = verifiedInventory(await response.json(), databaseId, overflow.databaseId);
-  if (apply && used >= D1_FREE_PLANNING_LIMITS.accountBytes * .85) return report({status:'DEFERRED_STORAGE_RESERVE'});
+  const limits = maintenanceLimits(usage, used);
+  await report({ limits, used });
+  if (apply && !limits.allowCopies) return report({status:'DEFERRED_STORAGE_RESERVE'});
   const database = (id: string) => new CloudflareD1RestDatabase(accountId,id,apiToken,fetchOnce);
   const primary = database(databaseId);
   const archives = (Object.keys(historyStores) as HistoryRole[]).map(role => {

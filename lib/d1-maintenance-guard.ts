@@ -1,0 +1,48 @@
+import { historyStores, type HistoryRole, verifiedInventory } from './d1-free-reserve';
+import { evaluateQuotaUsage } from './quota-guard';
+import { D1_FREE_PLANNING_LIMITS } from './storage-inventory';
+
+type Usage = { rowsRead: number; rowsWritten: number };
+type Inventory = ReturnType<typeof verifiedInventory>;
+const { accountBytes, perDatabaseBytes } = D1_FREE_PLANNING_LIMITS;
+
+export function maintenanceLimits(usage: Usage | null, used: number) {
+  const level = (n: number | undefined, limit: number) =>
+    n !== undefined && Number.isSafeInteger(n) && n >= 0
+      ? evaluateQuotaUsage(n, limit, 'OFFICIAL_USAGE').level : 'UNKNOWN';
+  const reads = level(usage?.rowsRead, 5_000_000);
+  const writes = level(usage?.rowsWritten, 100_000);
+  const storage = level(used, accountBytes);
+  // Reserve 1 GB across the account, including room for this bounded run.
+  const allowCopies = used + 10_000_000 <= accountBytes - 1_000_000_000 &&
+    [reads, writes, storage].every(l => l === 'NORMAL' || l === 'NOTICE');
+  return { reads, writes, storage, allowCopies };
+}
+
+// Never print unverified database names or identifiers. A name match outside
+// the three provisioned history stores is not an ownership grant.
+export async function inspectRoles(inventory: Inventory, primary: string, overflow: string,
+  probe: (id: string, history?: HistoryRole) => Promise<{ bytes: number; days?: number }>) {
+  const rows = [];
+  for (const entry of inventory.list) {
+    const history = (Object.keys(historyStores) as HistoryRole[]).find(k => historyStores[k] === entry.name);
+    const binding = entry.uuid === primary ? 'DB' : entry.uuid === overflow ? 'A4_OVERFLOW_DB' : null;
+    const role = binding ?? history ?? 'UNVERIFIED';
+    let connection = 'NOT_PROBED';
+    let measured;
+    if (binding || history) {
+      try {
+        measured = await probe(entry.uuid, history);
+        if (!Number.isSafeInteger(measured.bytes) || measured.bytes <= 0) throw Error();
+        connection = 'SELECT_VERIFIED';
+      } catch {
+        measured = undefined;
+        connection = 'UNVERIFIED';
+      }
+    }
+    const bytes = measured?.bytes ?? entry.file_size;
+    rows.push({ role, binding, connection, listBytes: entry.file_size, measuredBytes: measured?.bytes,
+      receiptDays: measured?.days, level: evaluateQuotaUsage(bytes, perDatabaseBytes, 'OFFICIAL_USAGE').level });
+  }
+  return rows;
+}
