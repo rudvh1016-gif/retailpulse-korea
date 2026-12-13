@@ -48,3 +48,23 @@ test('airport hourly count remains visible after the finger lifts and changes wi
   await page.keyboard.press('Escape');
   await expect(tip).toBeHidden();
 });
+
+test('mobile shortcuts open the hourly forecast while the only duty-free rate stays in the header',async ({page}) => {
+  await page.goto('/ko');
+  const shortcuts=page.getByRole('navigation',{name:'바로가기',exact:true});
+  const rate=page.locator('.k-exchange summary');
+  await expect(rate).toBeVisible();
+  await expect(shortcuts).toBeVisible();
+  await expect(shortcuts).not.toContainText('면세환율');
+  await shortcuts.getByRole('button',{name:'시간별 예보'}).tap();
+  const forecast=page.getByRole('dialog',{name:'시간대별 출국장 예보'});
+  await expect(forecast).toBeVisible();
+  const rows=forecast.getByRole('button').filter({hasText:/\d\d:00–\d\d:00/});
+  await expect(rows).toHaveCount(24);
+  await expect(rows.nth(7)).toContainText('8,691명');
+  await rows.nth(7).tap();
+  await expect(forecast).toBeHidden();
+  await expect(page.locator('.departure-bars button').nth(7)).toHaveAttribute('aria-pressed','true');
+  await rate.tap();
+  await expect(page.locator('.k-exchange .duty-free-rate-detail')).toBeVisible();
+});

@@ -624,7 +624,7 @@
   .app .k-quick :is(button,a) { flex-direction:column; gap:6px; font-size:13px; font-weight:560; }
   .k-quick i { display:grid; place-items:center; width:45px; height:45px; border-radius:16px; background:#e7f1ff; color:#0065e6; }
   .k-quick :nth-child(2) > i { background:#e4f8f4; color:#058478; }
-  .k-quick :nth-child(3) > i { background:#f1edff; color:#7253c8; }
+  .k-quick :nth-child(3) > i { background:#eaf1f8; color:#26537e; }
   .k-quick :nth-child(4) > i { background:#fff1dd; color:#d56700; }
   .k-home .k-heading { font-size:19px; }
   .k-home .k-hint { font-size:13px; }
