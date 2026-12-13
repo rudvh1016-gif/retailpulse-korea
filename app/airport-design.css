@@ -7,6 +7,7 @@
   --k-bg:#f5f7fb;
 }
 .app.lang-ko :is(.airport-view,.airport-country-insights) {
+  --font-ui:"Pretendard Variable",Pretendard,sans-serif;
   font-family:"Pretendard Variable",Pretendard,sans-serif;
   color:var(--k-ink);
   position:relative;
@@ -417,7 +418,7 @@
 .app.lang-ko #airport-insight-overview .glance-future .glance-future-cards {gap:22px}
 .app.lang-ko #airport-insight-overview .glance-future-cards>article {min-width:0}
 .app.lang-ko #airport-insight-overview .glance-future .glance-future-cards details>summary {min-height:44px;display:flex;gap:8px;align-items:center;color:#075de4;font-size:14px}
-.app.lang-ko #airport-insight-overview .glance-insights>a[data-testid=glance-key-wait] {border-radius:18px;background:#153963}
+.app.lang-ko #airport-insight-overview .glance-insights>a[data-testid=glance-key-wait] {border-radius:18px}
 .app.lang-ko #airport-insight-overview .focus-staff-links a {display:flex;align-items:center;min-height:44px;border-block-end:1px solid var(--k-line);font-size:15px}
 .app.lang-ko #airport-insight-overview .home-checkpoint-waits {margin-top:18px;padding-top:18px;border-top:1px solid var(--k-line)}
 .app.lang-ko #airport-insight-overview .home-checkpoint-waits h2 {max-width:780px;margin-inline:auto}
