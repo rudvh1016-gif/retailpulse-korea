@@ -51,9 +51,16 @@
   color:var(--k-sub);box-shadow:none;border:0;border-radius:0;
 }
 :root body .app.lang-ko .airport-view>#airport-data-flow.terminal-choice-rail button .terminal-choice-title {font-size:16px;font-weight:inherit;color:inherit}
-.app.lang-ko .terminal-choice-rail button .terminal-choice-check {display:none}
-.app.lang-ko .terminal-choice-rail button .terminal-choice-description {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
-:root body .app.lang-ko .airport-view>#airport-data-flow.terminal-choice-rail button[aria-selected=true],
+:root body .app.lang-ko .airport-view>#airport-data-flow.terminal-choice-rail {
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;
+}
+:root body .app.lang-ko .airport-view>#airport-data-flow.terminal-choice-rail>button {
+  background:white;min-width:0;min-height:56px;padding:5px 2px 6px;border-bottom:2px solid transparent;
+}
+.app.lang-ko .terminal-choice-rail button .terminal-choice-check {color:var(--k-blue)}
+:root body .app.lang-ko .airport-view>#airport-data-flow.terminal-choice-rail button[aria-selected=true] {
+  border-bottom-color:var(--k-blue);font-weight:730;color:var(--k-ink);
+}
 .app.lang-ko .airport-country-zones>.airport-period-modes:first-child button[aria-pressed=true] {
   box-shadow:inset 0 -2px var(--k-blue);font-weight:730;color:var(--k-ink);
 }
@@ -62,11 +69,11 @@
   display:flex;gap:2px;min-height:48px;width:100%;max-width:540px;
   background:#f1f4f9;border:0;border-radius:15px;padding:4px;margin:0 0 12px;
 }
-.app.lang-ko .airport-country-insights .country-tabs {margin-top:18px}
+.app.lang-ko .airport-country-insights .country-tabs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:18px}
 .app.lang-ko :is(.airport-view>.airport-context-nav,.airport-country-insights .country-tabs) button {
   flex:1 1 auto;min-width:0;min-height:42px;white-space:nowrap;
   font-size:15px;font-weight:580;color:var(--k-sub);letter-spacing:-.028em;
-  border:0;padding:0 8px;border-radius:11px;background:transparent;
+  border:0;padding:0 8px;border-radius:11px;background:transparent;text-align:center;
 }
 .app.lang-ko :is(.airport-view>.airport-context-nav,.airport-country-insights .country-tabs) button::after,
 .app.lang-ko .airport-country-zones>.airport-period-modes:first-child button::after {display:none}
@@ -182,7 +189,7 @@
   border:0;margin:0;padding:0;
 }
 :root body .app.lang-ko .airport-view .airport-date-reserved .date-nav>.date-nav-shortcuts {flex:1 1 190px;margin:0;min-width:0;max-width:380px;border:0}
-:root body .app.lang-ko .airport-view .airport-date-reserved .date-nav>.date-nav-shortcuts button[aria-pressed] {color:var(--k-sub);min-height:48px;padding:3px 0;border:0}
+:root body .app.lang-ko .airport-view .airport-date-reserved .date-nav>.date-nav-shortcuts button[aria-pressed] {color:var(--k-sub);min-height:56px;padding:3px 0;border:0}
 :root body .app.lang-ko .airport-view .airport-date-reserved .date-nav>.date-nav-shortcuts button[aria-pressed=true] {color:var(--k-blue);font-weight:670}
 :root body .app.lang-ko .airport-view .airport-date-reserved .date-nav>.date-nav-shortcuts button[aria-pressed=true]::after {background:var(--k-blue)}
 .app.lang-ko .airport-view .date-nav>.stored-date-picker {
