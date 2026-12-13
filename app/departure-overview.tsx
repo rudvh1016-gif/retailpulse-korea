@@ -121,14 +121,6 @@ export function DepartureOverview(props:Props) {
     trigger?.click();
     window.scrollTo({top:0,behavior:'instant'});
   };
-  const exchange=()=>{
-    const button=document.querySelector<HTMLElement>('.k-exchange summary');
-    if(button){
-      button.focus({preventScroll:true});
-      button.scrollIntoView({block:'nearest'});
-      if(!button.closest('details')?.open)button.click();
-    }
-  };
   const languageAndInstall=()=>{
     dialog.current?.close();
     const control=document.querySelector<HTMLSelectElement>('.k-settings-row .language-control select');
@@ -185,7 +177,7 @@ export function DepartureOverview(props:Props) {
         <nav className="k-quick" aria-label={t('바로가기','Shortcuts','快捷入口','ショートカット')}>
           <button onClick={()=>search()}><i><Icon name="board" size={24}/></i>{t('항공편','Flights','航班','フライト')}</button>
           <a href={waitHref}><i><Icon name="clock" size={24}/></i>{t('대기 시간','Wait times','等候时间','待ち時間')}</a>
-          <button onClick={exchange}><i><Icon name="exchange" size={24}/></i>{t('면세환율','FX rates','免税汇率','免税レート')}</button>
+          <button onClick={()=>setSheet('hours')} aria-haspopup="dialog"><i><Icon name="hourly" size={24}/></i>{t('시간별 예보','Hourly','分时预测','時間別予測')}</button>
           <button onClick={brief}><i><Icon name="tasks" size={24}/></i>{prepare}</button>
         </nav>
         <section className="k-panel k-waits" aria-label={minuteLabel}>
