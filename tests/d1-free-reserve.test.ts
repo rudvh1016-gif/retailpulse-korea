@@ -139,3 +139,22 @@ test('A4 test stores are isolated even after schema confirmation and near matche
   assert.deepEqual(report.map(r=>r.state),['UNVERIFIED','SCHEMA_MATCH','NOT_PROBED','NOT_PROBED','NOT_PROBED']);
   assert.doesNotMatch(JSON.stringify(report), /private-account-db|12345678-abcd|retailpulse-korea/);
 });
+
+test('opt-in catalog checks cannot assign a project-labelled database to a history role', async () => {
+  const { inspectIsolation } = await import('../lib/d1-maintenance-guard');
+  const { list, ops } = fixture();
+  list[2].name = 'koretail-preview-private';
+  list[3].name = 'retailpulse-korea-analytics-private';
+  list[4].name = 'other-koretail';
+  list[5].name = 'retailpulse-korea-a4-verification-copy';
+  const inventory = verifiedInventory(await ops.list(),uuid(0),uuid(1));
+  const calls:string[] = [];
+  const report = await inspectIsolation(inventory,async () => [],async id => {
+    calls.push(id);
+    if (id === uuid(3)) throw Error('sensitive');
+    return 'NO_APP_TABLES';
+  });
+  assert.deepEqual(calls,[uuid(2),uuid(3)]);
+  assert.deepEqual(report.map(r=>r.state),['NO_APP_TABLES','UNVERIFIED','NOT_PROBED','NOT_PROBED','NOT_PROBED']);
+  assert.doesNotMatch(JSON.stringify(report), /private|sensitive|12345678-abcd|retailpulse-korea/);
+});

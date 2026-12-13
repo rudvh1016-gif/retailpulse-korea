@@ -42,6 +42,20 @@ export async function inspectD1Roles(rehearse = false) {
       .all<{name:string}>();
     if (!result.success || result.meta?.rows_written !== 0 || db.usageSnapshot().unmeasuredStatements) throw Error();
     return result.results.map(r => r.name);
+  }, async id => {
+    // Only a three-way result leaves SQLite. No table names, counts or user data.
+    const db = new CloudflareD1RestDatabase(accountId,id,apiToken,fetchOnce);
+    const result = await db.prepare(`SELECT CASE
+      WHEN EXISTS (SELECT 1 FROM sqlite_master WHERE type='table' AND name IN
+        ('airport_flights','airport_history_v1','airport_passenger_forecast','a4_generation','airport_daily_composition'))
+        THEN 1
+      WHEN EXISTS (SELECT 1 FROM sqlite_master WHERE type='table'
+        AND name NOT GLOB 'sqlite_*' AND name NOT GLOB '_cf_*' AND name<>'d1_migrations') THEN 2
+      ELSE 0 END AS catalog`).all<{catalog:number}>();
+    const code = result.results[0]?.catalog;
+    if (!result.success || result.meta?.rows_written !== 0 || db.usageSnapshot().unmeasuredStatements ||
+        ![0,1,2].includes(code)) throw Error();
+    return code === 0 ? 'NO_APP_TABLES' : code === 1 ? 'KNOWN_SCHEMA' : 'OTHER_SCHEMA';
   });
   console.log(JSON.stringify({ isolated }));
   const primary = new CloudflareD1RestDatabase(accountId,databaseId,apiToken,fetchOnce);

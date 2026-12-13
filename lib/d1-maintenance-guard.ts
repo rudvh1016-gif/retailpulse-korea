@@ -50,7 +50,8 @@ export async function inspectRoles(inventory: Inventory, primary: string, overfl
 // These exact two disposable fixtures belong to verify-a4-staging.ts. They
 // must never enter the archive pool: its test runner resets their tables.
 export async function inspectIsolation(inventory: Inventory,
-  schema: (id:string) => Promise<readonly string[]>) {
+  schema: (id:string) => Promise<readonly string[]>,
+  catalog?: (id:string) => Promise<'NO_APP_TABLES'|'KNOWN_SCHEMA'|'OTHER_SCHEMA'>) {
   const known = new Set<string>(['retailpulse-korea-production','retailpulse-korea-production-overflow',...Object.values(historyStores)]);
   const isolated = [];
   for (const {name,uuid} of inventory.list) {
@@ -64,7 +65,16 @@ export async function inspectIsolation(inventory: Inventory,
     } else {
       const role = name === 'retailpulse-korea-staging' ? 'STAGING_LABEL_ONLY'
         : /^(retailpulse-korea|koretail)(-|$)/i.test(name) ? 'PROJECT_LABEL_ONLY' : 'UNKNOWN';
-      isolated.push({role,state:'NOT_PROBED'});
+      // A label is only a lead. Manual inspection can check database reachability
+      // and a fixed catalog predicate, never application rows or foreign names.
+      if (catalog && role === 'PROJECT_LABEL_ONLY' && !name.includes('-a4-verification-')) {
+        const hint = /(?:^|-)(test|fixture|verification|verify|preview|sandbox)(?:-|$)/i.test(name) ? 'TEST'
+          : /(?:^|-)(archive|history|backup|reserve)(?:-|$)/i.test(name) ? 'RESERVE'
+          : /(?:^|-)(analytics|metrics|events|stats)(?:-|$)/i.test(name) ? 'METRICS'
+          : /(?:^|-)(auth|accounts|users|personal|member)(?:-|$)/i.test(name) ? 'ACCOUNTS'
+          : /(?:^|-)(overflow|standby|shard)(?:-|$)/i.test(name) ? 'STANDBY' : 'UNKNOWN';
+        isolated.push({role,hint,state:await catalog(uuid).catch(() => 'UNVERIFIED')});
+      } else isolated.push({role,state:'NOT_PROBED'});
     }
   }
   return isolated;
