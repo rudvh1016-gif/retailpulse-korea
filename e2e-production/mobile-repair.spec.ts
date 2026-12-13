@@ -79,9 +79,8 @@ for (const width of [360, 390]) test(`personalization and chart repair on Produc
   await expect(page.locator('script[data-koretail-analytics]')).toHaveCount(0);
 });
 
-// The four equal terminal choices sit inside a padded rail at every width.
-// Only desktop information tabs use compact 96px slots.
-// Both contracts retain touch targets, clipping and alignment checks.
+// Terminal tabs reach both edges. The five centered information tabs sit inside
+// a 1px outline with an additional 4px of horizontal padding on desktop.
 for (const width of [320, 360, 390, 430, 600, 1440]) test(`production airport menu spacing contract ${width}`, async ({page}, info) => {
   await page.setViewportSize({width, height:900});
   await page.goto('/ko/airport');
@@ -91,24 +90,26 @@ for (const width of [320, 360, 390, 430, 600, 1440]) test(`production airport me
   for (const [selector, count] of [['#airport-data-flow',4],['.airport-context-nav',5]] as const) {
     const terminal = selector === '#airport-data-flow';
     const row = page.locator(selector);
-    const inset = terminal ? 5 : 0;
-    const gap = terminal ? 5 : desktop ? 20 : 0;
+    const inset = terminal ? 0 : desktop ? 5 : 1;
+    const gap = terminal ? 5 : 0;
     await expect(row).toHaveCSS('display',terminal||phone?'grid':'flex');
-    await expect(row).toHaveCSS('gap',terminal?'5px':desktop?'0px 20px':'0px');
+    await expect(row).toHaveCSS('gap',terminal?'5px':'0px');
     const buttons=row.locator(':scope > button');
     await expect(buttons).toHaveCount(count);
     const geometry=await buttons.evaluateAll(nodes=>nodes.map(node=>{
       const box=node.getBoundingClientRect();
       return {left:box.left,right:box.right,width:box.width,height:box.height,clipped:node.scrollWidth>node.clientWidth};
     }));
+    const box=(await row.boundingBox())!;
+    const slot=(box.width-2*inset-(count-1)*gap)/count;
+    if(desktop)expect(slot).toBeCloseTo(terminal?116.25:106,1);
     for(const box of geometry){
-      expect(box.width).toBeCloseTo(desktop&&!terminal?96:geometry[0].width,1);
-      expect(box.height).toBeGreaterThanOrEqual(terminal?52:44);
+      expect(box.width).toBeCloseTo(slot,1);
+      expect(box.height).toBeGreaterThanOrEqual(terminal?56:44);
       expect(box.clipped).toBe(false);
     }
     for(let i=1;i<geometry.length;i++)expect(geometry[i].left-geometry[i-1].right).toBeCloseTo(gap,1);
-    for(const button of await buttons.all())await expect(button).toHaveCSS('text-align',phone&&!terminal?'left':'center');
-    const box=(await row.boundingBox())!;
+    for(const button of await buttons.all())await expect(button).toHaveCSS('text-align','center');
     expect(geometry[0].left).toBeCloseTo(box.x+inset,1);
     expect(geometry.at(-1)!.right).toBeCloseTo(box.x+box.width-inset,1);
   }
