@@ -6,11 +6,12 @@ import { CloudflareD1RestDatabase } from '../lib/d1-rest';
 import { scheduledWeatherDay, encodeHistory, historyBudget, readHistory, storeDay } from '../lib/d1-history';
 
 import { compareRange, receiptRows } from '../lib/history-reader';
-import { checkHistoryStore, historyMode, distributePartition, placement, weatherPreview, type Partition } from '../lib/history-distribution';
+import { earlierDates, checkHistoryStore, historyMode, distributePartition, placement, weatherPreview, type Partition } from '../lib/history-distribution';
 import { shiftKstDay } from '../lib/kst';
 import { readFlightsForDate } from '../app/api/live/flights/route';
 import { readPassengerReferenceMonth } from '../lib/passenger-reference-month';
 import { SqliteD1 } from './helpers/operational-sqlite.mjs';
+import { rehearseReaders } from '../scripts/rehearse-history-readers';
 
 function fixture() {
   const sqlite = new DatabaseSync(':memory:');
@@ -215,6 +216,12 @@ test('real date search and passenger comparison readers agree after restore, wit
   assert.equal(month.all.observedDays?.[0].departures,3600);
   assert.equal(month.T1.observedDays?.[0].departures,2400);
   assert.equal(month.T2.observedDays?.[0].departures,1200);
+  const rehearsal=await rehearseReaders(primary.db,{
+    flights:stores.flights.db,passengerForecast:stores.passengerForecast.db,
+  },[today]);
+  assert.equal(rehearsal.months,1);
+  assert.equal(rehearsal.passengerForecast.matched,1);
+  assert.equal(rehearsal.flights.matched,1);
   primary.sqlite.exec("UPDATE airport_flights SET status='corrected'");
   for await (const part of compareRange(primary.db,stores.flights.db,'flights',day,day,today)) {
     assert.equal(part.status,'CORRECTED');
@@ -265,7 +272,7 @@ test('legacy maintenance cannot retire rolling fallback or a still useful target
   assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM weather_forecast').get()?.n,3);
 });
 
-test('manual history dispatch cannot release any weather delete or write in inspection mode', () => {
+test('manual distribute cannot delete weather and inspection cannot write', () => {
   assert.deepEqual(historyMode('workflow_dispatch','distribute'), {copy:true, retireWeather:false});
   assert.deepEqual(historyMode('workflow_dispatch','inspect'), {copy:false, retireWeather:false});
   assert.deepEqual(historyMode('schedule','distribute'), {copy:true, retireWeather:true});
@@ -310,4 +317,60 @@ test('scheduled weather catches up one expired legacy date and cannot process a 
   assert.deepEqual(sqlite.prepare('SELECT id FROM weather_forecast ORDER BY id').all().map(x=>x.id),['due','fallback','new']);
   await assert.rejects(storeDay(db,archive.db,'weather',current,'book',12000,current),/INVALID_TARGET/);
   await assert.rejects(storeDay(db,archive.db,'flights',current,undefined,0,oldest),/INVALID_TARGET/);
+});
+
+test('catch-up uses a stable six-day slice across retries, even at a month boundary', async () => {
+  const {primary,stores} = roleFixture();
+  const flights = stores.flights.db;
+  stores.flights.sqlite.exec("DELETE FROM airport_history_v1 WHERE day='2026-01-01'");
+  await storeDay(primary.db,flights,'flights',shiftKstDay(today, -51));
+  const initial = await earlierDates(flights,today);
+  assert.equal(initial.length,6);
+  assert.equal(initial[0],shiftKstDay(today,-1));
+  assert.equal(initial.at(-1),shiftKstDay(today,-6));
+  const first = shiftKstDay(today,-56);
+  stores.flights.sqlite.prepare("UPDATE airport_history_v1 SET saved_at=? WHERE day=?").run(today+'T12:00Z',first);
+  assert.deepEqual(await earlierDates(flights,today),initial);
+  assert.deepEqual(await earlierDates(flights,shiftKstDay(today,1)),initial);
+  await assert.rejects(earlierDates(flights,'2026-13-01'), /INVALID_TARGET/);
+  assert.equal(primary.db.usageSnapshot().rowsWritten,0);
+});
+
+test('a catch-up grant cannot consume the storage reserve or authorize a future date', async () => {
+  const {primary,stores} = roleFixture();
+  const grant = {...budget(),remainingBytes:0};
+  const target = stores.flights.db;
+  const result = await distributePartition(primary.db,target,'composition',today,grant);
+  assert.equal(result.status,'DEFERRED_STORAGE_RESERVE');
+  assert.equal(target.usageSnapshot().rowsWritten,0);
+  await assert.rejects(distributePartition(primary.db,target,'composition',shiftKstDay(grant.utcDay,1),grant),/INVALID_TARGET/);
+});
+
+test('archive rehearsal executes the production flight lookup and both passenger directions, rejecting a correction', async () => {
+  const {primary,stores,day,passenger}=roleFixture();
+  for (const name of ['flights','passengerForecast'] as const) {
+    await distributePartition(primary.db,stores[name].db,name,today,budget());
+  }
+  const readers = { flights:stores.flights.db, passengerForecast:stores.passengerForecast.db };
+  const parity=await rehearseReaders(primary.db,readers,[today,shiftKstDay(today,-1)]);
+  assert.deepEqual(parity.flights,{matched:1,empty:1,missing:0,changed:0});
+  assert.deepEqual(parity.passengerForecast,parity.flights);
+  assert.equal(parity.months,1);
+  primary.sqlite.prepare("UPDATE airport_flights SET status='updated' WHERE scheduled_at>=?").run(day);
+  primary.sqlite.prepare("DELETE FROM airport_passenger_forecast WHERE target_date=?").run(passenger);
+  const corrected=await rehearseReaders(primary.db,readers,[today]);
+  assert.equal(corrected.flights.changed,1);
+  assert.equal(corrected.passengerForecast.changed,1);
+  assert.equal(corrected.months,0);
+  assert.equal(primary.db.usageSnapshot().rowsWritten,0);
+});
+
+test('manual weather processing has an independent, explicit operation and no copy permission', () => {
+  assert.deepEqual(historyMode('workflow_dispatch','retire-weather'),{copy:false,retireWeather:true});
+  assert.throws(()=>historyMode('schedule','retire-weather'),/INVALID_OPERATION/);
+  const workflow = readFileSync('.github/workflows/distribute-history.yml','utf8');
+  assert.match(workflow,/options: \[inspect, distribute, retire-weather\]/);
+  assert.match(workflow,/default: inspect/);
+  assert.match(workflow,/group: production-collector/);
+  assert.doesNotMatch(workflow,/cron:/);
 });
