@@ -177,7 +177,9 @@
     assert.equal(await line.locator('[data-longest] > span').innerText(),'1B');
     assert.equal(await line.locator('div.wait-card').count(),6);
     const slots = await line.locator('li').evaluateAll(items=>items.map(i=>i.getBoundingClientRect().toJSON()));
-    assert.ok(slots[0].x > slots[1].x && slots[0].y === slots[3].y && slots[0].x === slots[4].x);
+    assert.ok(slots.every((slot,i)=>slot.y===slots[0].y&&(!i||slot.x<slots[i-1].x)));
+    assert.equal(await line.locator('.wait-card').first().evaluate(n=>getComputedStyle(n,'::after').content),'none');
+    assert.ok(await line.evaluate(el=>el.querySelector('li').getBoundingClientRect().right<=el.getBoundingClientRect().right+1));
     await page.locator('#wait-line .wait-card').first().click();
     assert.equal(await page.locator('#wait-sheet #gates > p').count(), 2);
     assert.deepEqual(await page.locator('#gates [data-wait-alert] b').allTextContents(), ['45분']);
