@@ -38,16 +38,12 @@ for(const width of [360,390,430,1440])test(`airport production composition ${wid
  for(const [path,json] of [['flights',flights],['airport-months',months],['airport-passenger-stats',passengerStats]] as const)await page.route(`**/api/live/${path}*`,route=>route.fulfill({json}));
  await page.goto('/ko?date=2026-10-19',{waitUntil:'domcontentloaded'});
  for(const text of ['단순합계 112,403명','103,124명','9,279명'])await expect(page.locator('.focus-report-lines')).toContainText(text);
- // Approved briefing: prominent total, stacked mobile metrics and balanced desktop columns.
- if(width<=600){
-  await expect(page.locator('.focus-figures-title')).toHaveCSS('font-size','18px');
-  await expect(page.locator('.focus-core-metric .focus-metric-label').first()).toHaveCSS('font-size','13px');
-  await expect(page.locator('.focus-core-metric .focus-metric-total').first()).toHaveCSS('font-size','38px');
- }else if(width>=1000){
-  await expect(page.locator('.focus-figures-title')).toHaveCSS('font-size','20px');
-  await expect(page.locator('.focus-core-metric .focus-metric-label').first()).toHaveCSS('font-size','13px');
-  await expect(page.locator('.focus-core-metric .focus-metric-total').first()).toHaveCSS('font-size','44px');
- }
+ // Both number-first cards use the same title and value scale.
+ const label=page.locator('.focus-core-metric .focus-metric-label').first();
+ const total=page.locator('.focus-core-metric .focus-metric-total').first();
+ await expect(label).toHaveCSS('font-size','16px');
+ expect(await total.evaluate(node=>parseFloat(getComputedStyle(node).fontSize))).toBeCloseTo(Math.min(30,Math.max(24,width*.069)),1);
+ expect((await total.boundingBox())!.x).toBeGreaterThan((await label.boundingBox())!.x);
  await expect(page.locator('.focus-selected-country-changes')).toContainText('일본행');
  await expect(page.getByRole('link',{name:'터미널·시간대 확인 ↗',exact:true})).toHaveAttribute('href','/ko/airport?date=2026-10-19');
  for(const rate of await page.locator('.focus-report-lines .change-rate').all()){

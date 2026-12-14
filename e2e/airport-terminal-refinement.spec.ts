@@ -21,7 +21,8 @@ for (const lang of ['ko', 'en', 'zh', 'ja']) for (const width of [320, 390, 1280
     // Missing secondary labels or a color-only selection must fail this test.
     await expect(choices.locator('.terminal-choice-description')).toHaveCount(4);
     await expect(rail.getByRole('tab', { name: 'T2', exact: true })).toHaveAttribute('aria-selected', 'true');
-    await expect(rail.locator('[aria-selected="true"] .terminal-choice-check')).toBeVisible();
+    if(lang==='ko')await expect(choices.nth(2)).toHaveCSS('border-bottom','2px solid rgb(7, 93, 228)');
+    else await expect(rail.locator('[aria-selected="true"] .terminal-choice-check')).toBeVisible();
     await expect(rail.locator('[aria-selected="false"] .terminal-choice-check:visible')).toHaveCount(0);
     for (const choice of await choices.all()) {
       const box = await choice.boundingBox();
@@ -93,6 +94,11 @@ for (const lang of ['ko', 'en', 'zh', 'ja']) test(`every terminal scope fits lar
       await expect(choice).toHaveAttribute('aria-selected', 'true');
       expect(await choice.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
       const target = await choice.boundingBox();
+      if(lang==='ko'){
+        await expect(choice).toHaveCSS('border-bottom','2px solid rgb(7, 93, 228)');
+        await expect(choice.locator('.terminal-choice-title')).toBeVisible();
+        continue;
+      }
       const check = await choice.locator('.terminal-choice-check').boundingBox();
       expect(check!.x).toBeGreaterThanOrEqual(target!.x);
       expect(check!.x + check!.width).toBeLessThanOrEqual(target!.x + target!.width);
@@ -107,6 +113,7 @@ for (const lang of ['ko', 'en', 'zh', 'ja']) test(`every terminal scope fits lar
   await selected.press('Home');
   await expect(selected).toBeFocused();
   await expect(selected).toHaveCSS('outline-style', 'solid');
-  await expect(selected.locator('.terminal-choice-check')).toBeVisible();
+  if(lang==='ko')await expect(selected).toHaveCSS('border-bottom-width','2px');
+  else await expect(selected.locator('.terminal-choice-check')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
 });

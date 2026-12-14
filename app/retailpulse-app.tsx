@@ -1,5 +1,6 @@
 "use client";
 import {createPortal} from 'react-dom';
+import {GlanceIcon} from './glance-icons';
 import {GlanceSlots} from './glance-slots';
 import {isSeoulOnlySourceId} from "../lib/product-scope";
 import { airportOnlyDestination } from "./airport-only-routes";
@@ -106,7 +107,7 @@ function OnDemandAirportView(props: ComponentProps<typeof AirportViewComponent>)
 import { recordText } from './monthly-records-copy';
 import { activeSourceCatalog,sourceName,sourceUse,CollectionStatus } from "./source-status";
 
-import { Fragment, useEffect, useState, type ComponentProps, type ComponentType } from "react";
+import { Fragment, useEffect, useRef, useState, type ComponentProps, type ComponentType } from "react";
 import {useBottomNavigationViewport} from "./use-bottom-navigation-viewport";
 import {NavigationIcon} from "./navigation-icon";
 import {useGlassNavigation} from "./use-glass-navigation";
@@ -566,11 +567,16 @@ export default function Home({ initialLang = "ko", initialView = "airport-glance
   const [glanceActions,setGlanceActions]=useState<HTMLDivElement|null>(null);
   const [glanceSettings,setGlanceSettings]=useState<HTMLDivElement|null>(null);
   const [glanceRate,setGlanceRate]=useState<HTMLDivElement|null>(null);
-  const headerTools=(
-        <div className="header-meta">
-          <KstTodayChip lang={lang} date={view==='where-to'||view==='consumption'?null:serviceDate} />
-          <InstallAppButton lang={lang} />
-          <AirportDutyFreeExchange lang={lang} slot={glanceRate} date={serviceDate} initialRate={initialTravelSnapshot?.rate} initialAt={initialTravelAt}/>
+  const preferences = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const closeOutside = (event: PointerEvent) => {
+      const menu = preferences.current;
+      if (menu?.open && event.target instanceof Node && !menu.contains(event.target)) menu.open = false;
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    return () => document.removeEventListener("pointerdown", closeOutside);
+  }, []);
+  const languageMenu=(
           <label className="language-control">
             <span className="sr-only">Language</span>
             <select value={lang} onChange={(event) => changeLanguage(event.target.value as Lang)} aria-label="Language">
@@ -580,6 +586,18 @@ export default function Home({ initialLang = "ko", initialView = "airport-glance
               <option value="ja">日本語</option>
             </select>
           </label>
+  );
+  const headerTools=(
+        <div className="header-meta">
+          <KstTodayChip lang={lang} date={view==='where-to'||view==='consumption'?null:serviceDate} />
+          {(lang!=='ko'||glanceSettings)&&<InstallAppButton lang={lang} />}
+          <AirportDutyFreeExchange lang={lang} slot={glanceRate} date={serviceDate} initialRate={initialTravelSnapshot?.rate} initialAt={initialTravelAt}/>
+          {lang==='ko'&&!glanceSettings?<details ref={preferences} className="kt-preferences" key={view}
+            onKeyDown={e=>{if(e.key==='Escape'&&!e.currentTarget.querySelector('.install-modal')){e.currentTarget.open=false;e.currentTarget.querySelector('summary')?.focus();}}}
+            onBlur={e=>{if(e.relatedTarget instanceof Node&&!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open=false;}}>
+            <summary aria-label="언어 및 앱 설치"><GlanceIcon name="settings" size={20}/></summary>
+            <div><InstallAppButton lang={lang}/>{languageMenu}</div>
+          </details>:languageMenu}
         </div>
   );
 

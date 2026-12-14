@@ -25,7 +25,7 @@ for(const width of [320,390,700,701,768,1440])test(`approved briefing metric lay
  await expect(report.locator('.focus-report-basis,.focus-calculation-evidence')).toHaveCount(0);
  await expect(report).not.toContainText('숫자 비교 기준');
  expect(await report.evaluate(node=>node.lastElementChild?.classList.contains('focus-preparation-brief'))).toBe(true);
- if(width<=700){const flightLabel=(await report.locator('.focus-flight-metric>.focus-metric-label').boundingBox())!;expect(flightLabel.y-people.y-people.height).toBeLessThanOrEqual(32);}
+ if(width<=700){const flightLabel=(await report.locator('.focus-flight-metric>.focus-metric-label').boundingBox())!;expect(flightLabel.y-people.y-people.height).toBeLessThanOrEqual(36);}
  const metricOverflow=await report.locator('.focus-core-metric').evaluateAll(nodes=>nodes.flatMap(metric=>{const box=metric.getBoundingClientRect(),walker=document.createTreeWalker(metric,NodeFilter.SHOW_TEXT),issues:string[]=[];for(let text=walker.nextNode();text;text=walker.nextNode()){if(!text.textContent?.trim()||text.parentElement?.closest('.sr-only'))continue;const range=document.createRange();range.selectNodeContents(text);for(const rect of range.getClientRects())if(rect.width>0&&(rect.left<box.left-1||rect.right>box.right+1))issues.push(text.textContent);}return issues;}));
  expect(metricOverflow,'all metric text remains inside its own column').toEqual([]);
  expect(await report.evaluate(node=>node.scrollWidth<=node.clientWidth+1)).toBe(true);

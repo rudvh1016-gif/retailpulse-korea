@@ -1,3 +1,4 @@
+import { showDateChoices } from './date-selection';
 import {test,expect,type Page} from '@playwright/test';
 import summary from './fixtures/airport-focus/summary.json' with {type:'json'};
 import flights from './fixtures/airport-focus/flights.json' with {type:'json'};
@@ -87,7 +88,7 @@ for(const width of [360,1440])test(`airport navigation has clear aligned selecti
  await expect(async()=>{const tab=terminals.getByRole('tab',{name:'T2',exact:true});await tab.click();await expect(tab).toHaveAttribute('aria-selected','true',{timeout:500});}).toPass();
  const selected=terminals.getByRole('tab',{name:'T2',exact:true});
  await expect(selected).toHaveCSS('border-bottom','2px solid rgb(7, 93, 228)');
- await expect(selected.locator('.terminal-choice-check')).toBeVisible();
+ await expect(selected.locator('.terminal-choice-check')).toBeHidden();
  const nav=page.locator('.airport-context-nav');await nav.getByRole('button',{name:'항공편',exact:true}).click();
  await expect(nav.getByRole('button',{name:'항공편',exact:true})).toHaveAttribute('aria-current','page');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
@@ -174,6 +175,7 @@ for(const width of [320,390,1440])test(`mobile airport controls and country head
  await page.goto('/ko/airport');
  const terminal=page.locator('#airport-data-flow > button');
  const nav=page.locator('.airport-context-nav > button');
+ await showDateChoices(page);
  const days=page.locator('.airport-date-reserved .date-nav-shortcuts > button');
  await expect(terminal).toHaveCount(4);await expect(nav).toHaveCount(5);await expect(days).toHaveCount(3);
  if(width<=600){
@@ -186,8 +188,8 @@ for(const width of [320,390,1440])test(`mobile airport controls and country head
    expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
    await expect(button).toHaveCSS('text-align','center');
   }
-  await expect(terminal.first().locator('.terminal-choice-title')).toHaveCSS('font-size','15px');
-  await expect(nav.first()).toHaveCSS('font-size',width<370?'12px':'14px');
+  await expect(terminal.first().locator('.terminal-choice-title')).toHaveCSS('font-size',width<=365?'14px':'15px');
+  await expect(nav.first()).toHaveCSS('font-size','14px');
   for(const button of await days.all()){
    expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(56);
    await expect(button).toHaveCSS('text-align','center');
@@ -206,27 +208,27 @@ for(const width of [320,390,1440])test(`mobile airport controls and country head
 });
 
 // Owner mobile alignment regression: these widths straddle both phone gutters.
-for(const width of [320,360,365,390,430,600,700])test(`phone heading menu and date share briefing text edge with compact left-aligned terminals ${width}`,async({page},testInfo)=>{
+for(const width of [320,360,365,390,430,600,700])test(`phone overview uses one date and one full width terminal row ${width}`,async({page},testInfo)=>{
  await page.setViewportSize({width,height:1000});await page.emulateMedia({reducedMotion:'reduce'});await records(page);
  await page.goto('/ko?date=2026-10-19');await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
- const report=page.locator('.focus-report'),tabs=page.locator('.airport-insight-tabs:not(.country-tabs)'),controls=page.locator('.glance-controls');
- await expect(report).toBeVisible();await expect(controls.locator('.glance-date-control')).toBeVisible();
- const edges=await page.evaluate(()=>{
-  const textLeft=(selector:string)=>{const element=document.querySelector(selector)!;const range=document.createRange();range.selectNodeContents(element);return range.getBoundingClientRect().x;};
-  return {heading:textLeft('.airport-insight-shell>.glance-heading h1'),menu:textLeft('.airport-insight-tabs:not(.country-tabs) button:first-child'),date:document.querySelector('.glance-date-control')!.getBoundingClientRect().x,report:document.querySelector('.focus-report')!.getBoundingClientRect().x+parseFloat(getComputedStyle(document.querySelector('.focus-report')!).paddingLeft)+parseFloat(getComputedStyle(document.querySelector('.focus-report')!).borderLeftWidth)};
- });
- for(const edge of [edges.heading,edges.menu,edges.date])expect(Math.abs(edge-edges.report)).toBeLessThanOrEqual(1.5);
- const card=(await report.boundingBox())!;expect(card.x).toBeCloseTo(8,0);expect(card.x+card.width).toBeCloseTo(width-8,0);
- await expect(report.locator('.focus-metric-total').first()).toHaveCSS('font-size','38px');
- const terminalButtons=controls.locator('div>button');await expect(terminalButtons).toHaveCount(4);
- const terminalRow=controls.locator('div[role=group]');const row=(await terminalRow.boundingBox())!;
+ const report=page.locator('.focus-report'),tabs=page.locator('.airport-insight-tabs:not(.country-tabs)');
+ await expect(report).toBeVisible();
+ await expect(page.locator('.glance-controls')).toHaveCount(0);
+ const date=page.locator('.k-home .k-date');
+ await expect(date).toHaveAttribute('data-day','2026-10-19');
+ const terminalRow=page.locator('.k-home .k-tabs'),terminalButtons=terminalRow.locator('button');
+ await expect(terminalButtons).toHaveCount(4);
+ const row=(await terminalRow.boundingBox())!, day=(await date.boundingBox())!, card=(await report.boundingBox())!;
+ expect(day.y+day.height).toBeLessThanOrEqual(row.y+1);
+ expect(day.x+day.width).toBeLessThanOrEqual(width-12);
+ expect(Math.abs(card.x-row.x)).toBeLessThanOrEqual(4);
+ expect(Math.abs(width-card.x*2-card.width)).toBeLessThanOrEqual(1);
+ expect(await report.locator('.focus-metric-total').first().evaluate(e=>parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(24);
  const boxes=await terminalButtons.evaluateAll(nodes=>nodes.map(node=>{const b=node.getBoundingClientRect();return {left:b.left,right:b.right,top:b.top,width:b.width,height:b.height};}));
  for(const box of boxes){expect(box.width).toBeGreaterThanOrEqual(44);expect(box.height).toBeGreaterThanOrEqual(44);expect(box.top).toBe(boxes[0].top);}
  expect(boxes[0].left).toBeCloseTo(row.x,1);
- for(let i=1;i<boxes.length;i++)expect(boxes[i].left-boxes[i-1].right).toBeCloseTo(i===1?0:i===2?16:8,1);
- expect(boxes[3].right).toBeLessThanOrEqual(row.x+row.width+1);
- await expect(controls).toHaveCSS('margin-top','0px');await expect(controls).toHaveCSS('padding-bottom','0px');await expect(controls).toHaveCSS('row-gap','4px');
- await expect(terminalButtons.first()).toHaveCSS('padding-left','0px');
+ for(let i=1;i<boxes.length;i++)expect(boxes[i].left-boxes[i-1].right).toBeCloseTo(0,1);
+ expect(boxes[3].right).toBeCloseTo(row.x+row.width,1);
  for(const button of await terminalButtons.all())expect(await button.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
  await terminalButtons.last().click();await expect(terminalButtons.last()).toHaveAttribute('aria-pressed','true');
  await terminalButtons.first().click();await expect(terminalButtons.first()).toHaveAttribute('aria-pressed','true');
@@ -255,7 +257,8 @@ for(const lang of ['en','zh','ja'])test(`localized phone glance uses the same ca
 });
 for(const width of [320,360,390,600])test(`airport phone terminal and date rows start at the left edge ${width}`,async({page})=>{
  await page.setViewportSize({width,height:1000});await records(page);await page.goto('/ko/airport?date=2026-10-19');await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
- const dateButtons=page.locator('.airport-date-reserved .date-nav-shortcuts > button');await expect(dateButtons).toHaveCount(3);
+ await showDateChoices(page);
+  const dateButtons=page.locator('.airport-date-reserved .date-nav-shortcuts > button');await expect(dateButtons).toHaveCount(3);
  const rows=await page.evaluate(()=>['#airport-data-flow','.airport-date-reserved .date-nav-shortcuts'].map(selector=>{const el=document.querySelector(selector)!,rect=el.getBoundingClientRect(),parent=el.parentElement!.getBoundingClientRect();return {left:rect.left,parentLeft:parent.left,width:rect.width,parentWidth:parent.width};}));
  for(const row of rows){expect(Math.abs(row.left-row.parentLeft)).toBeLessThanOrEqual(1.5);expect(row.width).toBeLessThanOrEqual(row.parentWidth+1);}
  for(const button of await dateButtons.all())expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -266,9 +269,10 @@ for(const width of [701,1024,1440])test(`desktop keeps deployed airport gutters 
  await page.setViewportSize({width,height:1000});await records(page);await page.goto('/ko?date=2026-10-19');await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
  await expect(page.locator('.airport-insight-shell')).toHaveCSS('padding-left','24px');
  await expect(page.locator('.airport-insight-tabs:not(.country-tabs)')).toHaveCSS('display','grid');
- const controls=page.locator('.airport-focus-operating .glance-controls');
- await expect(controls).toHaveCSS('margin-top','8px');await expect(controls).toHaveCSS('padding-bottom','8px');
- await expect(controls.locator(':scope > div[role=group]')).toHaveCSS('gap','6px');
+ const controls=page.locator('.k-home .k-tabs');
+ await expect(page.locator('.glance-controls')).toHaveCount(0);
+ await expect(controls.locator('button')).toHaveCount(4);
+ await expect(controls).toHaveCSS('gap',width<=820?'0px':'15px');
  await page.screenshot({path:testInfo.outputPath(`desktop-glance-unchanged-${width}.png`),fullPage:true});
  await page.goto('/ko/airport-countries?date=2026-10-19');await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');await expect(page.locator('.country-tabs')).toHaveCSS('display','grid');
  const columns=await page.locator('.country-tabs').evaluate(node=>getComputedStyle(node).gridTemplateColumns.split(' ').map(Number.parseFloat));expect(columns).toHaveLength(3);expect(Math.max(...columns)-Math.min(...columns)).toBeLessThanOrEqual(1);

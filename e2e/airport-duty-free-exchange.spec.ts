@@ -22,15 +22,30 @@ for(const lang of ['ko','en','zh','ja'] as const)for(const width of[360,390,430,
   await expect(page.locator('.topbar .install-app-button')).toHaveCount(1);
   await expect(page.locator('.date-nav-tools .install-app-button, .comparison-date .install-app-button')).toHaveCount(0);
   const install=page.locator('.header-meta .install-app-button'),language=page.getByLabel('Language',{exact:true});
+  const preferences=page.locator('.kt-preferences > summary');
+  if(lang==='ko'){
+    await expect(install).toBeHidden();
+    await expect(language).toBeHidden();
+    await preferences.click();
+    await expect(language).toBeVisible();
+  }
   const positions=await Promise.all([install.boundingBox(),strip.boundingBox(),language.boundingBox()]);
   expect(positions.every(Boolean)).toBe(true);
   const [installBox,rateBox,languageBox]=positions as Array<{x:number;y:number;width:number;height:number}>;
-  // Korean status pages put the rate at the far right, after language.
-  const [middle,last] = lang==='ko' ? [languageBox,rateBox] : [rateBox,languageBox];
-  expect(installBox.x+installBox.width).toBeLessThanOrEqual(middle.x+1);
-  expect(middle.x+middle.width).toBeLessThanOrEqual(last.x+1);
-  expect(last.x+last.width).toBeLessThanOrEqual(width+1);
-  expect(Math.abs(installBox.y+installBox.height/2-rateBox.y-rateBox.height/2)).toBeLessThanOrEqual(2);
+  if(lang==='ko'){
+    const gear=(await preferences.boundingBox())!;
+    expect(rateBox.x+rateBox.width).toBeLessThanOrEqual(gear.x+1);
+    expect(gear.height).toBeGreaterThanOrEqual(44);
+    expect(installBox.y+installBox.height).toBeLessThanOrEqual(languageBox.y);
+    expect(languageBox.x+languageBox.width).toBeLessThanOrEqual(width);
+    await preferences.press('Escape');
+    await expect(install).toBeHidden();
+  }else{
+    expect(installBox.x+installBox.width).toBeLessThanOrEqual(rateBox.x+1);
+    expect(rateBox.x+rateBox.width).toBeLessThanOrEqual(languageBox.x+1);
+    expect(languageBox.x+languageBox.width).toBeLessThanOrEqual(width+1);
+    expect(Math.abs(installBox.y+installBox.height/2-rateBox.y-rateBox.height/2)).toBeLessThanOrEqual(2);
+  }
   const equation=strip.locator('summary .duty-free-rate'),equals=strip.locator('.duty-free-rate-equals');
   const [equationBox,equalsBox]=await Promise.all([equation.boundingBox(),equals.boundingBox()]);
   expect(equationBox).not.toBeNull();expect(equalsBox).not.toBeNull();expect(equalsBox!.width).toBeGreaterThanOrEqual(5);
@@ -38,7 +53,7 @@ for(const lang of ['ko','en','zh','ja'] as const)for(const width of[360,390,430,
   expect(equationBox!.x+equationBox!.width).toBeLessThanOrEqual(rateBox.x+rateBox.width+1);
   expect(await equals.evaluate(el=>getComputedStyle(el).transform)).toBe('none');
   expect(await equation.evaluate(el=>{const range=document.createRange();range.selectNodeContents(el);const tops=[...range.getClientRects()].map(r=>r.top);return Math.max(...tops)-Math.min(...tops)<4;})).toBe(true);
-  if(width<=820){expect(installBox.width).toBeGreaterThanOrEqual(44);expect(installBox.height).toBeGreaterThanOrEqual(44);expect((await install.locator('.install-app-compact-label').boundingBox())!.height).toBeLessThan(32);}
+  if(width<=820){expect(installBox.width).toBeGreaterThanOrEqual(44);expect(installBox.height).toBeGreaterThanOrEqual(44);if(lang!=='ko')expect((await install.locator('.install-app-compact-label').boundingBox())!.height).toBeLessThan(32);}
  await strip.locator('summary').focus();await page.keyboard.press('Enter');await expect(strip.locator('details')).toHaveAttribute('open');
   const detailBox=await strip.locator('.duty-free-rate-detail').boundingBox();expect(detailBox).not.toBeNull();expect(detailBox!.x).toBeGreaterThanOrEqual(0);expect(detailBox!.x+detailBox!.width).toBeLessThanOrEqual(width+1);
  await expect(strip.locator('a[href="https://www.shilladfs.com/estore/kr/ko/"]')).toHaveCount(1);await expect(strip.locator('a[href="https://www.ssgdfs.com/kr/main/initMain/"]')).toHaveCount(0);
@@ -57,9 +72,11 @@ for(const lang of ['ko','en','zh','ja'] as const)for(const width of[360,390,430,
   await close.click();await expect(strip.locator('details')).not.toHaveAttribute('open');await expect(strip.locator('summary')).toBeFocused();
   await strip.locator('summary').click();await close.focus();await page.keyboard.press('Enter');
   await expect(strip.locator('details')).not.toHaveAttribute('open');await expect(strip.locator('summary')).toBeFocused();
+  if(lang==='ko')await preferences.click();
   await install.click();await expect(page.locator('.install-modal')).toBeVisible();await page.keyboard.press('Escape');await expect(install).toBeFocused();
   await language.selectOption(lang==='en'?'ko':'en');await expect(language).toHaveValue(lang==='en'?'ko':'en');
   await expect(strip).toHaveAttribute('data-state','VERIFIED_TODAY');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  if(lang==='en')await preferences.click();
   await language.selectOption(lang);if(lang==='ko'){await page.evaluate(()=>(document.activeElement as HTMLElement)?.blur());await page.locator('.site-header').screenshot({path:info.outputPath(`duty-free-exchange-${width}.png`)});}
 });
 test('a mounted strip expires across KST midnight and focus cannot revive yesterday',async({page})=>{

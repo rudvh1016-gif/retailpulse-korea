@@ -13,6 +13,7 @@ import './seoul-weather-scenes.css';
 import './commercial-scenes.css';
 import "./koretail.css";
 import "./airport-design.css";
+import "./airport-continuity.css";
 import { isStagingDeployment, pageTitle, pageDescription, siteOrigin, socialImage, shareDescription } from "./seo-config";
 
 export const metadata: Metadata = {

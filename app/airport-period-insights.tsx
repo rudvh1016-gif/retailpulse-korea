@@ -1,7 +1,7 @@
 'use client';
-import {GlanceStage} from './glance-slots';
+import {GlanceStage,GlanceSlots} from './glance-slots';
 import { ShoppingMobileEntry } from './shopping-entry';
-import {useEffect,useLayoutEffect,useRef,useState,useSyncExternalStore,type ReactNode,type KeyboardEvent} from 'react';
+import {useContext,useEffect,useLayoutEffect,useRef,useState,useSyncExternalStore,type ReactNode,type KeyboardEvent} from 'react';
 import dynamic from 'next/dynamic';
 import type {Lang} from './retailpulse-data';
 import {airportAnalysisText} from '../lib/airport-analysis-copy';
@@ -66,19 +66,24 @@ function GlanceTabNavigation({view,lang}:{view:string;lang:Lang}){
  const scroll=(direction:number)=>{keyboardNavigation.current=false;const element=strip.current;if(element)element.scrollBy({left:direction*Math.max(120,element.clientWidth*.8),behavior:'instant'});};
  return <div className="airport-insight-tab-nav" onPointerDownCapture={()=>{keyboardNavigation.current=false;}} onWheelCapture={()=>{keyboardNavigation.current=false;}}>
   {edges.overflow&&edges.previous&&<button type="button" ref={previousButton} className="airport-insight-scroll" aria-label={t('이전 메뉴 보기')} aria-controls="airport-glance-tabs" onClick={()=>scroll(-1)}><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="m12 4-6 6 6 6"/></svg></button>}
-  <div ref={strip} id="airport-glance-tabs" className="airport-insight-tabs" data-tab-count={visibleTabs.length} role="tablist" aria-label={t('공항 한눈에 보기 선택')}>{visibleTabs.map(([key,label],i)=><button key={key} id={'airport-insight-tab-'+key} role="tab" aria-selected={view===key} aria-controls={key==='overview'?'airport-insight-overview':key==='briefing'?'airport-insight-briefing':'airport-insight-analysis'} tabIndex={view===key?0:-1} onClick={()=>navigate('insight',key)} onKeyDown={e=>{const keyboard=!e.ctrlKey&&!e.metaKey&&!e.altKey&&['ArrowRight','ArrowLeft','Home','End'].includes(e.key);keyboardNavigation.current=keyboard;tabKeys(e,i,visibleTabs.length,n=>navigate('insight',visibleTabs[n][0]));if(keyboard)revealFocusedGlanceTab(strip.current);}}>{t(label)}</button>)}</div>
+  <div ref={strip} id="airport-glance-tabs" className="airport-insight-tabs" data-tab-count={visibleTabs.length} role="tablist" aria-label={t('공항 한눈에 보기 선택')}>{visibleTabs.map(([key,label],i)=><button key={key} id={'airport-insight-tab-'+key} role="tab" aria-selected={view===key} aria-controls={key==='overview'?'airport-insight-overview':key==='briefing'?'airport-insight-briefing':'airport-insight-analysis'} tabIndex={view===key?0:-1} onClick={()=>{navigate('insight',key);window.scrollTo({top:0,behavior:'instant'});}} onKeyDown={e=>{const keyboard=!e.ctrlKey&&!e.metaKey&&!e.altKey&&['ArrowRight','ArrowLeft','Home','End'].includes(e.key);keyboardNavigation.current=keyboard;tabKeys(e,i,visibleTabs.length,n=>navigate('insight',visibleTabs[n][0]));if(keyboard)revealFocusedGlanceTab(strip.current);}}>{t(label)}</button>)}</div>
   {edges.overflow&&<button type="button" ref={nextButton} className="airport-insight-scroll" aria-label={t('다음 메뉴 보기')} aria-controls="airport-glance-tabs" disabled={!edges.next} onClick={()=>scroll(1)}><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="m8 4 6 6-6 6"/></svg></button>}
  </div>;
 }
 function LocalizedGlance({children,briefing,date,lang}:{children:ReactNode;briefing?:ReactNode;date?:string|null;lang:Lang}){
  const t=(value:string)=>airportAnalysisText(lang,value);
+ const {mountSettings}=useContext(GlanceSlots)??{};
  const [stage,setStage]=useState<HTMLDivElement|null>(null);
  const query=useQuery(),raw=query.get('insight'),view=glanceTabs(lang).some(([key])=>key===raw)?raw!:'overview';
  return <section className="airport-insight-shell" aria-label={t('인천공항 한눈에')}><div className="glance-heading"><h1 data-heading="page"><span className="heading-marker" aria-hidden="true"/>{t('인천공항 한눈에')}</h1>{lang === 'ko' && view!=='overview' && <ShoppingMobileEntry />}</div>
   {view==='overview'&&<div className="glance-stage" ref={setStage}/>}
-  {lang === 'ko' && view==='overview' && <ShoppingMobileEntry />}
-  <GlanceTabNavigation view={view} lang={lang}/>
+  {lang!=='ko'&&<GlanceTabNavigation view={view} lang={lang}/>}
   <div id="airport-insight-overview" role="tabpanel" aria-labelledby="airport-insight-tab-overview" hidden={view!=='overview'}><GlanceStage.Provider value={stage}>{children}</GlanceStage.Provider></div>
+  {lang==='ko'&&<>
+    {view==='overview'&&<h2 className="kt-tools-heading" data-heading="section"><span className="heading-marker" aria-hidden="true"/>공항 더 살펴보기</h2>}
+    <GlanceTabNavigation view={view} lang={lang}/>
+    {view==='overview'&&<div className="kt-app-tools"><ShoppingMobileEntry/><div ref={mountSettings} className="k-settings-row"/></div>}
+  </>}
   {view==='briefing'&&<div id="airport-insight-briefing" role="tabpanel" aria-labelledby="airport-insight-tab-briefing">{briefing}</div>}
   {view!=='overview'&&view!=='briefing'&&<div id="airport-insight-analysis" role="tabpanel" aria-labelledby={'airport-insight-tab-'+view}><PeriodFrame key={lang+':'+(date??'today')} lang={lang} date={date} view={view as View}/></div>}
  </section>;

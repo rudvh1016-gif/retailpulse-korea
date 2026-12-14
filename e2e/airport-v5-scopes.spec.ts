@@ -11,7 +11,7 @@ for(const width of [360,390,430,1280])for(const lang of ['ko','en','zh','ja'] as
  await page.route('**/api/live/flights*',r=>r.fulfill({json:{mode:'live-flights',basis:'OFFICIAL_DEPARTURE_SCHEDULE',flights,truncated:false,retrievedAt:base.retrievedAt}}));
  const requested:string[]=[];page.on('request',r=>{if(r.url().includes('/airport-models/approval-v3/'))requested.push(r.url());});
  await page.goto(`/${lang}/airport`);
- const tabs=page.locator('.airport-view>.terminal-selector button');
+ const tabs=page.locator('.airport-view #airport-data-flow button');
  const image=page.locator('.airport-hero .airport-concept-picture img').first();
  await expect(image).toHaveAttribute('src','/airport-models/approval-v3/OVERVIEW_LANDSCAPE.svg');
  for(const scope of ['T1','T2','T1','all'] as const){await tabs.nth(scope==='all'?0:scope==='T1'?1:2).click();await expect(image).toHaveAttribute('src',`/airport-models/approval-v3/${scope==='all'?'OVERVIEW_LANDSCAPE':scope}.svg`);}
@@ -36,7 +36,7 @@ test('all-building country totals reconcile; physical building switches and time
  await page.route('**/api/live/flights*',r=>{reads++;return r.fulfill({json:{mode:'live-flights',basis:'OFFICIAL_DEPARTURE_SCHEDULE',flights,truncated:false,retrievedAt:base.retrievedAt}});});
  await page.goto('/ko/airport');const model=page.getByTestId('airport-concept-model');await expect(model).toHaveAttribute('data-denominator','4');
  await expect(page.getByTestId('airport-departure-model-slot').locator('[data-building="all"] img')).toHaveAttribute('src',/OVERVIEW_LANDSCAPE\.svg$/);
- for(const [index,scope]of [[1,'T1'],[2,'T2'],[3,'CONCOURSE'],[0,'all']] as const){await page.locator('.airport-view >.terminal-selector button').nth(index).click();await expect(page.getByTestId('airport-concept-model').locator('.airport-concept-picture')).toHaveAttribute('data-building',scope);}
+ for(const [index,scope]of [[1,'T1'],[2,'T2'],[3,'CONCOURSE'],[0,'all']] as const){await page.locator('.airport-view #airport-data-flow button').nth(index).click();await expect(page.getByTestId('airport-concept-model').locator('.airport-concept-picture')).toHaveAttribute('data-building',scope);}
  expect(reads).toBe(1);await page.getByRole('link',{name:'국가별 출발 구역 보기 ↗'}).click();
  const zones=page.getByTestId('map-zone-countries'),total=()=>zones.locator('[data-side][data-total]').evaluateAll(nodes=>nodes.reduce((sum,node)=>sum+Number(node.getAttribute('data-total')),0));
  await expect.poll(total).toBe(4);const controls=page.getByRole('group',{name:'출발 구역 터미널 선택'});

@@ -13,12 +13,13 @@ export function airportComparisonSentence(current:number,change:RangeChange,kind
  const base=change.baselineMin;
  if(exact&&base!==undefined&&Number.isFinite(base)&&base>0&&base===change.baselineMax&&Math.abs((current/base-1)*100-r)>=.00001)return null;
  const verifiedCount=kind==='flights'&&exact&&Number.isSafeInteger(base)&&base!>0&&base===change.baselineMax&&Number.isSafeInteger(current);
- let sentence:string;
+ let sentence:string,delta:string|undefined;
  if(exact){
   const rate=`${magnitude(r)}%`,count=verifiedCount?`${n.format(Math.abs(current-base!))}${unit}`:null;
-  sentence=lang==='ko'?`${when} ${metric} ${r===0?direction:count?`${count} ${direction} (${rate})`:`${rate} ${direction}`}`:lang==='en'?`${metric}: ${r===0?'unchanged':count?`${r>0?'up':'down'} ${count} (${rate})`:`${r>0?'up':'down'} ${rate}`} ${when}`:lang==='zh'?`${when}，${metric}${r===0?direction:count?`${direction}${count}（${rate}）`:`${direction}${rate}`}`:`${when}、${metric}${r===0?direction:count?`${count}${direction}（${rate}）`:`${rate}${direction}`}`;
+  if(lang==='ko')delta=r===0?direction:count?`${count} ${direction} (${rate})`:`${rate} ${direction}`;
+  sentence=lang==='ko'?`${when} ${metric} ${delta}`:lang==='en'?`${metric}: ${r===0?'unchanged':count?`${r>0?'up':'down'} ${count} (${rate})`:`${r>0?'up':'down'} ${rate}`} ${when}`:lang==='zh'?`${when}，${metric}${r===0?direction:count?`${direction}${count}（${rate}）`:`${direction}${rate}`}`:`${when}、${metric}${r===0?direction:count?`${count}${direction}（${rate}）`:`${rate}${direction}`}`;
  }else sentence=`${when} · ${metric} · ${t('변화 범위','change range','变化范围','変化範囲')} ${comparisonValue(change)}`;
  const baseline=base!==undefined&&change.baselineMax!==undefined?`${n.format(base)}${base===change.baselineMax?'':` ~ ${n.format(change.baselineMax)}`}${unit}`:null;
  const basis=`${t('선택일','Selected day','所选日','選択日')} ${n.format(current)}${unit}${baseline?` · ${t('비교일','Baseline','比较日','比較日')} ${baseline}`:''} · ${change.baselineAt.replace('T',' ').replace('+09:00',' KST')}`;
- return {sentence,basis};
+ return {sentence,basis,metric,delta};
 }

@@ -40,7 +40,7 @@ for(const width of [320,390,701,1024,1440])test(`one airport-flow section joins 
  expect(await briefing.evaluate(e=>e.nextElementSibling?.classList.contains('glance-overview-extras'))).toBe(true);
  const flowBox=await flow.boundingBox(),briefingBox=await briefing.boundingBox();
  expect(briefingBox!.width).toBeCloseTo(flowBox!.width,0);
- await expect(briefing.locator('.staff-brief-heading small')).toHaveCSS('font-size','11px');
+ await expect(briefing.locator('.staff-brief-heading small')).toHaveCSS('font-size','13px');
  const sourceBox=await briefing.locator('.staff-brief-heading').boundingBox(),timeBox=await briefing.locator('.staff-brief-grid>section').first().boundingBox();
  expect(timeBox!.y-(sourceBox!.y+sourceBox!.height)).toBeGreaterThanOrEqual(width<=600?24:12);
  const basis=briefing.locator('.staff-route-details');

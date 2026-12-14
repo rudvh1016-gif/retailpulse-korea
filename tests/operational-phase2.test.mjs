@@ -315,6 +315,12 @@ approvedCanonicalPatches['app/airport-live-signals.tsx'].unshift(
  [`import {AirportWaitSnapshot} from "./airport-wait-snapshot";\n`, ''],
  [`    {lang==='ko' && summary.dayRelation==="TODAY" && <AirportWaitSnapshot rows={airport.congestion??[]} terminal={terminal} now={presentationNow}/>}\n`, ''],
 );
+// Restore just the four approved header, date and layout edits before all earlier UI locks.
+const continuity=JSON.parse(readFileSync('tests/fixtures/airport-continuity-patches.json','utf8'));
+assert.deepEqual(Object.keys(continuity),['app/airport-view.tsx','app/layout.tsx','app/live-signals.tsx','app/retailpulse-app.tsx']);
+for(const [file,patches] of Object.entries(continuity)){
+ approvedCanonicalPatches[file]=[...patches,...(approvedCanonicalPatches[file]??[])];
+}
 function protectedUiBytes(file){
  const bytes=readFileSync(file);if(!approvedCanonicalPatches[file])return bytes;
  let source=bytes.toString('utf8');

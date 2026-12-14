@@ -1,3 +1,4 @@
+import { showDateChoices } from './date-selection';
 import { test, expect, type Page } from '@playwright/test';
 import { SUMMARY_FIXTURE } from './summary-fixture';
 import type { LiveSummary } from '../app/live-signals';
@@ -42,6 +43,7 @@ async function openAirport(page: Page) {
 }
 
 async function selectDay(page: Page, day: 'today' | 'tomorrow') {
+  await showDateChoices(page);
   await page.locator('.date-nav-shortcuts button').nth(day === 'today' ? 1 : 2).click();
 }
 
@@ -276,6 +278,7 @@ test('malformed success never poisons recovery; retries back off and retain orig
   malformed = true;
   await page.clock.fastForward(301_000);
   await expect.poll(() => requests).toBe(first + 1);
+  await expect(page.locator('.kt-date-filter > button')).toHaveAttribute('aria-expanded', 'false');
   await expect(page.getByTestId('summary-refresh-failed')).toBeVisible();
   await expect(page.locator('.airport-brief-total')).toContainText('47,320');
   await page.clock.fastForward(61_000);

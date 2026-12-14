@@ -74,6 +74,7 @@ test('Chinese deep links keep range, mode and date on refresh and locale round t
  const frame=()=>page.frameLocator('.airport-period-frame');await expect(frame().locator('#a-start')).toHaveValue('2026-09-01');
  const language=page.locator('select').filter({has:page.locator('option[value="zh"]')}).first();
  for(const lang of ['ko','zh']){
+  if(lang==='zh')await page.locator('.kt-preferences>summary').click();
   await language.selectOption(lang);await expect(page).toHaveURL(new RegExp('/'+lang+'\\?'));
   await expect(page.locator('.airport-period-frame')).toHaveAttribute('src',new RegExp(lang==='zh'?'frame-zh\\.html':'frame\\.html'));
   await expect(frame().locator('#a-start')).toHaveValue('2026-09-01');expect(new URL(page.url()).searchParams.get('insight')).toBe('terminal');expect(new URL(page.url()).searchParams.get('date')).toBe('2026-10-19');

@@ -4,7 +4,7 @@ import {SUMMARY_FIXTURE} from './summary-fixture';
 // Catch standalone-preview navigation clearance leaking into the embedded home,
 // where .page-shell already reserves the fixed bottom navigation's safe area.
 for(const width of [360,390,430,820,1440]){
- test(`airport home footer follows the source link without an empty block at ${width}px`,async({page},info)=>{
+ test(`airport home footer follows the sources and tools without an empty block at ${width}px`,async({page},info)=>{
   await page.setViewportSize({width,height:1000});
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.route('**/api/live/summary*',route=>route.fulfill({json:SUMMARY_FIXTURE}));
@@ -14,19 +14,24 @@ for(const width of [360,390,430,820,1440]){
   const source=app.locator('#airport-insight-overview .glance-preview > footer');
   const footer=app.locator('.page-shell > .site-footer');
   await expect(source.getByRole('link',{name:'공식 공항 지도 ↗'})).toBeVisible();
-  const gap=async()=>{
-   const sourceBox=await source.boundingBox(),footerBox=await footer.boundingBox();
-   expect(sourceBox).not.toBeNull();expect(footerBox).not.toBeNull();
-   return footerBox!.y-sourceBox!.y-sourceBox!.height;
+  const checkSpacing=async()=>{
+   // The Korean home now places the analysis tabs and app controls after the sources.
+   const blocks=[source,app.locator('.kt-tools-heading'),app.locator('.airport-insight-tab-nav'),app.locator('.kt-app-tools'),footer];
+   for(const block of blocks)await expect(block).toBeVisible();
+   const boxes=await Promise.all(blocks.map(block=>block.boundingBox()));
+   for(let i=1;i<boxes.length;i++){
+    const previous=boxes[i-1]!,gap=boxes[i]!.y-previous.y-previous.height;
+    expect(gap).toBeGreaterThanOrEqual(i===2?12:16);
+    expect(gap).toBeLessThanOrEqual(32);
+   }
   };
-  expect(await gap()).toBeGreaterThanOrEqual(16);
-  expect(await gap()).toBeLessThanOrEqual(32);
+  await checkSpacing();
   // Returning from another tab must not restore the inherited spacer.
   await app.locator('#airport-insight-tab-briefing').click();
   await expect(app.locator('#airport-insight-briefing')).toBeVisible();
   await app.locator('#airport-insight-tab-overview').click();
   await expect(source).toBeVisible();
-  expect(await gap()).toBeLessThanOrEqual(32);
+  await checkSpacing();
   await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
   if(width<=820){
    const footerBox=await footer.boundingBox(),navBox=await app.locator('.bottom-nav').boundingBox();

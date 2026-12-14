@@ -1,3 +1,4 @@
+import { showDateChoices } from './date-selection';
 import {expectDateSelection,chooseDate} from './date-selection';
 import { test, expect } from '@playwright/test';
 import { SUMMARY_FIXTURE } from './summary-fixture';
@@ -68,7 +69,8 @@ for (const lang of ['ko', 'en', 'zh', 'ja'] as const) for (const width of lang =
     });
     await page.goto(`/${lang}/airport`);
     await expect(page.locator('.app')).toHaveAttribute('data-hydrated', 'true');
-    const nav = page.locator('.date-nav');
+    await showDateChoices(page);
+  const nav = page.locator('.date-nav');
     await nav.getByText(labels[lang].dates, { exact: true }).click();
     await nav.getByLabel(labels[lang].month, { exact: true }).fill('2026-07');
     await expect.poll(() => requests.includes(`${today}/2026-07`)).toBe(true);
@@ -121,6 +123,7 @@ for (const fixedDate of [false, true]) test(`KST midnight renews shortcuts and $
   });
   await page.goto('/ko/airport');
   await expect(page.locator('.app')).toHaveAttribute('data-hydrated', 'true');
+  await showDateChoices(page);
   const nav = page.locator('.date-nav');
   // This tests a failed refresh, not failure before the lazy date navigator first receives data.
   await expectDateSelection(page, today);
@@ -152,6 +155,7 @@ for (const fixedDate of [false, true]) test(`KST midnight refresh failure still 
   });
   await page.goto('/ko/airport');
   await expect(page.locator('.app')).toHaveAttribute('data-hydrated', 'true');
+  await showDateChoices(page);
   const nav = page.locator('.date-nav');
   // This tests a failed refresh, not failure before the lazy date navigator first receives data.
   await expectDateSelection(page, today);
@@ -191,6 +195,7 @@ test('month request failure is an error, and arrivals use their own collection t
   await page.locator('.airport-context-nav').getByRole('button', { name: '입국', exact: true }).click();
   await expect(page.locator('.date-scope-note')).toContainText('11:55 KST');
   await expect(page.locator('.date-scope-note')).not.toContainText('13:00 KST');
+  await showDateChoices(page);
   const nav = page.locator('.date-nav');
   await nav.getByText('보유 날짜', { exact: true }).click();
   await nav.getByLabel('조회 월', { exact: true }).fill('2026-07');

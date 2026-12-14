@@ -1,4 +1,4 @@
-import {expectDateSelection} from './date-selection';
+import {expectDateSelection,showDateChoices} from './date-selection';
 import { expect, test, type Page } from '@playwright/test';
 import { SUMMARY_FIXTURE } from './summary-fixture';
 import { PREFERENCE_KEY } from '../lib/personal-briefing';
@@ -7,6 +7,7 @@ import {holdPendingAirportStream} from './helpers/airport-stream-fixture';
 // Airport's compact navigator mounts its unbounded date input only after the
 // stored-date disclosure opens; it is not the retired always-visible area picker.
 async function openAirportDateInput(page: Page) {
+ await showDateChoices(page);
  const picker = page.locator('.airport-view .stored-date-picker');
  await expect(picker).toBeVisible();
  await expect(picker.locator('input[type=date]')).toHaveCount(0);
@@ -29,6 +30,7 @@ for (const width of [320, 360, 390, 430, 600, 1440]) for (const lang of ['ko', '
    await route.fulfill({ json: { ...SUMMARY_FIXTURE, serviceDateKst: date, airport: { ...SUMMARY_FIXTURE.airport, serviceDateKst: date } } });
   });
   await page.goto(`/${lang}/airport`);
+  await showDateChoices(page);
   await expect(page.locator('.app')).toHaveAttribute('data-hydrated', 'true');
   if(lang==='zh'&&width===430)await holdPendingAirportStream(page);
   const airport=page.locator('.app[data-hydrated="true"] main');
@@ -53,7 +55,7 @@ for (const width of [320, 360, 390, 430, 600, 1440]) for (const lang of ['ko', '
       expect(box.width).toBeCloseTo(boxes[0].width, 1);
       expect(box.scrollWidth).toBeLessThanOrEqual(box.clientWidth + 1);
      }
-     for (let i = 1; i < boxes.length; i++) expect(boxes[i].left - boxes[i - 1].right).toBeCloseTo(index === 0 ? 5 : 0, 1);
+     for (let i = 1; i < boxes.length; i++) expect(boxes[i].left - boxes[i - 1].right).toBeCloseTo(index === 0 && lang!=='ko' ? 5 : 0, 1);
      for (const button of await buttons.all()) await expect(button).toHaveCSS('text-align', index === 0 || lang === 'ko' ? 'center' : 'left');
     } else {
      for (let i = 1; i < boxes.length; i++) expect(boxes[i].left - boxes[i - 1].right).toBeCloseTo(0, 1);
@@ -64,7 +66,11 @@ for (const width of [320, 360, 390, 430, 600, 1440]) for (const lang of ['ko', '
     });
     expect(row!.width).toBeLessThanOrEqual(parent.width + 1);
     if (index < 2) {
-     expect(row!.width).toBeCloseTo(parent.width, 1);
+     if(index===0 && lang==='ko'){
+       const date=(await page.locator('.kt-date-filter>button').boundingBox())!;
+       expect(row!.x+row!.width).toBeLessThan(date.x);
+       expect(date.x+date.width).toBeCloseTo(parent.left+parent.width,1);
+     } else expect(row!.width).toBeCloseTo(lang==='ko'?Math.min(parent.width,560):parent.width, 1);
      expect(row!.x).toBeCloseTo(parent.left, 1);
     } else {
      expect(row!.x).toBeCloseTo(parent.left, 1);
@@ -79,14 +85,19 @@ for (const width of [320, 360, 390, 430, 600, 1440]) for (const lang of ['ko', '
    }
   }
   if (width <= 600) {
-   const labels = airport.locator('.airport-view > .airport-menu-label');
+   const labels = airport.locator('.airport-view .airport-menu-label');
    await expect(labels).toHaveCount(2);
-   for (const label of await labels.all()) await expect(label).toHaveCSS('margin-top', '8px');
-   await expect(groups[1]).toHaveCSS('min-height', '44px');
+   if(lang==='ko'){
+    await expect(groups[0]).toHaveAccessibleName('터미널');
+    await expect(groups[1]).toHaveAccessibleName('공항 정보 구분');
+    await expect(labels.first()).toHaveCSS('position','absolute');
+    await expect(labels.last()).toHaveCSS('margin-top','8px');
+   } else for (const label of await labels.all()) await expect(label).toHaveCSS('margin-top', '8px');
+   await expect(groups[1]).toHaveCSS('min-height', lang==='ko'?'52px':'44px');
    await expect(airport.locator('.airport-date-reserved .date-nav')).toHaveCSS('padding-top', '4px');
    await expect(airport.locator('.airport-date-reserved .date-nav')).toHaveCSS('padding-bottom', '4px');
   } else {
-   await expect(groups[1]).toHaveCSS('min-height', '54px');
+   await expect(groups[1]).toHaveCSS('min-height', lang==='ko'?'52px':'54px');
    await expect(airport.locator('.airport-date-reserved .date-nav')).toHaveCSS('padding-top', '8px');
   }
   const terminal = groups[0].getByRole('tab', { name: 'T1', exact: true });
@@ -110,6 +121,7 @@ for (const width of [375,390,430,1280]) for (const lang of ['ko','en','zh','ja']
    await route.fulfill({json:{...SUMMARY_FIXTURE,serviceDateKst:date,airport:{...SUMMARY_FIXTURE.airport,serviceDateKst:date}}});
   });
   await page.goto(`/${lang}/airport`);
+  await showDateChoices(page);
   const buttons=page.locator('.date-nav-shortcuts button');
   await expect(buttons).toHaveCount(3);
   await expect(buttons.nth(1)).toHaveAttribute('aria-pressed','true');
@@ -128,7 +140,8 @@ for (const width of [375,390,430,1280]) for (const lang of ['ko','en','zh','ja']
   await expect(rail).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
   expect(await buttons.nth(1).evaluate(el => getComputedStyle(el, '::after').height)).toBe('2px');
   await expect(buttons.nth(0)).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
-  await buttons.nth(2).focus();
+  await buttons.nth(1).press('Tab');
+  await expect(buttons.nth(2)).toBeFocused();
   expect(await buttons.nth(2).evaluate(el=>getComputedStyle(el).outlineStyle)).not.toBe('none');
   await buttons.nth(2).press('Enter');
   await expectDateSelection(page, '2026-09-01');
@@ -148,6 +161,7 @@ for (const width of [375,390,430,1280]) for (const lang of ['ko','en','zh','ja']
   await expect(page.getByTestId('airport-glance-preview')).toBeVisible();
   await page.locator(`:is(.top-nav,.bottom-nav) a[href="/${lang}/airport"]:visible`).click();
   // Root is glance; retain the detailed airport date and touch-target checks after navigation.
+  await showDateChoices(page);
   const personal=page.locator('.date-nav-shortcuts button');
   await expect(personal).toHaveCount(3);
   expect((await personal.first().boundingBox())!.height).toBeGreaterThanOrEqual(46);

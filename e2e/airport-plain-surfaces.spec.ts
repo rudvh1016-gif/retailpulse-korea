@@ -1,3 +1,4 @@
+import { showDateChoices } from './date-selection';
 import {test,expect,type Locator} from '@playwright/test';
 import {SUMMARY_FIXTURE} from './summary-fixture';
 
@@ -25,7 +26,8 @@ for(const width of [390,1280])test(`white airport ground and restrained action s
  const news=page.getByTestId('airport-customs-news-entry');
  await expect(news).toHaveCSS('background-color','rgb(255, 255, 255)');
  await expect(news).toHaveCSS('border-radius','0px');await expect(news).toHaveCSS('box-shadow','none');
- const selectedDay=page.locator('.date-nav-shortcuts button[aria-pressed=true]');
+ await showDateChoices(page);
+  const selectedDay=page.locator('.date-nav-shortcuts button[aria-pressed=true]');
  await expect(selectedDay).toHaveCSS('background-color','rgba(0, 0, 0, 0)');await expect(selectedDay).toHaveCSS('border-radius','0px');await expect(selectedDay).toHaveCSS('box-shadow','none');
  await expect(page.getByTestId('date-calendar-trigger')).toHaveCount(0);
  await expectWhiteGround(page.locator('.airport-view .view-intro'));
