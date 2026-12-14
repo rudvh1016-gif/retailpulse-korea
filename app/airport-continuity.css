@@ -217,7 +217,7 @@
  .app.lang-ko #airport-insight-overview .focus-report[data-brief-cards] {grid-template-columns:1fr;align-items:start}
  .app.lang-ko #airport-insight-overview .focus-report-date {grid-column:1;grid-row:2;text-align:left;margin-top:4px}
  .app.lang-ko #airport-insight-overview .focus-number-first-grid>.focus-flight-metric {margin-top:0}
- .app.lang-ko #airport-insight-overview .focus-report .focus-report-lines {row-gap:14px}
+ .app.lang-ko #airport-insight-overview .focus-report .focus-report-lines {row-gap:12px}
  .app.lang-ko #airport-insight-overview .focus-report .focus-figures-title {margin-bottom:0}
  .app.lang-ko .airport-insight-tab-nav .airport-insight-tabs>button {white-space:nowrap;width:max-content;flex:0 0 auto;text-align:center}
 }
