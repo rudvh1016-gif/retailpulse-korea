@@ -23,7 +23,7 @@ window.KoretailStrings = {
   gateName:['게이트','Gate','登机口','ゲート'],
   common:['탑승동 포함 · T1 공통 예보','T1 & concourse forecast','T1含登机楼','T1・搭乗棟共通'],
   official:['인천공항 공식 예보','Incheon forecast','仁川机场官方预测','仁川空港公式予報'],
-  longest:['대기 긴 순','Longest waits first','按等候时间从长到短','待ち時間が長い順'],
+  byPosition:['출국장 번호순 · 오른쪽부터','Checkpoint order, from the right','按出境区编号从右到左','出国場の番号順・右から'],
   hall:['출국장','Hall','出境口','出国場'],
   hourlyBasis:['공식 예상 승객 · 1시간 단위','Official hourly forecast','官方每小时预测','公式予報・1時間単位'],
   early:['새벽','Night','凌晨','未明'],

@@ -365,20 +365,45 @@
       $('gates').replaceChildren(...(rows.length ? rows : [node('p',t('noWait'))]));
     }
     details();
-    $('wait-basis').textContent = (observations.length ? t('longest') : t('noWait')) + (place === 'CONCOURSE' ? ' · ' + t('t1Scope') : '');
-    $('wait-line').replaceChildren(...observations.map(wait => {
-      const card = node('button'), tag = node('span',wait.scope), value = node('b');
-      const head = node('span');
-      card.className = 'wait-card';
-      tag.className = 'tag ' + wait.scope;
-      head.append(tag, node('strong', wait.zone));
-      withUnit(value, number(wait.minutes), 'minutes');
-      if (wait.lowerBound) value.append(node('em', t('atLeast')));
-      card.append(head,value,node('small',formatTime(wait.observedAt) + ' ' + t('observed')));
-      card.setAttribute('aria-haspopup','dialog');
-      card.addEventListener('click', () => { details(wait.scope); $('wait-sheet').showModal(); });
-      return card;
-    }));
+    $('wait-basis').textContent = (observations.length ? t('byPosition') : t('noWait')) + (place === 'CONCOURSE' ? ' · ' + t('t1Scope') : '');
+    const terminals = [];
+    for (const scope of scopes) {
+      const rows = observations.filter(wait => wait.scope === scope);
+      if (!rows.length) continue;
+      const group = node('div'), heading = node('p'), line = node('ol');
+      group.className = 'wait-group';
+      const clocks = rows.map(wait => formatTime(wait.observedAt)).sort();
+      const period = clocks[0] === clocks.at(-1) ? clocks[0] : clocks[0] + '–' + clocks.at(-1);
+      heading.append(node('strong', scope), node('small', period + ' ' + t('observed')));
+      line.setAttribute('aria-label', scope + ' ' + t('checkpoint'));
+      line.dataset.scope = scope;
+      const longest = rows[0].minutes;
+      const varying = rows.some(wait => wait.minutes !== longest);
+      // Keep the same physical slot for each checkpoint as observations expire.
+      const zones = scope === 'T2' ? ['1A','1B','1C','1D','2A','2B','2C','2D']
+        : ['1E','1W','2E','2W','3E','3W','4E','4W','5E','5W','6E','6W'];
+      for (const zone of zones) {
+        const wait = rows.find(item => item.zone === zone);
+        const slot = node('li'), card = node(wait ? 'button' : 'div'), value = node('b');
+        card.className = 'wait-card';
+        card.append(node('span',zone),value);
+        if (wait) {
+          withUnit(value, number(wait.minutes) + (wait.lowerBound ? '+' : ''), 'minutes');
+          if (varying && wait.minutes === longest) card.dataset.longest = 'true';
+          card.setAttribute('aria-label',[scope,zone,number(wait.minutes) + t('minutes') + (wait.lowerBound ? t('atLeast') : ''),formatTime(wait.observedAt) + ' ' + t('observed')].join(' · '));
+          card.setAttribute('aria-haspopup','dialog');
+          card.addEventListener('click', () => { details(scope); $('wait-sheet').showModal(); });
+        } else {
+          value.append(node('span','—'),node('span',t('noWait')));
+          value.lastElementChild.className = 'sr';
+        }
+        slot.append(card);
+        line.append(slot);
+      }
+      group.append(heading,line);
+      terminals.push(group);
+    }
+    $('wait-line').replaceChildren(...terminals);
   }
   let chosenHour, allHours = false;
   let observationExpiry = Infinity, forecastExpiry = Infinity;

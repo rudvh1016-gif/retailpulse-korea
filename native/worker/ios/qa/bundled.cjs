@@ -4,7 +4,7 @@
   const { chromium } = playwright;
   const browser = await chromium.launch();
   try {
-    const page = await browser.newPage({viewport: {width:320,height:640}, colorScheme:'dark'});
+    const page = await browser.newPage({viewport: {width:320,height:640}, colorScheme:'dark', hasTouch:true});
     const failures = [];
     page.on('pageerror', e => failures.push(e.message));
     // Keep KST dates deterministic across midnight on the CI machine.
@@ -115,6 +115,12 @@
     await page.locator('#bars [data-hour="10"]').press('ArrowRight');
     assert.match(await page.locator('#summary').innerText(), /222명/);
     assert.match(await page.locator('#bars .count-tip:visible').innerText(), /11:00.*12:00.*222명/);
+    for(let hour=0;hour<24;hour++) {
+      const bar = page.locator('#bars [data-hour="'+hour+'"]');
+      await bar.tap();
+      assert.equal(await bar.getAttribute('aria-pressed'),'true');
+      assert.equal(await page.locator('#bars .count-tip:visible b').innerText(), (200+hour*2)+'명');
+    }
     assert.match(await page.locator('#summary').innerText(), /246명/);
     assert.equal(await page.locator('#axis span').count(),4);
     assert.deepEqual(await page.locator('#bars i').evaluateAll(bars=>[...new Set(bars.map(bar=>getComputedStyle(bar).backgroundColor))]), ['rgb(68, 131, 238)']);
@@ -152,7 +158,13 @@
     await page.locator('#hours-sheet .dismiss').click();
     await page.locator('.quick [data-go="airport"]').click();
     assert.equal(await page.locator('a[href*="shopping-report"]').count(), 0);
-    assert.deepEqual(await page.locator('#wait-line .wait-card b').allTextContents(), ['7분','3분']);
+    const line = page.locator('#wait-line ol[data-scope=T2]');
+    assert.deepEqual(await line.locator('.wait-card > span').allTextContents(), ['1A','1B','1C','1D','2A','2B','2C','2D']);
+    assert.deepEqual(await line.locator('button.wait-card b').allTextContents(), ['3분','7분']);
+    assert.equal(await line.locator('[data-longest] > span').innerText(),'1B');
+    assert.equal(await line.locator('div.wait-card').count(),6);
+    const slots = await line.locator('li').evaluateAll(items=>items.map(i=>i.getBoundingClientRect().toJSON()));
+    assert.ok(slots[0].x > slots[1].x && slots[0].y === slots[3].y && slots[0].x === slots[4].x);
     await page.locator('#wait-line .wait-card').first().click();
     assert.equal(await page.locator('#wait-sheet #gates > p').count(), 2);
     await page.locator('#wait-sheet .dismiss').click();
