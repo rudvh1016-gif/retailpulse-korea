@@ -200,3 +200,11 @@ ERROR in the attempt log and ledger. A retry crossing midnight KST stops
 before calling the provider. Only complete, current coverage or a recovery
 plan that verified both days as already healthy can finish a retry successfully.
 Partial data, throttling, deferred requests and storage failures do not delegate.
+
+### 종료한 서울 데이터의 무료 한도 내 정리
+
+기존 Collect Production Data 일일 예약이 유일한 자동 실행 경로다. 수동 점검은 main의 Retired Seoul storage에서 기본 inventory로 실행한다. apply는 같은 production-collector 잠금과 UTC 장부를 사용한다. RPK_RETIRED_SEOUL_CLEANUP을 false로 바꾸면 쓰기를 중지한다.
+
+- 계정 당일 집계가 없거나 읽기 350만 행 초과 또는 쓰기 7만 행 이상이면 삭제하지 않는다. 남은 쓰기에서 3만 행을 유보하고 일 최대 4만 행을 인덱스와 장부를 포함한 보수적 상한으로 사용한다.
+- 기존 일자 키에 최대 8천, 같은 일자 /additional 키에 최대 3만 2천을 배정한다. 각 묶음은 별도의 Time Travel 북마크와 원자적 장부 기록이 필요하다. 재실행은 이미 잡은 몫을 다시 쓰지 않는다. 이전 버전으로 처리한 날에도 추가 몫만 사용할 수 있다.
+- lib/retired-seoul-cleanup.ts의 종료된 11개 전용 테이블과 area_data_coverage의 네 지역만 대상이다. 공항, 지하철 승하차, 예측 원장과 결과는 유지한다. 잔여 표본이 없으면 쓰기 없이 종료한다. 실행 요약에서 논리 삭제, D1 과금 대상 쓰기와 실제 확보 바이트를 구분한다.

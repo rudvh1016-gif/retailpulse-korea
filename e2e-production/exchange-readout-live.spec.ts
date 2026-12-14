@@ -1,5 +1,5 @@
 import {test,expect,type Page,type TestInfo} from '@playwright/test';
-import {dutyFreeDatedPresentation,validDutyFreeSnapshot} from '../lib/duty-free-exchange';
+import {dutyFreeDatedPresentation,kstExchangeDate,validDutyFreeSnapshot} from '../lib/duty-free-exchange';
 import {validDutyFreeRecent,type DutyFreeRecent} from '../lib/duty-free-recent';
 
 // Real public reads only: no fixtures, mocked responses, clock changes or provider requests.
@@ -9,7 +9,25 @@ async function openPanel(page:Page){
  const received=await response,snapshot=await received.json().catch(()=>null);
  const panel=page.getByTestId('airport-duty-free-exchange');await panel.locator('.duty-free-rate-sources>summary').click();
  await expect(panel.locator('[data-rate-day="today"]')).toBeVisible();
- await expect(panel.locator('[data-rate-day="previous"],[data-rate-day="next"]')).toHaveCount(0);
+ // Previous verified evidence has its own dated line when today's quote is absent.
+ // It must never appear in the current-day field or as an undated amount.
+ const now=Date.now(),today=kstExchangeDate(now)!;
+ const rows=received.ok()&&validDutyFreeSnapshot(snapshot)?dutyFreeDatedPresentation(snapshot,now):[];
+ const last=rows.filter(row=>row.serviceDateKst<=today).at(-1);
+ const prior=panel.locator('[data-rate-day="previous"]');
+ await expect(panel.locator('[data-rate-day="next"]')).toHaveCount(0);
+ if(last&&last.serviceDateKst<today){
+  await expect(prior).toHaveCount(1);
+  await expect(prior).toContainText('지난 확인 환율');
+  await expect(prior.locator(`time[datetime="${last.serviceDateKst}"]`)).toHaveText(last.serviceDateKst);
+  await expect(prior.locator(`time[datetime="${last.verifiedAt}"]`)).toBeVisible();
+  const amount=new Intl.NumberFormat('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2}).format(last.krwPerUnit);
+  await expect(prior).toContainText(`1 USD = ${amount}원`);
+  await expect(panel.locator('[data-rate-day="today"]')).not.toContainText('1 USD =');
+  await expect(panel.locator('[data-rate-day="today"]')).not.toHaveAttribute('data-state','VERIFIED');
+ }else{
+  await expect(prior).toHaveCount(0);
+ }
  await expect(panel.locator('.duty-free-recent-source')).toHaveCount(0);
  await expect(panel).not.toContainText('공항 현장 매장의 동일 적용 여부');
  return {panel,snapshot,httpStatus:received.status()};

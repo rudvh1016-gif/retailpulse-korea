@@ -189,15 +189,24 @@ for (const width of [360, 390]) test(`owner UI lock across main screens ${width}
     }
     // Reference controls are inside a closed disclosure; inspect them expanded.
 
-    // The approved terminal rail has a white outlined selection and transparent inactive choices.
-    // All other controls retain their white fill, hairline, and touch-target locks.
+    // Airport terminals use underlines. The information switch has one tinted segment.
     if (route === '/airport') await expect(page.locator('.airport-view .terminal-selector button')).toHaveCount(4);
     const controls = page.locator('.personal-switches .personal-inline button, .area-tabs button, .terminal-selector button, .airport-context-nav button, .prediction-view .segmented button');
-    for (const style of await controls.evaluateAll(els => els.map(el => { const s = getComputedStyle(el); return { label:el.textContent, terminal:el.matches('.airport-view .terminal-selector button'), selected:el.getAttribute('aria-selected')==='true', top:s.borderTopWidth, left:s.borderLeftWidth, right:s.borderRightWidth, bottom:s.borderBottomWidth, background:s.backgroundColor, height:el.getBoundingClientRect().height }; }))) {
-      const sideWidth=style.terminal?'1px':'0px';
-      expect(style.top).toBe(sideWidth); expect(style.left).toBe(sideWidth); expect(style.right).toBe(sideWidth);
-      expect(style.bottom).toBe('1px');
-      expect(style.background, `${route}: ${style.label}`).toBe(style.terminal&&!style.selected?'rgba(0, 0, 0, 0)':'rgb(255, 255, 255)');
+    for (const style of await controls.evaluateAll(els => els.map(el => {
+      const s = getComputedStyle(el);
+      return {
+        label:el.textContent, terminal:el.matches('.airport-view .terminal-selector button'),
+        segment:el.matches('.airport-context-nav button'),
+        selected:el.matches('[aria-selected="true"],[aria-current="page"]'),
+        top:s.borderTopWidth, left:s.borderLeftWidth, right:s.borderRightWidth,
+        bottom:s.borderBottomWidth, background:s.backgroundColor, height:el.getBoundingClientRect().height
+      };
+    }))) {
+      expect([style.top,style.left,style.right]).toEqual(['0px','0px','0px']);
+      expect(style.bottom).toBe(style.terminal?'2px':style.segment?'0px':'1px');
+      const fill = style.segment&&style.selected?'rgb(237, 244, 255)':
+        (style.terminal||style.segment)&&!style.selected?'rgba(0, 0, 0, 0)':'rgb(255, 255, 255)';
+      expect(style.background, `${route}: ${style.label}`).toBe(fill);
       expect(style.height, `${route}: ${style.label}`).toBeGreaterThanOrEqual(style.terminal?52:44);
     }
     for (const control of await page.locator('.date-nav-shortcuts button').all()) {

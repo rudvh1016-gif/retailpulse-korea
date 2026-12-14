@@ -25,13 +25,17 @@ for(const lang of ['ko','en','zh','ja'] as const)for(const width of[360,390,430,
   const positions=await Promise.all([install.boundingBox(),strip.boundingBox(),language.boundingBox()]);
   expect(positions.every(Boolean)).toBe(true);
   const [installBox,rateBox,languageBox]=positions as Array<{x:number;y:number;width:number;height:number}>;
-  expect(rateBox.x+rateBox.width).toBeLessThanOrEqual(languageBox.x+1);
-  expect(installBox.x+installBox.width).toBeLessThanOrEqual(rateBox.x+1);
+  // Korean status pages put the rate at the far right, after language.
+  const [middle,last] = lang==='ko' ? [languageBox,rateBox] : [rateBox,languageBox];
+  expect(installBox.x+installBox.width).toBeLessThanOrEqual(middle.x+1);
+  expect(middle.x+middle.width).toBeLessThanOrEqual(last.x+1);
+  expect(last.x+last.width).toBeLessThanOrEqual(width+1);
   expect(Math.abs(installBox.y+installBox.height/2-rateBox.y-rateBox.height/2)).toBeLessThanOrEqual(2);
   const equation=strip.locator('summary .duty-free-rate'),equals=strip.locator('.duty-free-rate-equals');
   const [equationBox,equalsBox]=await Promise.all([equation.boundingBox(),equals.boundingBox()]);
   expect(equationBox).not.toBeNull();expect(equalsBox).not.toBeNull();expect(equalsBox!.width).toBeGreaterThanOrEqual(5);
-  expect(equationBox!.x+equationBox!.width).toBeLessThanOrEqual(languageBox.x+1);
+  expect(equationBox!.x).toBeGreaterThanOrEqual(rateBox.x-1);
+  expect(equationBox!.x+equationBox!.width).toBeLessThanOrEqual(rateBox.x+rateBox.width+1);
   expect(await equals.evaluate(el=>getComputedStyle(el).transform)).toBe('none');
   expect(await equation.evaluate(el=>{const range=document.createRange();range.selectNodeContents(el);const tops=[...range.getClientRects()].map(r=>r.top);return Math.max(...tops)-Math.min(...tops)<4;})).toBe(true);
   if(width<=820){expect(installBox.width).toBeGreaterThanOrEqual(44);expect(installBox.height).toBeGreaterThanOrEqual(44);expect((await install.locator('.install-app-compact-label').boundingBox())!.height).toBeLessThan(32);}
@@ -201,4 +205,42 @@ test('stored API Retry-After is honored across short rechecks and repeated focus
  await page.goto('/ko/airport');const strip=page.getByTestId('airport-duty-free-exchange');await expect(strip.locator('summary')).toContainText('환율을 불러오지 못했어요');
  await page.clock.runFor(15*60_000);await page.evaluate(()=>window.dispatchEvent(new Event('focus')));expect(reads).toBe(1);
  await page.clock.runFor(15*60_000+100);await expect(strip).toHaveAttribute('data-state','VERIFIED_TODAY');expect(reads).toBe(2);
+});
+
+for (const width of [320, 393, 1440]) test(`home header shows a dated rate without status decorations ${width}`, async ({page}) => {
+  await page.setViewportSize({width, height: 900});
+  await page.clock.setFixedTime(new Date('2026-10-08T03:00:00Z'));
+  await fixtures(page);
+  await page.goto('/ko');
+  const header = page.locator('.topbar');
+  const summary = header.locator('.k-exchange summary');
+  await expect(summary.getByTestId('duty-free-rate')).toHaveText('1 USD = 1,343.40원');
+  await expect(summary.locator('time')).toHaveText('10-08 11:49 KST');
+  await expect(summary).toBeInViewport({ratio: 1});
+  await expect(header.locator('.k-exchange details')).not.toHaveAttribute('open');
+  const heading = page.locator('.airport-insight-shell > .glance-heading h1');
+  await expect(heading).toHaveCSS('font-weight', '815');
+  await expect(heading).toHaveCSS('font-family', /Pretendard/);
+  const decorations = await header.evaluate(node => {
+    const mark = node.querySelector('.k-asof');
+    const spots = mark ? ['::before','::after'].filter(pseudo => getComputedStyle(mark,pseudo).content !== 'none') : [];
+    const greens = Array.from(node.querySelectorAll('.k-header-actions, .k-header-actions *')).filter(el => {
+      const css = getComputedStyle(el);
+      return [css.color,css.backgroundColor].some(value => {
+        const [r,g,b,a] = value.match(/[0-9.]+/g)?.map(Number) ?? [];
+        return a !== 0 && g > r + 15 && g > b + 10;
+      });
+    });
+    return {spots, green: greens.length};
+  });
+  expect(decorations).toEqual({spots: [], green: 0});
+  await summary.click();
+  await expect(header.locator('.duty-free-close')).toBeVisible();
+  await header.locator('.duty-free-close').click();
+  await page.clock.setFixedTime(new Date('2026-10-09T03:00:00Z'));
+  await page.reload();
+  await expect(summary.getByTestId('previous-duty-free-rate')).toHaveText('1 USD = 1,343.40원');
+  await expect(summary).toContainText('적용일 2026-10-08');
+  await expect(summary).toContainText('11:49 KST');
+  await expect(summary.getByTestId('duty-free-rate')).toHaveCount(0);
 });

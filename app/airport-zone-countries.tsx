@@ -1,3 +1,5 @@
+import {GateDisclosure} from './gate-picker';
+import {CountryFlag} from './airport-country-flag';
 import type {ReactNode} from 'react';
 import type {Lang} from './retailpulse-data';
 import type {DepartureMap} from '../lib/airport-departure-map';
@@ -15,7 +17,36 @@ const flagEmoji=(country:string)=>/^[A-Z]{2}$/.test(country)
  ? String.fromCodePoint(...[...country].map(letter=>letter.charCodeAt(0)-65+0x1f1e6))
  : null;
 
-export function AirportZoneCountries({map,lang,basis,source,date,isToday=false}:{map:DepartureMap;lang:Lang;basis?:string;source?:ReactNode;date:string;isToday?:boolean}) {
+function DestinationRanking({zones,total}:{zones:ReturnType<typeof zoneCountries>;total:number}) {
+ const counts=new Map<string,number>();
+ for(const zone of zones)for(const {country,flights} of zone.countries){
+  if(country)counts.set(country,(counts.get(country)??0)+flights);
+ }
+ const ranked=[...counts].sort(([a,left],[b,right])=>right-left||a.localeCompare(b));
+ if(!ranked.length||!total)return null;
+ const names=new Intl.DisplayNames(['ko'],{type:'region'});
+ const largest=ranked[0][1];
+ const item=([country,count]:[string,number],index:number)=>{
+  const share=Math.round(count*100/total);
+  return <li key={country}>
+   <span className="flow-rank">{index+1}</span>
+   <CountryFlag code={country} size={24}/>
+   <strong>{names.of(country)??country}</strong>
+   <span className="flow-meter" aria-hidden="true"><i style={{width:count*100/largest+'%'}}/></span>
+   <b>{count.toLocaleString('ko-KR')}편</b><small>{share===0?'<1':share}%</small>
+  </li>;
+ };
+ return <section className="flow-ranking" aria-labelledby="flow-ranking-title">
+   <div className="flow-card-head"><h2 data-heading="section" id="flow-ranking-title"><span className="heading-marker" aria-hidden="true"/>목적지별 출발편</h2><strong>총 {total.toLocaleString('ko-KR')}편</strong></div>
+   <p>선택한 시간의 전체 출발편 대비 비중</p>
+   <ol>{ranked.slice(0,5).map(item)}</ol>
+   {ranked.length>5&&<details><summary>전체 {ranked.length}개 목적지 국가 보기</summary>
+    <ol start={6}>{ranked.slice(5).map((entry,i)=>item(entry,i+5))}</ol>
+   </details>}
+ </section>;
+}
+
+export function AirportZoneCountries({map,lang,basis,source,date,isToday=false,showRanking=false}:{showRanking?:boolean;map:DepartureMap;lang:Lang;basis?:string;source?:ReactNode;date:string;isToday?:boolean}) {
  const flights=map.buildingScope?map.flights:map.flights.filter(f=>f.building===map.terminal);
  const zones=zoneCountries(flights);
  const unverified=zones.find(zone=>zone.side==='UNVERIFIED');
@@ -41,6 +72,7 @@ export function AirportZoneCountries({map,lang,basis,source,date,isToday=false}:
   </li>;
  };
  return <section id="airport-zone-countries" className="airport-zone-countries" data-testid="map-zone-countries">
+  {showRanking&&<><DestinationRanking zones={zones} total={flights.length}/><GateDisclosure key={date+map.terminal} scope={map.buildingScope??map.terminal} flights={flights} period={windowText(map.window,lang)}/></>}
   <h4 className={styles.heading} data-testid="daily-country-heading">{isToday?{ko:'오늘의 국가별 출발편',en:'Today’s departures by destination country',zh:'今日各目的地国家出发航班',ja:'今日の行き先国別出発便'}[lang]:{ko:`${date} 국가별 출발편`,en:`${date} departures by destination country`,zh:`${date} 各目的地国家出发航班`,ja:`${date} 行き先国別出発便`}[lang]} · {windowText(map.window,lang)}</h4>
   <details className="prep-evidence" data-testid="country-counting-details">
    <summary>{source?{ko:'집계 기준·수집 시각',en:'Counting basis & collection time',zh:'统计口径与采集时间',ja:'集計基準・収集日時'}[lang]:{ko:'집계 기준',en:'Counting basis',zh:'统计口径',ja:'集計基準'}[lang]}</summary>

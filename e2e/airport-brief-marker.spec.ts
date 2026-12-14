@@ -69,7 +69,11 @@ for (const clock of ["11:57", "21:03", "23:59"]) {
       expect(fraction).toBeCloseTo((hours + minutes / 60) / 24, 3);
       const currentBar = page.locator('.airport-hourly-prisms > g[data-finish="now"]');
       await expect(currentBar).toHaveCount(1);
-      await expect(currentBar.locator('rect').first()).toHaveCSS('fill','rgb(128, 178, 164)');
+      // Time is marked by the minute rule. Every forecast bar uses the same blue.
+      await expect(currentBar.locator('rect').first()).toHaveCSS('fill','rgb(68, 131, 238)');
+      expect(await page.locator('.airport-hourly-prisms > g > rect').evaluateAll(nodes =>
+        [...new Set(nodes.map(node => getComputedStyle(node).fill))]
+      )).toEqual(['rgb(68, 131, 238)']);
       await expect(page.locator('.airport-flow-area,.airport-flow-line,.airport-flow-now-pill')).toHaveCount(0);
       await expect(currentBar).toHaveAttribute('data-start', bands[hours].targetStartAt);
     }

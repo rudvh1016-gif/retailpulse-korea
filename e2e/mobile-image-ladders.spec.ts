@@ -20,7 +20,7 @@ const cases=[
  {name:'T2 scene',path:'/ko/airport?terminal=T2',image:'[data-testid="airport-departure-model-slot"] .airport-concept-picture img',width:390,height:844,scale:3,file:'/airport-models/approval-v3/T2.svg'},
  {name:'mobile overview',path:'/ko/airport',image:'[data-testid="airport-departure-model-slot"] .airport-concept-picture img',width:390,height:844,scale:3,file:'/airport-models/approval-v3/OVERVIEW_MOBILE.svg'},
  {name:'mobile overview',path:'/ko/airport',image:'[data-testid="airport-departure-model-slot"] .airport-concept-picture img',width:430,height:932,scale:3,file:'/airport-models/approval-v3/OVERVIEW_MOBILE.svg'},
- {name:'news entry mark',path:'/ko/airport',image:'[data-testid="airport-customs-news-entry"] img',width:390,height:844,scale:3,file:'/visuals/news/v1/paper-news-256.webp'},
+ {name:'news entry mark',path:'/en/airport',image:'[data-testid="airport-customs-news-entry"] img',width:390,height:844,scale:3,file:'/visuals/news/v1/paper-news-256.webp'},
 
 ] as const;
 for(const c of cases)test(`${c.name} picks ${c.file.split('/').pop()} at ${c.width}x${c.height}@${c.scale}`,async({browser})=>{

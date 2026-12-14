@@ -3,6 +3,7 @@ import {useEffect,useRef} from 'react';
 import type {LiveSummary} from './live-signals';
 import type {Lang} from './retailpulse-data';
 import type {AirportScope} from '../lib/airport-scope-preference';
+import {CompactCheckpoints} from './compact-checkpoints';
 import AirportCheckpointDeferred from './airport-checkpoint-deferred';
 import {rankCurrentDepartureHallCheckpoints} from '../lib/airport-today-summary';
 import {animateChoice} from './use-choice-motion';
@@ -38,9 +39,21 @@ export function HomeCheckpointWaits({summary,now,lang,scope='all'}:{summary:Live
   const changed=new MutationObserver(discover);changed.observe(node,{subtree:true,childList:true,attributes:true,attributeFilter:['data-state','data-wait-level']});
   return()=>{observer.disconnect();changed.disconnect();stops.forEach(stop=>stop());};
  },[observationKey,scope]);
+ const charts=<div className="airport-checkpoint-schematics">{terminals.map(terminal=><AirportCheckpointDeferred key={terminal} terminal={terminal} rows={(rows[terminal]??[]).map(row=>({...row,freshness:row.freshness??'UNKNOWN'}))} now={now} lang={lang} showSeverity/>)}</div>;
  return <section className="home-checkpoint-waits" ref={root} aria-labelledby="home-checkpoint-waits-title">
-  <h2 data-heading="section" id="home-checkpoint-waits-title"><span className="heading-marker" aria-hidden="true"/>{text.title}</h2><p className="home-checkpoint-note">{text.note}. {checkpointMethodCopy(lang)} {checkpointTimingCopy(lang)}</p>
-  {!summary?<p role="status">{summary===undefined?text.pending:text.missing}</p>:<div className="airport-checkpoint-schematics">{terminals.map(terminal=><AirportCheckpointDeferred key={terminal} terminal={terminal} rows={(rows[terminal]??[]).map(row=>({...row,freshness:row.freshness??'UNKNOWN'}))} now={now} lang={lang} showSeverity/>)}</div>}
+  <h2 data-heading="section" id="home-checkpoint-waits-title"><span className="heading-marker" aria-hidden="true"/>{text.title}</h2>
+  {lang==='ko'&&summary?<div className="kt-compact">
+    <div className="kt-columns"><span>터미널</span><span>최단 대기</span><span>최장 대기</span></div>
+    {terminals.map(terminal=><CompactCheckpoints key={terminal} terminal={terminal} now={now} rows={(rows[terminal]??[]).map(row=>({...row,freshness:row.freshness??'UNKNOWN'}))}/>)}
+    <details className="kt-diagrams">
+      <summary>출국장 배치도와 관측 기준</summary>
+      <p className="home-checkpoint-note">{text.note}. {checkpointMethodCopy(lang)} {checkpointTimingCopy(lang)}</p>
+      {charts}
+    </details>
+  </div>:<>
+    <p className="home-checkpoint-note">{text.note}. {checkpointMethodCopy(lang)} {checkpointTimingCopy(lang)}</p>
+    {!summary?<p role="status">{summary===undefined?text.pending:text.missing}</p>:charts}
+  </>}
   {fallbacks.map(({terminal,observedAt})=><p key={terminal} className="home-checkpoint-note" data-testid="home-checkpoint-official-fallback"><strong>{terminal}</strong>{' · '}{observedAt?<>{fallbackCopy.prior} <time dateTime={observedAt}>{kstStamp(observedAt)} KST</time></>:fallbackCopy.missing}{' · '}<a href={CHECKPOINT_OFFICIAL_WAIT_URLS[terminal]} target="_blank" rel="noopener noreferrer">{terminal} {fallbackCopy.link} ↗</a></p>)}
  </section>;
 }

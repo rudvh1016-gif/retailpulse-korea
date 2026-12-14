@@ -47,18 +47,28 @@ for(const lang of ['ko','en','zh','ja'] as const)for(const width of [320,1440])t
   await expect(brand).toBeVisible();await expect(brand).toHaveText('KORETAIL');
   await expect(rateValue).toBeVisible();await expect(rateValue).toHaveText(lang==='ko'?'1,400.67원':'1,400.67 KRW');
   await page.evaluate(async()=>{await document.fonts.ready;});
+  // Language and installation now open from Settings. The amount lives in
+  // the far-right column, below the controls on a narrow screen.
+  const settings = page.locator('.topbar .k-header-actions button.k-round');
+  await expect(settings).toBeVisible();
   const bounds=await rateValue.evaluate(node=>{
    const range=document.createRange();range.selectNodeContents(node);
-   const strip=node.closest('.airport-duty-free-exchange')!.getBoundingClientRect(),language=document.querySelector('.topbar .language-control select')!.getBoundingClientRect();
-   return {rects:[...range.getClientRects()].filter(rect=>rect.width>0&&rect.height>0).map(rect=>({left:rect.left,right:rect.right,top:rect.top,bottom:rect.bottom})),strip:{left:strip.left,right:strip.right,top:strip.top,bottom:strip.bottom},languageLeft:language.left};
+   const strip=node.closest('.airport-duty-free-exchange')!.getBoundingClientRect(),settings=document.querySelector('.topbar .k-header-actions button.k-round')!.getBoundingClientRect();
+   return {rects:[...range.getClientRects()].filter(rect=>rect.width>0&&rect.height>0).map(rect=>({left:rect.left,right:rect.right,top:rect.top,bottom:rect.bottom})),strip:{left:strip.left,right:strip.right,top:strip.top,bottom:strip.bottom},settingsBottom:settings.bottom,viewport:innerWidth};
   });
   expect(bounds.rects.length,'the complete rate value has visible text bounds').toBeGreaterThan(0);
   for(const rect of bounds.rects){
    expect(rect.left,'rate value stays inside the exchange strip').toBeGreaterThanOrEqual(bounds.strip.left-1);
    expect(rect.right,'rate value stays inside the exchange strip').toBeLessThanOrEqual(bounds.strip.right+1);
    expect(rect.top).toBeGreaterThanOrEqual(bounds.strip.top-1);expect(rect.bottom).toBeLessThanOrEqual(bounds.strip.bottom+1);
-   expect(rect.right,'rate value does not overlap the language selector').toBeLessThanOrEqual(bounds.languageLeft+1);
+   expect(rect.top,'rate value does not overlap settings').toBeGreaterThanOrEqual(bounds.settingsBottom-1);
+   expect(rect.right,'rate value stays on screen').toBeLessThanOrEqual(bounds.viewport);
   }
+  // The amount and the trailing KRW unit may use separate font runs.
+  expect(Math.max(...bounds.rects.map(rect=>rect.right)),'rate value stays at the right edge').toBeGreaterThan(bounds.viewport-55);
+  await settings.click();
+  await page.locator('dialog[open] .k-option').last().click();
+  await expect(page.locator('.language-control select')).toBeFocused();
   const valueTops=bounds.rects.map(rect=>rect.top);expect(Math.max(...valueTops)-Math.min(...valueTops),'number and currency remain on one line').toBeLessThan(1);
   expect(await brand.evaluate(node=>{const range=document.createRange();range.selectNodeContents(node);return [...range.getClientRects()].filter(rect=>rect.width>0&&rect.height>0).length;}),'KORETAIL remains on one line').toBe(1);
  }

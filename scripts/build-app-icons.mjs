@@ -1,53 +1,52 @@
-/**
- * Regenerates the PWA home-screen icons from `public/favicon.svg`.
- *
- * One-off generator, not part of build/test/CI — the PNGs it writes are
- * committed. Run it only when the mark changes:
- *
- *   node scripts/build-app-icons.mjs
- *
- * Android needs a raster icon of at least 192px before it will install a
- * real app (a WebAPK) rather than a browser shortcut, and a `maskable` icon
- * before the launcher will crop the mark to the device's icon shape instead
- * of letterboxing it inside a white square. Both are rendered onto opaque
- * #FFFFFF so the icon matches the product's pure-white surface.
- *
- * `sharp` arrives transitively (via the build toolchain) rather than as a
- * declared dependency, so this script says so plainly instead of failing
- * with a bare module error.
- */
-import { mkdir, writeFile } from "node:fs/promises";
-import { readFileSync } from "node:fs";
+// One-off release asset generator. The production build uses committed icons.
+// Run node scripts/build-app-icons.mjs from the repository root with sharp installed.
+import {readFile, writeFile} from 'node:fs/promises';
+import sharp from 'sharp';
 
-let sharp;
-try {
-  ({ default: sharp } = await import("sharp"));
-} catch {
-  console.error("This one-off generator needs `sharp` (npm i -D sharp). The committed PNGs are already in public/.");
-  process.exit(1);
+const version = '20261213b';
+const mark = await readFile('public/kori.svg');
+const plush = await readFile('assets-src/kori/hood.png');
+await sharp(plush).resize(480).webp({quality:92,alphaQuality:95}).toFile("public/kori-welcome.webp");
+async function render(size, scale = 1) {
+  const side = Math.round(size * scale);
+  const offset = Math.floor((size - side) / 2);
+  // Keep face details legible in 16-48 px favicons. iOS masks its own corners.
+  const source = size <= 128 ? mark : plush;
+  return sharp(source, {density: 600}).resize(side, side)
+    .extend({top:offset, left:offset, bottom:size-side-offset, right:size-side-offset, background:'#fff'})
+    .flatten({background:'#fff'}).removeAlpha().png({compressionLevel:9}).toBuffer();
 }
 
-const svg = readFileSync(new URL("../public/favicon.svg", import.meta.url));
-const WHITE = { r: 255, g: 255, b: 255, alpha: 1 };
-
-/** `inset` is the share of the canvas left as margin on each side. */
-async function render(size, inset, out) {
-  const mark = Math.round(size * (1 - inset * 2));
-  const logo = await sharp(svg, { density: 600 }).resize(mark, mark, { fit: "contain", background: { r: 255, g: 255, b: 255, alpha: 0 } }).png().toBuffer();
-  const png = await sharp({ create: { width: size, height: size, channels: 4, background: WHITE } })
-    .composite([{ input: logo, top: Math.round((size - mark) / 2), left: Math.round((size - mark) / 2) }])
-    .png({ compressionLevel: 9 })
-    .toBuffer();
-  await writeFile(new URL(`../public/${out}`, import.meta.url), png);
-  console.log(`${out}  ${size}x${size}  ${png.length} bytes`);
+async function publish(name, data) {
+  await writeFile('public/' + name, data);
+  await writeFile('public/' + name.replace('.', '-' + version + '.'), data);
 }
+for (const [name, size, scale] of [
+  ['apple-touch-icon',180,.846],['icon-192',192,.846],['icon-512',512,.846],['icon-maskable-512',512,.702],
+]) await publish(name + '.png', await render(size, scale));
+await writeFile('assets-src/kori/icon-1024.png', await render(1024,.846));
 
-await mkdir(new URL("../public/", import.meta.url), { recursive: true });
-// `any`: a modest margin, because the launcher draws the square as-is.
-await render(192, 0.12, "icon-192.png");
-await render(512, 0.12, "icon-512.png");
-// `maskable`: the outer 20% of each edge can be cropped away by the device.
-await render(512, 0.22, "icon-maskable-512.png");
-// iOS reads `apple-touch-icon` and applies its own rounded mask; 180px is
-// the size current iPhones ask for.
-await render(180, 0.12, "apple-touch-icon.png");
+const sizes = [16,32,48];
+const header = Buffer.alloc(6 + sizes.length * 16);
+header.writeUInt16LE(1,2);
+header.writeUInt16LE(sizes.length,4);
+const frames = [];
+let offset = header.length;
+for (const [i,size] of sizes.entries()) {
+  const png = await render(size);
+  const at = 6 + i * 16;
+  header[at] = header[at+1] = size;
+  header.writeUInt16LE(1,at+4);
+  header.writeUInt16LE(24,at+6);
+  header.writeUInt32LE(png.length,at+8);
+  header.writeUInt32LE(offset,at+12);
+  frames.push(png);
+  offset += png.length;
+}
+await publish('favicon.ico',Buffer.concat([header,...frames]));
+const raster = (await render(128)).toString('base64');
+await publish('favicon.svg','<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><image width="128" height="128" href="data:image/png;base64,'+raster+'"/></svg>\n');
+const manifest = JSON.parse(await readFile('public/manifest.webmanifest','utf8'));
+manifest.description = '인천공항 여객 예고, 출국장 대기 현황과 항공편을 한눈에 확인하세요.';
+for (const icon of manifest.icons) icon.src = icon.src.replace(/-\d{8}[a-z]?\./,'-' + version + '.');
+await publish('manifest.webmanifest', JSON.stringify(manifest,null,2)+'\n');

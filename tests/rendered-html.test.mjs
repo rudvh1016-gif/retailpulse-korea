@@ -1078,7 +1078,7 @@ for (const locale of ["ko", "en", "zh", "ja"]) {
     for (const key of ["og:image", "twitter:image"]) {
       const url = new URL(meta(key));
       assert.equal(url.origin, process.env.NEXT_PUBLIC_SITE_ORIGIN ?? "http://localhost:3000");
-      assert.equal(url.pathname, "/og-airport-b-20261004.jpg");
+      assert.equal(url.pathname, "/og-kori-20261213.jpg");
     }
   });
 }

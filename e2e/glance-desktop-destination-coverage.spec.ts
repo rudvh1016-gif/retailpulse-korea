@@ -11,6 +11,12 @@ for(const lang of ['ko','en','zh','ja'])for(const width of [390,999,1000,1440])t
  let flightReads=0;await page.route('**/api/**',r=>r.fulfill({status:503,json:{}}));await page.route('**/api/live/summary*',r=>r.fulfill({json:summary}));
  await page.route('**/api/live/flights*',r=>{flightReads++;return r.fulfill({json:{mode:'live-flights',serviceDateKst:day,generatedAt:at,basis:'COLLECTED_FLIGHT_RECORDS',retrievedAt:at,truncated:false,flights:rows}});});
  await page.goto(`/${lang}?date=${day}`);
+ if(lang==='ko'){
+  const detail=page.locator('.kt-destination-detail');
+  await expect(detail).not.toHaveAttribute('open','');
+  await detail.locator('summary').click();
+  await expect(detail).toHaveAttribute('open','');
+ }
  const panel=page.locator('.glance-destinations');await panel.scrollIntoViewIfNeeded();
  const visible=panel.locator('li:visible'),expected=[...(width>=1000?destinations:destinations.slice(0,7)).map(([country])=>country),'UNKNOWN'];
  await expect(visible).toHaveCount(expected.length);expect(await visible.evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-country')))).toEqual(expected);

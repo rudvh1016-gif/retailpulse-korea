@@ -7,9 +7,9 @@ import focusMonths from "./fixtures/airport-focus/months.json" with { type: "jso
 import focusPassengers from "./fixtures/airport-focus/passenger-stats.json" with { type: "json" };
 
 /**
- * PURE WHITE regression. The owner's hard requirement: every normal large
- * surface is #FFFFFF — not warm white, not cream, not translucent white over
- * something else. Computed `background-color` is checked on the real
+ * Normal page surfaces and cards are #FFFFFF. The desktop glance's
+ * decorative backdrop is checked separately on both sides of its breakpoint.
+ * Computed `background-color` is checked on the real
  * rendered elements; an element that is transparent inherits the check from
  * the first painted ancestor, which must itself be pure white.
  */
@@ -22,6 +22,7 @@ const routes = [
 ] as const;
 const surfaces = [
   "html", "body", ".app", ".page-shell", ".topbar", ".top-nav", ".bottom-nav", ".airport-context-nav",
+  ".glance-stage .k-metrics", ".glance-stage .k-panel",
   ".hero", ".home-area-briefs", ".home-area-brief-rows button", ".signal-group", ".signal-row",
   ".commercial-signal-card", ".store-dynamics-card", ".event-card > article", ".terminal-brief-card",
   ".airport-today-grid article", ".airport-detail-section", ".airport-airlines", ".business-pro",
@@ -51,6 +52,23 @@ const paintedBackground = async (page: import("@playwright/test").Page, selector
   }
   return results;
 }, selector);
+
+test("glance backdrop starts above 820px and leaves the header and cards white", async ({ page }) => {
+  await page.route("**/api/live/summary*", routeSummary(SUMMARY_FIXTURE));
+  await page.goto("/ko");
+  const stage = page.locator(".glance-stage");
+  await expect(stage.locator(".k-metrics")).toBeVisible();
+  for (const width of [820, 821]) {
+    await page.setViewportSize({ width, height: 900 });
+    const backdrop = await stage.evaluate(node => {
+      const style = getComputedStyle(node, "::before");
+      return style.content === "none" ? null : style.backgroundColor;
+    });
+    expect(backdrop).toBe(width === 820 ? null : "rgb(245, 247, 251)");
+    expect((await paintedBackground(page, ".topbar")).map(row => row.colour)).toEqual([WHITE]);
+    await expect(stage.locator(".k-waits")).toHaveCSS("background-color", WHITE);
+  }
+});
 
 for (const locale of locales) {
   for (const width of viewports) {
