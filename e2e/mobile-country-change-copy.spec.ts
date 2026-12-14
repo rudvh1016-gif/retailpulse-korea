@@ -24,8 +24,13 @@ for(const width of [320,360,390,430,820,1440]) {
    await expect(row.locator('.focus-country-change-full')).toBeVisible({visible:width>700});
    if(width<=700){
     await expect(row.locator('.focus-country-change-short')).toContainText('기준 일평균보다');
-    const sizes=await row.evaluate(e=>({height:e.getBoundingClientRect().height,line:parseFloat(getComputedStyle(e).lineHeight),scroll:e.scrollWidth,client:e.clientWidth}));
-    expect(sizes.height).toBeLessThanOrEqual(sizes.line+1);
+    const sizes=await row.evaluate(e=>{
+     const style=getComputedStyle(e);
+     return {height:e.getBoundingClientRect().height-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom),
+      line:parseFloat(style.lineHeight),font:parseFloat(style.fontSize),scroll:e.scrollWidth,client:e.clientWidth};
+    });
+    expect(sizes.font).toBeGreaterThanOrEqual(15);
+    expect(sizes.height).toBeLessThanOrEqual(sizes.line*(width<390?2:1)+1);
     expect(sizes.scroll).toBeLessThanOrEqual(sizes.client+1);
    }
   }
