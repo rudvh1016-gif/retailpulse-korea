@@ -87,7 +87,7 @@
   position:relative;top:auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));max-width:560px;width:100%;gap:0;
   border:none;background:#f1f4f8;border-radius:15px;padding:4px;margin:0 0 22px;min-height:52px;
 }
-:root body .app.lang-ko .airport-view>.airport-context-nav>button {font-size:14px;padding:0;min-height:44px}
+:root body .app.lang-ko .airport-view>.airport-context-nav>button {width:100%;min-width:0;font-size:14px;padding:0;min-height:44px}
 :root body .app.lang-ko .airport-view>.airport-context-nav>button.active {background:white;color:var(--k-blue);box-shadow:0 1px 4px #20365512}
 .app.lang-ko .airport-view .kt-guide-links {display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-block:1px solid var(--k-line);margin:20px 0;padding:4px 0}
 .app.lang-ko .airport-view .kt-guide-links>* {position:static;margin:0;inset:auto;min-height:44px;display:flex;align-items:center;font:610 14px var(--kr-type)}
@@ -107,16 +107,15 @@
   & .glance-preview {padding:0;margin:0;width:100%;max-width:none;display:block}
   & .focus-report[data-brief-cards] {
     width:100%;margin:0 auto;padding:23px 0 0;border:0;border-top:var(--kr-rule);border-radius:0;box-shadow:none;
-    display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:8px;row-gap:0;background:white;
+    display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px;row-gap:0;background:white;
   }
   & .focus-report>:is(.focus-report-lines,.focus-selected-country-stack,.focus-preparation-brief) {grid-column:1/-1;min-width:0;width:100%}
-  & .focus-report-title {display:flex;align-items:center;gap:0;margin:0;padding:0}
+  & .focus-report-title {grid-column:1;grid-row:1;display:flex;align-items:center;gap:0;margin:0;padding:0}
   & .focus-report-title .focus-brief-emblem {display:none}
   & .focus-report-title h2, & h2.glance-workday-heading, & .focus-forward h2 {font:var(--kr-section);color:var(--k-ink);margin:0;letter-spacing:-.04em}
-  & .focus-report-date {font:var(--kr-caption);margin:0;padding:0;text-align:right;color:var(--k-sub)}
+  & .focus-report-date {grid-column:2;grid-row:1;font:var(--kr-caption);margin:0;padding:0;text-align:right;color:var(--k-sub)}
   & .focus-report .focus-report-lines {margin-top:15px;padding:0;border:0}
   & .focus-report .focus-figures-title {font:var(--kr-label);margin:0 0 8px;color:var(--k-ink)}
-  & .focus-report .focus-number-first-grid {column-gap:28px;row-gap:22px;margin:0;padding:0}
   & .focus-report .focus-core-metric {
     border:0;border-radius:18px;background:var(--k-bg);padding:15px 16px;margin:0;min-width:0;
     display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;align-content:start;gap:0 6px;
@@ -204,9 +203,10 @@
 }
 @media(max-width:700px){
  .app.lang-ko #airport-insight-overview .focus-report[data-brief-cards] {grid-template-columns:1fr;align-items:start}
- .app.lang-ko #airport-insight-overview .focus-report-date {text-align:left;margin-top:4px}
+ .app.lang-ko #airport-insight-overview .focus-report-date {grid-column:1;grid-row:2;text-align:left;margin-top:4px}
  .app.lang-ko #airport-insight-overview .focus-number-first-grid>.focus-flight-metric {margin-top:0}
- .app.lang-ko #airport-insight-overview .focus-report .focus-number-first-grid {row-gap:14px}
+ .app.lang-ko #airport-insight-overview .focus-report .focus-report-lines {row-gap:14px}
+ .app.lang-ko #airport-insight-overview .focus-report .focus-figures-title {margin-bottom:0}
  .app.lang-ko .airport-insight-tab-nav .airport-insight-tabs>button {white-space:nowrap;width:max-content;flex:0 0 auto;text-align:center}
 }
 @media(max-width:359px){

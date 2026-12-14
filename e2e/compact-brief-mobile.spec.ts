@@ -37,7 +37,12 @@ for(const lang of ['ko','en','zh','ja'])for(const width of [320,390,430,768,1440
   const selected=(await buttons.last().boundingBox())!,strip=(await tabs.boundingBox())!;expect(selected.x).toBeGreaterThanOrEqual(strip.x-1);expect(selected.x+selected.width).toBeLessThanOrEqual(strip.x+strip.width+1);
   await page.keyboard.press('Home');await expect(buttons.first()).toHaveAttribute('aria-selected','true');await expect(report).toBeVisible();
  }
- if(width<1000&&!(lang==='ko'&&width<=700)){const a=(await left.boundingBox())!,b=(await right.boundingBox())!;expect(a.x+a.width).toBeLessThanOrEqual(b.x);expect(Math.abs(a.y-b.y)).toBeLessThanOrEqual(1);}
+ if(width<1000&&!(lang==='ko'&&width<=700)){const a=(await left.boundingBox())!,b=(await right.boundingBox())!;expect(a.x+a.width).toBeLessThanOrEqual(b.x);if(lang==='ko'){
+   const card=(await report.locator('.focus-flight-metric').boundingBox())!;
+   expect(card.y).toBeCloseTo(a.y,0);
+   expect(b.y-card.y).toBeGreaterThanOrEqual(14);
+   expect(b.y-card.y).toBeLessThanOrEqual(22);
+  }else expect(Math.abs(a.y-b.y)).toBeLessThanOrEqual(1);}
  const calculation=report.locator(lang==='ko'?'.focus-report-basis':'.focus-passenger-calculation'),toggle=calculation.locator('summary');
  if(lang==='ko')await expect(calculation).toHaveCount(0);else{await expect(toggle).toBeVisible();await expect(toggle).toHaveCSS('font-size',width<=600?'11px':'12px');expect((await toggle.boundingBox())!.height).toBeGreaterThanOrEqual(44);}
  const parts=lang==='ko'?report.locator('.focus-brief-parts'):toggle.locator('.focus-passenger-parts');await expect(parts).toContainText('103,124');await expect(parts).toContainText('9,279');await expect(parts).toHaveCSS('font-size',lang==='ko'?'13px':(width<=600?'9px':'11px'));await expect(parts).toHaveCSS('font-weight',lang==='ko'?'500':'400');

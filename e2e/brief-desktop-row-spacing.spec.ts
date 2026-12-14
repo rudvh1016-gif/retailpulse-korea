@@ -27,7 +27,7 @@ for(const {lang,width} of cases)test(`${lang} briefing hierarchy and compact row
  await expect(parent).toHaveCSS('font-size',lang==='ko'&&width>700?'26px':'22px');await expect(parent).toHaveAttribute('data-heading','section');
  const parentSize=await parent.evaluate(e=>parseFloat(getComputedStyle(e).fontSize));
  expect(parentSize).toBeGreaterThan(await figuresTitle.evaluate(e=>parseFloat(getComputedStyle(e).fontSize)));
- const keyNumber=report.locator('.focus-passenger-total');await expect(keyNumber).toHaveCSS('font-size',lang==='ko'?Math.min(30,Math.max(24,width*.069))+'px':(width>=1000?'28px':width<=600?'20px':'24px'));
+ const keyNumber=report.locator('.focus-passenger-total');await expect(keyNumber).toHaveCSS('font-size',lang==='ko'?Number(Math.min(30,Math.max(24,width*.069)).toFixed(3))+'px':(width>=1000?'28px':width<=600?'20px':'24px'));
  expect(await keyNumber.evaluate(e=>parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThan(width<=600?await figuresTitle.evaluate(e=>parseFloat(getComputedStyle(e).fontSize)):parentSize);
  const topics=stack.locator(':scope > .focus-selected-country-changes');await expect(topics).toHaveCount(2);
  await page.evaluate(()=>document.fonts.ready);

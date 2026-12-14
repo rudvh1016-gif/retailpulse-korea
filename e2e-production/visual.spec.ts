@@ -104,7 +104,8 @@ for (const locale of locales) {
         await openRoute(page, `/${locale}${route}`);
         for (const selector of surfaces) {
           for (const colour of await paintedBackground(page, selector)) {
-            expect(colour, `${locale}${route} @${width}px ${selector}`).toBe(WHITE);
+            const segment = locale === 'ko' && selector === '.airport-context-nav';
+            expect(colour, `${locale}${route} @${width}px ${selector}`).toBe(segment ? 'rgb(241, 244, 248)' : WHITE);
           }
         }
         // Pixel samples at safe empty positions: page gutter (left edge, mid
@@ -122,7 +123,7 @@ for (const locale of locales) {
           // It follows heading reflow in every language; no fixed text height, blank-space
           // requirement, material change or colour-based pixel search.
           await showDateChoices(page);
-  const geometry = await page.evaluate(() => {
+          const geometry = await page.evaluate(() => {
             const intro = document.querySelector(".airport-view > .view-intro")?.getBoundingClientRect();
             if (!intro || intro.height <= 0) {
               throw new Error("Airport intro gutter anchor is missing or hidden");

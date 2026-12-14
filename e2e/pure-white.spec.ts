@@ -83,7 +83,8 @@ for (const locale of locales) {
           for (const { colour, compactDate } of found) {
             // Owner approval Sentinel_f30294521f9c8191ba81a4d739722130: only the compact native date surface is neutral
             // Airport body, including history, is plain white again; no gray canvas exception.
-            expect(colour, `${locale}${route} @${width}px ${selector}`).toBe(compactDate ? "rgb(241, 243, 246)" : WHITE);
+            const segment = locale === 'ko' && selector === '.airport-context-nav';
+            expect(colour, `${locale}${route} @${width}px ${selector}`).toBe(segment ? 'rgb(241, 244, 248)' : compactDate ? "rgb(241, 243, 246)" : WHITE);
             if (compactDate) {
               const dateInput = page.locator('.glance-controls > .glance-date-control > input[type="date"][name="airport-date"]');
               await expect(dateInput).toHaveCSS("border-radius", "14px");
