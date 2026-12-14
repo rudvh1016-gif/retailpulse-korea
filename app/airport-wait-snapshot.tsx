@@ -58,7 +58,7 @@ export function CheckpointRanking({rows,now,scope,lang,day,empty}:{
           return <li key={zone} data-wait-alert={isLongWait(item?.minutes)||undefined} data-longest={highlight&&item?.minutes===longest||undefined} data-missing={!item||undefined}>
             <a href={day?`/${lang}/airport?terminal=${terminal}&date=${day}#airport-checkpoints-title`:'#airport-checkpoints-title'} title={title}
               aria-label={terminal+' 출국장 '+zone+' · '+(item?value+'분 · ':'')+title}>
-              <span className="checkpoint-code">{zone}</span><i aria-hidden="true"/><b>{value}{item&&<small>분</small>}</b>
+              <span className="checkpoint-code">{zone}</span><b>{value}{item&&<small>분</small>}</b>
             </a>
           </li>;
         })}

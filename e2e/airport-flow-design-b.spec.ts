@@ -42,6 +42,10 @@ for(const width of [320,390,430,600,601,700,701,1440])test(`B phone and approved
   await expect(line.locator('li')).toHaveCount(8);
   const boxes=await line.locator('li').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().left));
   expect(boxes[0]).toBeGreaterThan(boxes[1]);
+  expect(await line.locator('li').evaluateAll(ns=>new Set(ns.map(n=>n.getBoundingClientRect().y)).size)).toBe(1);
+  await expect(line.locator('i')).toHaveCount(0);
+  const codes=await line.locator('.checkpoint-code').evaluateAll(ns=>ns.map(n=>n.getBoundingClientRect().toJSON()));
+  expect(codes.every((c,i)=>!i||Math.abs(c.right-codes[i-1].left)<1)).toBe(true);
  }else{
   expect(Math.abs((number.y+number.height/2)-(location.y+location.height/2))).toBeLessThan(3);
   expect(number.x).toBeGreaterThan(location.x+location.width);
@@ -104,7 +108,10 @@ for(const width of [320,390,1440])test('checkpoint positions stay fixed with gap
  expect(items[0].x).toBeGreaterThan(items[1].x);
  expect(items[0].y).toEqual(items[3].y);
  expect(items[4].x).toBeGreaterThan(items[7].x);
- if(width===1440)expect(items[7].y).toEqual(items[0].y);
+ expect(items.every((slot,i)=>slot.y===items[0].y&&(!i||slot.x<items[i-1].x))).toBe(true);
+ await expect(line.locator('i')).toHaveCount(0);
+ expect(await line.evaluate(el=>el.querySelector('li')!.getBoundingClientRect().right<=el.getBoundingClientRect().right+1)).toBe(true);
+ if(width>=390)expect(await line.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  await page.goto('/ko?terminal=T2&date='+date);
  const home=page.locator('.k-waits .checkpoint-ranking');
