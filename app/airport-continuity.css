@@ -459,7 +459,7 @@ html:has(#kt-directory[open]) {overflow:hidden}
 .app.lang-ko #kt-compare-evidence .focus-report .focus-report-lines {display:block;margin:0;border:0;padding:0}
 .app.lang-ko #kt-compare-evidence .focus-report .focus-figures-title {font:650 16px/1.45 var(--kr-type);margin:8px 0}
 .app.lang-ko #kt-compare-evidence .focus-report .focus-number-first-grid {display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
-.app.lang-ko #kt-compare-evidence .focus-report .focus-number-first-grid .focus-core-metric {grid-area:auto;display:block;padding:12px;border:0;border-radius:14px;min-width:0;overflow-wrap:anywhere}
+.app.lang-ko #kt-compare-evidence .focus-report .focus-number-first-grid .focus-core-metric {grid-area:auto;display:block;margin:0;padding:12px;border:0;border-radius:14px;min-width:0;overflow-wrap:anywhere}
 .app.lang-ko #kt-compare-evidence .focus-report .focus-core-metric .focus-metric-label {font:620 15px/1.5 var(--kr-type);margin:0}
 .app.lang-ko #kt-compare-evidence .focus-report .focus-core-metric .focus-metric-total {display:block;font:720 24px/1.4 var(--kr-type)}
 .app.lang-ko #kt-compare-evidence .focus-report .focus-core-metric>.focus-brief-parts {font-size:13px;margin:4px 0 9px}

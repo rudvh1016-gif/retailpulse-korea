@@ -1,4 +1,19 @@
-import {expect, type Page} from '@playwright/test';
+import {expect, type Locator, type Page} from '@playwright/test';
+
+export async function expectCompactMetricGap(report:Locator){
+  // Read both positions in the same frame while live data arrives.
+  const people=report.locator('.focus-people-metric'),label=report.locator('.focus-flight-metric>.focus-metric-label');
+  await expect(people).toBeVisible();
+  await expect(label).toBeVisible();
+  const gap=await report.evaluate(root=>{
+   const people=root.querySelector('.focus-people-metric')!.getBoundingClientRect();
+   const label=root.querySelector('.focus-flight-metric>.focus-metric-label')!.getBoundingClientRect();
+   return label.top-people.bottom;
+  });
+  expect(gap).toBeGreaterThanOrEqual(0);
+  expect(gap).toBeLessThanOrEqual(32);
+}
+
 export async function verifyHomeComparison(page:Page){
  const hero=page.locator('.k-hero'),table=hero.locator('.kt-hero-comparison table');
  await expect(table).toBeVisible();

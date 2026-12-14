@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {SUMMARY_FIXTURE} from './summary-fixture';
 import {NOTICE_WEEK_MS,UPDATE_NOTICE_SESSION_KEY,UPDATE_NOTICE_UNTIL_KEY,UPDATE_NOTICE_OPEN_EVENT} from '../lib/update-notice-preference';
-import {clickPassengerNotice,expectPassengerNoticeLanding,passengerNoticeHref} from './helpers/notice-passenger-journey';
+import {clickPassengerNotice,expectKoreanUpdateNotice,expectPassengerNoticeLanding,passengerNoticeHref} from './helpers/notice-passenger-journey';
 test.use({storageState:{cookies:[],origins:[]}});
 test.beforeEach(async({page},info)=>{
  await page.addInitScript(()=>{localStorage.setItem('koretail-analytics-consent-v1','false');});
@@ -96,11 +96,10 @@ test.describe('notice passenger journey',()=>{
 });
 for(const [width,height]of [[1440,1000],[320,568],[360,568],[390,844],[430,700],[390,500]])test(`first entry is immediate, compact and keyboard safe ${width}x${height}`,async({page},testInfo)=>{
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await page.setViewportSize({width,height});await page.goto('/ko');
- const dialog=page.getByRole('dialog',{name:'달라진 점'});await expect(dialog).toBeVisible();
+ const dialog=await expectKoreanUpdateNotice(page);
  await expect(dialog.getByRole('button',{name:'닫기',exact:true})).toBeInViewport({ratio:1});
  await expect(dialog.locator('#update-notice-title')).toBeFocused();await expect(dialog.locator('.update-notice-x')).toHaveCount(0);await expect(dialog.locator('.update-notice-items>section')).toHaveCount(3);
  await expect(dialog.locator('img,canvas')).toHaveCount(0);await expect(dialog.getByRole('link')).toHaveCount(3);
- await expect(dialog.locator('#update-notice-title')).toHaveCSS('color','rgb(18, 30, 53)');
  await expect(dialog.locator('[data-notice-item="monthly-passengers"]')).toContainText('11월 출발 여객 수');
  await expect(dialog).not.toContainText('3,331,043');
  for(const link of await dialog.getByRole('link').all()){
