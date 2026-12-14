@@ -101,7 +101,7 @@
     const badGroups = [summary.readStatus?.failedGroups,summary.readStatus?.skippedGroups];
     if (badGroups.some(group => Array.isArray(group) && group.some(k => k === 'database' || k === 'congestionRows'))) return base;
 
-    const pattern = scope === 'T1' ? /^(?:DG)?([2-5])_?([EW])$/ : /^DG([12])_([ABCD])$/;
+    const pattern = scope === 'T1' ? /^(?:DG)?([1-6])_?([EW])$/ : /^DG([12])_([ABCD])$/;
     const zones = new Map();
     for (const row of summary.airport.congestion) {
       if (row?.terminal !== scope) continue;

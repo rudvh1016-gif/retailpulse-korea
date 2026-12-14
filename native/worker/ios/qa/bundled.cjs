@@ -60,8 +60,9 @@
         passengerForecastTimelineByTerminal:{T1:rows,T2:rows},
         scheduledBriefing:{serviceDateKst:day,basis:'OFFICIAL_DEPARTURE_SCHEDULE',scheduled,capped},
         congestion:[
-          {terminal:'T2',zone:'DG1_A',observedAt:stamp,waitTimeMinutes:7,freshness:'LIVE'},
-          {terminal:'T2',zone:'DG1_B',observedAt:stamp,waitTimeMinutes:3,freshness:'LIVE'},
+          {terminal:'T2',zone:'DG1_A',observedAt:stamp,waitTimeMinutes:3,freshness:'LIVE'},
+          {terminal:'T2',zone:'DG1_B',observedAt:stamp,waitTimeMinutes:7,freshness:'LIVE'},
+          {terminal:'T2',zone:'DG1_C',observedAt:stamp,waitTimeMinutes:0,freshness:'LIVE'},
           {terminal:'T2',zone:'DG2_B',observedAt:stamp,waitTimeMinutes:9,freshness:'STALE'}
         ]
       }}});
@@ -150,8 +151,11 @@
     assert.equal(await page.locator('#hours tbody tr').count(),8);
     await page.locator('#hours-sheet .dismiss').click();
     await page.locator('.quick [data-go="airport"]').click();
-    await page.locator('#gate-list summary').click();
-    assert.equal(await page.locator('#gate-rows > p').count(), 2);
+    assert.equal(await page.locator('a[href*="shopping-report"]').count(), 0);
+    assert.deepEqual(await page.locator('#wait-line .wait-card b').allTextContents(), ['7분','3분']);
+    await page.locator('#wait-line .wait-card').first().click();
+    assert.equal(await page.locator('#wait-sheet #gates > p').count(), 2);
+    await page.locator('#wait-sheet .dismiss').click();
     await page.locator('[data-tab="work"]').click();
     assert.match(await page.locator('#wait-line').innerText(),/관측/);
     online=false;

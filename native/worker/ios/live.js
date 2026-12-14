@@ -100,7 +100,7 @@
   const links = {
     'web-links':[['work',''],['site','/airport'],['countries','/airport-countries'],['prepare','/airport-prepare'],['more','/more'],['about','/about']],
     'airport-links':[['site','/airport'],['arrivals','/airport?section=arrivals'],['departures','/airport?section=flights'],['facilities','/airport?section=mystore'],['rhythm','?insight=rhythm'],['trend','?insight=terminal']],
-    'country-links':[['countries','/airport-countries'],['departures','/airport-countries?mode=flights'],['history','/airport?section=history'],['holidays','/airport-prepare'],['shopping','/shopping-report/']],
+    'country-links':[['countries','/airport-countries'],['departures','/airport-countries?mode=flights'],['history','/airport?section=history'],['holidays','/airport-prepare#focus-holidays']],
     'guide-links':[['allowances','/airport-prepare#arrival-allowances'],['business','/business?place=airport'],['news','/airport-news']]
   };
   function localize() {
@@ -116,7 +116,7 @@
       $(id).replaceChildren(...items.map(([key, path]) => {
         const link = node('a', t(key));
         link.className = 'row external';
-        link.href = 'https://koretaildata.com' + (key === 'shopping' ? '' : '/' + settings.lang) + path;
+        link.href = 'https://koretaildata.com/' + settings.lang + path;
         return link;
       }));
     }
@@ -352,36 +352,31 @@
     }
     const observations = Array.from(groups.values()).map(congestion =>
       worker.readCheckpoint({...summary, airport:{...airport, congestion}}, activeDay, congestion[0].terminal)
-    ).filter(wait => wait.status === 'current').sort((a,b) => (a.scope + a.zone).localeCompare(b.scope + b.zone));
+    ).filter(wait => wait.status === 'current' && wait.minutes > 0)
+      .sort((a,b) => b.minutes - a.minutes || Number(b.lowerBound) - Number(a.lowerBound) || (a.scope + a.zone).localeCompare(b.scope + b.zone));
     observationExpiry = Math.min(...observations.map(wait => Date.parse(wait.observedAt) + 20 * 60_000));
-    $('gate-list').hidden = observations.length === 0;
-    $('gate-rows').replaceChildren(...observations.map(wait => {
-      const row = node('p');
-      row.append(node('span', wait.scope + ' · ' + wait.zone), node('small',formatTime(wait.observedAt) + ' ' + t('observed')),
-        node('b',number(wait.minutes) + t('minutes') + (wait.lowerBound ? t('atLeast') : '')));
-      return row;
-    }));
     function details(scope) {
-      const rows = [...$('gate-rows').children].filter((_,i) => !scope || observations[i].scope === scope);
-      $('gates').replaceChildren(...(rows.length ? rows.map(row => row.cloneNode(true)) : [node('p',t('noWait'))]));
+      const rows = observations.filter(wait => !scope || wait.scope === scope).map(wait => {
+        const row = node('p');
+        row.append(node('span', wait.scope + ' · ' + wait.zone), node('small', formatTime(wait.observedAt) + ' ' + t('observed')),
+          node('b',number(wait.minutes) + t('minutes') + (wait.lowerBound ? t('atLeast') : '')));
+        return row;
+      });
+      $('gates').replaceChildren(...(rows.length ? rows : [node('p',t('noWait'))]));
     }
     details();
-    $('wait-basis').textContent = t('longest') + (place === 'CONCOURSE' ? ' · ' + t('t1Scope') : '');
-    $('wait-line').replaceChildren(...scopes.map(scope => {
-      const readings = observations.filter(wait => wait.scope === scope)
-        .sort((a,b) => b.minutes - a.minutes || Number(b.lowerBound) - Number(a.lowerBound) || Date.parse(b.observedAt) - Date.parse(a.observedAt));
-      const first = readings[0], card = node('button'), tag = node('span',scope), value = node('b');
-      const same = first && readings.filter(row => row.minutes === first.minutes && row.lowerBound === first.lowerBound && row.observedAt === first.observedAt);
-      const zones = same ? same.map(row => row.zone).join('·') : '';
+    $('wait-basis').textContent = (observations.length ? t('longest') : t('noWait')) + (place === 'CONCOURSE' ? ' · ' + t('t1Scope') : '');
+    $('wait-line').replaceChildren(...observations.map(wait => {
+      const card = node('button'), tag = node('span',wait.scope), value = node('b');
       const head = node('span');
       card.className = 'wait-card';
-      tag.className = 'tag ' + scope;
-      head.append(tag, node('strong', t('hall') + (zones ? ' ' + zones : '')));
-      withUnit(value, first ? number(first.minutes) : '—', 'minutes');
-      if (first?.lowerBound) value.append(node('em', t('atLeast')));
-      card.append(head,value,node('small',first ? formatTime(first.observedAt) + ' ' + t('observed') : t('noWait')));
+      tag.className = 'tag ' + wait.scope;
+      head.append(tag, node('strong', wait.zone));
+      withUnit(value, number(wait.minutes), 'minutes');
+      if (wait.lowerBound) value.append(node('em', t('atLeast')));
+      card.append(head,value,node('small',formatTime(wait.observedAt) + ' ' + t('observed')));
       card.setAttribute('aria-haspopup','dialog');
-      card.addEventListener('click', () => { details(scope); $('wait-sheet').showModal(); });
+      card.addEventListener('click', () => { details(wait.scope); $('wait-sheet').showModal(); });
       return card;
     }));
   }

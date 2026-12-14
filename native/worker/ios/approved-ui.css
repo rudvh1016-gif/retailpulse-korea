@@ -185,14 +185,16 @@ em { font-size: .47em; font-weight: 610; font-style: normal; margin-left: 2px; l
 .cardhead h2 svg { color: var(--muted) }
 .link { color: var(--blue); font-size: .875rem; font-weight: 600; margin-left: auto }
 .hint, small, dt { font-size: .8125rem; color: var(--muted); font-weight: 465 }
-#wait-line { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin-top: 14px }
-.wait-card { display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 0; padding: 15px; border-radius: 18px; background: var(--quiet) }
-.wait-card:only-child { grid-column: 1/-1 }
-.wait-card > span { display: flex; align-items: center; gap: 7px }
-.wait-card strong { font-size: .8125rem; font-weight: 560; color: var(--muted) }
-.wait-card b { font-size: 1.8125rem; letter-spacing: -.044em; font-weight: 710; margin-top: 6px }
-.wait-card em { font-size: 1rem }
-.wait-card small { font-size: .75rem }
+#wait-line { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(142px,100%),1fr)); gap:0 16px; margin-top:12px }
+.wait-card { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:3px 5px; align-items:center; text-align:left; padding:10px 2px; border-radius:0; border-top:1px solid var(--rule); min-height:48px }
+.wait-card:only-child { grid-column:1/-1 }
+.wait-card > span { display:flex; align-items:center; gap:6px }
+.wait-card strong { font-size:.9375rem; font-weight:630; color:var(--muted) }
+.wait-card b { font-size:1.125rem; letter-spacing:-.027em; font-weight:720 }
+.wait-card:first-child b { color:var(--blue) }
+.wait-card em { font-size:.875rem }
+.wait-card small { grid-column:1/-1; font-size:.75rem; color:var(--muted) }
+:root:not(:lang(ko)) #wait-line { grid-template-columns:1fr }
 .tag { display: inline-grid; place-items: center; width: 32px; height: 25px; flex: none; border-radius: 7px; font-size: .875rem; font-weight: 720; background: #ebf3ff; color: #085ad2 }
 .tag.T1 { color: #c52c46; background: #fff0f2 }
 #trend .hint { margin: 7px 0 }
@@ -218,7 +220,7 @@ em { font-size: .47em; font-weight: 610; font-style: normal; margin-left: 2px; l
 #summary > p { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-height: 32px }
 #summary > p + p > .pill { color: var(--ink); background: var(--fill) }
 .pill { border-radius: 7px; padding: 4px 8px; font-size: .75rem; font-weight: 650; display: inline-flex; color: var(--blue); background: var(--pill) }
-#gate-rows p, #gates p { display: flex; justify-content: space-between; align-items: center; gap: 5px; padding-block: .9rem; border-bottom: 1px solid var(--rule) }
+#gates p { display: flex; justify-content: space-between; align-items: center; gap: 5px; padding-block: .9rem; border-bottom: 1px solid var(--rule) }
 #destinations .hint { margin-bottom: 11px }
 .country { display: grid; grid-template-columns: 27px 1fr 1.4fr 50px 38px; gap: 8px; min-height: 48px; width: 100%; justify-items: start }
 .country b { text-align: left }
@@ -263,7 +265,6 @@ em { font-size: .47em; font-weight: 610; font-style: normal; margin-left: 2px; l
 .up { color: var(--blue) }
 .down, .danger { color: var(--red) }
 .row, details > summary { width: 100%; text-align: left; justify-content: space-between; padding-block: 12px; border-top: 1px solid var(--rule); font-weight: 550; font-size: .95rem }
-#wait-line { text-align: right; margin-left: auto; font-size: .83rem; font-weight: 540 }
 #progress { color: var(--ink); margin-left: auto; font-weight: 625 }
 #notice > summary { font-size: .87rem; color: var(--muted) }
 #notice p { padding-bottom: 1rem }
@@ -357,8 +358,6 @@ dialog .dismiss { float: right; font-size: 1.5rem; font-weight: 400 }
   #calendar-open svg:first-child { display: none }
   .metrics b { font-size: 1rem }
   .metrics span, .metrics em { font-size: .69rem }
-  .wait-card { padding: 12px }
-  .wait-card strong { font-size: .75rem }
   #bars { gap: 3px }
   .country { grid-template-columns: 25px 1fr .9fr 45px 33px; gap: 5px }
   .flight { grid-template-columns: 43px 55px 1fr auto; gap: 5px; font-size: .84rem }
@@ -381,9 +380,6 @@ dialog .dismiss { float: right; font-size: 1.5rem; font-weight: 400 }
 #flight-sections .meter i { background: var(--bar) }
 #flight-sections .country b { overflow-wrap: anywhere }
 #airport-sections #waiting { padding-top: 9px }
-#airport-sections .wait-card { padding:16px 14px }
-#airport-sections .wait-card b { font-size: 2rem; font-weight: 760 }
-#airport-sections .wait-card small { color: var(--muted) }
 @media (max-width: 365px) {
   #flight-sections .country { gap: 4px; font-size: .875rem }
 }
