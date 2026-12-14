@@ -3,7 +3,14 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { CloudflareD1RestDatabase } from '../lib/d1-rest';
-import { historyBudget, readHistory, storeDay } from '../lib/d1-history';
+import { scheduledWeatherDay, encodeHistory, historyBudget, readHistory, storeDay } from '../lib/d1-history';
+
+import { compareRange, receiptRows } from '../lib/history-reader';
+import { checkHistoryStore, historyMode, distributePartition, placement, weatherPreview, type Partition } from '../lib/history-distribution';
+import { shiftKstDay } from '../lib/kst';
+import { readFlightsForDate } from '../app/api/live/flights/route';
+import { readPassengerReferenceMonth } from '../lib/passenger-reference-month';
+import { SqliteD1 } from './helpers/operational-sqlite.mjs';
 
 function fixture() {
   const sqlite = new DatabaseSync(':memory:');
@@ -111,4 +118,196 @@ test('over-limit day fails before writing anything', async () => {
   for (let i=0;i<=2000;i++) weather(sqlite,'r'+i,'T1',issued,'target'+i);
   await assert.rejects(storeDay(db,archive.db,'weather',today,'book',12000),/SOURCE_UNVERIFIED/);
   assert.equal(archive.db.usageSnapshot().rowsWritten,0);
+});
+
+const budget = () => ({ usage: {rowsRead:100,rowsWritten:10}, archiveWrites:0,
+  accountBytes:600_000_000, utcDay:new Date().toISOString().slice(0,10) });
+
+function roleFixture() {
+  const primary = fixture();
+  const stores = {flights:fixture(),passengerForecast:fixture(),weather:fixture()};
+  for (const [role,store] of Object.entries(stores)) {
+    store.sqlite.exec('CREATE TABLE airport_history_v1(day TEXT PRIMARY KEY,role TEXT,n INTEGER,sha TEXT,payload TEXT,saved_at TEXT,recovery TEXT)');
+    const receipt = encodeHistory([{id:'original'}]);
+    store.sqlite.prepare("INSERT INTO airport_history_v1(day,role,n,sha,payload) VALUES('2026-01-01',?,1,?,?)")
+      .run(role,receipt.sha,receipt.payload);
+  }
+  const day = shiftKstDay(today,-56);
+  const passenger = shiftKstDay(today,-90);
+  primary.sqlite.exec(`
+    INSERT INTO airport_daily_composition VALUES('${day}','{"profile":"KR"}','h','a');
+    INSERT INTO airport_monthly_stats VALUES('ROUTE_COUNTRY_PASSENGERS','2026-11','{"routes":["ICN"]}','h','a'),
+    ('TIME_BAND_PASSENGERS','2026-11','{"band":0}','h2','a');
+    INSERT INTO operational_usage_daily(day,source_id,executions) VALUES('2026-12-07','KMA_VILAGE_FCST',1);
+    INSERT INTO collector_runs(run_id,source_id,started_at,status) VALUES('run','KMA_VILAGE_FCST','2026-12-07T11:00:00Z','SUCCESS');
+    INSERT INTO airport_flights
+      (id,source_id,record_origin,direction,flight_number,status,scheduled_at,event_at,retrieved_at,freshness,schema_version,quality_status,source_hash)
+      VALUES('f','A1','API','departure','KE001','OK','${day}T13:00:00+09:00','a','a','LIVE','v1','OK','hash');
+    INSERT INTO airport_passenger_forecast
+      (id,source_id,record_origin,terminal,direction,zone,is_aggregate,target_date,time_band_raw,target_start_at,target_end_at,
+      expected_passengers,retrieved_at,schema_version,quality_status,source_hash)
+      VALUES('p','A5','API','T1','departure','ALL',1,'${passenger}','01','01','02',103,'a','v1','OK','hash');
+  `);
+  return {primary,stores,day,passenger};
+}
+
+test('six partitions round-trip through Web streams, never change originals or overwrite a correction', async () => {
+  const {primary,stores} = roleFixture();
+  const grant = budget();
+  for (const name of Object.keys(placement) as Partition[]) {
+    const db = stores[placement[name]].db;
+    const before = db.usageSnapshot().rowsWritten;
+    const dry = await distributePartition(primary.db,db,name,today);
+    assert.equal(dry.status,'DRY_RUN');
+    assert.equal(db.usageSnapshot().rowsWritten,before);
+    assert.equal((await distributePartition(primary.db,db,name,today,grant)).status,'COPIED');
+    assert.equal((await distributePartition(primary.db,db,name,today,grant)).status,'VERIFIED');
+    assert.equal(db.usageSnapshot().rowsWritten,before+1);
+    const proof = await receiptRows(db,dry.key,name);
+    assert.equal(proof?.length,name==='official'?2:1);
+  }
+  assert.equal(grant.archiveWrites,6);
+  primary.sqlite.exec("UPDATE airport_monthly_stats SET payload='{}'");
+  assert.equal((await distributePartition(primary.db,stores.passengerForecast.db,'official',today,grant)).status,'CORRECTION_REVIEW');
+  assert.equal(primary.db.usageSnapshot().rowsWritten,0);
+  assert.equal(primary.sqlite.prepare('SELECT COUNT(*) n FROM airport_forecast_versions').get()?.n,1);
+});
+
+test('real date search and passenger comparison readers agree after restore, with missing and changed days falling back', async () => {
+  const {primary,stores,day,passenger} = roleFixture();
+  const restored = new SqliteD1();
+  primary.sqlite.exec("UPDATE airport_passenger_forecast SET is_aggregate=0, zone='other'");
+  for (const terminal of ['T1','T2']) {
+    for (const db of [primary.sqlite,restored.raw]) {
+      db.prepare("INSERT INTO airport_transfer_forecast VALUES('transfer',?,?,10,'ARRIVAL_TRANSFER_SECURITY',NULL,'a','hash','OFFICIAL_FORECAST','v1')")
+        .run(passenger,terminal);
+    }
+    for (let h=0; h<24; h++) {
+      const at = (hr:number) => hr===24 ? shiftKstDay(passenger,1)+'T00:00:00+09:00' :
+        passenger+'T'+String(hr).padStart(2,'0')+':00:00+09:00';
+      primary.sqlite.prepare(`INSERT INTO airport_passenger_forecast
+        (id,source_id,record_origin,terminal,direction,zone,is_aggregate,target_date,time_band_raw,target_start_at,target_end_at,
+        expected_passengers,retrieved_at,schema_version,quality_status,source_hash)
+        VALUES(?,'A5','API',?,'departure','ALL',1,?,?,?,?,?,'a','v1','OK','hash')`)
+        .run(terminal+h,terminal,passenger,String(h),at(h),at(h+1),terminal==='T1'?100:50);
+    }
+  }
+  for (const role of ['flights','passengerForecast'] as const) {
+    const target = stores[role];
+    await distributePartition(primary.db,target.db,role,today,budget());
+    const key = role === 'flights' ? day : passenger;
+    const statuses = [];
+    const table = role === 'flights' ? 'airport_flights' : 'airport_passenger_forecast';
+    for await (const part of compareRange(primary.db,target.db,role,shiftKstDay(key,-1),shiftKstDay(key,1),today)) {
+      statuses.push(part.status);
+      for (const row of part.rows) {
+        restored.raw.prepare(`INSERT INTO ${table} (${Object.keys(row).join(',')}) VALUES (${Object.keys(row).map(()=>'?').join(',')})`).run(...Object.values(row));
+      }
+    }
+    assert.deepEqual(statuses,['MISSING','MATCH','HOT']);
+  }
+  const live = primary.db as unknown as D1Database;
+  const recovered = restored as unknown as D1Database;
+  assert.deepEqual(JSON.parse(JSON.stringify(await readFlightsForDate(live,day,today))),
+    JSON.parse(JSON.stringify(await readFlightsForDate(recovered,day,today))));
+  const month = await readPassengerReferenceMonth(recovered,passenger.slice(0,7));
+  assert.deepEqual(await readPassengerReferenceMonth(live,passenger.slice(0,7)),month);
+  assert.equal(month.all.observedDays?.[0].departures,3600);
+  assert.equal(month.T1.observedDays?.[0].departures,2400);
+  assert.equal(month.T2.observedDays?.[0].departures,1200);
+  primary.sqlite.exec("UPDATE airport_flights SET status='corrected'");
+  for await (const part of compareRange(primary.db,stores.flights.db,'flights',day,day,today)) {
+    assert.equal(part.status,'CORRECTED');
+    assert.equal(part.rows[0].status,'corrected');
+  }
+  stores.flights.sqlite.exec("UPDATE airport_history_v1 SET sha='bad'");
+  for await (const part of compareRange(primary.db,stores.flights.db,'flights',day,day,today)) {
+    assert.equal(part.status,'INVALID_ARCHIVE');
+    assert.equal(part.rows[0].status,'corrected');
+  }
+  await assert.rejects(compareRange(primary.db,stores.flights.db,'flights',day,today,today).next(),/HISTORY_RANGE/);
+});
+
+test('unknown or exhausted budgets, wrong stores and ambiguous responses stop copies, legacy preview stays read-only', async () => {
+  const {primary,stores} = roleFixture();
+  const write = (grant:Parameters<typeof distributePartition>[4]) =>
+    distributePartition(primary.db,stores.flights.db,'composition',today,grant);
+  for (const override of [{usage:null},{usage:{rowsRead:3000001,rowsWritten:0}},{accountBytes:4_000_000_000},{archiveWrites:491}]) {
+    await assert.rejects(write({...budget(),...override}),/BUDGET/);
+  }
+  await assert.rejects(distributePartition(primary.db,stores.weather.db,'official',today,budget()),/STORE_UNAVAILABLE/);
+  weather(primary.sqlite,'stale','T2','2026-10-01T12:00:00+09:00');
+  const preview = await weatherPreview(primary.db,stores.weather.db,today);
+  assert.equal(preview.receiptCoversSource,false);
+  assert.equal(preview.deletionApproved,false);
+  assert.equal(primary.db.usageSnapshot().rowsWritten,0);
+  assert.equal(stores.weather.db.usageSnapshot().rowsWritten,0);
+  const db = stores.flights.db;
+  const execute = db.execute.bind(db);
+  let attempts = 0;
+  db.execute = async batch => {
+    const results = await execute(batch);
+    if (batch.some(stmt=>stmt.sql.startsWith('INSERT'))) { attempts++; throw Error('ambiguous'); }
+    return results;
+  };
+  await assert.rejects(write(budget()),/ambiguous/);
+  assert.equal(attempts,1);
+  assert.equal((await write(budget())).status,'VERIFIED');
+  assert.equal(attempts,1);
+});
+
+test('legacy maintenance cannot retire rolling fallback or a still useful target', async () => {
+  const { db, sqlite } = fixture();
+  weather(sqlite,'w1:T1:previous','T1');
+  weather(sqlite,'still-useful','T1',issued,today+'T03:00:00+09:00');
+  weather(sqlite,'new','T1',today+'T09:00:00+09:00');
+  assert.equal((await storeDay(db,fixture().db,'weather',today,'bookmark',12000)).moved,0);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM weather_forecast').get()?.n,3);
+});
+
+test('manual history dispatch cannot release any weather delete or write in inspection mode', () => {
+  assert.deepEqual(historyMode('workflow_dispatch','distribute'), {copy:true, retireWeather:false});
+  assert.deepEqual(historyMode('workflow_dispatch','inspect'), {copy:false, retireWeather:false});
+  assert.deepEqual(historyMode('schedule','distribute'), {copy:true, retireWeather:true});
+  assert.throws(() => historyMode('pull_request','distribute'), /HISTORY_MAIN_ONLY/);
+  assert.throws(() => historyMode('workflow_dispatch',undefined), /HISTORY_INVALID_OPERATION/);
+});
+
+test('preflight requires a valid dated receipt in the matching unmodified store', async () => {
+  const source = fixture(), archive = fixture();
+  weather(source.sqlite,'legacy','T1');
+  await storeDay(source.db,archive.db,'weather',today);
+  const before = archive.db.usageSnapshot().rowsWritten;
+  await checkHistoryStore(archive.db,'weather');
+  await assert.rejects(checkHistoryStore(archive.db,'flights'),/HISTORY_STORE_UNAVAILABLE/);
+  archive.sqlite.exec('CREATE TRIGGER unsafe AFTER INSERT ON airport_history_v1 BEGIN SELECT 1; END;');
+  await assert.rejects(checkHistoryStore(archive.db,'weather'),/HISTORY_STORE_UNAVAILABLE/);
+  archive.sqlite.exec("DROP TRIGGER unsafe; UPDATE airport_history_v1 SET sha='wrong'");
+  await assert.rejects(checkHistoryStore(archive.db,'weather'),/HISTORY_BAD_DIGEST/);
+  assert.equal(archive.db.usageSnapshot().rowsWritten,before);
+  assert.equal(source.db.usageSnapshot().rowsWritten,0);
+});
+
+test('scheduled weather catches up one expired legacy date and cannot process a second on replay', async () => {
+  const {db,sqlite} = fixture(), archive = fixture();
+  const current = new Date().toISOString().slice(0,10);
+  const oldest = shiftKstDay(current,-40);
+  const due = shiftKstDay(current,-15);
+  weather(sqlite,'expired','T1',oldest+'T09:00:00+09:00');
+  weather(sqlite,'due','T1',due+'T09:00:00+09:00');
+  weather(sqlite,'new','T1',current+'T09:00:00+09:00');
+  weather(sqlite,'fallback','T2',oldest+'T09:00:00+09:00');
+  const seed = fixture();
+  weather(seed.sqlite,'prior','T1',shiftKstDay(current,-50)+'T09:00:00+09:00');
+  await storeDay(seed.db,archive.db,'weather',shiftKstDay(current,-35));
+  archive.sqlite.exec("UPDATE airport_history_v1 SET saved_at='2020-01-01'");
+  const candidate = await scheduledWeatherDay(db,archive.db,current);
+  assert.equal(candidate,oldest);
+  const saved = await storeDay(db,archive.db,'weather',current,'book',12000,candidate!);
+  assert.equal(saved.moved,1);
+  assert.equal((await readHistory(archive.db,'weather',oldest))?.count,2);
+  assert.equal(await scheduledWeatherDay(db,archive.db,current),null);
+  assert.deepEqual(sqlite.prepare('SELECT id FROM weather_forecast ORDER BY id').all().map(x=>x.id),['due','fallback','new']);
+  await assert.rejects(storeDay(db,archive.db,'weather',current,'book',12000,current),/INVALID_TARGET/);
+  await assert.rejects(storeDay(db,archive.db,'flights',current,undefined,0,oldest),/INVALID_TARGET/);
 });

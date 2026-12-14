@@ -134,3 +134,11 @@ test('old daily claim and new supplemental claim cannot overspend on retries or 
   assert.deepEqual(sqlite.prepare("SELECT recovery_bookmark FROM retired_seoul_cleanup_days ORDER BY day").all().map(r => r.recovery_bookmark), ['old', 'new']);
   sqlite.close();
 });
+
+test('a ledger trigger cannot amplify a daily claim outside the cleanup allowance', async () => {
+  const { sqlite, db } = fixture();
+  sqlite.exec("CREATE TRIGGER unexpected AFTER INSERT ON retired_seoul_cleanup_days BEGIN SELECT 1; END;");
+  await assert.rejects(planSeoulCleanup(db, 8000), /SEOUL_SCOPE_UNVERIFIED/);
+  assert.equal(db.usageSnapshot().rowsWritten, 0);
+  sqlite.close();
+});

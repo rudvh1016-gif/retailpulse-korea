@@ -95,3 +95,66 @@ test('an ambiguous CREATE response or permanent inconsistent listing never leads
   await assert.rejects(run(true),/CONFIRMATION_UNVERIFIED/);
   assert.equal(posts,1);
 });
+
+test('only bound and provisioned stores can be queried, including on partial failures', async () => {
+  const { inspectRoles, maintenanceLimits } = await import('../lib/d1-maintenance-guard');
+  const { ops, run } = fixture();
+  await run(true);
+  const inventory = verifiedInventory(await ops.list(), uuid(0), uuid(1));
+  const queried: string[] = [];
+  const report = await inspectRoles(inventory, uuid(0), uuid(1), async id => {
+    queried.push(id);
+    if (id === uuid(8)) throw Error('private-account-db');
+    return { bytes: 480_000_000 };
+  });
+  assert.deepEqual(queried, [0,1,7,8,9].map(uuid));
+  assert.equal(report.length, 10);
+  assert.equal(report[0].level, 'EMERGENCY');
+  assert.equal(report[8].connection, 'UNVERIFIED');
+  assert.doesNotMatch(JSON.stringify(report), /private-account-db|12345678-abcd/);
+  const low = { rowsRead: 1, rowsWritten: 0 };
+  assert.equal(maintenanceLimits(null, 0).allowCopies, false);
+  assert.equal(maintenanceLimits(low, 3_990_000_001).allowCopies, false);
+  assert.equal(maintenanceLimits(low, 3_990_000_000).allowCopies, true);
+  assert.equal(maintenanceLimits({ ...low, rowsRead: 4_250_000 }, 0).allowCopies, false);
+  assert.equal(maintenanceLimits({ ...low, rowsWritten: 70_000 }, 0).writes, 'NOTICE');
+  assert.equal(maintenanceLimits({ ...low, rowsWritten: 95_000 }, 0).writes, 'EMERGENCY');
+});
+
+test('A4 test stores are isolated even after schema confirmation and near matches receive no SQL', async () => {
+  const { inspectIsolation } = await import('../lib/d1-maintenance-guard');
+  const { list, ops } = fixture();
+  list[2].name = 'retailpulse-korea-a4-verification-primary';
+  list[3].name = 'retailpulse-korea-a4-verification-overflow';
+  list[4].name = 'retailpulse-korea-a4-verification-primary-copy';
+  list[5].name = 'retailpulse-korea-staging';
+  const inventory = verifiedInventory(await ops.list(), uuid(0), uuid(1));
+  const calls: string[] = [];
+  const report = await inspectIsolation(inventory, async id => {
+    calls.push(id);
+    if (id === uuid(2)) throw Error('private-account-db');
+    return ['a4_generation'];
+  });
+  assert.deepEqual(calls,[uuid(2),uuid(3)]);
+  assert.deepEqual(report.map(r=>r.state),['UNVERIFIED','SCHEMA_MATCH','NOT_PROBED','NOT_PROBED','NOT_PROBED']);
+  assert.doesNotMatch(JSON.stringify(report), /private-account-db|12345678-abcd|retailpulse-korea/);
+});
+
+test('opt-in catalog checks cannot assign a project-labelled database to a history role', async () => {
+  const { inspectIsolation } = await import('../lib/d1-maintenance-guard');
+  const { list, ops } = fixture();
+  list[2].name = 'koretail-preview-private';
+  list[3].name = 'retailpulse-korea-analytics-private';
+  list[4].name = 'other-koretail';
+  list[5].name = 'retailpulse-korea-a4-verification-copy';
+  const inventory = verifiedInventory(await ops.list(),uuid(0),uuid(1));
+  const calls:string[] = [];
+  const report = await inspectIsolation(inventory,async () => [],async id => {
+    calls.push(id);
+    if (id === uuid(3)) throw Error('sensitive');
+    return 'NO_APP_TABLES';
+  });
+  assert.deepEqual(calls,[uuid(2),uuid(3)]);
+  assert.deepEqual(report.map(r=>r.state),['NO_APP_TABLES','UNVERIFIED','NOT_PROBED','NOT_PROBED','NOT_PROBED']);
+  assert.doesNotMatch(JSON.stringify(report), /private|sensitive|12345678-abcd|retailpulse-korea/);
+});

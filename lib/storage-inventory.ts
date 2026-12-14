@@ -115,7 +115,7 @@ export const STORAGE_TABLES: readonly TableInventory[] = [
   { table: "seoul_context", recordClass: "B_OBSERVATION_DETAIL", retentionDays: 90, prunedBy: "lib/population-predictions.ts (하루 최대 400행)", readWindowDays: 62,
     readers: "최신 업종별 소비·대기질 맥락, 완료된 현재·전월의 월별 관측 평균 요약",
     insertedAt: "retrieved_at", daily: { column: "observed_at", kind: "instant", leading: BY_AREA } },
-  { table: "weather_forecast", recordClass: "B_OBSERVATION_DETAIL", retentionDays: 15, prunedBy: "scripts/distribute-history.ts (검증된 이전 발표본만, 하루 최대 2천 행)", readWindowDays: null,
+  { table: "weather_forecast", recordClass: "B_OBSERVATION_DETAIL", retentionDays: 15, prunedBy: "lib/collector.ts (신규 W1 오늘·내일 최신 및 직전 발표), scripts/distribute-history.ts (기존 검증된 이전 발표본만, 하루 최대 2천 행)", readWindowDays: null,
     readers: "최신 발표본의 기상청 단기예보만 화면에 사용",
     insertedAt: "retrieved_at", daily: { column: "issued_at", kind: "instant", leading: BY_AREA } },
   { table: "airport_flights", recordClass: "B_OBSERVATION_DETAIL", retentionDays: null, prunedBy: null, readWindowDays: 31,

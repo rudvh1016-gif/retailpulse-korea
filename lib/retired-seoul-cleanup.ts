@@ -55,6 +55,15 @@ export async function planSeoulCleanup(db: Db, allowance: number) {
   if (!schema.success || !isCount(schema.meta?.rows_read) || schema.meta?.rows_written !== 0) {
     throw Error('SEOUL_SCHEMA_UNVERIFIED');
   }
+  // The claim and its pruning are writes too. Reject schema drift here,
+  // before any deletion, just as for the retired tables below.
+  const ledger = 'retired_seoul_cleanup_days';
+  const objects = schema.results.filter(row => row.tableName === ledger);
+  if (!objects.some(row => row.type === 'table') || objects.some(row => row.type === 'trigger')
+    || objects.filter(row => row.type === 'index').length !== 1
+    || schema.results.some(row => row.type === 'table' && /references[\s\S]*retired_seoul_cleanup_days/i.test(row.sql ?? ''))) {
+    throw Error('SEOUL_SCOPE_UNVERIFIED');
+  }
   const plans: Plan[] = [];
   const inventory: { table: string; sampledRows: number }[] = [];
   // Reserve extra writes for the daily claim and ledger pruning.
@@ -118,7 +127,7 @@ export async function applySeoulCleanup(db: Db, utcDay: string, runId: string, b
   const results = await db.batch(statements);
   const recorded = results[0]?.meta?.changes;
   if (results.length !== statements.length || (recorded !== 0 && recorded !== 1)
-    || !results.every(result => result.success && isCount(result.meta?.rows_written) && isCount(result.meta?.changes))) {
+    || !results.every(result => result.success && isCount(result.meta?.rows_read) && isCount(result.meta?.rows_written) && isCount(result.meta?.changes))) {
     throw Error('SEOUL_RESULT_UNVERIFIED');
   }
   const rowsWritten = results.reduce((sum, result) => sum + result.meta!.rows_written!, 0);
