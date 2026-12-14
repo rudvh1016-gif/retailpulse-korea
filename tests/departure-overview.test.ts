@@ -43,14 +43,15 @@ test('forecast uses the verified total, KST hours and a separate transfer discla
 
 test('observations keep lower bounds and link to the right hall, including the shared concourse queue', () => {
   const html = render();
-  assert.match(html, /19<small>분/);
-  assert.match(html, /60\+<small>분/);
-  assert.match(html, /20:36 · 4분 전/);
+  assert.match(html, /19분/);
+  assert.match(html, /60\+분/);
+  assert.ok(html.indexOf('60+분') < html.indexOf('19분'));
+  assert.match(html, /20:36 관측/);
   assert.match(html, /terminal=T2&amp;date=2026-12-12#airport-checkpoints-title/);
   const concourse = render({ scope: 'CONCOURSE' });
   assert.match(concourse, /terminal=T1&amp;date=2026-12-12#airport-checkpoints-title/);
   assert.doesNotMatch(concourse, /60\+/);
-  assert.doesNotMatch(render({ scope: 'T2' }), /19<small>/);
+  assert.doesNotMatch(render({ scope: 'T2' }), /19분/);
 });
 
 test('pending, missing, expired or conflicting data never create apparent zeroes', () => {
@@ -63,7 +64,7 @@ test('pending, missing, expired or conflicting data never create apparent zeroes
     render({ passengers: null, queues: [queue, { ...queue, waitTimeMinutes: 21 }] }),
     render({ passengers: null, isToday: false }),
   ]) {
-    assert.doesNotMatch(html, /departure-minutes|departure-reading|departure-chart|19<small>|60\+/);
+    assert.doesNotMatch(html, /checkpoint-list|departure-reading|departure-chart|19분|60\+/);
     assert.match(html, /자료 미확인/);
     assert.match(html, /항공편 검색/);
   }

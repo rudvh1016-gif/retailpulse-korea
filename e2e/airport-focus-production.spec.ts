@@ -38,25 +38,18 @@ for(const width of [360,390,430,1440])test(`airport production composition ${wid
  for(const [path,json] of [['flights',flights],['airport-months',months],['airport-passenger-stats',passengerStats]] as const)await page.route(`**/api/live/${path}*`,route=>route.fulfill({json}));
  await page.goto('/ko?date=2026-10-19',{waitUntil:'domcontentloaded'});
  for(const text of ['단순합계 112,403명','103,124명','9,279명'])await expect(page.locator('.focus-report-lines')).toContainText(text);
- // Both number-first cards use the same title and value scale.
- const label=page.locator('.focus-core-metric .focus-metric-label').first();
- const total=page.locator('.focus-core-metric .focus-metric-total').first();
- await expect(label).toHaveCSS('font-size','16px');
- expect(await total.evaluate(node=>parseFloat(getComputedStyle(node).fontSize))).toBeCloseTo(Math.min(30,Math.max(24,width*.069)),1);
- expect((await total.boundingBox())!.x).toBeGreaterThan((await label.boundingBox())!.x);
+ const hero=page.locator('.k-hero');
+ await expect(hero.locator('table')).toContainText('환승 포함 112,403명');
+ await expect(hero.locator('.departure-reading')).toContainText('103,124');
+ await expect(hero.locator('.k-metrics')).toContainText('9,279');
+ await expect(page.getByText('출근 후 30초 확인',{exact:true})).toHaveCount(0);
+ await expect(page.locator('#airport-insight-overview .focus-core-metric')).toHaveCount(0);
  await expect(page.locator('.focus-selected-country-changes')).toContainText('일본행');
  await expect(page.getByRole('link',{name:'터미널·시간대 확인 ↗',exact:true})).toHaveAttribute('href','/ko/airport?date=2026-10-19');
- for(const rate of await page.locator('.focus-report-lines .change-rate').all()){
-  const coreCount=await rate.evaluate(node=>node.matches('.focus-core-metric .glance-count-change'));
-  await expect(rate).toHaveCSS('white-space',coreCount?'normal':'nowrap');
- }
  await expect(page.locator('.airport-focus-operating')).toHaveCSS('padding-left','0px');
- const today=await page.locator('.focus-report-lines').boundingBox(),future=await page.locator('.focus-preparation-brief').boundingBox();
- if(width>=1000){
-  expect(Math.abs(future!.x-today!.x)).toBeLessThanOrEqual(2);
-  expect(future!.y).toBeGreaterThan(today!.y+today!.height);
- }else expect(future!.y).toBeGreaterThan(today!.y+today!.height);
- const nav=page.locator(width<=820?'.bottom-nav':'.top-nav');await expect(nav.locator('a')).toHaveCount(width<=820?5:6);
+ const today=await hero.boundingBox(),future=await page.locator('.focus-preparation-brief').boundingBox();
+ expect(future!.y).toBeGreaterThan(today!.y+today!.height);
+ const nav=page.locator(width<=820?'.bottom-nav':'.top-nav');await expect(nav.locator('a')).toHaveCount(5);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  await page.screenshot({path:info.outputPath(`production-home-${width}.png`)});
  await nav.getByRole('link',{name:'국가별 흐름',exact:true}).click();await expect(page).toHaveURL(/airport-countries/);

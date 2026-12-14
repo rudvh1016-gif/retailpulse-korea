@@ -94,7 +94,7 @@ for(const {lang,width} of cases)test(`compact monthly country cards and airline 
   expect(await label.evaluate(el=>getComputedStyle(el).color)).toBe('rgb(34, 35, 38)');
   await page.keyboard.press('Space');await expect(disclosure).not.toHaveAttribute('open','');
  }
- if(width===1280)expect(await zones.locator('table').evaluate(el=>el.getBoundingClientRect().width)).toBeLessThanOrEqual(832);
+ if(width===1280)expect(await zones.locator('table').evaluate(el=>el.getBoundingClientRect().width<=el.parentElement!.clientWidth+1)).toBe(true);
 
  const countries=section.getByTestId('destination-daily-changes');
  const cards=countries.locator('li[data-country]');
@@ -111,9 +111,12 @@ for(const {lang,width} of cases)test(`compact monthly country cards and airline 
   await expect(flag).toHaveAttribute('width','24');
   await expect(flag).toHaveAttribute('height','24');
   await expect(card.locator('details')).not.toHaveAttribute('open','');
+  await expect(card.locator('.kt-current-mean')).toBeVisible();
+  await card.locator('details summary').click();
+  await expect(card.locator('.kt-zone-detail p')).toHaveCount(4);
   const layout=await card.evaluate(element=>{
    const heading=element.querySelector('.airport-country-heading')!,name=heading.querySelector('h5')!.getBoundingClientRect(),rate=heading.querySelector(':scope > span')!.getBoundingClientRect();
-   const zones=Array.from(element.querySelectorAll('.airport-country-side-rates > span'),node=>node.getBoundingClientRect().top);
+   const zones=Array.from(element.querySelectorAll('.kt-zone-detail > p'),node=>node.getBoundingClientRect().top);
    const bars=Array.from(element.querySelectorAll('.airport-country-bar-row'),bar=>{
     const label=bar.querySelector('.airport-country-bar-month')!.getBoundingClientRect(),track=bar.querySelector('.airport-country-bar-track')!.getBoundingClientRect(),value=bar.querySelector('strong')!.getBoundingClientRect();
     return {labelRight:label.right,trackLeft:track.left,trackRight:track.right,valueLeft:value.left,fontSize:Number.parseFloat(getComputedStyle(bar).fontSize)};
@@ -121,20 +124,21 @@ for(const {lang,width} of cases)test(`compact monthly country cards and airline 
    return {nameRight:name.right,rateLeft:rate.left,zones,bars};
   });
   expect(layout.nameRight).toBeLessThanOrEqual(layout.rateLeft+1);
-  expect(Math.max(...layout.zones)-Math.min(...layout.zones)).toBeLessThanOrEqual(1);
+  expect(layout.zones[3]).toBeGreaterThan(layout.zones[0]);
   for(const bar of layout.bars){
    expect(bar.labelRight).toBeLessThanOrEqual(bar.trackLeft+1);
    expect(bar.trackRight).toBeLessThanOrEqual(bar.valueLeft+1);
    expect(bar.fontSize).toBeGreaterThanOrEqual(13);
   }
+  await card.locator('details summary').click();
  }
  if(lang==='ko'&&width===360){
   const essentialSpan=await cards.evaluateAll(elements=>{
    const first=elements[0].querySelector('.airport-country-heading')!.getBoundingClientRect();
-   const third=elements[2].querySelector('.airport-country-side-rates')!.getBoundingClientRect();
+   const third=elements[2].querySelector('summary')!.getBoundingClientRect();
    return third.bottom-first.top;
   });
-  // Three countries' headline, both months and zone changes fit one mobile reading area.
+  // Three countries’ headings, averages and disclosure targets fit one mobile reading area.
   expect(essentialSpan).toBeLessThanOrEqual(500);
   await countries.screenshot({path:info.outputPath('country-month-comparison-360.png')});
  }

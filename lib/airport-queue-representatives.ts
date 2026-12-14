@@ -17,7 +17,7 @@ export function displayedQueueMinutes(row: QueueHeatReading): number | null {
  * is the longer-wait central row. Duplicate identities use their latest record;
  * contradictory records at the same latest timestamp are withheld from comparison.
  */
-export function selectQueueRepresentatives<T extends QueueHeatReading>(rows: T[], now: number, {positiveOnly=false}={}) {
+function rankedRows<T extends QueueHeatReading>(rows: readonly T[], now: number, positiveOnly: boolean) {
   const latest = new Map<string, {row:T; ambiguous:boolean}>();
   for (const row of rows) {
     const key = queueKey(row), previous = latest.get(key);
@@ -25,15 +25,27 @@ export function selectQueueRepresentatives<T extends QueueHeatReading>(rows: T[]
     if (!previous || (Number.isFinite(time) && (!Number.isFinite(oldTime) || time > oldTime))) {
       latest.set(key, {row, ambiguous:false});
     } else if (time === oldTime && previous &&
-      (row.freshness !== previous.row.freshness || row.waitTimeRaw !== previous.row.waitTimeRaw || row.waitTimeMinutes !== previous.row.waitTimeMinutes)) {
+      (row.collectionStatus !== previous.row.collectionStatus || row.freshness !== previous.row.freshness || row.waitTimeRaw !== previous.row.waitTimeRaw || row.waitTimeMinutes !== previous.row.waitTimeMinutes)) {
       previous.ambiguous = true;
     }
   }
-  const candidates = [...latest.values()].flatMap(({row, ambiguous}) => {
+  return [...latest.values()].flatMap(({row, ambiguous}) => {
     const state = queueHeat(row, now).state, minutes = displayedQueueMinutes(row);
-    return !ambiguous && row.terminal && row.zone && minutes !== null && (state === 'current' || state === 'unverified' || (!positiveOnly && state === 'zero'))
+    return !ambiguous && row.collectionStatus !== 'STALE' && row.terminal && row.zone && minutes !== null && (state === 'current' || state === 'unverified' || (!positiveOnly && state === 'zero'))
       ? [{row, minutes}] : [];
   }).sort((a,b) => b.minutes-a.minutes || (queueKey(a.row)<queueKey(b.row)?-1:queueKey(a.row)>queueKey(b.row)?1:0));
+}
+
+/** A positive live time is the only operating signal in the feed. A zero waiting
+ * count is valid. Zero minutes, on the other hand, do not confirm operation. */
+export function activeCheckpointWaits(rows: readonly QueueHeatReading[], now: number, scope: 'all'|'T1'|'T2'|'CONCOURSE') {
+  const terminal = scope === 'CONCOURSE' ? 'T1' : scope;
+  return rankedRows(rows.filter(row => terminal === 'all' ? row.terminal === 'T1' || row.terminal === 'T2' : row.terminal === terminal), now, true)
+    .filter(entry => entry.minutes > 0);
+}
+
+export function selectQueueRepresentatives<T extends QueueHeatReading>(rows: T[], now: number, {positiveOnly=false}={}) {
+  const candidates = rankedRows(rows, now, positiveOnly);
   const count = candidates.length;
   const equal = count > 1 && candidates.every(item => item.minutes === candidates[0].minutes && (item.row.waitTimeRaw === '60+') === (candidates[0].row.waitTimeRaw === '60+'));
   const positions = count >= 3 ? [0, Math.floor((count-1)/2), count-1] : count === 2 ? [0,1] : count === 1 ? [0] : [];

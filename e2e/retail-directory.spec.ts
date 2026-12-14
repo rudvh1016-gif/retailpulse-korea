@@ -1,0 +1,36 @@
+import {expect,test} from '@playwright/test';
+import summary from './fixtures/airport-focus/summary.json' with {type:'json'};
+
+for(const width of [390,1440])test(`service directory keeps the selected terminal and time, with no report entry at ${width}`,async({page})=>{
+ await page.setViewportSize({width,height:900});
+ await page.route('**/api/**',r=>r.fulfill({status:503,json:{status:'UNAVAILABLE'}}));
+ await page.route('**/api/live/summary*',r=>r.fulfill({json:{...summary,todayKst:'2026-10-19',generatedAt:'2026-10-19T08:20:00Z',dayRelation:'TODAY'}}));
+ await page.goto('/ko?terminal=T2&date=2026-10-19');
+ await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
+ const trigger=page.getByRole('button',{name:'전체 메뉴',exact:true});
+ await trigger.click();
+ const menu=page.locator('#kt-directory');
+ await expect(menu).toBeVisible();
+ await expect(menu.locator('h3')).toHaveText(['한눈에','공항현황','국가별 흐름','미리 준비','더보기']);
+ await expect(page.locator('a[href*="shopping-report"]')).toHaveCount(0);
+ expect(await menu.evaluate(n=>n.scrollWidth<=n.clientWidth+1)).toBe(true);
+ await page.keyboard.press('Escape');
+ await expect(menu).toBeHidden();
+ await expect(trigger).toBeFocused();
+ await trigger.click();
+ await menu.getByRole('link',{name:'항공편 조회'}).click();
+ await expect(page.locator('.airport-context-nav [aria-current=page]')).toHaveText('항공편');
+ const url=new URL(page.url());
+ expect(url.searchParams.get('terminal')).toBe('T2');
+ expect(url.searchParams.get('date')).toBe('2026-10-19');
+ await trigger.click();
+ await menu.getByRole('link',{name:'다가오는 30일 일정'}).click();
+ const list=page.locator('#focus-holidays .focus-holiday-list');
+ await expect(list).toHaveAttribute('data-window-days','30');
+ await expect(list.locator('li').first()).toBeVisible();
+ const first=list.locator('li').first();
+ await expect(first.locator('summary')).toHaveCount(1);
+ await first.locator('summary').click();
+ await expect(first.getByRole('link',{name:/공식 날짜 확인/})).toBeVisible();
+ await expect(page.locator('a[href*="shopping-report"]')).toHaveCount(0);
+});

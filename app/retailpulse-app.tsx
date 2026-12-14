@@ -1,12 +1,12 @@
 "use client";
 import {createPortal} from 'react-dom';
 import {GlanceIcon} from './glance-icons';
+import {ServiceDirectory} from './service-directory';
 import {GlanceSlots} from './glance-slots';
 import {isSeoulOnlySourceId} from "../lib/product-scope";
 import { airportOnlyDestination } from "./airport-only-routes";
 import {formatDisplayInteger} from "../lib/display-number";
 import './airport-history-polish.css';
-import { ShoppingDesktopEntry } from './shopping-entry';
 import {deviceAirportScope,saveAirportScope,pushAirportHistory} from '../lib/airport-scope-preference';
 import {UPDATE_NOTICE_OPEN_EVENT} from '../lib/update-notice-preference';
 import {ConciseExplainer} from './concise-explainer';
@@ -107,7 +107,7 @@ function OnDemandAirportView(props: ComponentProps<typeof AirportViewComponent>)
 import { recordText } from './monthly-records-copy';
 import { activeSourceCatalog,sourceName,sourceUse,CollectionStatus } from "./source-status";
 
-import { Fragment, useEffect, useRef, useState, type ComponentProps, type ComponentType } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type ComponentType } from "react";
 import {useBottomNavigationViewport} from "./use-bottom-navigation-viewport";
 import {NavigationIcon} from "./navigation-icon";
 import {useGlassNavigation} from "./use-glass-navigation";
@@ -415,6 +415,10 @@ export default function Home({ initialLang = "ko", initialView = "airport-glance
         setTerminal(airportScope==='CONCOURSE'?'T1':airportScope);
         setConcourse(airportScope==='CONCOURSE');
         if (query.get('section') === 'mystore' || window.location.hash === '#mystore') setAirportSection('stores');
+        if (initialView==='airport') {
+          const section=query.get('section');
+          if(section==='arrivals'||section==='flights'||section==='history')setAirportSection(section);
+        }
         setPreferencesReady(true);
       }
     }, 0);
@@ -622,11 +626,12 @@ export default function Home({ initialLang = "ko", initialView = "airport-glance
         </button>
         <nav className="top-nav" aria-label="Primary">
           {(["airport-glance", "airport", "airport-countries", "airport-prepare", "more"] as View[]).map((item) => (
-            <Fragment key={item}>{item === "more" && lang === "ko" && <ShoppingDesktopEntry />}<a key={item} href={navigationHref(item)} className={view === item || (item === "more" && ["today","where-to","consumption","business","tourism-desk","forecast","about"].includes(view)) ? "active" : ""} onClick={(event) => { event.preventDefault(); navigate(item); }} onPointerEnter={item === "airport" ? prepareAirport : item === "airport-glance" ? prepareAirportGlance : item === "business" ? prepareBusinessView : item === "today" ? prepareTodaySignals : item === "where-to" || item === "consumption" ? prepareSeoulComparison : undefined} onFocus={item === "airport" ? prepareAirport : item === "airport-glance" ? prepareAirportGlance : item === "business" ? prepareBusinessView : item === "today" ? prepareTodaySignals : item === "where-to" || item === "consumption" ? prepareSeoulComparison : undefined} aria-current={view === item ? "page" : item === "more" && ["today","where-to","consumption","business","tourism-desk","forecast","about"].includes(view) ? "location" : undefined}>{navLabel(item)}</a></Fragment>
+            <a key={item} href={navigationHref(item)} className={view === item || (item === "more" && ["today","where-to","consumption","business","tourism-desk","forecast","about"].includes(view)) ? "active" : ""} onClick={(event) => { event.preventDefault(); navigate(item); }} onPointerEnter={item === "airport" ? prepareAirport : item === "airport-glance" ? prepareAirportGlance : item === "business" ? prepareBusinessView : item === "today" ? prepareTodaySignals : item === "where-to" || item === "consumption" ? prepareSeoulComparison : undefined} onFocus={item === "airport" ? prepareAirport : item === "airport-glance" ? prepareAirportGlance : item === "business" ? prepareBusinessView : item === "today" ? prepareTodaySignals : item === "where-to" || item === "consumption" ? prepareSeoulComparison : undefined} aria-current={view === item ? "page" : item === "more" && ["today","where-to","consumption","business","tourism-desk","forecast","about"].includes(view) ? "location" : undefined}>{navLabel(item)}</a>
           ))}
         </nav>
         {view === "airport-glance" && <div className="k-header-actions" ref={setGlanceActions} />}
         {glanceSettings ? createPortal(headerTools,glanceSettings) : headerTools}
+        {lang==='ko'&&<ServiceDirectory href={navigationHref}/>}
       </header>
       </div>
 

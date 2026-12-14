@@ -396,7 +396,6 @@
 .app.lang-ko .k-home .kt-rank-name {display:flex;gap:8px;align-items:center;overflow-wrap:anywhere;word-break:keep-all;line-height:1.35}
 .kt-rank-name img {flex:none;border-radius:50%;box-shadow:0 0 0 1px #1b3e6812}
 .app.lang-ko .k-home .glance-ranking .glance-detail-link {margin:0;min-height:44px;font-weight:620;display:flex;align-items:center;font-size:14px;color:var(--k-blue)}
-.app.lang-ko .airport-insight-shell:has(.glance-stage) .shopping-mobile-entry {border:0;padding:0;color:var(--k-blue);margin-block:0}
 .app.lang-ko .k-settings-row .header-meta {padding:0;min-height:44px}
 .app.lang-ko .k-settings-row :is(.install-app-button,select) {border:1px solid #e5eaf1;background:white;border-radius:12px}
 .app.lang-ko .airport-insight-shell:has(.glance-stage) .glance-selection-rule,
