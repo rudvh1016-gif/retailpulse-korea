@@ -164,7 +164,8 @@
   & .focus-preparation-event h4 {font:var(--kr-label);letter-spacing:-.02em;color:var(--k-ink);margin:0}
   & .focus-event-country img {border-radius:50%;width:19px;height:19px;object-fit:cover}
   & .focus-event-dates {margin:0;padding:0;color:var(--k-sub)}
-  & .focus-event-dates .focus-event-date, & .focus-event-weekday {font:var(--kr-caption);color:var(--k-sub)}
+  & .focus-event-dates .focus-event-date {font:600 14px/1.5 var(--kr-type);color:var(--k-ink)}
+  & .focus-event-weekday {font:var(--kr-caption);color:var(--k-sub)}
   & .focus-event-details {grid-column:1/-1;margin:0}
   & .focus-event-details>summary {display:flex;align-items:center;justify-content:space-between;min-height:44px;color:var(--k-blue);font:570 14px/1.4 var(--kr-type)}
   & .glance-insights[aria-labelledby] {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:24px 0 0;padding:22px 0 0;border:0;border-top:var(--kr-rule)}
@@ -187,18 +188,20 @@
   & .glance-insights>a[data-testid]>strong :is(.flow-wait-reading,.flow-wait-number,.flow-wait-unit,.flow-upcoming-count) {color:var(--k-blue)}
   & .glance-insights[aria-labelledby]>a[data-testid]>small {grid-column:2;font:var(--kr-caption);color:var(--k-sub);margin:0;text-align:left}
   & .airport-staff-briefing, & .glance-overview-extras {margin:0;padding:0;border:0}
-  & .staff-brief-heading {margin:0 0 10px;text-align:right}
+  & .staff-brief-heading {margin:0 0 12px;text-align:right}
   & .staff-brief-heading small {font:var(--kr-caption);color:var(--k-sub)}
   & .staff-brief-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
   & .staff-brief-grid>section {padding:14px 0 0;border:0;border-top:var(--kr-rule);border-radius:0;margin:0;min-width:0}
   & .staff-brief-grid .airport-flow-item-title {font:700 18px/1.4 var(--kr-type);margin-bottom:9px}
-  & .staff-brief-grid section :is(p,h4) {font:400 14px/1.55 var(--kr-type);margin:4px 0;color:var(--k-ink);padding:0}
-  & .staff-brief-grid>section>a {display:flex;align-items:center;min-height:44px;margin:4px 0 0;color:var(--k-blue);font:590 14px var(--kr-type)}
+  & .staff-brief-grid section :is(p,h4) {font:400 14px/var(--staff-brief-body-leading,1.7) var(--kr-type);margin:4px 0;color:var(--k-ink);padding:0}
+  & .staff-brief-grid p:has(.staff-terminal-label) {margin-bottom:12px}
+  & .staff-brief-grid>section>a {display:flex;align-items:center;min-height:44px;margin:4px 0 0;color:var(--k-blue);font:610 14px var(--kr-type)}
   & .focus-forward {margin:0;padding:0;display:block}
   & .focus-forward :is(.focus-calendar,.focus-staff-links) {margin:12px 0 0;padding:22px 0 6px;border-top:var(--kr-rule)}
   & .focus-forward .focus-staff-links a {color:var(--k-blue)}
 }
 @media(max-width:600px){
+ .app.lang-ko #airport-insight-overview .staff-brief-heading {margin-bottom:24px}
  .app.lang-ko #airport-insight-overview .glance-insights[aria-labelledby] .airport-flow-item-title {font-size:14px!important}
 }
 @media(forced-colors:active){
