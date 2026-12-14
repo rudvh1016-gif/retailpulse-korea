@@ -1,3 +1,4 @@
+import {verifyHomeComparison} from './helpers/hero-comparison';
 import {test,expect} from '@playwright/test';
 import summary from './fixtures/airport-focus/summary.json' with {type:'json'};
 import flights from './fixtures/airport-focus/flights.json' with {type:'json'};
@@ -12,6 +13,18 @@ for(const lang of ['ko','en','zh','ja'])for(const width of [320,390,430,768,1440
  const selectedReference={...reference,mean:width===320?120000:width===390?112403:60000};let referenceAvailable=true;
  await page.route('**/api/live/passenger-reference*',r=>r.fulfill({json:referenceAvailable?{status:'READY',month:'2026-09',data:{all:selectedReference,T1:selectedReference,T2:selectedReference}}:{status:'UNAVAILABLE',month:'2026-09',data:null}}));
  await page.goto(`/${lang}?date=2026-10-19`);const report=page.locator('.focus-report');
+ if(String(lang)==='ko'){
+  await verifyHomeComparison(page);
+  const stories=page.locator('.kt-home-stories');
+  await expect(stories.locator('.focus-country-change-copy').first()).toBeVisible();
+  await expect(stories.locator('.focus-preparation-brief')).toBeVisible();
+  await expect(page.locator('.airport-insight-tabs:not(.country-tabs) [role=tab]')).toHaveCount(6);
+  const cell=page.locator('.kt-hero-comparison tbody tr').nth(1).locator('td').first();
+  await expect(cell.locator('[data-direction]')).toHaveAttribute('data-direction',width===320?'down':width===390?'same':'up');
+  if(width===320){referenceAvailable=false;await page.reload();await expect(cell).toHaveText('—');}
+  await page.screenshot({path:info.outputPath('hero-comparison.png')});
+  return;
+ }
  await expect(report.locator('.focus-today-title')).toHaveCount(0);
  await expect(report.locator('.focus-report-date')).toContainText('2026-10-19');
  await expect(report.locator('.focus-report-date .heading-marker')).toHaveCount(0);
@@ -37,7 +50,7 @@ for(const lang of ['ko','en','zh','ja'])for(const width of [320,390,430,768,1440
   const selected=(await buttons.last().boundingBox())!,strip=(await tabs.boundingBox())!;expect(selected.x).toBeGreaterThanOrEqual(strip.x-1);expect(selected.x+selected.width).toBeLessThanOrEqual(strip.x+strip.width+1);
   await page.keyboard.press('Home');await expect(buttons.first()).toHaveAttribute('aria-selected','true');await expect(report).toBeVisible();
  }
- if(width<1000&&!(lang==='ko'&&width<=700)){const a=(await left.boundingBox())!,b=(await right.boundingBox())!;expect(a.x+a.width).toBeLessThanOrEqual(b.x);if(lang==='ko'){
+ if(width<1000&&!(lang==='ko'&&width<=700)){const a=(await left.boundingBox())!,b=(await right.boundingBox())!;expect(a.x+a.width).toBeLessThanOrEqual(b.x);if(String(lang)==='ko'){
    const card=(await report.locator('.focus-flight-metric').boundingBox())!;
    expect(card.y).toBeCloseTo(a.y,0);
    expect(b.y-card.y).toBeGreaterThanOrEqual(14);
@@ -51,7 +64,7 @@ for(const lang of ['ko','en','zh','ja'])for(const width of [320,390,430,768,1440
  await expect(signed).toHaveAttribute('data-direction',width===320?'down':width===390?'neutral':'up');
  if(width===320){await expect(change).toHaveCSS('color','rgb(161, 45, 63)');if(lang==='ko')await expect(signed.locator('[aria-hidden="true"]')).not.toContainText('△');else await expect(signed).toContainText('△');await expect(change.locator('.focus-passenger-rate .change-rate')).toHaveCSS('color','rgb(161, 45, 63)');await expect(change.locator('.focus-passenger-rate .change-rate')).toContainText('△');}
  else {await expect(change).not.toHaveCSS('color','rgb(161, 45, 63)');await expect(signed).toHaveCSS('color',width===390?'rgb(89, 99, 110)':'rgb(36, 89, 166)');}
- if(lang==='ko'){
+ if(String(lang)==='ko'){
   const counts=report.locator('.focus-comparison-change > .glance-count-change,.focus-flight-comparison .glance-count-change');
   await expect(counts).toHaveCount(2);
   for(const count of await counts.all())await expect(count.locator('[aria-hidden="true"]')).not.toHaveText(/^[△+−-]/);

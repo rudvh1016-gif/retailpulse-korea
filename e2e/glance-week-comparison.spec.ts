@@ -35,7 +35,7 @@ for(const width of [320,390,1440])test(`exact collected periods and emphasized w
  const observedDays=Array.from({length:22},(_,i)=>({date:`2026-09-${String(i+9).padStart(2,'0')}`,departures:90000,transfers:10000}));
  const baseline={month:'2026-09',start:'2026-09-01',end:'2026-09-30',status:'PARTIAL',expectedDays:30,completeDays:22,mean:null,missingDates:Array.from({length:8},(_,i)=>`2026-09-0${i+1}`),observedDays};
  await page.route('**/api/live/passenger-reference*',route=>route.fulfill({json:{status:'READY',month:'2026-09',data:{all:baseline,T1:baseline,T2:baseline}}}));
- await page.goto(`/ko?date=${day}`,{waitUntil:'domcontentloaded'});
+ await page.goto(`/ko?date=${day}`,{waitUntil:'domcontentloaded'});await page.locator('.kt-compare-evidence>summary').click();
  const report=page.locator('.focus-report'),basis=report.locator('.focus-passenger-comparison .focus-comparison-basis');
  await expect(basis.locator('strong')).toHaveText('9/9 ~ 9/30 (수집 22일)');
  await expect(basis).not.toContainText('MTD');
@@ -61,18 +61,18 @@ async function fixtures(page:Page){
 }
 for(const width of [320,390,1440])test(`two comparison baselines stay separate and readable at ${width}px`,async({page})=>{
  await page.setViewportSize({width,height:1000});await fixtures(page);
- await page.goto(`/ko?date=${day}`,{waitUntil:'domcontentloaded'});
+ await page.goto(`/ko?date=${day}`,{waitUntil:'domcontentloaded'});await page.locator('.kt-compare-evidence>summary').click();
  const report=page.locator('.focus-report'),people=report.locator('.focus-week-comparison[data-kind=people]'),flight=report.locator('.focus-week-comparison[data-kind=flights]');
  await expect(people).toContainText('+2,403명');await expect(people).toContainText('2026-10-12 · 지난주 같은 요일');
  await expect(flight).toContainText('△ 10편');await expect(flight.locator('.focus-week-change')).toHaveCSS('color','rgb(161, 45, 63)');
  await expect(flight).not.toContainText('편/일');await expect(people).not.toContainText('명/일');
  await expect(report.locator('.focus-passenger-comparison')).toContainText('②');await expect(report.locator('.focus-flight-comparison')).toContainText('②');
- await expect(flight.locator('.focus-week-basis')).toHaveCSS('font-size',width<=700?'11px':'12px');
+ await expect(flight.locator('.focus-week-basis')).toHaveCSS('font-size','12px');
  const comparisonRows=report.locator('.focus-core-metric :is(.focus-week-change,.focus-comparison-change,.daily-comparison-change,.focus-comparison-unavailable)');
  await expect(comparisonRows).toHaveCount(4);
  for(const row of await comparisonRows.all()){
-  await expect(row).toHaveCSS('font-size',width<=700?'13px':'15px');
-  for(const number of await row.locator('.change-rate').all())await expect(number).toHaveCSS('font-size',width<=700?'13px':'15px');
+  await expect(row).toHaveCSS('font-size','15px');
+  for(const number of await row.locator('.change-rate').all())await expect(number).toHaveCSS('font-size','15px');
   const geometry=await row.evaluate(comparisonTextGeometry);
   expect(geometry.visible.length).toBeGreaterThan(0);
   expect(geometry.overflow,'every painted text fragment must remain inside its metric column').toEqual([]);
@@ -84,8 +84,7 @@ for(const width of [320,390,1440])test(`two comparison baselines stay separate a
  }
 
  const boxes=await report.locator('.focus-core-metric').evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom};}));
- if(width<=700){expect(boxes[1].top).toBeGreaterThanOrEqual(boxes[0].bottom);expect(boxes[1].left).toBeCloseTo(boxes[0].left,0);}
- else expect(boxes[0].right).toBeLessThanOrEqual(boxes[1].left+1);
+ expect(boxes[1].top).toBeGreaterThanOrEqual(boxes[0].bottom);expect(boxes[1].left).toBeCloseTo(boxes[0].left,0);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
  await page.screenshot({path:`test-results/glance-week-${width}-all.png`,fullPage:false});
  await page.getByRole('button',{name:'T1',exact:true}).first().click();
@@ -94,7 +93,7 @@ for(const width of [320,390,1440])test(`two comparison baselines stay separate a
 });
 test('incomplete/mismatched day is unavailable rather than a fabricated zero',async({page})=>{
  await fixtures(page);await page.route('**/api/live/glance-week-reference*',route=>route.fulfill({json:{status:'READY',month:'2026-10',data:{...reference,passengers:{all:null,T1:null,T2:null},selectedFlights:null}}}));
- await page.goto(`/ko?date=${day}`,{waitUntil:'domcontentloaded'});
+ await page.goto(`/ko?date=${day}`,{waitUntil:'domcontentloaded'});await page.locator('.kt-compare-evidence>summary').click();
  await expect(page.locator('.focus-week-comparison')).toHaveCount(2);
  for(const row of await page.locator('.focus-week-comparison').all()){await expect(row).toContainText('① 비교 불가');await expect(row.locator('.change-rate')).toHaveCount(0);await expect(row).toContainText('2026-10-12');}
 });
@@ -102,7 +101,7 @@ test('incomplete/mismatched day is unavailable rather than a fabricated zero',as
 for(const width of [320,390,1440])test(`witnessed today schedule and honest passenger heading at ${width}px`,async({page})=>{
  await page.clock.setFixedTime(new Date('2026-10-19T01:00:00Z'));await page.setViewportSize({width,height:1000});await fixtures(page);
  await page.route('**/api/live/glance-week-reference*',route=>route.fulfill({json:{status:'READY',month:'2026-10',data:{...reference,selectedFlightSnapshot:{day,retrievedAt:'2026-10-19T04:42:00+09:00',provisional:true}}}}));
- await page.goto(`/ko?date=${day}`,{waitUntil:'domcontentloaded'});
+ await page.goto(`/ko?date=${day}`,{waitUntil:'domcontentloaded'});await page.locator('.kt-compare-evidence>summary').click();
  const report=page.locator('.focus-report'),flight=report.locator('.focus-week-comparison[data-kind=flights]');
  await expect(report.locator('.focus-figures-title')).toHaveText('출국객 수 (환승객 포함)');await expect(report.locator('.focus-passenger-total')).toContainText('112,403');
  await expect(flight).toContainText('△ 10편');await expect(flight.locator('.focus-week-snapshot')).toHaveCount(0);
@@ -117,7 +116,7 @@ test('an already-open glance rechecks its week witness after the shared flights 
  await page.clock.install({time:new Date('2026-10-19T01:00:00Z')});await fixtures(page);let recovered=false,weekReads=0;
  await page.route('**/api/live/glance-week-reference*',route=>{weekReads++;return route.fulfill({json:{status:'READY',month:'2026-10',data:{...reference,selectedFlights:recovered?reference.selectedFlights:null,...(recovered?{selectedFlightSnapshot:{day,retrievedAt:'2026-10-19T04:42:00+09:00',provisional:true}}:{})}}});});
  await page.route('**/api/live/flights*',route=>route.fulfill({json:{...flights,generatedAt:recovered?'2026-10-19T01:02:00Z':'2026-10-19T01:00:00Z'}}));
- await page.goto(`/ko?date=${day}`,{waitUntil:'domcontentloaded'});const flight=page.locator('.focus-week-comparison[data-kind=flights]');
+ await page.goto(`/ko?date=${day}`,{waitUntil:'domcontentloaded'});await page.locator('.kt-compare-evidence>summary').click();const flight=page.locator('.focus-week-comparison[data-kind=flights]');
  await expect(flight).toContainText('① 비교 불가');const before=weekReads;recovered=true;await page.clock.fastForward(121_000);
  await expect(flight).toContainText('△ 10편');await expect(flight.locator('.focus-week-snapshot')).toHaveCount(0);expect(weekReads).toBeGreaterThan(before);
 });
@@ -125,7 +124,7 @@ test('a held schedule cannot borrow a current collected-scan witness even when i
  await page.clock.setFixedTime(new Date('2026-10-19T01:00:00Z'));await fixtures(page);
  await page.route('**/api/live/flights*',route=>route.fulfill({json:{...flights,basis:'OFFICIAL_DEPARTURE_SCHEDULE'}}));
  await page.route('**/api/live/glance-week-reference*',route=>route.fulfill({json:{status:'READY',month:'2026-10',data:{...reference,selectedFlightSnapshot:{day,retrievedAt:'2026-10-19T04:42:00+09:00',provisional:true}}}}));
- await page.goto(`/ko?date=${day}`,{waitUntil:'domcontentloaded'});const row=page.locator('.focus-week-comparison[data-kind=flights]');
+ await page.goto(`/ko?date=${day}`,{waitUntil:'domcontentloaded'});await page.locator('.kt-compare-evidence>summary').click();const row=page.locator('.focus-week-comparison[data-kind=flights]');
  await expect(row).toContainText('① 비교 불가');await expect(row.locator('.focus-week-snapshot')).toHaveCount(0);await expect(row.locator('.change-rate')).toHaveCount(0);
 });
 
@@ -144,7 +143,7 @@ test('airport collection outage shows the confirmed schedule and baseline withou
  await page.route('**/api/live/glance-week-reference*',route=>route.fulfill({json:{
   status:'READY',month:'2026-10',data:{...reference,selectedFlights:null,flights:{...reference.flights,T2:258}},
  }}));
- await page.goto(`/ko?date=${day}`,{waitUntil:'domcontentloaded'});
+ await page.goto(`/ko?date=${day}`,{waitUntil:'domcontentloaded'});await page.locator('.kt-compare-evidence>summary').click();
  await page.getByRole('button',{name:'T2',exact:true}).first().click();
  const flight=page.locator('.focus-flight-metric');
  await expect(flight.locator('.focus-metric-label')).toHaveText('공식 사전 출발 일정');
@@ -179,7 +178,7 @@ for(const reason of ['exact scan','non-LIVE health','a different collection gene
  if(reason==='an unverified truncation flag')await page.route('**/api/live/flights*',route=>route.fulfill({json:{...flights,truncated:undefined}}));
  await page.route('**/api/live/glance-week-reference*',route=>route.fulfill({json:{status:'READY',month:'2026-10',data:{
   ...reference,selectedFlights:exact?null:selectedFlights,selectedCardSnapshot:{day,retrievedAt,provisional:true,totals:{...selectedFlights,all:selectedFlights.all-1,T2:selectedFlights.T2-1}}}}}));
- await page.goto(`/ko?date=${day}`,{waitUntil:'domcontentloaded'});
+ await page.goto(`/ko?date=${day}`,{waitUntil:'domcontentloaded'});await page.locator('.kt-compare-evidence>summary').click();
  const flight=page.locator('.focus-flight-metric');
  await page.getByRole('button',{name:'T2',exact:true}).first().click();
  if(exact){
@@ -198,7 +197,7 @@ for(const when of ['16:59','17:00'] as const) {
   const now=new Date(`2026-10-18T${when}:00+09:00`);
   await page.clock.setFixedTime(now);
   await page.route('**/api/live/summary*',route=>route.fulfill({json:{...summary,todayKst:'2026-10-18',dayRelation:'FUTURE',generatedAt:now.toISOString(),airport:{...summary.airport,transferForecast:[]}}}));
-  await page.goto(`/ko?date=${day}`,{waitUntil:'domcontentloaded'});
+  await page.goto(`/ko?date=${day}`,{waitUntil:'domcontentloaded'});await page.locator('.kt-compare-evidence>summary').click();
   const status=page.getByTestId('tomorrow-transfer-status');
   await expect(status).toBeVisible();
   for(const terminal of ['T1','T2']){
@@ -218,7 +217,7 @@ test('tomorrow verified zero and positive transfers stay numeric by terminal',as
  await page.clock.setFixedTime(now);
  const rows=summary.airport.transferForecast.map(row=>({...row,expectedTransferPassengers:row.terminal==='T1'?0:15}));
  await page.route('**/api/live/summary*',route=>route.fulfill({json:{...summary,todayKst:'2026-10-18',dayRelation:'FUTURE',generatedAt:now.toISOString(),airport:{...summary.airport,transferForecast:rows}}}));
- await page.goto(`/ko?date=${day}`,{waitUntil:'domcontentloaded'});
+ await page.goto(`/ko?date=${day}`,{waitUntil:'domcontentloaded'});await page.locator('.kt-compare-evidence>summary').click();
  await expect(page.locator('.focus-passenger-parts').first()).toContainText('환승 15명');
  for(const terminal of ['T1','T2']){
   await page.getByRole('button',{name:terminal,exact:true}).first().click();

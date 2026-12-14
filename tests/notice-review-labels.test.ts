@@ -5,13 +5,12 @@ import {readFileSync} from 'node:fs';
 import {UPDATE_NOTICE_TITLE} from '../lib/update-notice-preference';
 import {arrivalManualReviewLabel,arrivalReviewDateLabel,arrivalReviewSentence} from '../lib/arrival-review-date';
 const read=(path:string)=>koreanCompatibilitySource(readFileSync(new URL(`../${path}`,import.meta.url),'utf8'));
-test('all notice locales share the exact durable owner heading without changing accessible identity',()=>{
- assert.equal(UPDATE_NOTICE_TITLE,'new update!');
+test('notices have concise localized titles, destinations and no decorative badges',()=>{
+ assert.deepEqual(UPDATE_NOTICE_TITLE,{ko:'달라진 점',en:'What’s new',zh:'更新内容',ja:'更新内容'});
  const source=read('app/update-notice.tsx');
- assert.match(source,/<h2 data-heading="section" id="update-notice-title" tabIndex=\{-1\}><span className="heading-marker" aria-hidden="true"\/>\{UPDATE_NOTICE_TITLE\}<\/h2>/);
+ assert.match(source,/UPDATE_NOTICE_TITLE\[locale\]/);
  assert.match(source,/aria-labelledby="update-notice-title"/);
- assert.doesNotMatch(source,/title:'(?:새로운 정보|Airport information|机场信息|空港情報)/);
- assert.match(source,/<span className="update-notice-new">NEW<\/span>/);
+ assert.doesNotMatch(source,/update-notice-new|shopping-report|new update!|3,331,043/);
 });
 test('review dates never fall back to collection attempts or normalize invalid dates',()=>{
  for(const verifiedAt of [undefined,null,'','2026-02-30','2026-13-01','2026-10-21T12:00:00Z'])assert.equal(arrivalReviewDateLabel({verifiedAt,checkedAt:'2026-10-21'}),'미확인 · 검토 필요');

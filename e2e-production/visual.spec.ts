@@ -223,7 +223,11 @@ for (const width of viewports) {
       body: await guide.screenshot(), contentType: 'image/png',
     });
 
-    await page.locator(".header-meta .install-app-button").click();
+    const settings = page.locator(".header-meta .kt-preferences");
+    await expect(settings.locator(".install-app-button")).toBeHidden();
+    await settings.locator("summary").click();
+    await expect(settings.locator("select")).toBeVisible();
+    await settings.locator(".install-app-button").click();
     const install = page.locator(".install-modal");
     await expect(install).toBeVisible();
     await expect(install).toContainText("플레이스토어나 앱스토어에서 내려받는 앱은 아니며");

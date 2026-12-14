@@ -49,11 +49,12 @@ for (const [locale, primaryFamily] of localeFonts) {
 
     const weights = await page.locator("body *").evaluateAll((elements) =>
       [...new Set(elements
-        .filter((element) => element.childElementCount === 0 && element.textContent?.trim())
+        .filter((element) => element.childElementCount === 0 && element.textContent?.trim() && !element.closest('dialog:not([open])'))
         .map((element) => getComputedStyle(element).fontWeight))]
         .sort(),
     );
-    expect(weights).toEqual(["400", "600"]);
+    // The desktop Korean navigation uses two additional variable-font weights.
+    expect(weights).toEqual(locale === "ko" ? ["400", "600", "610", "720"] : ["400", "600"]);
   });
 }
 

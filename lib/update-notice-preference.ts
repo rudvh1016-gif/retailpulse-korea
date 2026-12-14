@@ -1,5 +1,4 @@
-// Owner-approved shared heading for every locale and future update notice.
-export const UPDATE_NOTICE_TITLE = 'new update!';
+export const UPDATE_NOTICE_TITLE = {ko:'달라진 점',en:'What’s new',zh:'更新内容',ja:'更新内容'} as const;
 // A new notice must not inherit the previous release's dismiss/snooze choice.
 export const UPDATE_NOTICE_VERSION = 'november-passengers-20261207-v1';
 export const UPDATE_NOTICE_SESSION_KEY = `koretail-notice:${UPDATE_NOTICE_VERSION}:closed`;

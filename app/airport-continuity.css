@@ -157,11 +157,14 @@
   & .focus-selected-country-changes .focus-country-change-copy b {font-size:inherit}
   & .focus-selected-country-changes>small {display:block;color:var(--k-sub);font:var(--kr-caption);margin-top:6px}
   & .focus-report .focus-preparation-events {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:10px}
-  & .focus-report .focus-preparation-event {
+  & :is(.focus-report,.kt-home-stories) .focus-preparation-event {
     padding:14px 16px;border:0;border-radius:16px;background:#f5f8fc;display:grid;
     grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:baseline;margin:0;
   }
   & .focus-preparation-event h4 {font:var(--kr-label);letter-spacing:-.02em;color:var(--k-ink);margin:0}
+  & .kt-home-stories .focus-preparation-event h4 .focus-event-country {display:inline;vertical-align:baseline;font:inherit}
+  & .kt-home-stories .focus-preparation-event h4 .focus-event-country img {display:inline-block;vertical-align:middle;margin-inline-end:5px}
+  & .kt-home-stories .focus-event-date .focus-event-weekday {margin-inline-start:.2em;line-height:inherit}
   & .focus-event-country img {border-radius:50%;width:19px;height:19px;object-fit:cover}
   & .focus-event-dates {margin:0;padding:0;color:var(--k-sub)}
   & .focus-event-dates .focus-event-date {font:600 14px/1.5 var(--kr-type);color:var(--k-ink)}
@@ -217,7 +220,7 @@
  .app.lang-ko #airport-insight-overview .focus-report[data-brief-cards] {grid-template-columns:1fr;align-items:start}
  .app.lang-ko #airport-insight-overview .focus-report-date {grid-column:1;grid-row:2;text-align:left;margin-top:4px}
  .app.lang-ko #airport-insight-overview .focus-number-first-grid>.focus-flight-metric {margin-top:0}
- .app.lang-ko #airport-insight-overview .focus-report .focus-report-lines {row-gap:14px}
+ .app.lang-ko #airport-insight-overview .focus-report .focus-report-lines {row-gap:12px}
  .app.lang-ko #airport-insight-overview .focus-report .focus-figures-title {margin-bottom:0}
  .app.lang-ko .airport-insight-tab-nav .airport-insight-tabs>button {white-space:nowrap;width:max-content;flex:0 0 auto;text-align:center}
 }
@@ -305,3 +308,188 @@
 /* Reserve room for fixed controls while respecting each disclosure's own scroll margins. */
 :where(.app.lang-ko) :is(a,button,summary,input,select) {scroll-margin-block:125px 115px}
 .app.lang-ko :is(.kt-preferences,.kt-date-filter,.kt-app-tools,.k-home) :is(button,summary):active {opacity:.78}
+
+/* Shared navigation and reading width */
+html:has(#kt-directory[open]) {overflow:hidden}
+.app.lang-ko .topbar button.kt-directory-button,#kt-directory button {
+  display:grid;place-items:center;width:44px;min-width:44px;min-height:44px;margin:0;padding:0;
+  background:none;border:0;color:#13223c;cursor:pointer
+}
+.app.lang-ko .topbar button.kt-directory-button:hover,#kt-directory button:hover {color:#075de4}
+#kt-directory {width:100%;max-width:none;max-height:90dvh;margin:0 0 auto;padding:0;border:0;background:white;color:#13223c;overscroll-behavior:contain}
+#kt-directory::backdrop {background:#0c20356b}
+#kt-directory>div {max-width:1240px;padding:calc(20px + env(safe-area-inset-top)) 32px 38px;margin:auto}
+.kt-directory-title {display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e2e8f1;padding-bottom:16px}
+#kt-directory h2 {margin:0;font:740 24px/1.35 var(--kr-type);letter-spacing:-.035em}
+#kt-directory nav {display:grid;grid-template-columns:repeat(5,1fr);gap:24px;padding-top:22px}
+#kt-directory section {min-width:0}
+#kt-directory h3 {margin:0 0 7px;font:700 18px/1.5 var(--kr-type);color:#153e75}
+#kt-directory a {display:flex;align-items:center;min-height:44px;text-decoration:none;color:#374963;font:520 16px/1.45 var(--kr-type);letter-spacing:-.02em}
+#kt-directory a:hover,#kt-directory a:focus-visible {color:#075de4;text-decoration:underline;text-underline-offset:4px}
+@media(min-width:1050px) {
+ .app.lang-ko .site-header .topbar {width:min(1176px,94%);height:82px;margin:auto;padding:0;gap:12px}
+ .app.lang-ko .site-header .topbar .top-nav {display:flex;gap:clamp(12px,1.4vw,25px);align-items:center;justify-content:center}
+ .app.lang-ko .site-header .topbar .top-nav a {font:610 17px/1.5 var(--kr-type);letter-spacing:-.028em;color:#1a2a41;padding:0 3px;min-height:78px}
+ .app.lang-ko .site-header .topbar .top-nav a.active {color:#075de4;font-weight:720}
+ .app.lang-ko .site-header .topbar>.header-meta {margin-left:auto}
+ .app.lang-ko .topbar .brand-descriptor {display:none}
+}
+@media(max-width:1049px) {
+ #kt-directory nav {grid-template-columns:repeat(3,1fr)}
+ .app.lang-ko .site-header .topbar .top-nav {gap:3px}
+}
+@media(max-width:820px){
+ .app.lang-ko:has(.glance-stage) .site-header .topbar {grid-template-columns:1fr auto auto auto}
+ .app.lang-ko:has(.glance-stage) .topbar .kt-directory-button {grid-column:4;grid-row:1}
+ .app.lang-ko:has(.glance-stage) .topbar .k-round {grid-column:3;grid-row:1}
+ .app.lang-ko:has(.glance-stage) .topbar .k-search {grid-column:2;grid-row:1}
+ .app.lang-ko .topbar .brand-descriptor {display:none}
+ #kt-directory>div {padding:calc(12px + env(safe-area-inset-top)) 20px 26px}
+ #kt-directory nav {grid-template-columns:repeat(2,1fr);gap:18px 12px}
+ #kt-directory h3 {font-size:17px}
+ #kt-directory a {font-size:15px}
+}
+@media(max-width:430px){
+ .app.lang-ko .site-header .topbar:has(.kt-preferences) {display:grid;grid-template-columns:minmax(0,1fr) auto auto;padding-block:3px;gap:0 3px}
+ .app.lang-ko .topbar:has(.kt-preferences) .brand {justify-self:start}
+ .app.lang-ko .topbar:has(.kt-preferences) .header-meta {display:contents}
+ .app.lang-ko .topbar .kt-preferences {grid-row:1;grid-column:2}
+ .app.lang-ko .topbar:has(.kt-preferences) .kt-directory-button {grid-row:1;grid-column:3}
+ .app.lang-ko .topbar .header-meta:has(.kt-preferences) .airport-duty-free-exchange {grid-row:2;grid-column:1/-1;justify-self:end}
+}
+
+/* A continuous white reading surface from the forecast to the current gates */
+.app.lang-ko .glance-stage::before {background:white;box-shadow:none}
+.app.lang-ko .k-home .k-panel {box-shadow:none;border-color:#dee6f0;border-radius:20px}
+.app.lang-ko .k-hero:has(.kt-hero-comparison) {display:grid;grid-template-rows:1fr auto auto;gap:0;align-content:start}
+.app.lang-ko .k-hero .k-mascot {width:30%;height:145px;top:16px;right:9%}
+.app.lang-ko .k-hero .k-metrics {border-radius:17px 17px 0 0}
+.kt-hero-comparison {border-radius:0 0 17px 17px;padding:0 20px;background:#fff;min-width:0;font-variant-numeric:tabular-nums}
+.app .kt-hero-comparison>table {width:100%;table-layout:fixed;border-spacing:0;border-collapse:collapse;color:#182a45;margin:0;min-width:0}
+.app .kt-hero-comparison>table :is(td,th) {border:0;padding:4px 0;vertical-align:middle;font:640 15px/1.45 var(--kr-type);text-align:right;letter-spacing:-.025em;background:transparent;white-space:normal}
+.app .kt-hero-comparison>table th {font-size:14px;color:#4a5e76;font-weight:550}
+.app .kt-hero-comparison>table th:first-child {text-align:left;width:28%}
+.app .kt-hero-comparison>table thead th {border-top:1px solid var(--k-line);padding-block:12px 5px}
+.app .kt-hero-comparison>table small {font-size:.9em}
+.kt-hero-comparison td span[data-direction=up] {color:#075ad2}
+.kt-hero-comparison td span[data-direction=down] {color:#b32b44}
+.kt-hero-comparison>p {font:530 13px/1.45 var(--kr-type);color:#52627e}
+.app .kt-compare-evidence {padding:0;margin:0;border:0}
+.app .kt-compare-evidence>summary {display:flex;justify-content:center;align-items:center;gap:8px;color:#305987;min-height:44px;cursor:pointer;font:580 13px/1.4 var(--kr-type);padding:0}
+.kt-compare-evidence>summary::after {content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.kt-compare-evidence[open]>summary::after {transform:rotate(225deg)}
+.app.lang-ko .kt-compare-evidence .focus-report[data-brief-cards] {background:#fff;border:0;box-shadow:none;padding:0 0 16px;margin:0}
+.app.lang-ko .kt-compare-evidence .focus-report-lines {display:block;margin:0}
+.app.lang-ko .kt-compare-evidence .focus-number-first-grid {grid-template-columns:1fr;gap:12px}
+.app.lang-ko .kt-compare-evidence .focus-core-metric {border-radius:14px;background:#f5f7fb;border:0;padding:14px;min-width:0}
+.app.lang-ko .kt-compare-evidence .focus-core-metric :is(p,small,span) {white-space:normal;overflow-wrap:anywhere}
+.app.lang-ko .kt-compare-evidence .focus-core-metric .focus-metric-total {font-size:24px}
+.app.lang-ko #airport-insight-overview .kt-home-stories {display:grid;gap:12px;padding:24px 0 0}
+.app.lang-ko #airport-insight-overview .kt-home-stories>:is(.focus-selected-country-stack,.focus-preparation-brief) {display:block;margin:0;padding:22px 0 4px;border-top:1px solid var(--k-line)}
+.app.lang-ko #airport-insight-overview .kt-home-stories h3.focus-brief-band {font:720 20px/1.5 var(--kr-type);color:#14263e;margin:0 0 12px}
+.app.lang-ko #airport-insight-overview .kt-home-stories .focus-preparation-events {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px}
+.app.lang-ko #airport-insight-overview .kt-home-stories .focus-preparation-event {padding:15px 18px;border-radius:16px;border:none;background:#f5f7fb}
+.app.lang-ko .airport-view .airport-hero .airport-sum-formula {width:100%;max-width:none;box-sizing:border-box}
+.app.lang-ko .airport-view .airport-hero :is(.passenger-transfer-limitation,.departure-hall-scope-note) {max-width:none;width:100%;text-wrap:pretty}
+@media(max-width:820px){
+ .app.lang-ko .k-hero .k-mascot {height:87px;top:19px;width:32%;right:6%}
+ .app.lang-ko .k-hero .k-metrics {margin-top:16px}
+ .kt-hero-comparison {padding-inline:10px}
+ .app .kt-hero-comparison>table :is(th,td) {font-size:13px;line-height:1.4;word-break:keep-all}
+ .app .kt-hero-comparison>table th {font-size:12px}
+ .app .kt-hero-comparison>table th:first-child {width:30%}
+ .app .kt-hero-comparison>table td small {display:block;font-size:12px}
+}
+
+/* Country and zone comparisons */
+.app.lang-ko .airport-country-changes>ul {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;margin-block:16px;align-items:start}
+.app.lang-ko .airport-country-changes li[data-country] {margin:0;padding:13px 18px 0;background:#f6f8fb;border:0;border-radius:15px}
+.app.lang-ko .airport-country-heading {display:grid;grid-template-columns:minmax(0,1fr) auto 56px;gap:12px;align-items:center}
+.app.lang-ko .airport-country-heading h5 {font:670 16px/1.45 var(--kr-type);letter-spacing:-.03em;gap:8px}
+.app .airport-country-heading h5[data-rank]::before {content:attr(data-rank);font-size:14px;color:#53657e;min-width:18px;margin-inline-end:3px}
+.kt-current-mean {font:740 21px/1.4 var(--kr-type);font-variant-numeric:tabular-nums}
+.kt-current-mean small {font:540 13px var(--kr-type);margin-left:3px;color:#445772}
+.app.lang-ko .airport-country-heading>span {text-align:right;font-size:15px}
+.app.lang-ko .airport-country-changes li details {border:0;padding:0;margin:0}
+.app.lang-ko .airport-country-changes li summary,.app.lang-ko .focus-holiday-list details.kt-holiday-detail>summary {display:flex;gap:8px;align-items:center;padding:0;margin:0;color:#465d78;font:550 14px/1.5 var(--kr-type);min-height:44px;list-style:none;cursor:pointer}
+.app.lang-ko :is(.airport-country-changes li details,.focus-holiday-list details.kt-holiday-detail)>summary::after {content:"";display:inline-block;width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.app.lang-ko :is(.airport-country-changes li details,.focus-holiday-list details.kt-holiday-detail)[open]>summary::after {transform:rotate(225deg)}
+.app.lang-ko .airport-country-bar-track span {border-radius:6px;background:#cbd7e5}
+.app.lang-ko .airport-country-bar-row[data-period=current] .airport-country-bar-track span {background:#2976ef}
+.app.lang-ko .kt-zone-detail {border-top:1px solid #e0e7f1;margin-top:14px;padding:8px 0 14px}
+.app.lang-ko .kt-zone-detail p {font:520 14px/1.65 var(--kr-type);color:#324560}
+.app.lang-ko button.airport-country-toggle {width:100%;background:#eff5fd;border-radius:12px;color:#075de4;font:610 15px var(--kr-type);text-decoration:none}
+.app.lang-ko .airport-month-flights>.airport-month-table[data-testid=airport-month-zones] {margin-top:25px;padding-top:22px;border-top:1px solid #dee6f0}
+.app.lang-ko .airport-month-flights>.airport-month-table[data-testid=airport-month-zones] table {width:100%;max-width:none;font-variant-numeric:tabular-nums}
+.app.lang-ko .airport-month-flights>.airport-month-table[data-testid=airport-month-zones] thead th {background:#f3f6fa;color:#465a73}
+.app.lang-ko .airport-month-flights>details>summary {min-height:54px;color:#14263e;font:650 16px/1.5 var(--kr-type)}
+.app.lang-ko #focus-holidays .focus-holiday-list[data-window-days] {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 32px;border-top:1px solid #d7e0ed;margin:14px 0}
+.app.lang-ko #focus-holidays .focus-holiday-list[data-window-days] li {display:block;border:0;border-bottom:1px solid #e4eaf2;min-height:0;padding:0;margin:0}
+.app.lang-ko #focus-holidays .focus-holiday-list .kt-holiday-detail>summary {list-style:none;display:grid;grid-template-columns:26px minmax(0,1fr) auto 12px;align-items:center;gap:12px;padding:15px 2px;cursor:pointer}
+.kt-holiday-detail>summary::-webkit-details-marker {display:none}
+.app.lang-ko #focus-holidays .kt-holiday-detail>summary::after {content:"";display:block;height:7px;width:7px;border:solid #6e839e;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 0 4px}
+.app.lang-ko #focus-holidays .kt-holiday-detail[open]>summary::after {transform:rotate(225deg);margin:4px 0 0}
+.kt-holiday-detail .kt-local-date {display:block;margin-top:3px;color:#566a84;font:500 14px/1.4 var(--kr-type)}
+.kt-holiday-explanation {background:#f5f8fc;padding:11px 15px;border-radius:12px}
+.kt-holiday-explanation a {color:#095ace;display:inline-flex;align-items:center;min-height:44px;font-weight:620}
+.app.lang-ko #focus-holidays .focus-holiday-list[data-window-days] li strong {display:flex;flex-wrap:wrap;align-items:baseline;column-gap:9px;font:690 17px/1.45 var(--kr-type);word-break:keep-all;letter-spacing:-.025em}
+.app.lang-ko #focus-holidays .focus-holiday-list[data-window-days] li strong span {display:inline;margin:0;font:560 16px/1.45 var(--kr-type);color:#304762}
+.app.lang-ko #focus-holidays .focus-holiday-list[data-window-days] li p {font:520 14px/1.5 var(--kr-type);color:#516480;margin:4px 0 0}
+.app.lang-ko #focus-holidays .focus-holiday-list[data-window-days] li details {padding:0;margin:0}
+.app.lang-ko #focus-holidays .focus-holiday-list[data-window-days] li details[open] {padding-bottom:12px}
+.app.lang-ko #focus-holidays .focus-holiday-list[data-window-days] .focus-day-count {padding:5px 9px;font:690 14px/1.25 var(--kr-type);white-space:nowrap;color:#095ace;border-radius:9px;background:#edf5ff}
+@media(max-width:820px) {
+ .app.lang-ko .airport-country-changes>ul,.app.lang-ko #focus-holidays .focus-holiday-list[data-window-days] {grid-template-columns:1fr}
+ .app.lang-ko .airport-country-changes li[data-country] {padding-inline:12px}
+ .app.lang-ko .airport-country-heading {gap:7px;grid-template-columns:minmax(0,1fr) auto 47px}
+ .app.lang-ko .airport-country-heading h5 {font-size:15px;gap:5px}
+ .kt-current-mean {font-size:18px}
+ .app.lang-ko #focus-holidays .focus-holiday-list[data-window-days] li .kt-holiday-detail>summary {gap:9px;padding:13px 0}
+}
+
+/* Do not let the currency row overlay the heading on small screens. */
+@media(max-width:430px){
+ .app.lang-ko .site-header .topbar:has(.kt-preferences) {position:relative;height:auto;grid-template-rows:44px auto;row-gap:3px}
+ .app.lang-ko .site-header .topbar .kt-preferences {position:static}
+ .app.lang-ko .site-header .topbar .kt-preferences>div {top:100%;right:12px}
+ .app.lang-ko .topbar .header-meta:has(.kt-preferences) .airport-duty-free-exchange {height:auto;min-height:40px;display:flex;align-items:center;justify-content:flex-end}
+}
+.app.lang-ko .site-header .topbar .top-nav a {font-family:"KORETAIL Sans Variable",sans-serif}
+.app.lang-ko #kt-compare-evidence .focus-report[data-brief-cards] {display:block;border:0;padding:0;margin:0;border-radius:0}
+.app.lang-ko #kt-compare-evidence .focus-report .focus-report-lines {display:block;margin:0;border:0;padding:0}
+.app.lang-ko #kt-compare-evidence .focus-report .focus-figures-title {font:650 16px/1.45 var(--kr-type);margin:8px 0}
+.app.lang-ko #kt-compare-evidence .focus-report .focus-number-first-grid {display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.app.lang-ko #kt-compare-evidence .focus-report .focus-number-first-grid .focus-core-metric {grid-area:auto;display:block;padding:12px;border:0;border-radius:14px;min-width:0;overflow-wrap:anywhere}
+.app.lang-ko #kt-compare-evidence .focus-report .focus-core-metric .focus-metric-label {font:620 15px/1.5 var(--kr-type);margin:0}
+.app.lang-ko #kt-compare-evidence .focus-report .focus-core-metric .focus-metric-total {display:block;font:720 24px/1.4 var(--kr-type)}
+.app.lang-ko #kt-compare-evidence .focus-report .focus-core-metric>.focus-brief-parts {font-size:13px;margin:4px 0 9px}
+.app.lang-ko #kt-compare-evidence .focus-core-metric :is(.focus-week-basis,.focus-comparison-basis,.daily-comparison-basis) {display:block;font-size:12px!important}
+.app.lang-ko #kt-compare-evidence .focus-report .focus-core-metric :is(.focus-week-change,.focus-comparison-change,.daily-comparison-change,.focus-comparison-unavailable,.change-rate) {font-size:15px}
+.app.lang-ko #airport-insight-overview .kt-home-stories {grid-template-columns:minmax(0,1fr);gap:22px}
+.app.lang-ko #airport-insight-overview .kt-home-stories>:is(.focus-selected-country-stack,.focus-preparation-brief) {grid-area:auto;min-width:0;width:100%;align-self:start}
+.app.lang-ko #airport-insight-overview .kt-home-stories .focus-preparation-brief>div {border:0;padding:0;margin:0}
+.app.lang-ko #airport-insight-overview .kt-home-stories .focus-selected-country-stack {display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+.app.lang-ko #airport-insight-overview .kt-home-stories .focus-selected-country-stack>.focus-selected-country-changes {border:0;grid-area:auto;min-width:0;margin:0;padding:0}
+.app.lang-ko .kt-home-stories .focus-return-events {display:grid;grid-template-columns:1fr;gap:10px}
+.app.lang-ko .kt-home-stories .event-country-flights .staff-route-metric b {font-size:24px;font-weight:700}
+.app.lang-ko .kt-home-stories .event-country-flights .event-flight-change {font-size:16px;font-weight:700}
+.app.lang-ko .kt-home-stories .event-country-flights .event-flight-baseline {font-size:12px}
+@media(min-width:701px) {
+ .app.lang-ko #airport-insight-overview .kt-home-stories .focus-selected-country-stack:has(.focus-return-context) {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(min-width:1000px) {
+ .app.lang-ko .kt-home-stories .event-country-flights .event-flight-baseline {font-size:11px}
+ .app.lang-ko #airport-insight-overview .kt-home-stories .focus-event-details .event-flight-period {font-weight:700}
+}
+@media(max-width:600px){
+ .app.lang-ko #airport-insight-overview .kt-home-stories .focus-event-details .event-country-flights .event-flight-period {font-weight:400}
+ .app.lang-ko .kt-home-stories .event-country-flights .staff-route-metric b {font-size:20px}
+ .app.lang-ko .kt-home-stories .event-country-flights .event-flight-change {font-size:12px}
+ .app.lang-ko .kt-home-stories .event-country-flights .event-flight-baseline,.app.lang-ko .kt-home-stories .focus-event-dates {font-size:10px}
+}
+@media(min-width:821px){
+ :root body .app.lang-ko .airport-view>:is(.kt-scope,.airport-context-nav) {max-width:none}
+ .app.lang-ko .k-waits .checkpoint-ranking {display:flex;flex-direction:column;flex:1}
+ .app.lang-ko .k-waits .checkpoint-list {flex:1;align-content:stretch}
+ .app.lang-ko .k-waits .checkpoint-list a {height:100%}
+}

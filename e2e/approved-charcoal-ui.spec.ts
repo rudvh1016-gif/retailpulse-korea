@@ -19,14 +19,18 @@ for(const lang of ['ko','en','zh','ja'] as const)for(const width of [320,1440])t
  let monthlyReads=0;await page.route('**/api/live/duty-free-exchange/recent',r=>{monthlyReads++;return r.fulfill({json:recentFxFixture(date,[null,null,null,null,null,null,1400.67])});});
  expect(kstExchangeDate(Date.parse(at))).toBe(date);expect(datedSummary.todayKst).toBe(date);
  await page.goto(`/${lang}?date=${date}`);
- const bands=page.locator('.focus-report h3.focus-brief-band');await expect(bands).toHaveCount(3);
- await expect(page.locator('.focus-today-title')).toHaveCount(0);await expect(page.locator('.focus-report-date')).toContainText(date);
+ if(lang==='ko')await page.locator('.kt-compare-evidence>summary').click();
+ const bands=page.locator(lang==='ko'?'.kt-home-stories h3.focus-brief-band':'.focus-report h3.focus-brief-band');await expect(bands).toHaveCount(3);
+ await expect(page.locator('.focus-today-title')).toHaveCount(0);if(lang==='ko'){
+  await expect(page.locator('.focus-report-date')).toHaveCount(0);
+  await expect(page.locator('.kt-hero-comparison table')).toContainText('지난주 같은 요일');
+ }else await expect(page.locator('.focus-report-date')).toContainText(date);
  await expect(page.locator('.focus-preparation-brief [data-line-icon="month"]')).toHaveCount(0);
  for(const band of await bands.all()){
-  await expect(band).toHaveCSS('background-color','rgba(0, 0, 0, 0)');await expect(band).toHaveCSS('border-top-width','0px');await expect(band).toHaveCSS('padding-left','0px');await expect(band).toHaveCSS('font-size','16px');await expect(band).toHaveCSS('font-weight','600');
+  await expect(band).toHaveCSS('background-color','rgba(0, 0, 0, 0)');await expect(band).toHaveCSS('border-top-width','0px');await expect(band).toHaveCSS('padding-left','0px');await expect(band).toHaveCSS('font-size',lang==='ko'?'18px':'16px');await expect(band).toHaveCSS('font-weight','600');
   await expect(band.locator('svg.ui-line-icon')).toHaveCount(0);
  }
- await expect(page.locator('.focus-passenger-total')).toHaveCSS('font-size',lang==='ko'?Number(Math.min(30,Math.max(24,width*.069)).toFixed(3))+'px':(width===320?'20px':'28px'));
+ await expect(page.locator('.focus-passenger-total')).toHaveCSS('font-size',lang==='ko'?'24px':(width===320?'20px':'28px'));
  for(const sentence of await page.locator('.focus-selected-country-changes:not([aria-label])>p').all())expect((await sentence.innerText()).trim()).not.toMatch(/\.$/);
  const flow=page.locator('.glance-insights[aria-labelledby="airport-staff-briefing-title"]');await expect(flow.locator('.airport-flow-item-title')).toHaveCount(5);
  for(const heading of await flow.locator('.airport-flow-item-title').all()){await expect(heading.locator('.ui-line-icon')).toHaveCount(0);await expect(heading).toHaveCSS('font-size',width<=600?'14px':'16px');await expect(heading).toHaveCSS('font-weight',lang==='zh'||lang==='ja'?'600':'700');}

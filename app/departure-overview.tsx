@@ -1,3 +1,5 @@
+import {HeroComparisons} from './hero-comparisons';
+import type {GlanceOverviewContext} from './airport-glance-preview';
 import {CountryFlag} from './airport-country-flag';
 import {type ReactNode,useContext, useEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
@@ -5,9 +7,9 @@ import {GlanceSlots} from './glance-slots';
 import {GlanceIcon as Icon} from './glance-icons';
 import {GlanceSearch, homeText, countryName} from './glance-search';
 import type {MapFlight} from '../lib/airport-departure-map';
-import { glanceLongestWait, type GlanceScope } from '../lib/airport-glance';
+import type { GlanceScope } from '../lib/airport-glance';
 import type { QueueHeatReading } from '../lib/airport-queue-heat';
-import { friendlyCheckpointName } from '../lib/airport-today-summary';
+import { CheckpointRanking } from './airport-wait-snapshot';
 import { kstNowIsoOf } from '../lib/kst';
 import type { ForecastBand } from './live-signals';
 import type { Lang } from './retailpulse-data';
@@ -22,6 +24,8 @@ const labels = {
 type Props = {
   scopeNote?:string;
   comparisons?:ReactNode;
+  comparisonContext?:GlanceOverviewContext;
+  evidence?:ReactNode;
   lang: Lang;
   day: string;
   scope: GlanceScope;
@@ -87,16 +91,10 @@ export function DepartureOverview(props:Props) {
     else dialog.current.querySelector('button')?.focus();
   },[sheet,country]);
 
-  const terminals=scope==='all'?['T1','T2']:[scope==='T2'?'T2':'T1'];
-  const readings=terminals.flatMap(terminal=>{
-    const wait=glanceLongestWait(queues.filter(row=>row.terminal===terminal),now);
-    return wait?[wait]:[];
-  });
   // Historical, incomplete and unavailable data stay distinct from a real zero.
   const profile=passengers!==null?hourlyProfile(day,timeline):null;
   const format=new Intl.NumberFormat(lang).format;
   const retrieved=stamp(forecastAt);
-  const elapsed=new Intl.RelativeTimeFormat(lang,{style:'narrow',numeric:'auto'});
   const asOf=stamp(props.generatedAt);
   const dayText=day&&Number.isFinite(Date.parse(day))?new Intl.DateTimeFormat(lang==='ko'?'ko-KR':lang,{
     month:lang==='ko'?'long':'short',day:'numeric',weekday:'short',timeZone:'Asia/Seoul',
@@ -183,6 +181,7 @@ export function DepartureOverview(props:Props) {
             <button onClick={()=>setSheet('info')}><span>{t('환승 예상','Transfers','预计中转','乗継予測')}</span><b>{count(props.transfers)}{props.transfers!=null&&lang!=='en'&&<small>{c.people}</small>}</b></button>
             <button onClick={()=>setSheet('hours')}><span>{c.peak}</span><b>{profile?two(profile.first)+'–'+two(profile.first+1):'—'}{profile&&<small>{t('시','h','时','時')}</small>}</b></button>
           </div>
+          {props.comparisonContext&&<HeroComparisons context={props.comparisonContext}>{props.evidence}</HeroComparisons>}
         </div>
         <nav className="k-quick" aria-label={t('바로가기','Shortcuts','快捷入口','ショートカット')}>
           <button onClick={()=>search()}><i><Icon name="board" size={24}/></i>{t('항공편','Flights','航班','フライト')}</button>
@@ -192,20 +191,8 @@ export function DepartureOverview(props:Props) {
         </nav>
         <section className="k-panel k-waits" aria-label={minuteLabel}>
           <div className="k-between"><a href={waitHref} className="k-heading">{minuteLabel}<Icon name="right" size={17}/></a><a href={waitHref} className="k-link">{allLink}</a></div>
-          <p className="k-hint">{t('터미널별 가장 긴 대기','Longest wait by terminal','各航站楼最长等候时间','ターミナル別の最長待ち時間')}</p>
-          <div className="k-wait-list">
-          {readings.map(({row,minutes})=>{
-            const age=Math.floor((now-Date.parse(row.observedAt))/60_000);
-            return <a className="departure-wait" key={row.terminal} href={`/${lang}/airport?terminal=${row.terminal}&date=${day}#airport-checkpoints-title`}>
-              <span className="departure-terminal" data-terminal={row.terminal}>{row.terminal}</span>
-              <strong>{friendlyCheckpointName(row.zone,lang)}</strong>
-              <time dateTime={row.observedAt}>{kstNowIsoOf(row.observedAt).slice(11,16)} · {age>0?elapsed.format(-age,'minute'):c.observed}</time>
-              <span className="departure-minutes">{minutes}{row.waitTimeRaw?.trim()==='60+'?'+':''}<small>{c.minute}</small></span>
-              <Icon name="right" size={15}/>
-            </a>;
-          })}
-          {!readings.length&&<p className="k-note">{pending||isToday?missing:t('오늘 관측한 대기 시간만 제공합니다.','Wait times are only available today.','仅提供今日观测的等候时间。','待ち時間は本日のみです。')}</p>}
-          </div>
+          <CheckpointRanking rows={queues} now={now} scope={scope} lang={lang} day={day}
+            empty={pending||isToday?missing:t('오늘 관측한 대기 시간만 제공합니다.','Wait times are only available today.','仅提供今日观测的等候时间。','待ち時間は本日のみです。')}/>
         </section>
         <section className="k-panel k-trend" aria-label={titles.hours}>
           <div className="k-between"><span className="k-heading">{titles.hours}</span><button className="k-link" onClick={()=>setSheet('hours')}>{t('표로 보기','View table','查看表格','表で見る')}</button></div>

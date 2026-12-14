@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {displayedQueueMinutes, queueKey, queueRepresentativeCopy, selectQueueRepresentatives} from '../lib/airport-queue-representatives';
+import {activeCheckpointWaits, displayedQueueMinutes, queueKey, queueRepresentativeCopy, selectQueueRepresentatives} from '../lib/airport-queue-representatives';
 import type {QueueHeatReading} from '../lib/airport-queue-heat';
 const now=Date.parse('2026-10-06T13:10:00Z');
 const row=(zone:string,minutes:number):QueueHeatReading=>({terminal:'T2',zone,waitTimeMinutes:minutes,waitTimeRaw:String(minutes),observedAt:'2026-10-06T13:07:00Z',freshness:'LIVE'});
@@ -77,4 +77,19 @@ test('60+ keeps its display and numeric lower-bound limitation; arbitrary ranges
   for(const lang of ['ko','en','zh','ja','unsupported']){
     const copy=queueRepresentativeCopy(lang);assert.ok(copy.long&&copy.middle&&copy.short&&copy.zero&&copy.lower);
   }
+});
+
+test('all current halls are sorted across terminals with no limit, excluding unconfirmed operation',()=>{
+ const rows=[
+   ...[10,13,10,6,10,8,6,6].map((m,i)=>row('DG'+(i<4?1:2)+'_'+'ABCD'[i%4],m)),
+   {...row('DG6_E',27),terminal:'T1'}, {...row('DG1_W',12),terminal:'T1'},
+   {...row('DG1_A',25),observedAt:'2026-10-06T13:05:00Z'},
+   {...row('invalid',34),freshness:'STALE'},{...row('old',31),collectionStatus:'STALE' as const},row('zero',0),{...row('closed',40),waitTimeRaw:'closed'},
+   {...row('failed',99),collectionStatus:'FAILED' as const},row('conflict',30),row('conflict',28),
+   {...row('DG2_X',60),waitTimeRaw:'60+'}
+ ];
+ assert.deepEqual(activeCheckpointWaits(rows,now,'T2').map(x=>x.minutes),[60,13,10,10,10,8,6,6,6]);
+ assert.deepEqual(activeCheckpointWaits(rows,now,'CONCOURSE').map(x=>x.minutes),[27,12]);
+ assert.deepEqual(activeCheckpointWaits(rows,now,'all').map(x=>x.minutes),[60,27,13,12,10,10,10,8,6,6,6]);
+ assert.deepEqual(activeCheckpointWaits(rows,now+21*60000,'all'),[]);
 });

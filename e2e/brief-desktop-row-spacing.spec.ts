@@ -1,3 +1,4 @@
+import {verifyHomeComparison} from './helpers/hero-comparison';
 import {test,expect} from '@playwright/test';
 import summary from './fixtures/airport-focus/summary.json' with {type:'json'};
 import flights from './fixtures/airport-focus/flights.json' with {type:'json'};
@@ -15,6 +16,22 @@ for(const {lang,width} of cases)test(`${lang} briefing hierarchy and compact row
  await page.route('**/api/live/passenger-reference*',route=>route.fulfill({json:{status:'UNAVAILABLE',data:null}}));
  await page.route('**/api/airport/calendar*',route=>route.fulfill({json:{status:'PARTIAL',events:[{id:'layout-return-fixture',country:'TH',name:'Layout test holiday',kind:'public_holiday',status:'verified',scope:'national',start:'2026-10-19',end:'2026-10-19',verifiedAt:'2026-10-01',reviewValidUntil:'2026-12-31',sourceURL:'https://example.test/layout-fixture'}],calendarReplacementScopes:[],sources:[],checkedAt:null}}));
  await page.goto(`/${lang}?date=2026-10-19`,{waitUntil:'domcontentloaded'});
+ if(String(lang)==='ko'){
+  await verifyHomeComparison(page);
+  const stories=page.locator('.kt-home-stories');
+  await expect(stories.locator('.focus-country-change-copy').first()).toBeVisible();
+  await expect(stories.locator('.focus-preparation-brief')).toBeVisible();
+  await expect(page.locator('.airport-insight-tabs:not(.country-tabs) [role=tab]')).toHaveCount(6);
+  const topics=stories.locator('.focus-selected-country-changes');
+  await expect(topics).toHaveCount(2);
+  const event=stories.locator('.focus-preparation-brief .focus-event-details').first();
+  await event.locator('summary').click();await expect(event).toHaveAttribute('open','');
+  const after=await stories.locator('.focus-preparation-brief').boundingBox(),prior=await stories.locator('.focus-selected-country-stack').boundingBox();
+  expect(after!.y).toBeGreaterThanOrEqual(prior!.y+prior!.height);
+  await event.locator('summary').click();await expect(event).not.toHaveAttribute('open','');
+  await page.screenshot({path:info.outputPath('hero-comparison.png')});
+  return;
+ }
  const report=page.locator('.airport-focus-shell .focus-report');
  const figures=report.locator('.focus-report-lines'),stack=report.locator('.focus-selected-country-stack');
  await expect(figures).toContainText('112,403');

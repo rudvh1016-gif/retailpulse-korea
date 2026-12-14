@@ -176,8 +176,10 @@ for(const width of [320,390,768,1440])for(const route of routes)test(`sitewide h
   expect(await pageTitle.evaluate(e=>parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThan(await middle.evaluate(e=>parseFloat(getComputedStyle(e).fontSize)));
  }
  if(!route){
-  await expect(page.locator('.focus-report-title h2')).toHaveAttribute('data-heading','section');
-  await expect(page.locator('.focus-today-title')).toHaveCount(0);await expect(page.locator('.focus-report-date')).toBeVisible();await expect(page.locator('.focus-report-date')).not.toHaveAttribute('data-heading');
+  await expect(page.locator('.focus-report-title,.focus-today-title,.focus-report-date')).toHaveCount(0);
+  const comparisons=page.getByRole('table',{name:'지난주와 전월 대비 증감'});
+  await expect(comparisons).toBeVisible();
+  await expect(comparisons.getByRole('rowheader')).toHaveCount(2);
   for(const heading of await page.locator('.focus-selected-country-changes h3,.focus-preparation-brief h3').all())await expect(heading).toHaveAttribute('data-heading','subsection');
   const staff=page.locator('.staff-brief-grid > section > h3');
   await expect(staff).toHaveText(['✓시간·터미널','✓노선·휴일 준비']);

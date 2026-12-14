@@ -56,7 +56,7 @@ test('Korean Chinese and English share six glance tabs while Japanese exposes ov
   const render=(lang:'ko'|'zh'|'en'|'ja')=>renderToStaticMarkup(h(component,{lang,date:'2026-10-19',children:h('p',null,'Existing content')}));
   const ko=render('ko'),zh=render('zh');
   assert.equal((zh.match(/role="tab"/g)??[]).length,component===AirportGlanceInsights?6:3);
-  const sharedKo=ko.replace(/<a class="shopping-mobile-entry"[^>]*>[\s\S]*?<\/a>/,'');assert.equal((ko.match(/class="shopping-mobile-entry"/g)??[]).length,component===AirportGlanceInsights?1:0);assert.ok(!zh.includes('shopping-mobile-entry'));// Korean overview places the same tabs below its report and adds app tools.
+  const sharedKo=ko;assert.doesNotMatch(ko+zh,/shopping-mobile-entry|shopping-report/);
   const common=sharedKo.replace(/<h2 class="kt-tools-heading"[\s\S]*?<\/h2>/,'').replace('<div class="kt-app-tools"><div class="k-settings-row"></div></div>','');
   assert.deepEqual(attrs(zh).sort(),attrs(common).sort());assert.doesNotMatch(zh.replace(/<script[^>]*>[\s\S]*?<\/script>/g,''),hangul);
   assert.equal((render('en').match(/role="tab"/g)??[]).length,component===AirportGlanceInsights?6:3);assert.doesNotMatch(render('en'),hangul);

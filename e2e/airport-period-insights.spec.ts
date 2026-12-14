@@ -41,7 +41,7 @@ for(const width of [360,390,430,1440])test(`airport period comparison preserves 
  let historyRequests=0;page.on('request',r=>{if(r.url().includes('/api/live/airport-days')&&r.frame().parentFrame())historyRequests++;});
  await page.goto('/ko?date=2026-10-19');
  await expect(page.getByRole('heading',{name:'인천공항 한눈에',exact:true})).toBeVisible();
- await expect(page.locator('#airport-insight-overview .focus-report')).toBeVisible();
+ await expect(page.locator('.k-home .kt-hero-comparison table')).toBeVisible();
  await expect(page.locator('.airport-period-frame')).toHaveCount(0);expect(historyRequests).toBe(0);
  await expect(async()=>{const tab=page.getByRole('tab',{name:'언제 몰렸나요?',exact:true});await tab.click();await expect(tab).toHaveAttribute('aria-selected','true',{timeout:500});}).toPass();
  const frame=page.frameLocator('.airport-period-frame');
@@ -211,7 +211,7 @@ for(const width of [320,390,1440])test(`mobile airport controls and country head
 for(const width of [320,360,365,390,430,600,700])test(`phone overview uses one date and one full width terminal row ${width}`,async({page},testInfo)=>{
  await page.setViewportSize({width,height:1000});await page.emulateMedia({reducedMotion:'reduce'});await records(page);
  await page.goto('/ko?date=2026-10-19');await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
- const report=page.locator('.focus-report'),tabs=page.locator('.airport-insight-tabs:not(.country-tabs)');
+ const report=page.locator('.k-hero'),tabs=page.locator('.airport-insight-tabs:not(.country-tabs)');
  await expect(report).toBeVisible();
  await expect(page.locator('.glance-controls')).toHaveCount(0);
  const date=page.locator('.k-home .k-date');
@@ -223,7 +223,7 @@ for(const width of [320,360,365,390,430,600,700])test(`phone overview uses one d
  expect(day.x+day.width).toBeLessThanOrEqual(width-12);
  expect(Math.abs(card.x-row.x)).toBeLessThanOrEqual(4);
  expect(Math.abs(width-card.x*2-card.width)).toBeLessThanOrEqual(1);
- expect(await report.locator('.focus-metric-total').first().evaluate(e=>parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(24);
+ expect(await report.locator('.departure-reading,.k-empty-count').first().evaluate(e=>parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(24);
  const boxes=await terminalButtons.evaluateAll(nodes=>nodes.map(node=>{const b=node.getBoundingClientRect();return {left:b.left,right:b.right,top:b.top,width:b.width,height:b.height};}));
  for(const box of boxes){expect(box.width).toBeGreaterThanOrEqual(44);expect(box.height).toBeGreaterThanOrEqual(44);expect(box.top).toBe(boxes[0].top);}
  expect(boxes[0].left).toBeCloseTo(row.x,1);
@@ -296,7 +296,7 @@ for(const width of [320,390,430])test(`phone glance arrows reveal all menus with
  await buttons.first().focus();await page.keyboard.press('Home');await strip.hover();await page.mouse.wheel(160,0);await expect.poll(()=>strip.evaluate(node=>node.scrollLeft)).toBeGreaterThan(0);await expect(previous).toBeVisible();
  await page.keyboard.press('Home');await expect.poll(()=>strip.evaluate(node=>node.scrollLeft)).toBe(0);await page.keyboard.press('End');await expect(buttons.last()).toBeFocused();await expect(buttons.last()).toHaveAttribute('aria-selected','true');
  await expect.poll(()=>strip.evaluate(node=>{const selected=node.querySelector('[role=tab][aria-selected=true]')!.getBoundingClientRect(),box=node.getBoundingClientRect();return selected.left>=box.left-1&&selected.right<=box.right+1;})).toBe(true);
- await page.keyboard.press('Home');await expect(buttons.first()).toHaveAttribute('aria-selected','true');await expect(page.locator('.focus-report')).toBeVisible();
+ await page.keyboard.press('Home');await expect(buttons.first()).toHaveAttribute('aria-selected','true');await expect(page.locator('.kt-hero-comparison table')).toBeVisible();
  await buttons.nth(1).click();await expect(buttons.nth(1)).toHaveAttribute('aria-selected','true');await page.goBack();await expect(buttons.first()).toHaveAttribute('aria-selected','true');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  await page.screenshot({path:testInfo.outputPath(`phone-nav-arrow-start-${width}.png`),fullPage:true});

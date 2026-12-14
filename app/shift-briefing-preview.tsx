@@ -30,7 +30,7 @@ function PreviewHeader() {
     <div className="shift-review-brand"><strong>KORETAIL</strong><span>Retail Demand Signals for Korea</span></div>
     <div className="shift-review-nav" aria-label="기존 메뉴 미리보기">
       <span className="is-current">한눈에</span><span>공항현황</span><span>국가별 흐름</span>
-      <span>미리 준비</span><span>외국인은 뭘 살까?</span><span>더보기</span>
+      <span>미리 준비</span><span>더보기</span>
     </div>
     <span className="shift-review-header-date">11월 1일 (일) · KST</span>
   </header>;

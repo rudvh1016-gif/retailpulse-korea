@@ -72,9 +72,9 @@ for(const width of [320,390,701,1024,1440])test(`one airport-flow section joins 
  await expect(basis.locator('.change-rate')).toHaveCount(0);
  await expect(basis.locator('.staff-route-sample')).toHaveCSS('white-space','nowrap');
  await page.keyboard.press('Enter');await expect(basis).not.toHaveAttribute('open','');
- const changeBlock=page.locator('.focus-report .focus-selected-country-changes').first();
+ const changeBlock=page.locator('.kt-home-stories .focus-selected-country-changes').first();
  await expect(changeBlock).toHaveCSS('border-bottom-width','0px');
- await expect(page.locator('.focus-report .focus-preparation-brief>div:first-child')).toHaveCSS('border-top-width','0px');
+ await expect(page.locator('.kt-home-stories .focus-preparation-brief>div:first-child')).toHaveCSS('border-top-width','0px');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  await page.screenshot({path:info.outputPath(`navy-home-${width}.png`)});
  await briefing.scrollIntoViewIfNeeded();await briefing.screenshot({path:info.outputPath(`navy-staff-${width}.png`)});
@@ -101,7 +101,7 @@ for(const width of [390,650,1440])test(`home briefing links match the nearby cal
  await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
  const flow=page.getByRole('region',{name:'주목할 공항 흐름',exact:true});
  const holidays=page.locator('#focus-holidays');
- const calendar=holidays.getByRole('button',{name:'90일 일정 보기 ↗',exact:true});
+ const calendar=holidays.getByRole('button',{name:'30일 일정 보기 ↗',exact:true});
  await expect(holidays).not.toHaveAttribute('aria-busy','true');
  await expect(calendar).toBeVisible();
  const type=['font-family','font-size','font-weight','line-height','letter-spacing'];
