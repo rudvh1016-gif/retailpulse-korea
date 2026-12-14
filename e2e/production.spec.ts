@@ -1,4 +1,5 @@
 import {openRetainedTerminalDetails} from './retained-terminal-details';
+import {showDateChoices} from './date-selection';
 import {noticeDismissedState} from '../scripts/update-notice-test-state.mjs';
 import { routeGateFlights } from './gate-model-fixture';
 import { expect, test } from "@playwright/test";
@@ -604,8 +605,8 @@ test("date navigation switches the service date and explains what a date cannot 
 
   await page.goto("/ko/airport");
   await expect(page.locator(".app")).toHaveAttribute("data-hydrated", "true");
-  await expect(page.locator(".date-nav")).toBeVisible();
-  await expect(page.getByRole("button", { name: "오늘" })).toHaveClass(/active/);
+  await showDateChoices(page);
+  await expect(page.getByRole("button", { name: "오늘", exact: true })).toHaveClass(/active/);
 
   await page.getByRole("button", { name: "어제" }).click();
   await expect.poll(() => requested.includes("2026-08-30")).toBe(true);

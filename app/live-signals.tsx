@@ -1055,8 +1055,8 @@ export function DateNavigator({
     </button>
     <div id={panelId} hidden={!datesOpen}>
       {navigationBar}
-      {airportPanel !== "concourse" && <DateScopeNote lang={lang} date={date} scope={airportPanel}/>}
     </div>
+    {airportPanel !== "concourse" && <DateScopeNote lang={lang} date={date} scope={airportPanel} collapsed={!datesOpen}/>}
   </div>;
 }
 
@@ -1122,9 +1122,10 @@ function StoredAirportMonth({ lang, date, selected, onChange }: {
 }
 
 /** Explains, in one line, what a chosen date can and cannot show. */
-export function DateScopeNote({ lang, date, scope = "departures" }: {
+export function DateScopeNote({ lang, date, scope = "departures", collapsed = false }: {
   lang: Lang;
   date: string | null;
+  collapsed?: boolean;
   /**
    * Which screen is asking.
    *
@@ -1170,11 +1171,13 @@ export function DateScopeNote({ lang, date, scope = "departures" }: {
       : contextText(lang, '해당 날짜 예정편 자료 없음 / 제공 범위 확인 불가', 'No held schedule for this date / provider coverage unconfirmed', '该日期无已存计划航班／提供范围未确认', 'この日の予定便資料なし・提供範囲は未確認'));
   }
   const forecastSource = summary.sources?.find(source => source.sourceId === 'INCHEON_PASSENGER_FORECAST');
-  if (forecastSource?.status === 'ERROR' || forecastSource?.status === 'DEGRADED') {
+  const sourceIssue = forecastSource?.status === 'ERROR' || forecastSource?.status === 'DEGRADED';
+  if (sourceIssue) {
     parts.push(contextText(lang, '승객 예보 자료원의 최근 수집 오류', 'Latest passenger-source collection had an error', '旅客预测资料源最近采集出错', '旅客予報の資料源の直近収集にエラー'));
   }
   if (!parts.length) return null;
-  return <p className="date-scope-note" role="status">{summary.clientRefresh?.failedAt && <span data-testid="summary-refresh-failed">{contextText(lang,
+  // The collapsed date picker may hide routine timestamps, never a stale-data warning.
+  return <p className="date-scope-note" role="status" hidden={collapsed && !sourceIssue && !summary.clientRefresh?.failedAt}>{summary.clientRefresh?.failedAt && <span data-testid="summary-refresh-failed">{contextText(lang,
     '화면 갱신 실패 · 마지막 정상 자료를 표시합니다.',
     'Refresh failed · showing the last successful data.',
     '页面更新失败 · 显示上次成功取得的资料。',

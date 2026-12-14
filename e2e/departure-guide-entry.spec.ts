@@ -12,14 +12,13 @@ for(const lang of ['ko','en','zh','ja'] as const)for(const width of [320,390,128
  const image=entry.locator('img');await expect(image).toHaveAttribute('src','/visuals/news/v1/paper-news-128.webp');
  const bounds=(await entry.boundingBox())!;expect(bounds.height).toBeGreaterThanOrEqual(44);expect(bounds.width).toBeLessThanOrEqual(420);await expect(entry.getByRole('img')).toHaveCount(0);
  if(lang==='ko'){
-  // The compact Korean action shares the title row, above the terminal selector.
+  // News and the operations guide follow the primary airport controls.
   await expect(image).toBeHidden();
-  const title=await page.locator('.airport-view .view-intro h1').boundingBox();
-  const rail=await page.locator('#airport-data-flow').boundingBox();
-  expect(bounds.x).toBeGreaterThanOrEqual(title!.x+title!.width);
+  await expect(page.locator('.kt-guide-links').getByTestId('airport-customs-news-entry')).toHaveCount(1);
+  const rail=await page.locator('.airport-context-nav').boundingBox();
+  expect(bounds.x).toBeGreaterThanOrEqual(rail!.x);
   expect(bounds.x+bounds.width).toBeLessThanOrEqual(width);
-  expect(bounds.height).toBeGreaterThanOrEqual(64);
-  expect(bounds.y+bounds.height).toBeLessThanOrEqual(rail!.y);
+  expect(bounds.y).toBeGreaterThanOrEqual(rail!.y+rail!.height);
  }else{
  await expect.poll(()=>image.evaluate((i:HTMLImageElement)=>i.complete&&i.naturalWidth>0)).toBe(true);
  // Preserve the former news column's exact responsive width, not a wider replacement card.

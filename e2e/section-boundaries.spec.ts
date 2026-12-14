@@ -12,13 +12,13 @@ async function blockOtherApis(page:Page){
  await page.route('**/api/**',route=>route.fulfill({status:503,json:{status:'UNAVAILABLE'}}));
  await page.emulateMedia({reducedMotion:'reduce'});
 }
-async function boundary(node:Locator,margin:number,padding:number){
+async function boundary(node:Locator,margin:number,padding:number,color='rgb(213, 217, 222)'){
  await expect(node).toBeVisible();
  const style=await node.evaluate(element=>{
   const css=getComputedStyle(element);
   return {margin:parseFloat(css.marginTop),padding:parseFloat(css.paddingTop),width:css.borderTopWidth,color:css.borderTopColor,style:css.borderTopStyle};
  });
- expect(style).toEqual({margin,padding,width:'1px',color:'rgb(213, 217, 222)',style:'solid'});
+ expect(style).toEqual({margin,padding,width:'1px',color,style:'solid'});
 }
 async function noOverflow(page:Page){
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
@@ -60,7 +60,9 @@ for(const lang of ['ko','en','zh','ja'])for(const width of [360,390,1280]){
 
   await page.goto(`/${lang}/more`);
   const guide=page.locator('.site-usage-guide'),method=guide.locator(':scope > h3');
-  await boundary(guide,14,13);await boundary(method,13,12);
+  if(lang==='ko')await boundary(guide,18,13,'rgb(229, 234, 241)');
+  else await boundary(guide,14,13);
+  await boundary(method,13,12);
   const examples=guide.getByTestId('usage-examples');
   await examples.locator('summary').focus();await page.keyboard.press('Enter');
   await expect(examples).toHaveAttribute('open','');

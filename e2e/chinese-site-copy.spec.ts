@@ -71,6 +71,7 @@ test('Chinese terminal and date controls retain scope through refresh and unavai
 });
 test('Chinese stays selected through language change, refresh, date query and tab navigation',async({page})=>{
  await fixtures(page);await page.goto('/ko/airport-countries?mode=passengers&date=2026-10-19');await expect(page.locator('.focus-country-brief li').first()).toBeVisible();
+ await page.locator('.kt-preferences>summary').click();
  const language=page.locator('select').filter({has:page.locator('option[value="zh"]')}).first();await language.selectOption('zh');
  await expect(page).toHaveURL(/\/zh\/airport-countries\?/);expect(new URL(page.url()).searchParams.get('date')).toBe('2026-10-19');expect(new URL(page.url()).searchParams.get('mode')).toBe('passengers');await page.reload();await expect(language).toHaveValue('zh');
  await expect(page.locator('.focus-country-brief')).toContainText('最新公布月份');await noKoreanUI(page);
