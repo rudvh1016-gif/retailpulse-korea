@@ -137,6 +137,8 @@
     if (tab === 'countries') $('flight-sections').prepend($('destinations'));
     const current = selected();
     root.dataset.place = current.place;
+    const terminal = current.place === 'ALL' ? 'all' : current.place;
+    $('quick-facilities').href = 'https://koretaildata.com/' + settings.lang + '/airport?section=mystore&terminal=' + terminal;
     const formatted = formatDay(day(), true);
     $('day-label').textContent = day().slice(0, 4) === dateOf(0).slice(0, 4) ? formatted : day();
     $('calendar-open').setAttribute('aria-label', t('date') + ' ' + day());
@@ -338,6 +340,7 @@
     el.replaceChildren(value ?? t('unknown'));
     if (value != null) el.append(node('em', t(unit)));
   }
+  const isLongWait = wait => wait.minutes >= 45;
   function waits(place) {
     const scopes = place === 'ALL' ? ['T1','T2'] : [scopeOf(place)];
     const summary = loaded?.status === 'live' ? loaded.summary : null;
@@ -358,6 +361,7 @@
     function details(scope) {
       const rows = observations.filter(wait => !scope || wait.scope === scope).map(wait => {
         const row = node('p');
+        if (isLongWait(wait)) row.dataset.waitAlert = 'true';
         row.append(node('span', wait.scope + ' · ' + wait.zone), node('small', formatTime(wait.observedAt) + ' ' + t('observed')),
           node('b',number(wait.minutes) + t('minutes') + (wait.lowerBound ? t('atLeast') : '')));
         return row;
@@ -375,6 +379,8 @@
       const clocks = rows.map(wait => formatTime(wait.observedAt)).sort();
       const period = clocks[0] === clocks.at(-1) ? clocks[0] : clocks[0] + '–' + clocks.at(-1);
       heading.append(node('strong', scope), node('small', period + ' ' + t('observed')));
+      const alerts = rows.filter(isLongWait).length;
+      if (alerts && settings.lang === 'ko') heading.append(node('b','45분 이상 ' + alerts + '곳'));
       line.setAttribute('aria-label', scope + ' ' + t('checkpoint'));
       line.dataset.scope = scope;
       const longest = rows[0].minutes;
@@ -389,6 +395,7 @@
         card.append(node('span',zone),value);
         if (wait) {
           withUnit(value, number(wait.minutes) + (wait.lowerBound ? '+' : ''), 'minutes');
+          if (isLongWait(wait)) card.dataset.waitAlert = 'true';
           if (varying && wait.minutes === longest) card.dataset.longest = 'true';
           card.setAttribute('aria-label',[scope,zone,number(wait.minutes) + t('minutes') + (wait.lowerBound ? t('atLeast') : ''),formatTime(wait.observedAt) + ' ' + t('observed')].join(' · '));
           card.setAttribute('aria-haspopup','dialog');

@@ -9,7 +9,7 @@ window.KoretailStrings = {
   daily:['출국장 예상 승객','Expected departures','预计出境旅客','出国予想人数'],
   shortcuts:['바로가기','Shortcuts','快捷方式','ショートカット'],
   flightsLink:['항공편','Flights','航班','出発便'],
-  wait:['대기 시간','Wait times','等候时间','待ち時間'],
+  quickFacilities:['매장·시설','Facilities','店铺·设施','店舗・施設'],
   prep:['근무 준비','Preparation','班前准备','勤務準備'],
   table:['표로 보기','Table','表格','表を表示'],
   seeAll:['전체 보기','View all','查看全部','すべて表示'],

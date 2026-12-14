@@ -169,9 +169,9 @@ em { font-size: .47em; font-weight: 610; font-style: normal; margin-left: 2px; l
 .metrics b { font-size: 1.125rem; letter-spacing: -.035em }
 .metrics em { font-size: .75rem; margin-left: 1px }
 .quick { display: grid; grid-template-columns: repeat(4,1fr); padding-block: 19px 18px; border-bottom: 1px solid var(--rule); gap: 3px }
-.quick button { flex-direction: column; font-size: .8125rem; font-weight: 560; justify-content: flex-start }
+.quick :is(button,a) { flex-direction: column; font-size: .8125rem; font-weight: 560; justify-content: flex-start }
 .quick i { display: grid; place-items: center; width: 45px; height: 45px; background: #e7f1ff; color: #0065e6; border-radius: 16px }
-.quick button:nth-child(2) i { background: #e4f8f4; color: #058478 }
+.quick a:nth-child(2) i { background: #e4f8f4; color: #058478 }
 .quick button:nth-child(3) i { background: #f1edff; color: #7253c8 }
 .quick button:nth-child(4) i { background: #fff1de; color: #cb6704 }
 .quick svg { width: 25px; height: 25px }
@@ -206,6 +206,10 @@ div.wait-card::after { border-color:var(--rule) }
 div.wait-card b { color:var(--muted) }
 .wait-card[data-longest] :is(span,b) { color:var(--blue) }
 .wait-card[data-longest]::after { background:var(--blue); border-color:var(--blue); box-shadow:0 0 0 4px var(--pill) }
+#wait-line .wait-card[data-wait-alert] :is(span,b,em), #gates [data-wait-alert] :is(span,b) {color:var(--red);font-weight:740}
+#wait-line .wait-card[data-wait-alert]::after {background:var(--red);border-color:var(--red);box-shadow:0 0 0 3px color-mix(in srgb,var(--red) 12%,transparent)}
+.wait-group p {flex-wrap:wrap}
+.wait-group p b {color:var(--red);font-size:.8125rem;font-weight:670}
 #trend .hint { margin: 7px 0 }
 #bars { position:relative; touch-action: pan-y pinch-zoom; display: flex; align-items: end; gap: 4px; height: 128px; margin-top: 23px;
   background: repeating-linear-gradient(to top,var(--rule) 0 1px,transparent 1px 25%); border-bottom: 1px solid var(--rule) }

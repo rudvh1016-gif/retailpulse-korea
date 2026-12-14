@@ -60,10 +60,10 @@
         passengerForecastTimelineByTerminal:{T1:rows,T2:rows},
         scheduledBriefing:{serviceDateKst:day,basis:'OFFICIAL_DEPARTURE_SCHEDULE',scheduled,capped},
         congestion:[
-          {terminal:'T2',zone:'DG1_A',observedAt:stamp,waitTimeMinutes:3,freshness:'LIVE'},
-          {terminal:'T2',zone:'DG1_B',observedAt:stamp,waitTimeMinutes:7,freshness:'LIVE'},
+          {terminal:'T2',zone:'DG1_A',observedAt:stamp,waitTimeMinutes:44,waitingCount:120,freshness:'LIVE'},
+          {terminal:'T2',zone:'DG1_B',observedAt:stamp,waitTimeMinutes:45,freshness:'LIVE'},
           {terminal:'T2',zone:'DG1_C',observedAt:stamp,waitTimeMinutes:0,freshness:'LIVE'},
-          {terminal:'T2',zone:'DG2_B',observedAt:stamp,waitTimeMinutes:9,freshness:'STALE'}
+          {terminal:'T2',zone:'DG2_B',observedAt:stamp,waitTimeMinutes:56,freshness:'STALE'}
         ]
       }}});
     });
@@ -72,7 +72,7 @@
     assert.equal(await page.locator('#day-summary dd').nth(1).innerText(), '6편');
     assert.equal(await page.locator('.brand img').evaluate(img => img.complete && img.naturalWidth > 0), true);
     assert.equal(await page.locator('.welcome').evaluate(img => img.complete && img.naturalWidth > 0), true);
-    assert.equal(await page.locator('.quick button').count(), 4);
+    assert.equal(await page.locator('.quick :is(button,a)').count(), 4);
     await page.locator('#fx-head[data-state="today"]').waitFor();
     assert.ok(await page.locator('#fx-head').evaluate(el => el.getBoundingClientRect().right >= document.querySelector('#edit').getBoundingClientRect().right));
     assert.equal(await page.locator('#fx-short').innerText(), '1 USD = 1,400.50원');
@@ -156,24 +156,31 @@
     await page.locator('#table-shift').click();
     assert.equal(await page.locator('#hours tbody tr').count(),8);
     await page.locator('#hours-sheet .dismiss').click();
-    await page.locator('.quick [data-go="airport"]').click();
+    assert.equal(await page.locator('#quick-facilities').innerText(),'매장·시설');
+    assert.equal(await page.locator('#quick-facilities').getAttribute('href'),'https://koretaildata.com/ko/airport?section=mystore&terminal=T2');
+    assert.doesNotMatch(await page.locator('.quick').innerText(),/대기 시간/);
+    await page.locator('[data-tab="airport"]').click();
     assert.equal(await page.locator('a[href*="shopping-report"]').count(), 0);
     const line = page.locator('#wait-line ol[data-scope=T2]');
     assert.deepEqual(await line.locator('.wait-card > span').allTextContents(), ['1A','1B','1C','1D','2A','2B','2C','2D']);
-    assert.deepEqual(await line.locator('button.wait-card b').allTextContents(), ['3분','7분']);
+    assert.deepEqual(await line.locator('button.wait-card b').allTextContents(), ['44분','45분']);
+    assert.deepEqual(await line.locator('[data-wait-alert] > span').allTextContents(), ['1B']);
+    assert.match(await page.locator('#wait-line').innerText(), /45분 이상 1곳/);
+    assert.equal(await line.locator('[data-wait-alert] b').evaluate(el=>getComputedStyle(el).color),'rgb(255, 151, 162)');
     assert.equal(await line.locator('[data-longest] > span').innerText(),'1B');
     assert.equal(await line.locator('div.wait-card').count(),6);
     const slots = await line.locator('li').evaluateAll(items=>items.map(i=>i.getBoundingClientRect().toJSON()));
     assert.ok(slots[0].x > slots[1].x && slots[0].y === slots[3].y && slots[0].x === slots[4].x);
     await page.locator('#wait-line .wait-card').first().click();
     assert.equal(await page.locator('#wait-sheet #gates > p').count(), 2);
+    assert.deepEqual(await page.locator('#gates [data-wait-alert] b').allTextContents(), ['45분']);
     await page.locator('#wait-sheet .dismiss').click();
     await page.locator('[data-tab="work"]').click();
     assert.match(await page.locator('#wait-line').innerText(),/관측/);
     online=false;
     await page.reload();
     await page.locator('#state').filter({hasText:/연결 실패.*저장본/}).waitFor();
-    assert.doesNotMatch(await page.locator('#wait-line').innerText(),/7분/);
+    assert.doesNotMatch(await page.locator('#wait-line').innerText(),/45분/);
     online=true;
     await page.evaluate(()=>window.dispatchEvent(new Event('online')));
     await page.waitForFunction(()=>!document.body.innerText.includes('저장본') && document.querySelector('#peak.time'));
