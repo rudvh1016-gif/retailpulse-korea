@@ -15,11 +15,13 @@ for(const lang of ['en','zh','ko'])for(const width of [390,1440])test(`${lang} f
  await page.route('**/api/live/passenger-reference*',r=>r.fulfill({json:{status:'READY',month:'2026-09',data:{all:sampleReference(2),T1:sampleReference(1),T2:sampleReference(1)}}}));
  await page.goto(`/${lang}?date=2026-10-19`,{waitUntil:'domcontentloaded'});
  await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
- const brief=page.locator('.focus-report');await expect(brief).toContainText('112,403');
- await expect(brief).toContainText(lang==='en'?'30-second work briefing':lang==='zh'?'上班后30秒速览':'출근 후 30초 확인');
- await expect(brief).toContainText(lang==='en'?'Next week':lang==='zh'?'下周':'다음 주');
- await expect(brief).not.toContainText(lang==='en'?'Next month':lang==='zh'?'下月':'다음 달');
- await expect(brief.locator('.focus-preparation-brief > div')).toHaveCount(1);
+ if(lang==='ko')await page.locator('.kt-compare-evidence>summary').click();
+ const brief=page.locator('.focus-report'),planning=lang==='ko'?page.locator('.kt-home-stories'):brief;await expect(brief).toContainText('112,403');
+ if(lang==='ko')await expect(page.locator('.kt-hero-comparison table')).toContainText('환승 포함 112,403명');
+ else await expect(brief).toContainText(lang==='en'?'30-second work briefing':'上班后30秒速览');
+ await expect(planning).toContainText(lang==='en'?'Next week':lang==='zh'?'下周':'다음 주');
+ await expect(planning).not.toContainText(lang==='en'?'Next month':lang==='zh'?'下月':'다음 달');
+ await expect(planning.locator('.focus-preparation-brief > div')).toHaveCount(1);
  const comparison=brief.locator('.focus-passenger-comparison');
  for(const value of ['120,000','7,597','△ 6%'])await expect(comparison).toContainText(value);
  if(lang==='ko'){await expect(brief.locator('.focus-report-basis,.focus-calculation-evidence,.focus-passenger-calculation')).toHaveCount(0);await expect(brief).not.toContainText('2,640,000');}else{
@@ -33,7 +35,7 @@ for(const lang of ['en','zh','ko'])for(const width of [390,1440])test(`${lang} f
  await expect(calculation.locator('.focus-observed-days-basis')).toBeVisible();
  await page.keyboard.press('Space');await expect(calculation).not.toHaveAttribute('open','');
  }
- const dates=brief.locator('.focus-preparation-brief time.focus-event-date');
+ const dates=planning.locator('.focus-preparation-brief time.focus-event-date');
  await expect(dates.first()).toBeVisible();
  for(const date of await dates.all()){
   const civil=await date.getAttribute('datetime');
@@ -41,7 +43,7 @@ for(const lang of ['en','zh','ko'])for(const width of [390,1440])test(`${lang} f
   await expect(date.locator('.focus-event-weekday')).toHaveText(`(${weekday})`);
   expect(await date.evaluate(el=>parseFloat(getComputedStyle(el.querySelector('small')!).fontSize)<parseFloat(getComputedStyle(el).fontSize))).toBe(true);
  }
- for(const detail of await brief.locator('details').all()){await detail.locator('summary').click();await expect(detail).toHaveAttribute('open','');}
+ for(const detail of await planning.locator('details').all()){await detail.locator('summary').click();await expect(detail).toHaveAttribute('open','');}
  if(lang!=='ko'){await expect(brief).toContainText('2026-09-23');await expect(brief).toContainText('2026-09-30');}else await expect(brief).not.toContainText('2026-09-23');
  if(lang!=='ko')expect(await brief.textContent()).not.toMatch(/[가-힣]/);
  await expect(brief.locator('.focus-people-metric > .focus-metric-label')).toHaveText(lang==='ko'?'예상 인원 · 단순합계':lang==='en'?'Forecast people · arithmetic sum':'预计人数 · 简单合计');
@@ -52,6 +54,6 @@ for(const lang of ['en','zh','ko'])for(const width of [390,1440])test(`${lang} f
  const font=await brief.evaluate(el=>getComputedStyle(el).fontFamily);
  expect(font).toBe(lang==='zh'?'"Noto Sans SC Variable", system-ui, sans-serif':'"KORETAIL Sans Variable", system-ui, sans-serif');
  await brief.screenshot({path:info.outputPath(`brief-${lang}-${width}.png`)});
- for(const detail of await brief.locator('details').all()){await detail.locator('summary').click();await expect(detail).not.toHaveAttribute('open','');}
+ for(const detail of await planning.locator('details').all()){await detail.locator('summary').click();await expect(detail).not.toHaveAttribute('open','');}
 });
 

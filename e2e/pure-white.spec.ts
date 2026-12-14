@@ -53,7 +53,7 @@ const paintedBackground = async (page: import("@playwright/test").Page, selector
   return results;
 }, selector);
 
-test("glance backdrop starts above 820px and leaves the header and cards white", async ({ page }) => {
+test("glance keeps a continuous white backdrop across the desktop breakpoint", async ({ page }) => {
   await page.route("**/api/live/summary*", routeSummary(SUMMARY_FIXTURE));
   await page.goto("/ko");
   const stage = page.locator(".glance-stage");
@@ -64,7 +64,7 @@ test("glance backdrop starts above 820px and leaves the header and cards white",
       const style = getComputedStyle(node, "::before");
       return style.content === "none" ? null : style.backgroundColor;
     });
-    expect(backdrop).toBe(width === 820 ? null : "rgb(245, 247, 251)");
+    expect(backdrop).toBe(width === 820 ? null : WHITE);
     expect((await paintedBackground(page, ".topbar")).map(row => row.colour)).toEqual([WHITE]);
     await expect(stage.locator(".k-waits")).toHaveCSS("background-color", WHITE);
   }

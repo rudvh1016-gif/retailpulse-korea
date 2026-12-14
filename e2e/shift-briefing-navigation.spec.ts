@@ -72,7 +72,7 @@ for(const width of [320,430,701,1440])test(`shift briefing is the second reachab
   const geometry=await word.evaluate(node=>{
    const range=document.createRange();range.selectNodeContents(node);
    const textRects=[...range.getClientRects()].filter(rect=>rect.width>0&&rect.height>0);
-   const button=node.closest('button')!.getBoundingClientRect(),meta=node.closest('.topbar')!.querySelector('.header-meta')!.getBoundingClientRect();
+   const button=node.closest('button')!.getBoundingClientRect(),meta=node.closest('.topbar')!.querySelector('.kt-preferences>summary')!.getBoundingClientRect();
    return {lines:new Set(textRects.map(rect=>Math.round(rect.top))).size,textLeft:Math.min(...textRects.map(rect=>rect.left)),textRight:Math.max(...textRects.map(rect=>rect.right)),buttonLeft:button.left,buttonRight:button.right,metaLeft:meta.left};
   });
   expect(geometry.lines,'KORETAIL stays on one painted text line at 320px').toBe(1);

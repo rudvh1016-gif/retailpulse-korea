@@ -31,14 +31,21 @@ for(const lang of ['ko','en','zh','ja'])for(const width of [360,390,1280]){
   for(const [path,json] of [['flights',flights],['airport-months',months],['airport-passenger-stats',passengerStats]] as const)await page.route(`**/api/live/${path}*`,route=>route.fulfill({json}));
   await page.goto((lang==='ko'||lang==='zh'||lang==='en')?`/${lang}/airport-countries?mode=zones&date=2026-10-19&building=all`:`/${lang}/airport?date=2026-10-19`);
   const month=page.getByTestId('airport-month-flights');
-  await month.scrollIntoViewIfNeeded();await boundary(month,12,12);
+  // The first monthly response replaces the loading section on Japanese routes.
+  await expect(month.getByTestId('destination-daily-changes')).toBeVisible();
+  await boundary(month,12,12);
   const countries=month.getByTestId('destination-daily-changes');
   await boundary(countries,12,12);
-  await boundary(month.locator(':scope > .airport-country-changes + .airport-month-table'),0,8);
+  const table=month.locator(':scope > .airport-country-changes + .airport-month-table');
+  if(lang==='ko')await boundary(table,25,22,'rgb(222, 230, 240)');
+  else await boundary(table,0,8);
   const count=await countries.locator(':scope > ul > li').count();expect(count).toBeGreaterThan(0);
   expect(await countries.evaluate(element=>getComputedStyle(element).marginBottom)).toBe('16px');
-  // Per-country rows retain their previous rule, rather than inheriting another new line.
-  await expect(countries.locator(':scope > ul > li').first()).toHaveCSS('border-top-color','rgb(221, 221, 221)');
+  const first=countries.locator(':scope > ul > li').first();
+  if(lang==='ko'){
+   await expect(first).toHaveCSS('border-top-width','0px');
+   await expect(first).toHaveCSS('background-color','rgb(246, 248, 251)');
+  }else await expect(first).toHaveCSS('border-top-color','rgb(221, 221, 221)');
   await noOverflow(page);
  });
 

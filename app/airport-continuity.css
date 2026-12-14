@@ -157,11 +157,14 @@
   & .focus-selected-country-changes .focus-country-change-copy b {font-size:inherit}
   & .focus-selected-country-changes>small {display:block;color:var(--k-sub);font:var(--kr-caption);margin-top:6px}
   & .focus-report .focus-preparation-events {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:10px}
-  & .focus-report .focus-preparation-event {
+  & :is(.focus-report,.kt-home-stories) .focus-preparation-event {
     padding:14px 16px;border:0;border-radius:16px;background:#f5f8fc;display:grid;
     grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:baseline;margin:0;
   }
   & .focus-preparation-event h4 {font:var(--kr-label);letter-spacing:-.02em;color:var(--k-ink);margin:0}
+  & .kt-home-stories .focus-preparation-event h4 .focus-event-country {display:inline;vertical-align:baseline;font:inherit}
+  & .kt-home-stories .focus-preparation-event h4 .focus-event-country img {display:inline-block;vertical-align:middle;margin-inline-end:5px}
+  & .kt-home-stories .focus-event-date .focus-event-weekday {margin-inline-start:.2em;line-height:inherit}
   & .focus-event-country img {border-radius:50%;width:19px;height:19px;object-fit:cover}
   & .focus-event-dates {margin:0;padding:0;color:var(--k-sub)}
   & .focus-event-dates .focus-event-date {font:600 14px/1.5 var(--kr-type);color:var(--k-ink)}
@@ -330,7 +333,6 @@ html:has(#kt-directory[open]) {overflow:hidden}
  .app.lang-ko .site-header .topbar .top-nav a.active {color:#075de4;font-weight:720}
  .app.lang-ko .site-header .topbar>.header-meta {margin-left:auto}
  .app.lang-ko .topbar .brand-descriptor {display:none}
- .app.lang-ko .airport-view>.kt-scope,.app.lang-ko .airport-view>.airport-context-nav {max-width:none}
 }
 @media(max-width:1049px) {
  #kt-directory nav {grid-template-columns:repeat(3,1fr)}
@@ -404,7 +406,7 @@ html:has(#kt-directory[open]) {overflow:hidden}
 .app.lang-ko .airport-country-changes li[data-country] {margin:0;padding:13px 18px 0;background:#f6f8fb;border:0;border-radius:15px}
 .app.lang-ko .airport-country-heading {display:grid;grid-template-columns:minmax(0,1fr) auto 56px;gap:12px;align-items:center}
 .app.lang-ko .airport-country-heading h5 {font:670 16px/1.45 var(--kr-type);letter-spacing:-.03em;gap:8px}
-.app .kt-rank {font-size:14px;color:#53657e;min-width:18px}
+.app .airport-country-heading h5[data-rank]::before {content:attr(data-rank);font-size:14px;color:#53657e;min-width:18px;margin-inline-end:3px}
 .kt-current-mean {font:740 21px/1.4 var(--kr-type);font-variant-numeric:tabular-nums}
 .kt-current-mean small {font:540 13px var(--kr-type);margin-left:3px;color:#445772}
 .app.lang-ko .airport-country-heading>span {text-align:right;font-size:15px}
@@ -447,7 +449,9 @@ html:has(#kt-directory[open]) {overflow:hidden}
 
 /* Do not let the currency row overlay the heading on small screens. */
 @media(max-width:430px){
- .app.lang-ko .site-header .topbar:has(.kt-preferences) {height:auto;grid-template-rows:44px auto;row-gap:3px}
+ .app.lang-ko .site-header .topbar:has(.kt-preferences) {position:relative;height:auto;grid-template-rows:44px auto;row-gap:3px}
+ .app.lang-ko .site-header .topbar .kt-preferences {position:static}
+ .app.lang-ko .site-header .topbar .kt-preferences>div {top:100%;right:12px}
  .app.lang-ko .topbar .header-meta:has(.kt-preferences) .airport-duty-free-exchange {height:auto;min-height:40px;display:flex;align-items:center;justify-content:flex-end}
 }
 .app.lang-ko .site-header .topbar .top-nav a {font-family:"KORETAIL Sans Variable",sans-serif}
@@ -484,7 +488,7 @@ html:has(#kt-directory[open]) {overflow:hidden}
  .app.lang-ko .kt-home-stories .event-country-flights .event-flight-baseline,.app.lang-ko .kt-home-stories .focus-event-dates {font-size:10px}
 }
 @media(min-width:821px){
- :root body .app.lang-ko .airport-view>.airport-context-nav {max-width:none}
+ :root body .app.lang-ko .airport-view>:is(.kt-scope,.airport-context-nav) {max-width:none}
  .app.lang-ko .k-waits .checkpoint-ranking {display:flex;flex-direction:column;flex:1}
  .app.lang-ko .k-waits .checkpoint-list {flex:1;align-content:stretch}
  .app.lang-ko .k-waits .checkpoint-list a {height:100%}

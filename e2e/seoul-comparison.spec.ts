@@ -15,7 +15,9 @@ test('old URL redirects; header settings open installation while exchange remain
  await expect(page.locator('.date-nav-tools .install-app-button')).toHaveCount(0);
  const button=await install.boundingBox(),exchange=await page.getByTestId('airport-duty-free-exchange').boundingBox();
  expect(button!.height).toBeGreaterThanOrEqual(44);
- expect(exchange!.x+exchange!.width).toBeLessThanOrEqual((await settings.boundingBox())!.x+1);
+ const gear=(await settings.boundingBox())!;
+ expect(exchange!.y).toBeGreaterThanOrEqual(gear.y+gear.height-1);
+ expect(exchange!.x+exchange!.width).toBeLessThanOrEqual(390);
  expect(button!.y).toBeGreaterThanOrEqual(exchange!.y+exchange!.height-1);
  await install.click();await expect(page.locator('.install-modal')).toBeVisible();await page.keyboard.press('Escape');await expect(install).toBeFocused();
 });
