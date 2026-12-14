@@ -321,6 +321,26 @@ assert.deepEqual(Object.keys(continuity),['app/airport-view.tsx','app/layout.tsx
 for(const [file,patches] of Object.entries(continuity)){
  approvedCanonicalPatches[file]=[...patches,...(approvedCanonicalPatches[file]??[])];
 }
+// The Korean total is already the headline. Keep the two separate operands below.
+approvedCanonicalPatches['app/live-signals.tsx'].unshift([
+ 'lang!=="ko"&&row("=", passengerCopy[isToday ?', 'row("=", passengerCopy[isToday ?'
+]);
+// Pin the exact service pictograms while retaining the original menu and routing locks.
+approvedCanonicalPatches['app/airport-view.tsx'].unshift(
+ ['import {NavigationIcon} from "./navigation-icon";\n',''],
+ [`          {lang==='ko'&&<NavigationIcon name={item==='stores'?'business':item}/>}\n`,''],
+);
+approvedCanonicalPatches['app/retailpulse-app.tsx'].unshift(
+ [`{lang==='ko'&&<NavigationIcon name="notice"/>}`,''],
+ [`{lang==='ko'&&<NavigationIcon name="about"/>}`,''],
+ [`{lang==='ko'&&<NavigationIcon name={item==='airport-countries'?'where-to':item==='airport-prepare'?'today':item}/>}`,''],
+);
+// The flight totals remain visible while the same breakdown opens on demand.
+approvedCanonicalPatches["app/airport-live-signals.tsx"].unshift(
+ ["<details className=\"current-brief flight-summary\" open={lang!==\"ko\"}>\n      <summary><strong><span className=\"flight-summary-heading\">", "<div className=\"current-brief flight-summary\">\n      <strong><span className=\"flight-summary-heading\">"],
+ ["</span></strong></summary>\n      {terminal === \"all\" && summary && <FlightScopeNote", "</span></strong>\n      {terminal === \"all\" && summary && <FlightScopeNote"],
+ ["    </details>}\n    <div className=\"flight-zone-controls\"", "    </div>}\n    <div className=\"flight-zone-controls\""],
+);
 function protectedUiBytes(file){
  const bytes=readFileSync(file);if(!approvedCanonicalPatches[file])return bytes;
  let source=bytes.toString('utf8');

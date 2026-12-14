@@ -57,7 +57,7 @@ test('Korean Chinese and English share six glance tabs while Japanese exposes ov
   const ko=render('ko'),zh=render('zh');
   assert.equal((zh.match(/role="tab"/g)??[]).length,component===AirportGlanceInsights?6:3);
   const sharedKo=ko;assert.doesNotMatch(ko+zh,/shopping-mobile-entry|shopping-report/);
-  const common=sharedKo.replace(/<h2 class="kt-tools-heading"[\s\S]*?<\/h2>/,'').replace('<div class="kt-app-tools"><div class="k-settings-row"></div></div>','');
+  const common=sharedKo.replace(/<div class="kt-app-tools">[\s\S]*?<div class="k-settings-row"><\/div><\/div>/,'').replace('class="kt-hub"','');
   assert.deepEqual(attrs(zh).sort(),attrs(common).sort());assert.doesNotMatch(zh.replace(/<script[^>]*>[\s\S]*?<\/script>/g,''),hangul);
   assert.equal((render('en').match(/role="tab"/g)??[]).length,component===AirportGlanceInsights?6:3);assert.doesNotMatch(render('en'),hangul);
   if(component===AirportGlanceInsights){

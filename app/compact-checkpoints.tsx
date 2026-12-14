@@ -1,5 +1,5 @@
 import {queueHeat,type QueueHeatReading} from '../lib/airport-queue-heat';
-import {displayedQueueMinutes,selectQueueRepresentatives} from '../lib/airport-queue-representatives';
+import {displayedQueueMinutes,isLongWait,selectQueueRepresentatives} from '../lib/airport-queue-representatives';
 import {friendlyCheckpointName} from '../lib/airport-today-summary';
 import {kstNowIsoOf} from '../lib/kst';
 import {GlanceIcon} from './glance-icons';
@@ -15,12 +15,12 @@ export function CompactCheckpoints({terminal,rows,now}:{terminal:'T1'|'T2';rows:
   const {items,equal,count}=selectQueueRepresentatives(rows,now,{positiveOnly:true});
   const short=items.at(-1),long=items[0];
   const times=new Set(items.map(item=>item.row.observedAt));
-  const render=(row:Reading)=><span><b>{label(row)}</b> {minutes(row)}</span>;
+  const render=(row:Reading)=> <span data-wait-alert={isLongWait(displayedQueueMinutes(row))||undefined}><b>{label(row)}</b> {minutes(row)}</span>;
   return <details className="kt-terminal">
     <summary>
       <span>{terminal}{times.size===1&&<time dateTime={long.row.observedAt}>{kstNowIsoOf(long.row.observedAt).slice(11,16)}</time>}</span>
       {count>1&&!equal&&short?<>{render(short.row)}{render(long.row)}</>:
-        <span className="kt-single">{!count?'비교할 최근 관측 없음':equal?count+'곳 모두 '+minutes(long.row):label(long.row)+' '+minutes(long.row)+'만 확인'}</span>}
+        <span className="kt-single" data-wait-alert={isLongWait(long?.minutes)||undefined}>{!count?'비교할 최근 관측 없음':equal?count+'곳 모두 '+minutes(long.row):label(long.row)+' '+minutes(long.row)+'만 확인'}</span>}
       <GlanceIcon name="down" size={16}/>
     </summary>
     <div className="kt-wait-list">
@@ -28,7 +28,7 @@ export function CompactCheckpoints({terminal,rows,now}:{terminal:'T1'|'T2';rows:
         const {state}=queueHeat(row,now);
         const fresh=state==='current'||state==='unverified';
         const status=fresh?minutes(row):state==='zero'?'운영 확인':state==='closed'?'미운영':state==='stale'?'지난 관측':'미확인';
-        return <div key={row.zone+i}><b>{label(row)}</b><span>{status}</span>
+        return <div key={row.zone+i} data-wait-alert={fresh&&isLongWait(displayedQueueMinutes(row))||undefined}><b>{label(row)}</b><span>{status}</span>
           <small>{fresh&&row.waitingCount!=null?row.waitingCount.toLocaleString('ko-KR')+'명':'—'}</small></div>;
       })}
     </div>

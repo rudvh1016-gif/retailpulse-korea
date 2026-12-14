@@ -68,19 +68,29 @@ export function AirportFlowFigure({ chartId, timeline, layers = null, lang = "ko
   // Touch ends with pointerleave. Keep the focused hour independently of mouse hover.
   const [pointerStart, setPointerStart] = useState<string | null>(null);
   const [focusedStart, setFocusedStart] = useState<string | null>(null);
-  const index = layout.bands.findIndex(band => band.start === (pointerStart ?? focusedStart));
+  // Mobile Safari does not consistently focus SVG rectangles on a tap.
+  // Remember the touched interval separately from transient hover/focus.
+  const [touch,setTouch]=useState<{start:string;scope:string}|null>(null);
+  const selectedStart=touch?.scope===terminal?touch.start:null;
+  const index = layout.bands.findIndex(band => band.start === (pointerStart ?? selectedStart ?? focusedStart));
   const active = layout.bands[index];
   const hover = active ? {
     index, x: active.mid, y: layout.base - active.value / layout.maxBand * (layout.base - layout.top),
   } : null;
-  const onPointerMove = (event: ReactPointerEvent<SVGSVGElement>) => {
-    const svg = svgRef.current;
-    if (!svg || event.pointerType === "touch") return;
-    const box = svg.getBoundingClientRect();
-    const x = (event.clientX - box.left) * (width / Math.max(1, box.width));
-    const band = layout.bands.find(band => x >= band.x && x < band.x + band.width);
-    setPointerStart(band?.start ?? null);
+  const readBand = (event:ReactPointerEvent<SVGSVGElement>) => {
+    const svg=svgRef.current;
+    if(!svg||!event.isPrimary)return;
+    const direct=event.pointerType!=='mouse';
+    if(direct&&event.type==='pointermove'&&!event.buttons)return;
+    const box=svg.getBoundingClientRect();
+    const x=(event.clientX-box.left)*width/Math.max(box.width,1);
+    const band=layout.bands.find(b=>x>=b.x&&x<b.x+b.width);
+    if(!direct){if(event.type==='pointerdown')setTouch(null);setPointerStart(band?.start??null);return;}
+    setPointerStart(null);
+    setFocusedStart(null);
+    setTouch(band?{start:band.start,scope:terminal}:null);
   };
+  const clearSelection=()=>{setTouch(null);setFocusedStart(null);setPointerStart(null);};
 
   const numberFormat = useMemo(() => new Intl.NumberFormat(numberLocale), [numberLocale]);
   const clock = (iso: string) => kstClock.format(new Date(iso));
@@ -91,6 +101,8 @@ export function AirportFlowFigure({ chartId, timeline, layers = null, lang = "ko
 
   const nowBand = layout.now ? layout.bands[layout.now.index] : null;
 
+  // On touch screens keep the number outside the plot and clear of the finger.
+  const readingBelow=!!active&&selectedStart===active.start&&!pointerStart;
   const peakText = layout.peak ? `${copy.peak[lang]} ${people(layout.peak.value)}` : "";
   const peakAnchor = layout.peak ? (layout.peak.x > right - 60 ? "end" : layout.peak.x < left + 60 ? "start" : "middle") : "middle";
 
@@ -114,7 +126,8 @@ export function AirportFlowFigure({ chartId, timeline, layers = null, lang = "ko
         rects inside are real keyboard stops that an image role would hide. */}
     <svg id={chartId} ref={svgRef} width="100%" height={height} viewBox={`0 0 ${width} ${height}`}
       data-day-left={left} data-day-width={right - left}
-      onPointerMove={onPointerMove} onPointerLeave={() => setPointerStart(null)} onPointerCancel={() => setPointerStart(null)}>
+      onPointerDown={readBand} onPointerMove={readBand} onPointerLeave={() => setPointerStart(null)}
+      onPointerCancel={clearSelection} onKeyDown={e=>{if(e.key==='Escape')clearSelection();}}>
       <g className="airport-hourly-prisms" aria-hidden="true" pointerEvents="none">
         {layout.bands.map((band, index) => {
           const barHeight = band.value / layout.maxBand * (base - top);
@@ -148,7 +161,7 @@ export function AirportFlowFigure({ chartId, timeline, layers = null, lang = "ko
         {nowBand&&<text className="airport-flow-now-value" x={right} y={18} textAnchor="end">{people(nowBand.value)}{unit} · KST</text>}
       </g>}
 
-      {hover && tip && <g className="airport-flow-tip" pointerEvents="none">
+      {hover && tip && !readingBelow && <g className="airport-flow-tip" pointerEvents="none">
         <line x1={hover.x} x2={hover.x} y1={top} y2={base} />
         <circle cx={hover.x} cy={hover.y} r={4.5} />
         <rect x={tip.x - tip.w / 2} y={tip.y} width={tip.w} height={tip.h} rx={3} />
@@ -159,15 +172,22 @@ export function AirportFlowFigure({ chartId, timeline, layers = null, lang = "ko
       {layout.bands.map(band => <rect key={band.start} className={["airport-flow-band", band.now ? "now" : "", band.peak ? "peak" : ""].filter(Boolean).join(" ")}
         x={band.x} y={top} width={band.width} height={base - top} tabIndex={0} pointerEvents="all" cursor="pointer"
         onClick={event => event.currentTarget.focus({preventScroll:true})}
-        onFocus={() => { setPointerStart(null); setFocusedStart(band.start); }}
+        onFocus={()=>{setPointerStart(null);setFocusedStart(band.start);}}
+        onKeyUp={e=>{if(e.key==='Tab')setTouch(null);}}
         onBlur={() => setFocusedStart(null)}
         onKeyDown={event => {
           if (event.key === "Escape") { setPointerStart(null); event.currentTarget.blur(); }
         }}
-        data-start={band.start} aria-label={`${clock(band.start)} ~ ${clock(band.end)} KST · ${people(band.value)}${referenceAt(band.start) && reference ? ` · ${reference.short} ${people(referenceAt(band.start)!.value)}` : ""}`}>
+        data-active={active===band||undefined} data-start={band.start} aria-label={`${clock(band.start)} ~ ${clock(band.end)} KST · ${people(band.value)}${referenceAt(band.start) && reference ? ` · ${reference.short} ${people(referenceAt(band.start)!.value)}` : ""}`}>
         <title>{`${clock(band.start)} ~ ${clock(band.end)} KST · ${people(band.value)}${referenceAt(band.start) && reference ? ` · ${reference.short} ${people(referenceAt(band.start)!.value)}` : ""}`}</title>
       </rect>)}
     </svg>
+    <div className="kt-hour-reading" data-touch={readingBelow||undefined} role="status" aria-live="polite" aria-atomic="true">
+      {active?<><span>{clock(active.start)}–{hourOf(active.end)===24?'24:00':clock(active.end)}</span>
+        <strong>{people(active.value)}{unit}</strong>
+        {readingBelow&&tip?.lines.slice(2).map(line=><small key={line}>{line}</small>)}</>:
+        <span>{({ko:'막대를 누르거나 좌우로 밀어 인원을 확인하세요',en:'Tap or slide to see the passenger count',zh:'点按或滑动查看人数',ja:'タップまたはスライドで人数を確認'})[lang]}</span>}
+    </div>
     <ul className="av-legend airport-flow-legend">
       {reference&&<li data-testid="airport-flow-forecast-legend"><i style={{background:'#294864',blockSize:2,alignSelf:'center'}}/>{({ko:'선택일 공식 예상',en:'Official forecast for selected day',zh:'所选日官方预测',ja:'選択日の公式予測'})[lang]}</li>}
       {!departures && layout.now && <li><i className="past" />{copy.past[lang]}</li>}

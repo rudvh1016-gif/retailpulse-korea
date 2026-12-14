@@ -26,3 +26,62 @@
   .app .checkpoint-list b {font-size:16px}
 }
 @container (max-width:253px) { .app .checkpoint-list {grid-template-columns:1fr} }
+/* Keep each terminal on one continuous row, starting from the right.
+   Long terminals scroll inside the row, without shifting the page. */
+.app .checkpoint-map .checkpoint-terminal {min-width:0}
+.app .checkpoint-terminal+.checkpoint-terminal {margin-top:15px}
+.app .checkpoint-terminal>strong {display:block;margin-bottom:7px;font-size:14px}
+.app .checkpoint-line {
+  direction:rtl;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(max-content,1fr);
+  list-style:none;padding:0;margin:0;overflow-x:auto;overscroll-behavior-inline:contain;
+  overflow-anchor:none;scrollbar-width:thin;scrollbar-color:#b1c2d9 transparent;
+  font-variant-numeric:tabular-nums
+}
+.app .checkpoint-line li {
+  direction:ltr;padding:0;margin:0;min-width:2.6rem
+}
+.app .checkpoint-line a {
+  display:grid;min-width:0;grid-template-rows:32px 40px;align-items:stretch;justify-content:stretch;gap:0;width:100%;
+  color:#172944;text-align:center;line-height:1.2;letter-spacing:-.025em;text-decoration:none
+}
+.app .checkpoint-line .checkpoint-code {
+  display:grid;place-items:center;color:#405774;background:#f0f5fc;border-bottom:1px solid #c3d2e6;
+  font-size:clamp(13px,4cqi,16px);font-weight:650
+}
+.app .checkpoint-line li:first-child span {border-top-right-radius:9px}
+.app .checkpoint-line li:last-child span {border-top-left-radius:9px}
+.app .checkpoint-line b {
+  display:block;align-self:center;padding:0 1px;font-size:clamp(14px,4.3cqi,20px);font-weight:720;white-space:nowrap
+}
+.app .checkpoint-line small {font-size:.72em;font-weight:560;margin-left:1px}
+.app .checkpoint-line [data-longest] :is(span,b) {color:#045bdb}
+.app .checkpoint-line [data-missing] b {color:#687a92}
+.app .checkpoint-line a:is(:hover,:focus-visible) {background:#f1f6fc}
+.app .checkpoint-line a:focus-visible {outline:2px solid #075de4;outline-offset:-2px}
+@container (max-width:332px) {
+ .app .checkpoint-line[data-layout=T2] li {min-width:2.125rem}
+}
+.app .checkpoint-list .departure-wait .checkpoint-code {align-self:center}
+@media (forced-colors:active) {
+ .app .checkpoint-line [data-longest] a {outline:1px solid Highlight}
+}
+
+/* Highlight current waits at the service threshold, independent of rank and official grades. */
+.app .checkpoint-ranking>p:has(.wait-alert-count) {display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px 10px}
+.app .checkpoint-ranking>p>.wait-alert-count {font-size:14px;white-space:nowrap;font-weight:720;color:#b91f38}
+.app [data-wait-alert] {--wait-alert:#b91f38}
+.app .checkpoint-ranking li[data-wait-alert] a :is(.checkpoint-code,b,b small),
+.app .kt-compact .kt-terminal>summary [data-wait-alert],
+.app .kt-compact .kt-terminal>summary [data-wait-alert] b,
+.app .kt-wait-list [data-wait-alert]>:is(b,span),
+.app .checkpoint-schematic .checkpoint-schematic-reading[data-wait-alert]>:is(span,strong),
+.app .checkpoint-schematic .checkpoint-schematic-reading[data-wait-alert]>strong :is(span,small),
+.app .checkpoint-schematic [data-observation] [data-wait-alert]>:is(strong,span),
+.app .glance-map-queue[data-wait-alert],
+.app .glance-insights [data-wait-alert] :is(.flow-wait-location,.flow-wait-number,.flow-wait-unit) {
+  color:var(--wait-alert);
+  font-weight:740;
+}
+@media (forced-colors: active) {
+  .app .checkpoint-ranking [data-wait-alert] b {text-decoration:underline double}
+}

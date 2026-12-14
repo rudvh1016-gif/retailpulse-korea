@@ -1,14 +1,17 @@
 import type {ReactNode} from 'react';
+import {formatCountChange,spokenRateText} from '../lib/change-rate';
 import type {GlanceOverviewContext} from './airport-glance-preview';
 import {glanceWeekChange} from '../lib/glance-week-comparison';
 import {passengerReferenceDailyChange} from '../lib/passenger-reference-comparison';
 
-const delta=new Intl.NumberFormat('ko',{signDisplay:'exceptZero',maximumFractionDigits:1});
+const number=new Intl.NumberFormat('ko',{maximumFractionDigits:1});
+const delta=(value:number)=>formatCountChange(value,number.format);
 function change(value:{delta:number;percent:number|null}|null,unit:string){
  if(!value)return <span aria-label="비교 자료 없음">—</span>;
- return <span data-direction={value.delta>0?'up':value.delta<0?'down':'same'}>
-    {delta.format(value.delta)}{unit}
-    {value.percent!==null&&<small> ({delta.format(value.percent)}%)</small>}
+ const amount=delta(value.delta)+unit;
+ const rate=value.percent===null?'':' ('+delta(value.percent)+'%)';
+ return <span role="img" aria-label={spokenRateText(amount+rate,'ko')} data-direction={value.delta>0?'up':value.delta<0?'down':'same'}>
+    {amount}{rate&&<small>{rate}</small>}
  </span>;
 }
 

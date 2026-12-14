@@ -8,6 +8,7 @@
  */
 import { useState, type ReactNode } from "react";
 import { useAirportHashReveal } from "./use-airport-hash-reveal";
+import {NavigationIcon} from "./navigation-icon";
 import { ChangeRate } from "./change-rate";
 import { AirportParkingGuide } from "./facility-guide";
 import { airportAnnual, airportMonthly, airportValue, formatCount, monthDays, type AirportDirection, type Lang, type Terminal } from "./retailpulse-data";
@@ -103,6 +104,7 @@ export function AirportView({
           * that is the only thing that separates them.
           */}
         {(["now", "arrivals", "flights", "stores", "history"] as AirportSection[]).map((item) => <button key={item} className={section === item ? "active" : ""} onClick={() => setSection(item)} aria-current={section === item ? "page" : undefined}>
+          {lang==='ko'&&<NavigationIcon name={item==='stores'?'business':item}/>}
           {item === "now" ? localText(lang, { ko: "출국", en: "DEPARTURES", zh: "出境", ja: "出国" })
             : item === "arrivals" ? localText(lang, { ko: "입국", en: "ARRIVALS", zh: "入境", ja: "入国" })
             : item === "flights" ? localText(lang, { ko: "항공편", en: "FLIGHTS", zh: "航班", ja: "フライト" })

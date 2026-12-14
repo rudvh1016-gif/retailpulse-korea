@@ -20,7 +20,7 @@ test('airport home wrapper renders English copy and keeps Korean copy and links'
   const context=vm.createContext({React,require:createRequire(import.meta.url),airportFocusCopy,
     // Keep the real server-rendered hook lifecycle: effects do not run, while
     // shared data readers start pending rather than inventing airport records.
-    useState:React.useState,useEffect:React.useEffect,
+    useState:React.useState,useEffect:React.useEffect,useAirportHashReveal:()=>{},
     useLiveSummary:()=>undefined,useFlights:()=>undefined,
     usePreparedMonth:()=>({reply:undefined,pending:true,failed:false,retained:false,attempt:0,retry:()=>{}}),
     usePresentationClock:iso=>Date.parse(iso),deviceAirportScope:()=> 'all',

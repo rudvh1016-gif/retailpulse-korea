@@ -68,16 +68,16 @@ for(const width of [390,1440]){
   await expect(page.locator('.k-home .k-tabs').getByRole('button',{name:'탑승동',exact:true})).toBeVisible();
   await page.locator('.k-home .k-tabs').getByRole('button',{name:'탑승동',exact:true}).click();
   await expect(page.getByTestId('glance-shared-processing')).toContainText('탑승동도 T1에서 출국수속');
-  // The destination comparison is rendered in the home overview, above the briefing.
-  const destinations=page.locator('.k-home .kt-destination-detail');
-  await destinations.locator(':scope > summary').click();
-  const detail=destinations.locator('.glance-destinations .glance-detail-link');
+  await expect(page.locator('.kt-destination-detail, .glance-destinations')).toHaveCount(0);
+  await page.locator('.k-countries .k-link').click();
+  const detail=page.locator('.k-sheet[open] .k-country-more');
   await expect(detail).toBeVisible();
   await expect(detail).toHaveAttribute('href',/building=CONCOURSE/);
   const target=new URL((await detail.getAttribute('href'))!,page.url());
   expect(target.pathname).toBe('/ko/airport-countries');
   expect(target.searchParams.get('building')).toBe('CONCOURSE');
-  await destinations.locator(':scope > summary').click();
+  await page.keyboard.press('Escape');
+  await expect(detail).toBeHidden();
   await glance.locator('.kt-map > summary').click();
   await expect(glance.locator('.glance-art-frame>img')).toBeVisible();
   await expect.poll(()=>glance.locator('.glance-art-frame>img').evaluate(e=>(e as HTMLImageElement).complete&&(e as HTMLImageElement).naturalWidth>0)).toBe(true);

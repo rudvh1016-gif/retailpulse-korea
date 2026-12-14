@@ -1,5 +1,9 @@
 import {queueHeat, type QueueHeatReading} from './airport-queue-heat';
 
+// Visual warning only. This does not change official congestion levels or operating status.
+export const LONG_WAIT_MINUTES=45;
+export const isLongWait=(minutes:number|null|undefined)=>minutes!=null&&Number.isFinite(minutes)&&minutes>=LONG_WAIT_MINUTES;
+
 export type QueueRole = 'long' | 'middle' | 'short' | 'only' | 'same';
 export const queueKey = (row: QueueHeatReading) => `${row.terminal}:${row.zone}`;
 

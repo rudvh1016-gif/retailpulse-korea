@@ -1,7 +1,7 @@
 import {HeroComparisons} from './hero-comparisons';
 import type {GlanceOverviewContext} from './airport-glance-preview';
 import {CountryFlag} from './airport-country-flag';
-import {type ReactNode,useContext, useEffect, useRef, useState} from 'react';
+import {type ReactNode,type PointerEvent as ReactPointerEvent,useContext, useEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 import {GlanceSlots} from './glance-slots';
 import {GlanceIcon as Icon} from './glance-icons';
@@ -38,6 +38,7 @@ type Props = {
   timeline?: ForecastBand[];
   generatedAt?: string | null;
   departures?: MapFlight[];
+  countryHref?:string;
   destinations?: {country:string|null;flights:number}[];
   flightDate?: string | null;
   scheduled?: number | null;
@@ -81,6 +82,12 @@ export function DepartureOverview(props:Props) {
   const [sheet,setSheet]=useState<Sheet|null>(null);
   const [country,setCountry]=useState<string>();
   const [selected,setSelected]=useState<number>();
+  const scrubHour=(event:ReactPointerEvent<HTMLDivElement>)=>{
+    if(!event.isPrimary||event.pointerType==='mouse'||(event.type==='pointermove'&&!event.buttons))return;
+    const box=event.currentTarget.getBoundingClientRect();
+    const index=Math.min(23,Math.max(0,Math.floor(24*(event.clientX-box.left)/Math.max(1,box.width))));
+    setSelected(index);
+  };
   const dialog=useRef<HTMLDialogElement>(null);
   const search=(code?:string)=>{setCountry(code);setSheet('search');};
   useEffect(()=>{
@@ -133,9 +140,11 @@ export function DepartureOverview(props:Props) {
   const hour=selected??profile?.first??0;
   const periods=[t('새벽','Dawn','凌晨','未明'),t('오전','Morning','上午','午前'),t('오후','Afternoon','下午','午後'),t('저녁','Evening','晚上','夜')];
   const names=new Intl.DisplayNames([lang],{type:'region'});
-  const destinationsList=(full:boolean)=>(destinations??[]).filter(row=>row.country).slice(0,full?undefined:5).map(({country:code,flights})=>{
+  const known=destinations?.filter(d=>d.country)??[];
+  const unknown=destinations?.find(d=>!d.country);
+  const destinationsList=(full:boolean)=>known.slice(0,full?undefined:5).map(({country:code,flights})=>{
     const label=countryName(code,lang,names);
-    return <button className="k-country" key={code} onClick={()=>search(code!)}>
+    return <button className="k-country" data-country={code} key={code} onClick={()=>search(code!)}>
       <span className="k-flag" aria-hidden="true">{code&&<CountryFlag code={code} size={24}/>}</span>
       <b>{label}</b><span className="k-share"><i style={{width:100*flights/(destinations?.[0]?.flights||1)+'%'}}/></span>
       <span>{count(flights)}{unit}</span><span>{departures?.length?Math.round(100*flights/departures.length)+'%':'—'}</span>
@@ -185,7 +194,7 @@ export function DepartureOverview(props:Props) {
         </div>
         <nav className="k-quick" aria-label={t('바로가기','Shortcuts','快捷入口','ショートカット')}>
           <button onClick={()=>search()}><i><Icon name="board" size={24}/></i>{t('항공편','Flights','航班','フライト')}</button>
-          <a href={waitHref}><i><Icon name="clock" size={24}/></i>{t('대기 시간','Wait times','等候时间','待ち時間')}</a>
+          <a href={`/${lang}/airport?section=mystore&terminal=${scope}`}><i><Icon name="stores" size={24}/></i>{t('매장·시설','Facilities','店铺·设施','店舗・施設')}</a>
           <button onClick={()=>setSheet('hours')} aria-haspopup="dialog"><i><Icon name="hourly" size={24}/></i>{t('시간별 예보','Hourly','分时预测','時間別予測')}</button>
           <button onClick={brief}><i><Icon name="tasks" size={24}/></i>{prepare}</button>
         </nav>
@@ -198,24 +207,25 @@ export function DepartureOverview(props:Props) {
           <div className="k-between"><span className="k-heading">{titles.hours}</span><button className="k-link" onClick={()=>setSheet('hours')}>{t('표로 보기','View table','查看表格','表で見る')}</button></div>
           <p className="k-hint">{t('공식 예상 승객 · 1시간 단위','Official forecast · Hourly','官方预测 · 每小时','公式予測・1時間単位')}</p>
           {profile?<div className="departure-chart">
-            <div className="departure-bars">
+            <div className="departure-bars" onPointerDown={scrubHour} onPointerMove={scrubHour}
+              onPointerCancel={()=>setSelected(undefined)}>
               {profile.counts.map((n,i)=><button key={i} aria-pressed={hour===i}
                 onClick={event=>{event.currentTarget.focus({preventScroll:true});setSelected(i);}}
-                onKeyDown={event=>{if(event.key==='Escape')event.currentTarget.blur();}}
-                aria-label={periods[Math.floor(i/6)]+' · '+range(i)+' · '+format(n)+c.people+(profile.peak===n?' · '+c.peak:'')}><i data-peak={profile.peak===n} style={{height:(n/profile.peak*92)+'%'}}/></button>)}
-              {selected!==undefined&&<span className="departure-count-tip" aria-hidden="true"
-                style={{left:`clamp(86px, ${(hour+.5)/24*100}%, 100% - 86px)`,bottom:`calc(${profile.counts[hour]/profile.peak*92}% + 7px)`}}>
+                onKeyDown={event=>{if(event.key==='Escape'){setSelected(undefined);event.currentTarget.blur();}}}
+                aria-label={periods[Math.floor(i/6)]+' · '+range(i)+' · '+format(n)+c.people+(profile.peak===n?' · '+c.peak:'')}><i data-peak={profile.peak===n} style={{height:(n/profile.peak*100)+'%'}}/></button>)}
+              {selected===undefined?<span className="departure-crest" aria-hidden="true" style={{left:`clamp(40px, ${(hour+.5)/24*100}%, 100% - 40px)`}}>{format(profile.peak)}{c.people}</span>:<span className="departure-count-tip" aria-hidden="true"
+                style={{left:`clamp(86px, ${(hour+.5)/24*100}%, 100% - 86px)`}}>
                 {range(hour)} <b>{format(profile.counts[hour])}{c.people}</b>
               </span>}
             </div>
-            <div className="departure-hours" aria-hidden="true">{periods.map((period,i)=><span key={period}>{period} <b>{two(i*6)}–{two(i*6+6)}</b></span>)}</div>
+            <div className="departure-hours" aria-hidden="true">{[0,6,12,18,24].map(h=><span key={h}>{two(h)}</span>)}</div>
             <div className="departure-peak" aria-live="polite">
               <div><span>{c.peak}</span><b>{profile.interval}</b><b>{format(profile.peak)}{c.people}</b></div>
               {hour!==profile.first&&<div><span>{t('선택 시간','Selected','已选时间','選択時間')}</span><b>{range(hour)}</b><b>{format(profile.counts[hour])}{c.people}</b></div>}
             </div>
           </div>:<p className="k-note">{missing}</p>}
         </section>
-        <section className="k-panel k-countries" aria-label={titles.countries}>
+        <section id="destinations" className="k-panel k-countries" aria-label={titles.countries}>
           <div className="k-between"><span className="k-heading">{t('주요 목적지','Top destinations','主要目的地','主な行き先')}</span><button className="k-link" onClick={()=>setSheet('countries')}>{allLink}</button></div>
           <p className="k-hint">{departures?.length?t('출발 '+departures.length+'편 중 목적지별 비중','Share of '+departures.length+' departures',departures.length+'班出发航班的占比','出発'+departures.length+'便の行き先別割合'):missing}</p>
           {destinationsList(false)}
@@ -235,7 +245,13 @@ export function DepartureOverview(props:Props) {
       {sheet&&<>
         <div className="k-between"><strong id="k-title">{titles[sheet]}</strong><button className="k-round" onClick={()=>dialog.current?.close()} aria-label={t('닫기','Close','关闭','閉じる')}><Icon name="close"/></button></div>
         {sheet==='search'&&<GlanceSearch lang={lang} departures={departures} scopeLabel={dayText+' · '+scopeNames[scope]} initialCountry={country} collectedAt={props.flightDate} pending={pending}/>}
-        {sheet==='countries'&&<div className="k-results">{destinationsList(true)}{!destinations?.length&&missing}</div>}
+        {sheet==='countries'&&<div className="k-results">
+          <p className="k-sheet-caption">{dayText} · {scopeNames[scope]} · {t('출발편 기준 · 승객 국적 아님','Departure routes, not passenger nationality','按出发航线，非旅客国籍','出発路線別・旅客の国籍ではありません')}</p>
+          {destinationsList(true)}
+          {unknown&&<div className="k-country" data-country="UNKNOWN"><span/><b>{countryName(null,lang,names)}</b><span/><span>{count(unknown.flights)}{unit}</span><span>{departures?.length?Math.round(100*unknown.flights/departures.length)+'%':'—'}</span></div>}
+          {!destinations?.length&&(departures?.length===0?'0'+unit:missing)}
+          {props.countryHref&&<a href={props.countryHref} className="k-country-more">{t('국가별 흐름','Destination trends','目的地趋势','国別の動き')} ({known.length}) <Icon name="right" size={16}/></a>}
+        </div>}
         {sheet==='hours'&&<div className="k-results">
           <p className="k-hint">{dayText} · {scopeNames[scope]}</p>
           {profile?profile.counts.map((n,i)=><button className="k-option" key={i} onClick={()=>{setSelected(i);dialog.current?.close();document.querySelector('.departure-chart')?.scrollIntoView({block:'center'});}}><span>{range(i)}</span><b>{format(n)}{c.people}</b></button>):missing}</div>}

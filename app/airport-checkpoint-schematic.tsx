@@ -5,7 +5,7 @@ import type {Lang} from './retailpulse-data';
 import {longestCheckpoint} from '../lib/checkpoint-longest';
 import {CHECKPOINT_SOURCE_URLS,checkpointLayout} from '../lib/airport-checkpoint-layout';
 import {queueHeat,queueHeatLabel,type QueueHeatReading} from '../lib/airport-queue-heat';
-import {displayedQueueMinutes} from '../lib/airport-queue-representatives';
+import {displayedQueueMinutes,isLongWait} from '../lib/airport-queue-representatives';
 import {friendlyCheckpointName} from '../lib/airport-today-summary';
 import './airport-checkpoint-schematic.css';
 
@@ -97,7 +97,7 @@ export function AirportCheckpointSchematic({terminal,rows,now,lang,showSeverity=
     // A lane is about 35px wide on a 320px phone: English words longer than that
     // would split mid-word, so the label shows short words and speaks in full.
     const peopleShown=lang==='en'?known?`${n} in line`:'No count':people;
-    return <div className="checkpoint-schematic-reading" key={slot.key} data-checkpoint={slot.key} data-longest={showSeverity&&longest.keys.includes(slot.key)||undefined} data-state={heat.state} data-wait-level={heat.level} data-basis={heat.basis} aria-label={`${terminal} ${slot.key} · ${shown} ${value===null?'':minute} · ${people} · ${queueHeatLabel(heat,lang)}`}>
+    return <div className="checkpoint-schematic-reading" key={slot.key} data-checkpoint={slot.key} data-wait-alert={(heat.state==='current'||heat.state==='unverified')&&isLongWait(value)||undefined} data-longest={showSeverity&&longest.keys.includes(slot.key)||undefined} data-state={heat.state} data-wait-level={heat.level} data-basis={heat.basis} aria-label={`${terminal} ${slot.key} · ${shown} ${value===null?'':minute} · ${people} · ${queueHeatLabel(heat,lang)}`}>
      <span>{name}</span><strong><span>{shown}{heat.state==='zero'&&<sup>*</sup>}</span>{value!==null&&heat.state!=='closed'&&<small>{minute}</small>}</strong>
      <small className="checkpoint-schematic-people">{peopleShown}</small>{slot.row&&(heat.state==='stale'||heat.state==='failed'||heat.state==='unavailable')&&<small className="checkpoint-reading-status">{heat.state==='stale'?t(lang,'지난값','Prior','旧值','前回'):heat.state==='failed'?t(lang,'실패','Failed','失败','失敗'):t(lang,'미확인','Unknown','未确认','未確認')}</small>}{showSeverity&&heat.state==='current'&&heat.level==='very-busy'&&<small className="checkpoint-severity">{heat.basis?t(lang,'60분+','60+ min','60分+','60分以上'):queueHeatLabel(heat,lang)}</small>}
      <CheckpointGauge value={value} state={heat.state} observation={slot.row?.observedAt}/>
@@ -115,7 +115,7 @@ export function AirportCheckpointSchematic({terminal,rows,now,lang,showSeverity=
     const detailWait=value!==null?`${value}${raw==='60+'?'+':''}${minute}`:raw||t(lang,'미확인','Unconfirmed','未确认','未確認');
     const people=typeof row.waitingCount==='number'?`${row.waitingCount.toLocaleString(locale,{maximumFractionDigits:0})}${t(lang,'명',' people','人','人')}`:t(lang,'미확인','Unconfirmed','未确认','未確認');
     return <li key={`${row.zone}-${row.observedAt}-${index}`} data-observation={row.zone} data-state={heat.state} data-wait-level={heat.level} data-basis={heat.basis}>
-     <div><strong>{friendlyCheckpointName(row.zone,lang)}</strong><span>{detailWait}</span></div>
+     <div data-wait-alert={(heat.state==='current'||heat.state==='unverified')&&isLongWait(value)||undefined}><strong>{friendlyCheckpointName(row.zone,lang)}</strong><span>{detailWait}</span></div>
      <p>{t(lang,'대기 인원','Waiting','等候人数','待機人数')} {people} · <time dateTime={row.observedAt}>{stamp(row.observedAt)} KST</time></p>
      <small>{queueHeatLabel(heat,lang)}</small>
     </li>;

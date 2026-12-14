@@ -100,7 +100,7 @@ for (const locale of ["ko", "en", "zh", "ja"] as const) {
           };
         }));
         console.log(`LEDGER ${locale} ${viewport.name} ${JSON.stringify(ledger.map(r => `${r.kind}:${r.opText}`))}`);
-        expect(ledger.map(r => `${r.kind}:${r.opText}`)).toEqual(["hall:", "transfer:+", "total:="]);
+        expect(ledger.map(r => `${r.kind}:${r.opText}`)).toEqual(locale === "ko" ? ["hall:", "transfer:+"] : ["hall:", "transfer:+", "total:="]);
         for (const row of ledger) {
           expect(row.opMid > row.rowTop && row.opMid < row.rowBottom,
             `the ${row.kind} operator must sit on its own term's row`).toBe(true);

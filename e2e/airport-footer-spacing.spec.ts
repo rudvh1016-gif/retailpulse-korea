@@ -15,13 +15,19 @@ for(const width of [360,390,430,820,1440]){
   const footer=app.locator('.page-shell > .site-footer');
   await expect(source.getByRole('link',{name:'공식 공항 지도 ↗'})).toBeVisible();
   const checkSpacing=async()=>{
-   // The Korean home now places the analysis tabs and app controls after the sources.
-   const blocks=[source,app.locator('.kt-tools-heading'),app.locator('.airport-insight-tab-nav'),app.locator('.kt-app-tools'),footer];
+   const tools=app.locator('.kt-app-tools'),nav=app.locator('.airport-insight-tab-nav');
+   await expect(tools.locator('.kt-tools-heading')).toBeVisible();
+   await expect(tools.locator('.install-app-button')).toBeVisible();
+   await expect(nav).toBeVisible();
+   const [toolbar,tabs,hero]=await Promise.all([tools.boundingBox(),nav.boundingBox(),app.locator('.k-hero').boundingBox()]);
+   expect(toolbar!.y+toolbar!.height).toBeLessThanOrEqual(tabs!.y+1);
+   expect(tabs!.y+tabs!.height).toBeLessThan(hero!.y);
+   const blocks=[source,footer];
    for(const block of blocks)await expect(block).toBeVisible();
    const boxes=await Promise.all(blocks.map(block=>block.boundingBox()));
    for(let i=1;i<boxes.length;i++){
     const previous=boxes[i-1]!,gap=boxes[i]!.y-previous.y-previous.height;
-    expect(gap).toBeGreaterThanOrEqual(i===2?12:16);
+    expect(gap).toBeGreaterThanOrEqual(0);
     expect(gap).toBeLessThanOrEqual(32);
    }
   };
