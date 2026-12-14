@@ -43,3 +43,16 @@ python3 -B native/worker/ios/qa/store_readiness.py --app "$RUNNER_TEMP/Koretail.
 2. Apple Developer Program 가입 상태와 기존 레코드, 판매자 명의, 팀 권한, 약관, 영구 Bundle ID와 SKU, 버전과 빌드 번호를 확인합니다. 시험용 ID와 빌드 1을 운영에 자동 사용하지 않습니다. 인증서·프로파일이나 심사 전용 연락처는 이 저장소에 넣지 않습니다.
 3. 배포용 archive의 Xcode Organizer 개인정보 보고서와 실제 서버 처리를 대조해 개인정보 라벨, 연령 등급, 콘텐츠 권리, 수출 규정과 지역별 거래자 요건을 작성합니다. 서명된 빌드를 Validate App으로 확인하고 권한을 받은 후 TestFlight에서 실기기로 검증합니다.
 4. [등록 문안](iphone-ko.json)과 같은 버전의 실제 스크린샷을 사용합니다. 기기 크기·픽셀·현재 Apple 요구 사항과 대조하고 첫 실행, 준비 목록, 예보 출처를 가리지 않는 컷만 선정합니다. 가격·지역·출시 방식과 심사 연락처를 확인한 뒤 담당자가 검토 제출을 승인합니다. Apple의 승인과 실제 공개는 별도 결과로 기록합니다.
+
+## 실제 계정으로 서명할 때
+
+기존 앱의 영구 식별자와 Apple 팀을 먼저 확인합니다. Xcode 설정에서 해당 계정과 프로비저닝을 연결하고 App Store Connect의 기존 빌드보다 높은 번호를 지정합니다. 아래 명령은 Mac에 새로운 로컬 아카이브만 생성합니다. 등록 정보와 계정을 변경하거나 업로드하지 않습니다.
+
+```sh
+python3 -B native/worker/ios/qa/archive_release.py \
+  --team "$APPLE_TEAM_ID" --identifier "$APP_BUNDLE_ID" \
+  --version "$APP_VERSION" --build "$APP_BUILD" \
+  --archive "$HOME/Desktop/Koretail-$APP_BUILD.xcarchive"
+```
+
+도구가 실제 앱의 번들 ID, 버전, 팀, 코드 서명, 아이콘, 개인정보 매니페스트, 오프라인 번들을 확인합니다. 시험용 식별자와 기존 아카이브 경로는 거부합니다. 성공한 뒤 Xcode Organizer에서 Validate App으로 Apple 검증을 진행합니다. 위의 운영자 확인 항목과 실물 기기 검증이 끝난 뒤에만 배포 대상을 선택합니다.

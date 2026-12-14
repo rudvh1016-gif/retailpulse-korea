@@ -50,8 +50,11 @@ def check_manifest(path):
     return manifest
 
 
-def check_info(info):
-    require(info["CFBundleIdentifier"] == "com.koretaildata.worker.candidate", "Expected the test identifier")
+CANDIDATE = "com.koretaildata.worker.candidate"
+
+
+def check_info(info, identifier=CANDIDATE):
+    require(info["CFBundleIdentifier"] == identifier, "Unexpected Bundle ID")
     require(info["CFBundleDisplayName"] == listing()["name"], "Display name differs from listing")
     require(info["UIDeviceFamily"] == [1], "Expected iPhone only")
     sdk = re.fullmatch(r"iphoneos(\d+)(?:\.\d+)*", info["DTSDKName"])
@@ -63,8 +66,8 @@ def check_info(info):
     require(not info.get("NSAppTransportSecurity"), "Review transport security exceptions")
 
 
-def check_archive(app):
-    check_info(plistlib.loads((app / "Info.plist").read_bytes()))
+def check_archive(app, identifier=CANDIDATE):
+    check_info(plistlib.loads((app / "Info.plist").read_bytes()), identifier)
     require((app / "Assets.car").is_file(), "Missing compiled assets")
     require(check_manifest(app / "PrivacyInfo.xcprivacy") == check_manifest(IOS / "PrivacyInfo.xcprivacy"),
             "Archive privacy manifest differs from the source")
@@ -80,7 +83,7 @@ def check_archive(app):
                     f"Web content differs in archive: {relative}")
     for relative in ("worker-iphone/licenses.html", "worker-iphone/privacy.html", "worker-iphone/support.html"):
         require((web / relative).is_file(), f"Missing {relative}")
-    print("Unsigned device archive matches current app resources and draft declarations.")
+    print("Device archive matches current app resources and draft declarations.")
 
 
 def check_sources():
@@ -94,6 +97,8 @@ def check_sources():
     png = (icon / entry["filename"]).read_bytes()
     require(png.startswith(b"\x89PNG\r\n\x1a\n") and struct.unpack(">IIBB", png[16:26]) == (1024, 1024, 8, 2)
             and b"tRNS" not in png, "Expected a 1024px opaque RGB icon")
+    require(png == (ROOT / "assets-src/kori/icon-1024.png").read_bytes(),
+            "iPhone icon differs from the approved home screen artwork")
     # This is a source tripwire. Review the Xcode privacy report for the final signed build as well.
     swift = "\n".join(file.read_text() for file in IOS.glob("*.swift"))
     for api in ("UserDefaults", "systemUptime", "mach_absolute_time", "contentModificationDate",
