@@ -56,7 +56,7 @@
       <div class="quick" role="group" data-name="shortcuts">
         <button data-search aria-haspopup="dialog"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 0 0-4ZM15 5v2m0 4v2m0 4v2M7 10h4m-4 4h2"/></svg></i><span data-t="flightsLink"></span></button>
         <button data-go="airport"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12a10 10 0 11-20 0 10 10 0 0120 0ZM12 6v6l4 2"/></svg></i><span data-t="wait"></span></button>
-        <button id="fx-open" data-dialog="fx" aria-haspopup="dialog"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12a10 10 0 11-20 0 10 10 0 0120 0ZM15.5 8.5c-.7-2.2-7-2.6-7 .9S16 11.2 16 15s-7 3-7.6.3M12 5v14"/></svg></i><span data-t="currency"></span></button>
+        <button id="quick-hours" data-dialog="hours-sheet" aria-haspopup="dialog"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20v-7h3v7H4Zm6.5 0V4h3v16h-3Zm6.5 0V9h3v11h-3Z"/></svg></i><span data-t="hourlyLink"></span></button>
         <button data-go="guide"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5H6a2 2 0 00-2 2v13a2 2 0 002 2h12a2 2 0 002-2V7a2 2 0 00-2-2h-2M8 3h8v4H8zM8 14l3 3 5-6"/></svg></i><span data-t="prep"></span></button>
       </div>
       <div id="home-sections"></div>
@@ -227,7 +227,7 @@
 </dialog>
 <dialog id="fx" aria-labelledby="fx-title">
   <h2 id="fx-title" data-t="currency"></h2>
-  <p id="fx-value" role="status"></p>
+  <div class="rate-card"><p id="fx-when"></p><p id="fx-value" role="status"></p><p id="fx-time" class="hint"></p></div>
   <p id="fx-detail" class="note"></p>
   <a class="row external" href="https://www.shilladfs.com/estore/kr/ko/" data-t="shilla"></a>
 </dialog>

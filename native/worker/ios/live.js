@@ -133,7 +133,7 @@
     }
     $('filters').hidden = tab === 'guide';
     if (tab === 'work') $('home-sections').append($('waiting'), $('trend'), $('destinations'));
-    if (tab === 'airport') $('airport-sections').append($('trend'),$('waiting'));
+    if (tab === 'airport') $('airport-sections').append($('waiting'),$('trend'));
     if (tab === 'countries') $('flight-sections').prepend($('destinations'));
     const current = selected();
     root.dataset.place = current.place;
@@ -299,7 +299,7 @@
     $('expand').textContent = t(full && expandedFlights ? 'fold' : 'seeAll');
     $('expand').hidden = full && ranked.length <= 6;
     $('flight-total').textContent = list.length ? [t('depart'),number(list.length) + t('flights'),t('shareOf')].join(' ') : t(flightRequest ? 'loading' : 'noFlight');
-    $('country-rows').replaceChildren(...ranked.slice(0,count).map(([code, amount]) => {
+    $('country-rows').replaceChildren(...ranked.slice(0,count).map(([code, amount],index) => {
       const line = node('button'), flag = node('span'), meter = node('span'), bar = node('i');
       line.className = 'country';
       line.setAttribute('aria-haspopup','dialog');
@@ -311,6 +311,7 @@
       bar.style.width = amount * 100 / ranked[0][1] + '%';
       meter.append(bar);
       const percent = 100 * amount / list.length;
+      if (full) line.append(node('small',String(index+1)));
       line.append(flag,node('b', region(code)),meter,node('span', number(amount) + t('flights')),node('span', (percent < .5 ? '<1' : Math.round(percent)) + '%'));
       line.addEventListener('click', () => openSearch(code || ''));
       return line;
@@ -390,6 +391,7 @@
   // 24 hours usable without requiring a precise tap on a narrow column.
   const plot = $('bars');
   plot.addEventListener('keydown', event => {
+    if (event.key === 'Escape') { event.target.blur(); return; }
     const current = Number(event.target.dataset.hour);
     const target = {ArrowLeft:current - 1, ArrowRight:current + 1, Home:0, End:23}[event.key];
     if (!Number.isInteger(target)) return;
@@ -462,7 +464,19 @@
       button.dataset.hour = hour;
       button.dataset.period = periods[Math.floor(hour / 6)];
       button.setAttribute('aria-label', [t(button.dataset.period),band(hour),people(amount),peaks.includes(hour) && t('peak')].filter(Boolean).join(' · '));
-      button.addEventListener('click', () => { chosenHour = hour; select(hour); });
+      button.addEventListener('click', () => {
+        chosenHour = hour;
+        select(hour);
+        button.focus({preventScroll:true});
+        plot.querySelector('.count-tip')?.remove();
+        const tip = node('span', band(hour) + ' ');
+        tip.className = 'count-tip';
+        tip.setAttribute('aria-hidden', 'true');
+        tip.append(node('b', people(amount)));
+        tip.style.left = 'clamp(86px, ' + ((hour + 0.5) / 24 * 100) + '%, 100% - 86px)';
+        tip.style.bottom = 'calc(' + bar.style.height + ' + 7px)';
+        button.append(tip);
+      });
       bar.style.height = (high ? 92 * amount / high : 0) + '%';
       if (peaks.includes(hour)) bar.className = 'peak';
       button.append(bar);
@@ -522,7 +536,8 @@
     $('table-filter').hidden = !settings.shift;
     $('table-shift').setAttribute('aria-pressed', String(!allHours));
     $('table-all').setAttribute('aria-pressed', String(allHours));
-    $('table-caption').textContent = [scopeLine,allHours ? t('allDay') : shiftText(),source].join(' · ');
+    $('table-caption').textContent = [activeDay,scopeLine,allHours ? t('allDay') : shiftText(),
+      !whole.bands.length && headline,source].filter(Boolean).join(' · ');
     $('forecast-basis').textContent = !total ? headline : scope === 'T1' ? t('t1Scope') : t('hourlyBasis');
     graph(whole,allHours ? whole : forecast);
     waits(place);
@@ -727,11 +742,11 @@
     $('fx-short').textContent = amount;
     $('fx-head').dataset.state = state;
     $('fx-head').setAttribute('aria-label', [label, amount, historic && t('noRate')].filter(Boolean).join(' · '));
+    $('fx-when').textContent = exchange ? t('rateDate') + '  ' + date : '';
+    $('fx-time').textContent = exchange ? [t('checked'), stamp(exchange.verifiedAt), 'KST'].join(' ') : '';
     $('fx-value').textContent = amount;
     $('fx-detail').textContent = [
       !exchangeLoading && (!exchange || historic) && t('noRate'),
-      exchange && [t('rateDate'), date].join(' '),
-      exchange && [t('checked'), stamp(exchange.verifiedAt), 'KST'].join(' '),
       exchangeFailed && t('failed'),
       t('rateWarning')
     ].filter(Boolean).join('\n');
@@ -873,6 +888,7 @@
       $('day-input').value = day();
       $('day-input').max = dateOf(1);
     }
+    if (id === 'hours-sheet') { allHours = true; renderData(); }
     if (id === 'fx' && !exchange) loadExchange();
     if (id === 'wait-sheet') waits(selected().place);
     $(id).showModal();

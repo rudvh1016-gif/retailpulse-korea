@@ -76,7 +76,7 @@ final class IPhoneReleaseProbe {
             _ = try await check("document.documentElement.dataset.place==='\(place)' && document.getElementById('shift-hours').textContent==='07:00–15:00'", "shift-\(place)")
         }
         _ = try await check("document.getElementById('peak').innerText.length>0 && !document.getElementById('peak').innerText.includes('불러오는 중')","settled-forecast",seconds:35)
-        for (tab, title, panel, shot) in [("work","인천공항 한눈에","forecast","01-home"),("airport","터미널·대기","airport","02-terminal"),("countries","국가·노선","countries-panel","03-countries"),("guide","근무 브리핑","guide","04-briefing")] {
+        for (tab, title, panel, shot) in [("work","인천공항 한눈에","forecast","01-home"),("airport","공항현황","airport","02-terminal"),("countries","국가별 흐름","countries-panel","03-countries"),("guide","근무 브리핑","guide","04-briefing")] {
             try await select(tab)
             let active = try await check("document.querySelector('[aria-current=page]').dataset.tab==='\(tab)' && document.getElementById('title').textContent==='\(title)' && !document.getElementById('\(panel)').hidden","tab-\(tab)")
             if active {

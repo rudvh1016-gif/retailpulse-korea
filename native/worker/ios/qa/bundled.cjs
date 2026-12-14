@@ -110,13 +110,18 @@
     await page.locator('#flight-sheet .dismiss').click();
     await page.locator('#bars [data-hour="10"]').click();
     assert.match(await page.locator('#summary').innerText(), /220명/);
+    assert.match(await page.locator('#bars .count-tip:visible').innerText(), /10:00.*11:00.*220명/);
     await page.locator('#bars [data-hour="10"]').press('ArrowRight');
     assert.match(await page.locator('#summary').innerText(), /222명/);
+    assert.match(await page.locator('#bars .count-tip:visible').innerText(), /11:00.*12:00.*222명/);
     assert.match(await page.locator('#summary').innerText(), /246명/);
     assert.equal(await page.locator('#axis span').count(),4);
-    for (const [hour,color] of [[0,'rgb(136, 153, 220)'],[6,'rgb(255, 174, 102)'],[12,'rgb(71, 180, 170)'],[18,'rgb(155, 136, 215)'],[11,'rgb(20, 90, 220)']]) {
-      assert.equal(await page.locator('#bars [data-hour="'+hour+'"] i').evaluate(el => getComputedStyle(el).backgroundColor),color);
-    }
+    assert.deepEqual(await page.locator('#bars i').evaluateAll(bars=>[...new Set(bars.map(bar=>getComputedStyle(bar).backgroundColor))]), ['rgb(68, 131, 238)']);
+    assert.equal(await page.locator('#bars [aria-pressed=true] i').evaluate(bar=>getComputedStyle(bar).outlineStyle),'solid');
+    await page.locator('#quick-hours').click();
+    await page.locator('#hours-sheet[open]').waitFor();
+    assert.equal(await page.locator('#hours tbody tr').count(),24);
+    await page.locator('#hours-sheet .dismiss').click();
     assert.equal(await page.locator('#bars [tabindex="0"]').count(), 1);
     const plot = await page.locator('#bars').boundingBox();
     await page.mouse.move(plot.x+5, plot.y+35);
@@ -198,12 +203,12 @@
       await page.locator('#settings [type=submit]').click();
       assert.equal(await page.locator('html').getAttribute('data-place'),zone);
       assert.equal(await page.locator('#hours tr.peak td').first().evaluate(e=>getComputedStyle(e).color),color);
-      assert.equal(await page.locator('#bars [aria-pressed="true"] i').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(20, 90, 220)');
+      assert.equal(await page.locator('#bars [aria-pressed="true"] i').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(68, 131, 238)');
     }
     console.log('Approved iPhone visual layer: white light canvas, thin active-tab marker, 44px navigation, T1/T2 peaks and no overflow at 320/390px.');
 
     const selectTab = tab => page.locator('[data-tab="' + tab + '"]').click();
-    await page.locator('#fx-open').click();
+    await page.locator('#fx-head').click();
     await page.locator('#fx-value').filter({hasText:'1,400.5'}).waitFor();
     await page.locator('#fx .dismiss').click();
     await page.locator('#edit').click();
