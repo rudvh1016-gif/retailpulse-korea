@@ -83,6 +83,15 @@
 .kt-date-filter>div[hidden] {display:none}
 .app.lang-ko .airport-view .kt-scope .kt-date-filter .date-nav {margin-block:8px 0;justify-content:flex-start;width:100%}
 .app.lang-ko .airport-view .kt-scope .kt-date-filter .date-scope-note {font:500 12px/1.5 var(--kr-type);text-align:left}
+.app.lang-ko .airport-view .kt-date-filter .stored-date-picker>summary {
+  display:flex;align-items:center;justify-content:center;gap:6px;list-style:none;
+}
+.kt-date-filter .stored-date-picker>summary::-webkit-details-marker {display:none}
+.kt-date-filter .stored-date-picker>summary::after {
+  content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;
+  transform:translateY(-2px) rotate(45deg);
+}
+.kt-date-filter .stored-date-picker[open]>summary::after {transform:translateY(2px) rotate(225deg)}
 :root body .app.lang-ko .airport-view>.airport-context-nav {
   position:relative;top:auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));max-width:560px;width:100%;gap:0;
   border:none;background:#f1f4f8;border-radius:15px;padding:4px;margin:0 0 22px;min-height:52px;
@@ -290,5 +299,6 @@
 .app.lang-ko .more-view :is(.more-section-links,.preference-block,.site-usage-guide) {border-color:var(--k-line);box-shadow:none;margin-block:18px}
 .app.lang-ko .more-view .more-section-links :is(a,button),.app.lang-ko .site-usage-guide details>summary {font:600 15px/1.6 var(--kr-type);padding:12px 0;color:var(--k-ink);border-color:var(--k-line)}
 .app.lang-ko :is(.shift-settings,.kt-prep,.airport-view,.more-view) :is(input,select):not([type=radio],[type=checkbox]) {font-size:16px}
-.app.lang-ko :is(a,button,summary,input,select) {scroll-margin-block:125px 115px}
+/* Reserve room for fixed controls while respecting each disclosure's own scroll margins. */
+:where(.app.lang-ko) :is(a,button,summary,input,select) {scroll-margin-block:125px 115px}
 .app.lang-ko :is(.kt-preferences,.kt-date-filter,.kt-app-tools,.k-home) :is(button,summary):active {opacity:.78}
