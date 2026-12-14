@@ -1,3 +1,4 @@
+import { showDateChoices } from './date-selection';
 import {expectDateSelection} from './date-selection';
 import {expectNavigationHref} from './navigation-context';
 import {test,expect,chromium,type Page} from '@playwright/test';
@@ -54,6 +55,7 @@ test('saved manager horizon is preserved while airport date controls remain expl
     await enterAirportDetail(page);
     expect(await page.evaluate(key => localStorage.getItem(key), 'koretail-personal-v1')).toBe(stored);
     await expectDateSelection(page, '2026-08-31');
+    await showDateChoices(page);
     await page.locator('.date-nav-shortcuts button').last().click();
     await expectDateSelection(page, '2026-09-01');
     await expect(page.locator('.airport-today')).toContainText('2026-09-01');
@@ -75,6 +77,7 @@ for(const lang of ['ko','en','zh','ja'] as const) for(const width of [390,768,12
     expect(await page.evaluate(key => localStorage.getItem(key), 'koretail-personal-v1')).toBe(stored);
     await expect(page.locator('script[data-koretail-analytics]')).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+    await showDateChoices(page);
     await page.locator('.date-nav-shortcuts button').last().click();
     await expectDateSelection(page, '2026-09-01');
     await page.reload();
@@ -116,6 +119,7 @@ test('multiple locations, terminals and all three days persist and switch to the
     await expect(page.getByTestId('personal-briefing')).toHaveCount(0);
     await enterAirportDetail(page);
     for (const [index, date] of [[0, '2026-08-30'], [2, '2026-09-01'], [1, '2026-08-31']] as const) {
+        await showDateChoices(page);
         await page.locator('.date-nav-shortcuts button').nth(index).click();
         await expectDateSelection(page, date);
         await page.getByRole('tab', { name: 'T2', exact: true }).click();
@@ -138,6 +142,7 @@ test('denied storage leaves airport date and terminal controls usable',async({pa
     await expect(page.getByTestId('personal-onboarding')).toHaveCount(0);
     await expect(page.getByTestId('personal-briefing')).toHaveCount(0);
     await enterAirportDetail(page);
+    await showDateChoices(page);
     await page.locator('.date-nav-shortcuts button').last().click();
     await expectDateSelection(page, '2026-09-01');
     await page.getByRole('tab', { name: 'T2', exact: true }).click();
@@ -227,6 +232,7 @@ test('glance-to-detail navigation and deep link share selected-day meaning and k
     await expect(page.getByTestId('personal-onboarding')).toHaveCount(0);
     await expect(page.getByTestId('personal-briefing')).toHaveCount(0);
     await enterAirportDetail(page);
+    await showDateChoices(page);
     await page.locator('.date-nav-shortcuts button').last().click();
     const overview = page.locator('.airport-current-brief');
     await expect(overview).toBeVisible();

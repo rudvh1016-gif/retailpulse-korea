@@ -65,9 +65,9 @@ for(const width of [390,1440]){
   await expect(page).toHaveURL(url=>url.pathname==='/ko/airport-glance'&&!url.searchParams.has('insight'));
   await expect(glance).toBeVisible();
 
-  await expect(glance.getByRole('button',{name:'탑승동',exact:true})).toBeVisible();
-  await glance.getByRole('button',{name:'탑승동',exact:true}).click();
-  await expect(glance.getByTestId('glance-shared-processing')).toContainText('탑승동도 T1에서 출국수속');
+  await expect(page.locator('.k-home .k-tabs').getByRole('button',{name:'탑승동',exact:true})).toBeVisible();
+  await page.locator('.k-home .k-tabs').getByRole('button',{name:'탑승동',exact:true}).click();
+  await expect(page.getByTestId('glance-shared-processing')).toContainText('탑승동도 T1에서 출국수속');
   // The destination comparison is rendered in the home overview, above the briefing.
   const destinations=page.locator('.k-home .kt-destination-detail');
   await destinations.locator(':scope > summary').click();
@@ -84,7 +84,7 @@ for(const width of [390,1440]){
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   await testInfo.attach(`approved-release-${width}.png`,{body:await page.screenshot({fullPage:true}),contentType:'image/png'});
   // T2 differs from the new-reader default, so this catches lost airport context.
-  await glance.getByRole('button',{name:'T2',exact:true}).click();
+  await page.locator('.k-home .k-tabs').getByRole('button',{name:'T2',exact:true}).click();
   const businessQuery={place:'airport',terminal:'T2'},moreNav=nav.locator('a').last();
   const moreUrl=new URL((await moreNav.getAttribute('href'))!,page.url());
   expect(moreUrl.pathname).toBe('/ko/more');

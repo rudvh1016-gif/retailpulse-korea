@@ -9,17 +9,17 @@ for(const width of [390,1440])test(`default start preserves dated direct routes 
  }
  await page.goto('/?date=2026-10-01&area=hongdae');await expect(page).toHaveURL(/\/ko\?date=2026-10-01&area=hongdae/);
  await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');await expect(page.getByTestId('airport-glance-preview')).toBeVisible();
- await expect(page.locator('.glance-controls input')).toHaveValue('2026-10-01');
+ await expect(page.locator('.k-date')).toHaveAttribute('data-day','2026-10-01');
  const nav=page.locator(width<1000?'.bottom-nav':'.top-nav');
  // Retired destinations no longer appear in More; airport history keeps its date.
  const moreLink=nav.locator('a[href^="/ko/more?"]'),moreContext={place:'airport',terminal:'T1',area:null,date:'2026-10-01'};
  await expectNavigationHref(page,moreLink,'/ko/more',moreContext);await moreLink.click();
  await expectNavigationUrl(page,'/ko/more',moreContext);
  await expect(page.locator('.more-section-links a[href*="hongdae"]')).toHaveCount(0);
- await page.goBack();await expect(page.getByTestId('airport-glance-preview')).toBeVisible();await expect(page.locator('.glance-controls input')).toHaveValue('2026-10-01');
+ await page.goBack();await expect(page.getByTestId('airport-glance-preview')).toBeVisible();await expect(page.locator('.k-date')).toHaveAttribute('data-day','2026-10-01');
  await page.goForward();await expectNavigationUrl(page,'/ko/more',moreContext);
  await page.goto('/ko/airport?date=2026-10-01&terminal=T2');await expect(page.getByRole('heading',{name:'인천공항',exact:true})).toBeVisible();await expect(page.getByRole('tab',{name:'T2',exact:true})).toHaveAttribute('aria-selected','true');await expect(page).toHaveURL(/\/airport\?date=2026-10-01&terminal=T2/);await expect(page.getByTestId('airport-glance-preview')).toHaveCount(0);
- await page.getByRole('button',{name:'KORETAIL home'}).click();await expect(page.getByTestId('airport-glance-preview')).toBeVisible();await expect(page.locator('.glance-controls input')).toHaveValue('2026-10-01');
+ await page.getByRole('button',{name:'KORETAIL home'}).click();await expect(page.getByTestId('airport-glance-preview')).toBeVisible();await expect(page.locator('.k-date')).toHaveAttribute('data-day','2026-10-01');
  await page.goBack();await expect(page.getByRole('heading',{name:'인천공항',exact:true})).toBeVisible();await expect(page.getByRole('tab',{name:'T2',exact:true})).toHaveAttribute('aria-selected','true');await expect(page).toHaveURL(/terminal=T2/);
  await page.goto('/ko');await expect(page.getByTestId('airport-glance-preview')).toBeVisible();await expect.poll(()=>page.locator('.glance-art-frame>img').evaluate(e=>(e as HTMLImageElement).complete&&(e as HTMLImageElement).naturalWidth>0)).toBe(true);
  await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');await expect(page.locator('.glance-preview')).toHaveCSS('background-color','rgb(255, 255, 255)');

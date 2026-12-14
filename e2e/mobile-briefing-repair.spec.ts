@@ -1,3 +1,4 @@
+import { showDateChoices } from './date-selection';
 import {expectDateSelection} from './date-selection';
 import {expectNavigationHref} from './navigation-context';
 import { test, expect, type Page } from '@playwright/test';
@@ -76,6 +77,7 @@ test('saved Hongdae airport preferences survive explicit terminal and date switc
     await expect(page.locator('.airport-glance-strip')).toHaveCount(0);
     await expect(page.getByRole('tab', { name: 'T2', exact: true })).toHaveAttribute('aria-selected', 'true');
     for (const [index, date] of [[0, '2026-08-30'], [2, '2026-09-01'], [1, '2026-08-31']] as const) {
+        await showDateChoices(page);
         await page.locator('.date-nav-shortcuts button').nth(index).click();
         await expectDateSelection(page, date);
     }
@@ -176,13 +178,14 @@ for (const width of [360, 390]) test(`owner UI lock across main screens ${width}
       await expect(page.getByTestId('airport-glance-preview')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
       await expect(page.locator('.glance-preview')).toHaveCSS('font-size', '12px');
       await expect(page.locator('.glance-heading h1')).toHaveCSS('font-size', '28px');
-      for (const tab of await page.locator('.glance-controls>div button').all()) {
+      for (const tab of await page.locator('.k-tabs button').all()) {
         await expect(tab).toHaveCSS('border-top-width', '0px');
         await expect(tab).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
         expect((await tab.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       }
     }
     if (route === '/airport') {
+      await page.locator('.kt-date-filter > button').click();
       await expect(page.locator('.airport-metric-value')).toBeVisible();
       // The airport detail page keeps its approved large daily value.
       expect(await page.locator('.airport-metric-value').evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(34);
@@ -204,10 +207,9 @@ for (const width of [360, 390]) test(`owner UI lock across main screens ${width}
     }))) {
       expect([style.top,style.left,style.right]).toEqual(['0px','0px','0px']);
       expect(style.bottom).toBe(style.terminal?'2px':style.segment?'0px':'1px');
-      const fill = style.segment&&style.selected?'rgb(237, 244, 255)':
-        (style.terminal||style.segment)&&!style.selected?'rgba(0, 0, 0, 0)':'rgb(255, 255, 255)';
+      const fill = (style.terminal||style.segment)&&!style.selected?'rgba(0, 0, 0, 0)':'rgb(255, 255, 255)';
       expect(style.background, `${route}: ${style.label}`).toBe(fill);
-      expect(style.height, `${route}: ${style.label}`).toBeGreaterThanOrEqual(style.terminal?52:44);
+      expect(style.height, `${route}: ${style.label}`).toBeGreaterThanOrEqual(style.terminal?46:44);
     }
     for (const control of await page.locator('.date-nav-shortcuts button').all()) {
       await expect(control).toHaveCSS('border-top-width', '0px');

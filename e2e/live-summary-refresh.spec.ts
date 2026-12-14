@@ -1,3 +1,4 @@
+import { showDateChoices } from './date-selection';
 import { test, expect, type Page } from '@playwright/test';
 import { SUMMARY_FIXTURE } from './summary-fixture';
 import type { LiveSummary } from '../app/live-signals';
@@ -42,6 +43,7 @@ async function openAirport(page: Page) {
 }
 
 async function selectDay(page: Page, day: 'today' | 'tomorrow') {
+  await showDateChoices(page);
   await page.locator('.date-nav-shortcuts button').nth(day === 'today' ? 1 : 2).click();
 }
 

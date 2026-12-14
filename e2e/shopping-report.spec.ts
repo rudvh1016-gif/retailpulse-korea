@@ -65,9 +65,10 @@ for (const width of [320, 390, 820, 821, 1440]) {
     await expect(entry).toHaveText(/외국인은 뭘 살까\?/);
     await expect(page.locator('.bottom-nav a')).toHaveCount(5);
     if (width <= 820) {
-      const title = await page.locator('.glance-heading h1').boundingBox();
+      const title = await page.locator('.kt-tools-heading').boundingBox();
       const button = await entry.boundingBox();
-      expect(button!.x).toBeGreaterThanOrEqual(title!.x + title!.width + 3);
+      expect(button!.y).toBeGreaterThanOrEqual(title!.y + title!.height);
+      expect(button!.x+button!.width).toBeLessThanOrEqual(width);
       expect(button!.height).toBeGreaterThanOrEqual(44);
     } else {
       await expect(page.locator('.top-nav a')).toHaveText(['한눈에', '공항현황', '국가별 흐름', '미리 준비', '외국인은 뭘 살까?', '더보기']);

@@ -1,3 +1,4 @@
+import { showDateChoices } from '../e2e/date-selection';
 import { test, expect } from '@playwright/test';
 import { airportDateGapPx } from '../scripts/airport-control-spacing.mjs';
 import { PREFERENCE_KEY } from '../lib/personal-briefing';
@@ -27,6 +28,7 @@ for (const width of [360, 390]) test(`personalization and chart repair on Produc
   await expect(page.getByTestId('personal-briefing')).toHaveCount(0);
   // The lazy departure map also has date-nav-shortcuts. Scope the home date
   // controls so mounting its time presets cannot retarget .last() mid-check.
+  await showDateChoices(page);
   const dateButtons = page.locator('.airport-date-reserved .date-nav-shortcuts button');
   await expect(dateButtons).toHaveCount(3);
   await expect(dateButtons.nth(1)).toHaveAttribute('aria-pressed', 'true');
@@ -79,21 +81,24 @@ for (const width of [360, 390]) test(`personalization and chart repair on Produc
   await expect(page.locator('script[data-koretail-analytics]')).toHaveCount(0);
 });
 
-// Terminal tabs reach both edges. The five centered information tabs sit inside
-// a 1px outline with an additional 4px of horizontal padding on desktop.
+// One scope row above five equal sections. Dates expand only on demand.
 for (const width of [320, 360, 390, 430, 600, 1440]) test(`production airport menu spacing contract ${width}`, async ({page}, info) => {
   await page.setViewportSize({width, height:900});
   await page.goto('/ko/airport');
   await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
-  await expect(page.locator('.airport-view > .airport-menu-label')).toHaveCount(2);
-  const phone = width <= 600,desktop = width >= 1000;
+  await expect(page.locator('.airport-view .airport-menu-label')).toHaveCount(2);
+  const phone = width <= 600;
+  const dateToggle=page.locator('.kt-date-filter > button');
+  await expect(dateToggle).toHaveAttribute('aria-expanded','false');
+  await expect(page.locator('.airport-date-reserved .date-nav')).toBeHidden();
+  expect((await dateToggle.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   for (const [selector, count] of [['#airport-data-flow',4],['.airport-context-nav',5]] as const) {
     const terminal = selector === '#airport-data-flow';
     const row = page.locator(selector);
-    const inset = terminal ? 0 : desktop ? 5 : 1;
-    const gap = terminal ? 5 : 0;
-    await expect(row).toHaveCSS('display',terminal||phone?'grid':'flex');
-    await expect(row).toHaveCSS('gap',terminal?'5px':'0px');
+    const inset = terminal ? 0 : 4;
+    const gap = 0;
+    await expect(row).toHaveCSS('display','grid');
+    await expect(row).toHaveCSS('gap','0px');
     const buttons=row.locator(':scope > button');
     await expect(buttons).toHaveCount(count);
     const geometry=await buttons.evaluateAll(nodes=>nodes.map(node=>{
@@ -102,10 +107,10 @@ for (const width of [320, 360, 390, 430, 600, 1440]) test(`production airport me
     }));
     const box=(await row.boundingBox())!;
     const slot=(box.width-2*inset-(count-1)*gap)/count;
-    if(desktop)expect(slot).toBeCloseTo(terminal?116.25:106,1);
+    expect(slot).toBeGreaterThanOrEqual(44);
     for(const box of geometry){
       expect(box.width).toBeCloseTo(slot,1);
-      expect(box.height).toBeGreaterThanOrEqual(terminal?56:44);
+      expect(box.height).toBeGreaterThanOrEqual(terminal?46:44);
       expect(box.clipped).toBe(false);
     }
     for(let i=1;i<geometry.length;i++)expect(geometry[i].left-geometry[i-1].right).toBeCloseTo(gap,1);
@@ -113,6 +118,8 @@ for (const width of [320, 360, 390, 430, 600, 1440]) test(`production airport me
     expect(geometry[0].left).toBeCloseTo(box.x+inset,1);
     expect(geometry.at(-1)!.right).toBeCloseTo(box.x+box.width-inset,1);
   }
+  await showDateChoices(page);
+  await expect(dateToggle).toHaveAttribute('aria-expanded','true');
   await expect(page.locator('.airport-date-reserved .date-nav-shortcuts')).toHaveCSS('gap',airportDateGapPx(width));
   const dateRow=page.locator('.airport-date-reserved .date-nav-shortcuts');
   await expect(dateRow).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
@@ -142,24 +149,22 @@ for(const width of [320,360,390,430,600,700,1440]) test(`production glance compa
   await page.setViewportSize({width,height:900});await page.goto('/ko');
   await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
   await page.evaluate(()=>document.fonts.ready);
-  const controls=page.locator('.airport-focus-operating .glance-controls'),row=controls.locator(':scope > div[role=group]'),buttons=row.locator('button');
-  await expect(buttons).toHaveCount(4);const phone=width<=700;
-  await expect(row).toHaveCSS('gap',phone?'8px':'6px');
-  await expect(controls).toHaveCSS('margin-top',phone?'0px':'8px');
-  await expect(controls).toHaveCSS('padding-bottom',phone?'0px':'8px');
+  const row=page.locator('.k-home .k-tabs'),buttons=row.locator('button');
+  await expect(page.locator('.glance-controls')).toHaveCount(0);
+  await expect(buttons).toHaveCount(4);const phone=width<=820;
+  await expect(row).toHaveCSS('gap',phone?'0px':'15px');
   const geometry=await buttons.evaluateAll(nodes=>nodes.map(node=>{const b=node.getBoundingClientRect();return {left:b.left,right:b.right,height:b.height,width:b.width,clipped:node.scrollWidth>node.clientWidth};}));
   const bounds=(await row.boundingBox())!;
   expect(geometry[0].left).toBeCloseTo(bounds.x,1);
   for(const box of geometry){expect(box.height).toBeGreaterThanOrEqual(44);expect(box.width).toBeGreaterThanOrEqual(44);expect(box.clipped).toBe(false);}
-  // Approved phone layout moves only T1 left by 8px; later buttons stay put.
-  for(let i=1;i<geometry.length;i++)expect(geometry[i].left-geometry[i-1].right).toBeCloseTo(phone?(i===1?0:i===2?16:8):6,1);
+  for(let i=1;i<geometry.length;i++)expect(geometry[i].left-geometry[i-1].right).toBeCloseTo(phone?0:15,1);
   expect(geometry[3].right).toBeLessThanOrEqual(bounds.x+bounds.width+1);
-  if(phone)await expect(buttons.first()).toHaveCSS('padding-left','0px');
   for(const index of [3,0]){
     await buttons.nth(index).click();await expect(buttons.nth(index)).toHaveAttribute('aria-pressed','true');
     const rule=buttons.nth(index).locator('.glance-selection-rule');await expect(rule).toBeVisible();
     await expect(rule).toHaveCSS('height','2px');
-    await expect(rule).toHaveCSS('left',phone?(index===0?'0px':'6px'):'9px');
+    const line=(await rule.boundingBox())!,button=(await buttons.nth(index).boundingBox())!;
+    expect(line.x+line.width/2).toBeCloseTo(button.x+button.width/2,1);
   }
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   await page.screenshot({path:info.outputPath(`production-glance-compact-${width}.png`)});

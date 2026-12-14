@@ -1,3 +1,4 @@
+import { showDateChoices } from './date-selection';
 import { test, expect } from '@playwright/test';
 import { SUMMARY_FIXTURE } from './summary-fixture';
 import { PREFERENCE_KEY } from '../lib/personal-briefing';
@@ -19,7 +20,8 @@ for (const lang of ['ko','en','zh','ja'] as const) {
     await expect(page.getByTestId('airport-glance-preview')).toBeVisible();
     await page.locator(`.bottom-nav a[href="/${lang}/airport"]`).click();
     await expect(page.getByTestId('personal-briefing')).toHaveCount(0);
-    if (tomorrow) await page.locator('.date-nav-shortcuts button').last().click();
+    await showDateChoices(page);
+  if (tomorrow) await page.locator('.date-nav-shortcuts button').last().click();
     const personal=page.locator('.airport-current-brief');
     await expect(personal).toContainText(passengerCopy[tomorrow?'summedSelected':'summedToday'][lang]);
     await expect(personal).toContainText(passengerCopy.arithmeticNote[lang]);

@@ -32,7 +32,7 @@ async function verifyHeadings(page:Page,textScale=1){
   const approvedBand=node.matches('.airport-focus-shell .focus-report h3.focus-brief-band,.glance-insights[aria-labelledby="airport-staff-briefing-title"] h3.airport-flow-item-title');
   const icon=node.querySelector(':scope > svg.ui-line-icon');
   const boldAirportTitle = node.matches('.app.lang-ko .airport-insight-shell:has(.glance-stage) > .glance-heading h1[data-heading="page"]');
-  return {boldAirportTitle,mobileFlowRail:innerWidth<=600&&node.matches('.glance-insights[aria-labelledby="airport-staff-briefing-title"] .staff-brief-grid>section>.airport-flow-item-title'),compactGuide:!!node.closest('.site-usage-guide'),markerGlyph:marker?getComputedStyle(marker,"::before").content:null,connected:node.isConnected,fontDefined:!!font.weight&&!!font.size&&!!font.family,approvedBand,iconCount:node.querySelectorAll(':scope > svg.ui-line-icon').length,iconHidden:icon?.getAttribute('aria-hidden'),paddingEnd:parseFloat(style.paddingInlineEnd),border:style.borderInlineStartWidth,background:style.backgroundColor,figuresTitle:node.classList.contains('focus-figures-title'),blackMiddle:node.matches('.focus-report h3,.airport-top-reference > h3,.airport-month-flights > h3'),flowItem:node.classList.contains('airport-flow-item-title'),question:node.classList.contains('focus-trend-question'),text:node.textContent?.trim(),role:node.getAttribute('data-heading'),size:parseFloat(style.fontSize),
+  return {newFlow:!!node.closest(".lang-ko #airport-insight-overview .glance-insights"),boldAirportTitle,mobileFlowRail:innerWidth<=600&&node.matches('.glance-insights[aria-labelledby="airport-staff-briefing-title"] .staff-brief-grid>section>.airport-flow-item-title'),compactGuide:!!node.closest('.site-usage-guide'),markerGlyph:marker?getComputedStyle(marker,"::before").content:null,connected:node.isConnected,fontDefined:!!font.weight&&!!font.size&&!!font.family,approvedBand,iconCount:node.querySelectorAll(':scope > svg.ui-line-icon').length,iconHidden:icon?.getAttribute('aria-hidden'),paddingEnd:parseFloat(style.paddingInlineEnd),border:style.borderInlineStartWidth,background:style.backgroundColor,figuresTitle:node.classList.contains('focus-figures-title'),blackMiddle:node.matches('.focus-report h3,.airport-top-reference > h3,.airport-month-flights > h3'),flowItem:node.classList.contains('airport-flow-item-title'),question:node.classList.contains('focus-trend-question'),text:node.textContent?.trim(),role:node.getAttribute('data-heading'),size:parseFloat(style.fontSize),
    left:bounds.left,right:bounds.right,overflow:node.scrollWidth-node.clientWidth,paddingStart:parseFloat(style.paddingInlineStart),
    textLeft:textNode?range.getClientRects()[0]?.left:null,whiteSpace:style.whiteSpace,clipped:node.scrollHeight>node.clientHeight+1&&style.overflowY!=='visible',
    leftAligned:style.textAlign==='left'||(style.textAlign==='start'&&style.direction==='ltr'),contentLeft:bounds.left+parseFloat(style.borderLeftWidth),
@@ -56,16 +56,16 @@ async function verifyHeadings(page:Page,textScale=1){
   expect(row.markerCount).toBe(1);
   expect(row.markerDisplay,`no heading-prefix marker: ${row.text}`).toBe('none');expect(row.markerWidth).toBe(0);expect(row.markerHeight).toBe(0);expect(row.markerGlyph).toBe('none');
   if(row.approvedBand){
-   expect([row.paddingStart,row.paddingEnd,row.border,row.background]).toEqual([row.flowItem&&page.viewportSize()!.width>600?13:0,0,'0px','rgba(0, 0, 0, 0)']);
+   expect([row.paddingStart,row.paddingEnd,row.border,row.background]).toEqual([!row.newFlow&&row.flowItem&&page.viewportSize()!.width>600?13:0,0,'0px','rgba(0, 0, 0, 0)']);
    expect(row.iconCount).toBe(0);
   }else expect(row.paddingStart,`no reserved marker inset: ${row.text}`).toBe(0);
-  for(const [index,pseudo] of row.pseudo.entries()){if((row.mobileFlowRail||(row.flowItem&&page.viewportSize()!.width>600))&&index===0){expect(pseudo.content).toBe('""');expect(pseudo.display).toBe('block');}else {expect(pseudo.content).toBe('none');expect(pseudo.display).toBe('none');}}
+  for(const [index,pseudo] of row.pseudo.entries()){if(!row.newFlow&&(row.mobileFlowRail||(row.flowItem&&page.viewportSize()!.width>600))&&index===0){expect(pseudo.content).toBe('""');expect(pseudo.display).toBe('block');}else {expect(pseudo.content).toBe('none');expect(pseudo.display).toBe('none');}}
   // Removing a prefix must not require centered/right-aligned titles to move.
   if(row.role==='page'&&row.leftAligned)expect(row.textLeft,`title aligns with its own content edge: ${row.text}`).toBeCloseTo(row.contentLeft,1);
   expect(row.whiteSpace).toBe('normal');
   expect(row.clipped,`unclipped heading: ${row.text}`).toBe(false);
   const palette={page:['rgb(34, 35, 38)','750'],section:['rgb(34, 35, 38)','700'],subsection:['rgb(34, 35, 38)','600']} as const;
-  const [color,weight]=row.flowItem?[page.viewportSize()!.width<=600?'rgb(49, 87, 119)':'rgb(16, 39, 67)','700']:row.approvedBand?['rgb(34, 35, 38)','600']:row.blackMiddle?['rgb(34, 35, 38)','700']:palette[row.role as keyof typeof palette];
+  const [color,weight]=row.newFlow&&row.flowItem?['rgb(18, 30, 53)','700']:row.flowItem?[page.viewportSize()!.width<=600?'rgb(49, 87, 119)':'rgb(16, 39, 67)','700']:row.approvedBand?['rgb(34, 35, 38)','600']:row.blackMiddle?['rgb(34, 35, 38)','700']:palette[row.role as keyof typeof palette];
   expect([row.color,row.weight]).toEqual([color,row.boldAirportTitle?'815':row.staticCjk?'600':weight]);
   expect(row.fontReady,`requested shipped font loaded: ${row.text}`).toBe(true);
   expect(row.opacity).toBe('1');
@@ -91,6 +91,7 @@ async function verifyAirportFlowTitles(page:Page,enlarged=false){
  const flow=page.locator('.glance-insights[aria-labelledby="airport-staff-briefing-title"]');
  const titles=flow.locator('.airport-flow-item-title');
  await expect(titles).toHaveCount(5);await page.evaluate(()=>document.fonts.ready);
+ const newFlow=await flow.evaluate(el=>!!el.closest('.lang-ko #airport-insight-overview'));
  const rows=await titles.evaluateAll(nodes=>nodes.map(node=>{
   const style=getComputedStyle(node),rect=node.getBoundingClientRect(),body=node.nextElementSibling?.getBoundingClientRect(),marker=node.querySelector(':scope > .heading-marker');
   return {staff:!!node.closest('.staff-brief-grid'),wait:!!node.closest('[data-testid="glance-key-wait"]'),markerDisplay:marker?getComputedStyle(marker).display:null,markerWidth:marker?.getBoundingClientRect().width,text:node.textContent?.trim(),tag:node.tagName,size:style.fontSize,weight:style.fontWeight,color:style.color,
@@ -101,6 +102,14 @@ async function verifyAirportFlowTitles(page:Page,enlarged=false){
  }));
  for(const row of rows){
   expect(row.tag).toBe('H3');expect(row.text).not.toMatch(/^0[123] /);expect(row.markerDisplay).toBe('none');expect(row.markerWidth).toBe(0);
+  if(newFlow){
+   const font=page.viewportSize()!.width<=600?14:16;
+   expect(row.size).toBe(font*(enlarged?2:1)+'px');
+   expect(row.weight).toBe('700');
+   expect(row.color).toBe(row.staff?'rgb(18, 30, 53)':'rgb(83, 101, 126)');
+   expect(row.bodyGap!).toBeGreaterThanOrEqual(0);expect(row.bodyGap!).toBeLessThanOrEqual(22);
+   expect(row.overflow).toBeLessThanOrEqual(1);continue;
+  }
   const mobile=page.viewportSize()!.width<=600,margin=mobile&&row.wait?12:mobile?8:row.staff?14:18;
   expect([row.size,row.weight,row.color,row.bottomMargin]).toEqual([mobile?(enlarged?'28px':'14px'):(enlarged?'32px':'16px'),row.staticCjk?'600':'700',mobile?(row.wait?'rgb(237, 244, 252)':'rgb(49, 87, 119)'):(row.wait?'rgb(242, 246, 252)':'rgb(16, 39, 67)'),margin+'px']);
   expect([row.family,row.lineHeight,row.spacing]).toEqual([rows[0].family,rows[0].lineHeight,rows[0].spacing]);
@@ -109,9 +118,13 @@ async function verifyAirportFlowTitles(page:Page,enlarged=false){
  }
  for(const title of await titles.all())await expect(title).toHaveAccessibleName(await headingName(title));
  const width=page.viewportSize()!.width;
- if(width>900){
+ if(newFlow&&width<=960){
+  for(let i=1;i<5;i++)expect(rows[i].y).toBeGreaterThan(rows[i-1].y+rows[i-1].height);
+  for(const i of [1,2])expect(rows[i].x).toBeCloseTo(rows[0].x,0);
+  expect(rows[3].x).toBeCloseTo(rows[4].x,0);
+ }else if(width>900){
   expect(rows[0].y).toBeCloseTo(rows[1].y,0);expect(rows[1].y).toBeCloseTo(rows[2].y,0);
-  expect(rows[3].y).toBeCloseTo(rows[4].y,0);expect(rows[3].x).toBeCloseTo(rows[0].x,0);
+  expect(rows[3].y).toBeCloseTo(rows[4].y,0);expect(rows[3].x).toBeCloseTo(rows[0].x-(newFlow?62:0),0);
   expect(rows[4].width).toBeCloseTo(rows[3].width,0);expect(rows[4].x).toBeGreaterThan(rows[3].x+rows[3].width);
  }else if(width>600){
   expect(rows[1].y).toBeCloseTo(rows[2].y,0);expect(rows[1].y).toBeGreaterThan(rows[0].y+rows[0].height);expect(rows[4].y).toBeGreaterThan(rows[3].y+rows[3].height);expect(rows[4].x).toBeCloseTo(rows[3].x,0);

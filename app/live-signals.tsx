@@ -1,4 +1,5 @@
 "use client";
+import { GlanceIcon } from "./glance-icons";
 import {unverifiedPurposeText} from '../lib/purpose-display';
 import {AirportPeriodSentence} from './airport-period-sentence';
 import {RateText} from './change-rate';
@@ -929,8 +930,10 @@ const unfinishedYear = (value: string) => value < "1000-01-01";
  * Retain only navigation context on a failed date request, never its numbers.
  */
 export function DateNavigator({
+  airportPanel,
   lang, date, onChange, historyHref, airportDates = false, modernCalendar = false, compactDatePicker = false,
-}: { lang: Lang; date: string | null; onChange: (date: string | null) => void; historyHref?: string; airportDates?: boolean; modernCalendar?: boolean; compactDatePicker?: boolean }) {
+}: { lang: Lang; date: string | null; onChange: (date: string | null) => void; historyHref?: string; airportDates?: boolean; modernCalendar?: boolean; compactDatePicker?: boolean; airportPanel?: "arrivals" | "departures" | "concourse" }) {
+  const [datesOpen, setDatesOpen] = useState(false);
   const dayDescriptionId = useId();
   const summary = useLiveSummary(date);
   const [navigation, setNavigation] = useState(summary);
@@ -1016,7 +1019,7 @@ export function DateNavigator({
         }}
       />
     </label>;
-  return <nav className="date-nav" data-selected-date={selected} aria-label={dateNavText.label[lang]}>
+  const navigationBar = <nav className="date-nav" data-selected-date={selected} aria-label={dateNavText.label[lang]}>
     <div className="date-nav-shortcuts" role="group" aria-label={dateNavText.label[lang]}>
       {shortcuts.map(([value, label]) => <button
         key={value}
@@ -1037,6 +1040,24 @@ export function DateNavigator({
     </div>}
     {(airportDates || compactDatePicker) && <StoredAirportDates lang={lang} date={date} selected={selected} onChange={onChange} showStored={airportDates}>{compactDatePicker ? datePicker : null}</StoredAirportDates>}
   </nav>;
+  if (!airportPanel) return navigationBar;
+  const panelId = dayDescriptionId + "-panel";
+  const shortDate = selected.split("-").slice(1).map(Number).join("/");
+  return <div className="kt-date-filter" onKeyDown={e => {
+    if (e.key === "Escape" && datesOpen && !e.defaultPrevented) {
+      setDatesOpen(false);
+      e.currentTarget.querySelector("button")?.focus();
+    }
+  }}>
+    <button type="button" aria-expanded={datesOpen} aria-controls={panelId} aria-label={`날짜 선택 · ${selected}${selected === today ? " 오늘" : ""}`}
+      onClick={() => setDatesOpen(open => !open)}>
+      <GlanceIcon name="date" size={16}/><time dateTime={selected}>{shortDate}</time><GlanceIcon name="down" size={14}/>
+    </button>
+    <div id={panelId} hidden={!datesOpen}>
+      {navigationBar}
+      {airportPanel !== "concourse" && <DateScopeNote lang={lang} date={date} scope={airportPanel}/>}
+    </div>
+  </div>;
 }
 
 function AirportCalendarWithAvailability({lang,date,selected,today,onChange}:{lang:Lang;date:string|null;selected:string;today:string;onChange:(date:string)=>void}) {
@@ -1456,6 +1477,7 @@ export function AirportAtAGlance({summary,lang,terminal="all",showPassengers=tru
         const prefix=days===7?contextText(lang,'전주 동요일','Same weekday last week','上周同星期','先週同曜日'):contextText(lang,'4주 전 같은 요일','Same weekday 4 weeks ago','4周前同星期','4週前同曜日');
         return <span key={days} style={days===28?{fontWeight:'var(--weight-strong)'}:undefined}> · {prefix}{exact?` ${change.baselineMin!.toLocaleString(numberLocale)}${flightUnit}${contextText(lang,'보다',' compared with','相比','比')}`:''} <strong className="airport-comparison-change"><RateText text={comparisonValue(change)} lang={lang}/></strong> {days===28?<strong>({change.baselineAt.slice(0,10)})</strong>:<>({change.baselineAt.slice(0,10)})</>}</span>;
       })}</p>}
+      {lang==='ko'&&((showPassengers&&passengerChanges.length>0)||(showFlights&&flightChanges.length>0))&&<h3 className="kt-period-title" data-heading="subsection"><span className="heading-marker" aria-hidden="true"/>같은 요일과 비교</h3>}
       <div className="airport-comparison-mobile">
        {showPassengers&&expectedTotal!==null&&([7,28] as const).map(days=>{const change=comparisons?.[days]?.passengers;return change?<AirportPeriodSentence key={`people-${days}`} current={expectedTotal} change={change} kind="people" days={days} lang={lang}/>:null;})}
        {showFlights&&flightsCount!==null&&flightChanges.map(({days,change})=><AirportPeriodSentence key={`flights-${days}`} current={flightsCount} change={change} kind="flights" days={days} lang={lang}/>)}

@@ -1,3 +1,4 @@
+import { showDateChoices } from './date-selection';
 import {test,expect} from '@playwright/test';
 import {SUMMARY_FIXTURE} from './summary-fixture';
 for(const width of [320,390,430,820,1280])for(const contrast of ['no-preference','more'] as const)test(`airport controls use clear understated selections ${width} ${contrast}`,async({page})=>{
@@ -12,7 +13,8 @@ for(const width of [320,390,430,820,1280])for(const contrast of ['no-preference'
   await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
  }
  const news=page.getByTestId('airport-customs-news-entry');
- const days=page.locator('.airport-view .airport-date-reserved .date-nav-shortcuts > button');
+ await showDateChoices(page);
+  const days=page.locator('.airport-view .airport-date-reserved .date-nav-shortcuts > button');
  const group=page.locator('.airport-view .airport-date-reserved .date-nav > .date-nav-shortcuts');
  await expect(group).toHaveAttribute('role','group');
  const expectedGap=0;

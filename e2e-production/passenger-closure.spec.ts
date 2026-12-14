@@ -1,3 +1,4 @@
+import { showDateChoices } from '../e2e/date-selection';
 import { expectAirportOnly } from '../e2e/airport-only-fixture';
 import { test, expect } from '@playwright/test';
 import {expectHeadline,expectSelectedForecast} from './passenger-closure-assertions';
@@ -42,6 +43,7 @@ for(const width of [390,1280]) test(`production Seoul and airport truth closure 
     const url = new URL(response.url());
     return url.pathname === '/api/live/summary' && Boolean(url.searchParams.get('date')) && response.ok();
   });
+  await showDateChoices(page);
   await page.locator('.airport-date-reserved .date-nav-shortcuts button').last().click();
   const selected = await (await selectedResponse).json();
   await expectSelectedForecast(page.locator('.airport-current-brief'),selected);

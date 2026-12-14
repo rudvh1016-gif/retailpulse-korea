@@ -1,3 +1,4 @@
+import { showDateChoices } from '../e2e/date-selection';
 import { expectAirportOnly } from '../e2e/airport-only-fixture';
 import { expect, test } from "@playwright/test";
 import {waitForRenderedRoute} from './route-readiness';
@@ -120,7 +121,8 @@ for (const locale of locales) {
           // above the action/day controls, at both gutters at every width.
           // It follows heading reflow in every language; no fixed text height, blank-space
           // requirement, material change or colour-based pixel search.
-          const geometry = await page.evaluate(() => {
+          await showDateChoices(page);
+  const geometry = await page.evaluate(() => {
             const intro = document.querySelector(".airport-view > .view-intro")?.getBoundingClientRect();
             if (!intro || intro.height <= 0) {
               throw new Error("Airport intro gutter anchor is missing or hidden");

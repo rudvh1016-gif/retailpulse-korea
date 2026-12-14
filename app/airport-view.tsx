@@ -70,6 +70,20 @@ export function AirportView({
     total: localText(lang, { ko: "전체여객", en: "TOTAL", zh: "总旅客", ja: "全旅客" }),
   };
 
+  const terminalSelector = <AirportTerminalSelector lang={lang} terminal={terminal} concourse={concourse} setTerminal={setTerminal} setConcourse={setConcourse}/>;
+  const scope = section === "arrivals" ? "arrivals" : "departures";
+  const dates = (concourse || (section !== "history" && section !== "stores")) && (
+    <div className={`airport-date-reserved${concourse ? " airport-date-concourse" : ""}`}>
+      <DateNavigator lang={lang} date={date} onChange={setDate} airportDates={!concourse} compactDatePicker
+        airportPanel={lang === "ko" ? (concourse ? "concourse" : scope) : undefined}/>
+      {lang !== "ko" && !concourse && <DateScopeNote lang={lang} date={date} scope={scope}/>}
+    </div>
+  );
+  const news = (concourse || section === "now") && <AirportNewsEntry lang={lang}/>;
+  const guide = !concourse && (section === "now" || section === "arrivals") && (
+    <a className="operating-jump" href="#airport-industry-guide">{localText(lang, { ko: "업종별 공항 매장 운영 가이드 ↓", en: "Airport store operating guide ↓", zh: "按业态查看机场店铺指南 ↓", ja: "業種別の空港店舗ガイド ↓" })}</a>
+  );
+
   return (
     <section className="view-section airport-view">
       <div className="view-intro">
@@ -79,9 +93,7 @@ export function AirportView({
         </div>
       </div>
 
-      {(concourse||section === "now")&&<AirportNewsEntry lang={lang}/>}
-      <AirportTerminalSelector lang={lang} terminal={terminal} concourse={concourse} setTerminal={setTerminal} setConcourse={setConcourse}/>
-
+      {lang === "ko" ? <div className="kt-scope">{terminalSelector}{dates}</div> : <>{news}{terminalSelector}</>}
       {!concourse&&<p className="airport-menu-label airport-section-label">{localText(lang,{ko:'공항 정보 선택',en:'Choose airport information',zh:'选择机场信息',ja:'空港情報を選択'})}</p>}
       {!concourse&&<nav className="airport-context-nav" aria-label={localText(lang, { ko: "공항 정보 구분", en: "Airport sections", zh: "机场信息分类", ja: "空港情報の分類" })}>
         {/*
@@ -100,15 +112,10 @@ export function AirportView({
         </button>)}
       </nav>}
 
-      {(concourse||(section !== "history" && section !== "stores")) && <div className={`airport-date-reserved${concourse?' airport-date-concourse':''}`}>
-        <DateNavigator lang={lang} date={date} onChange={setDate} airportDates={!concourse} compactDatePicker />
-        {!concourse&&<DateScopeNote lang={lang} date={date} scope={section === "arrivals" ? "arrivals" : "departures"} />}
-      </div>}
-
-      {!concourse&&(section === "now" || section === "arrivals") && <a className="operating-jump" href="#airport-industry-guide">{localText(lang, { ko: "업종별 공항 매장 운영 가이드 ↓", en: "Airport store operating guide ↓", zh: "按业态查看机场店铺指南 ↓", ja: "業種別の空港店舗ガイド ↓" })}</a>}
-
+      {lang !== "ko" && <>{dates}{guide}</>}
       {concourse&&<AirportConcourse lang={lang} date={date}/>}
       {!concourse&&section === "now" && <AirportTodaySummary lang={lang} terminal={terminal} date={date} />}
+      {lang === "ko" && (news || guide) && <div className="kt-guide-links">{news}{guide}</div>}
       {!concourse&&section === "now" && <AirportDepartureOverview lang={lang} terminal={terminal} date={date} />}
       {!concourse&&section === "arrivals" && <AirportArrivalSummary lang={lang} terminal={terminal} date={date} />}
       {!concourse&&section === "flights" && <FlightBoard lang={lang} terminal={terminal} date={date} />}

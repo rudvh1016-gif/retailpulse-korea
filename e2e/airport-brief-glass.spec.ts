@@ -15,7 +15,8 @@ for(const width of [390,1440])test(`number-first today/week report stays opaque 
  await expect(report).toHaveCSS('background-color','rgb(255, 255, 255)');
  await expect(report).toHaveCSS('background-image','none');await expect(report).toHaveCSS('backdrop-filter','none');
  await expect(report).toHaveCSS('box-shadow','none');
- await expect(report).toHaveCSS('border-radius',width<=700?'14px':'18px');
+ await expect(report).toHaveCSS('border-radius','0px');
+ await expect(report.locator('.focus-people-metric')).toHaveCSS('border-radius','18px');
  await expect(report.locator('.focus-people-metric > .focus-metric-label')).toHaveText('예상 인원 · 단순합계');
  await expect(report.locator('.focus-passenger-total')).toHaveText('112,403명');
  for(const selector of ['body','.airport-focus-shell'])await expect(page.locator(selector).first()).toHaveCSS('background-color','rgb(255, 255, 255)');

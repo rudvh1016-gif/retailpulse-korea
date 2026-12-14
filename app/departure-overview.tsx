@@ -20,6 +20,7 @@ const labels = {
 };
 
 type Props = {
+  scopeNote?:string;
   comparisons?:ReactNode;
   lang: Lang;
   day: string;
@@ -152,16 +153,23 @@ export function DepartureOverview(props:Props) {
       <div className="k-exchange" ref={mountRate}/>
     </>,actions)}
     <div className="k-home" aria-busy={pending}>
-      <button className="k-date" onClick={()=>setSheet('date')}><Icon name="date" size={18}/>{dayText}<Icon name="down" size={14}/></button>
+      <button className="k-date" data-day={day} aria-haspopup="dialog" onClick={()=>setSheet('date')}><Icon name="date" size={18}/>{dayText}<Icon name="down" size={14}/></button>
       <div className="k-tools">
-        <div role="radiogroup" className="k-tabs" aria-label={t('요약 범위','Summary area','摘要范围','概要の範囲')}>
+        {props.scopeNote?<div role="group" className="k-tabs" aria-label="터미널">
+          {(Object.keys(scopeNames) as GlanceScope[]).map(value=><button type="button" key={value}
+            aria-label={value==='T1'?'T1':scopeNames[value]} aria-pressed={scope===value}
+            onClick={()=>{setSelected(undefined);props.onScope?.(value);}}>
+            {scopeNames[value]}{scope===value&&<i className="glance-selection-rule" aria-hidden="true"/>}
+          </button>)}
+        </div>:<div role="radiogroup" className="k-tabs" aria-label={t('요약 범위','Summary area','摘要范围','概要の範囲')}>
           {(Object.keys(scopeNames) as GlanceScope[]).map(value=><label key={value}>
             <input type="radio" name="summary-terminal" checked={scope===value} onChange={()=>{setSelected(undefined);props.onScope?.(value);}}/>
             <span>{scopeNames[value]}</span>
           </label>)}
-        </div>
+        </div>}
         {searchButton}
       </div>
+      {props.scopeNote&&scope==='CONCOURSE'&&<p className="k-scope-hint" data-testid="glance-shared-processing">{props.scopeNote}</p>}
       <div className="k-grid">
         <div className="k-hero">
           <div className="k-mascot" aria-hidden="true"/>
@@ -231,7 +239,7 @@ export function DepartureOverview(props:Props) {
         <span>{airport}{retrieved&&<> · {retrieved.slice(0,4)===day.slice(0,4)?retrieved.slice(5):retrieved} {c.collected}</>}</span>
         <button className="k-link" onClick={()=>setSheet('info')}>{t('자료 기준','Sources','资料来源','データ基準')}<Icon name="right" size={14}/></button>
       </div>
-      <div ref={mountSettings} className="k-settings-row"/>
+      {lang!=='ko'&&<div ref={mountSettings} className="k-settings-row"/>}
     </div>
     <dialog className="k-sheet" ref={dialog} aria-labelledby="k-title" onClose={()=>setSheet(null)} onClick={e=>{
       if(e.target===e.currentTarget){const box=e.currentTarget.getBoundingClientRect();

@@ -45,7 +45,7 @@ for(const width of [390,1440])test(`home checkpoint waits follow the selected te
   await section.locator('.kt-diagrams>summary').waitFor();
   if(!await section.locator('.kt-diagrams').evaluate(el=>el.hasAttribute('open')))await section.locator('.kt-diagrams>summary').click();
  };
- const controls=page.locator('.glance-controls [role=group]');
+ const controls=page.locator('.k-home .k-tabs');
  const schematics=section.locator('figure[data-testid=checkpoint-schematic]');
  await section.scrollIntoViewIfNeeded();await showChart();
  await expect(schematics).toHaveCount(1);await expect(schematics).toHaveAttribute('data-terminal','T2');

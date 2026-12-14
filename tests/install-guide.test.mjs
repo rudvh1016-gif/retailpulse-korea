@@ -238,13 +238,13 @@ test("the guide uses no symbol the bundled font subsets do not carry", () => {
   }
 });
 
-test("the install guide sits immediately before duty-free exchange in the shared header on every screen size", async () => {
+test("shared header keeps exchange visible with one install action in the Korean settings menu", async () => {
   const app = await read("../app/retailpulse-app.tsx");
   const signals = await read("../app/live-signals.tsx");
   const airportSignals = await read("../app/airport-live-signals.tsx");
   const css = await read("../app/globals.css");
-  assert.match(app, /className="header-meta">[\s\S]*?<InstallAppButton lang=\{lang\} \/>\s*<AirportDutyFreeExchange lang=\{lang\}/,
-    "the owner restored the guide immediately before duty-free exchange in the shared header");
+  assert.match(app, /className="header-meta">[\s\S]*?\(lang!=='ko'\|\|glanceSettings\)&&<InstallAppButton lang=\{lang\} \/>}\s*<AirportDutyFreeExchange lang=\{lang\}/);
+  assert.match(app, /lang==='ko'&&!glanceSettings\?<details[^>]*className="kt-preferences"[\s\S]*?<InstallAppButton lang=\{lang\}\/>\{languageMenu\}/);
   assert.doesNotMatch(`${signals}\n${airportSignals}`, /<InstallAppButton\b/,
     "the superseded date-row placement must not leave a duplicate guide");
   assert.match(css, /\.install-app-button \{/);

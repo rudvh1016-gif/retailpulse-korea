@@ -22,35 +22,41 @@ for(const width of [320,390,430,600,601,700,701,1440])test(`B phone and approved
  await expect(flow.getByTestId('glance-key-upcoming')).toHaveAttribute('href',/#airport-departure-model-slot$/);
  await expect(flow.locator('.staff-brief-grid>section')).toHaveCount(2);
  const waitNumber=wait.locator('.flow-wait-number');
- if(width<=600){
-  await expect(wait).toHaveCSS('background-color','rgb(24, 60, 103)');await expect(waitNumber).toHaveCSS('font-size','40px');
-  await expect(waitNumber).toHaveCSS('color','rgb(255, 255, 255)');
-  await expect(wait.locator('.flow-wait-unit')).toHaveCSS('font-size','14px');
-  const number=(await waitNumber.boundingBox())!,location=(await wait.locator('.flow-wait-location').boundingBox())!;
-  expect(number.y+number.height).toBeLessThanOrEqual(location.y+1);
-  for(const title of await flow.locator('a:not([data-testid="glance-key-wait"])>.airport-flow-item-title,.staff-brief-grid>section>.airport-flow-item-title').all()){
-   expect(await title.evaluate(el=>getComputedStyle(el,'::before').width)).toBe('2px');
-   expect(await title.evaluate(el=>getComputedStyle(el,'::before').display)).toBe('block');
-  }
-  for(const topic of await flow.locator(':scope>a:not([data-testid="glance-key-wait"])').all())await expect(topic).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
- }else{
-  for(const card of await flow.locator(':scope>a').all()){const cardBox=(await card.boundingBox())!,titleBox=(await card.locator('.airport-flow-item-title').boundingBox())!;expect(titleBox.x).toBeCloseTo(cardBox.x+21,1);expect(titleBox.width).toBeCloseTo(cardBox.width-42,1);}
-  await expect(wait).toHaveCSS('background-color','rgb(16, 43, 80)');await expect(waitNumber).toHaveCSS('font-size','44px');
-  await expect(waitNumber).toHaveCSS('font-weight','700');await expect(waitNumber).toHaveCSS('color','rgb(255, 255, 255)');
-  await expect(wait.locator('.flow-wait-location')).toHaveCSS('font-size','14px');await expect(wait.locator('.flow-wait-location')).toHaveCSS('font-weight','500');
-  await expect(wait.locator('.flow-inline-separator')).not.toHaveCSS('display','none');
-  for(const topic of await flow.locator(':scope>a:not([data-testid="glance-key-wait"])').all())await expect(topic).toHaveCSS('background-color','rgb(255, 255, 255)');
+ for(const card of await flow.locator(':scope>a').all()){
+  const bounds=(await card.boundingBox())!,title=(await card.locator('.airport-flow-item-title').boundingBox())!;
+  await expect(card.locator('.kt-flow-icon')).toBeVisible();
+  await expect(card).toHaveCSS('background-color','rgb(245, 247, 251)');
+  expect(title.x).toBeCloseTo(bounds.x+62,1);
+  const value=(await card.locator('strong').boundingBox())!;
+  expect(value.x).toBeCloseTo(title.x,1);
+  expect(value.width).toBeGreaterThanOrEqual(bounds.width-80);
+  expect(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+ }
+ await expect(waitNumber).toHaveCSS('font-size','19px');
+ await expect(waitNumber).toHaveCSS('color','rgb(7, 93, 228)');
+ const number=(await waitNumber.boundingBox())!,location=(await wait.locator('.flow-wait-location').boundingBox())!;
+ expect(Math.abs(number.y-location.y)).toBeLessThan(3);
+ expect(number.x).toBeGreaterThan(location.x+location.width);
+ {
   const cards=flow.locator('.staff-brief-grid>section');
   const topBoxes=await Promise.all(['wait','upcoming','growth'].map(async key=>(await flow.getByTestId(`glance-key-${key}`).boundingBox())!));
   const [waitBox,upcomingBox,growthBox]=topBoxes;
-  expect(upcomingBox.y).toBeCloseTo(growthBox.y,1);expect(upcomingBox.width).toBeCloseTo(growthBox.width,1);expect(growthBox.x).toBeGreaterThan(upcomingBox.x+upcomingBox.width);
-  if(width>900){expect(waitBox.y).toBeCloseTo(upcomingBox.y,1);expect(waitBox.width).toBeCloseTo(upcomingBox.width,1);expect(upcomingBox.x).toBeGreaterThan(waitBox.x+waitBox.width);}
-  else {expect(upcomingBox.y).toBeGreaterThan(waitBox.y+waitBox.height);expect(waitBox.width).toBeCloseTo((await flow.boundingBox())!.width,1);}
+  if(width>960){
+   expect(upcomingBox.y).toBeCloseTo(growthBox.y,1);
+   expect(upcomingBox.width).toBeCloseTo(growthBox.width,1);
+   expect(growthBox.x).toBeGreaterThan(upcomingBox.x+upcomingBox.width);
+   expect(waitBox.y).toBeCloseTo(upcomingBox.y,1);
+   expect(upcomingBox.x).toBeGreaterThan(waitBox.x+waitBox.width);
+  }else{
+   expect(upcomingBox.y).toBeGreaterThan(waitBox.y+waitBox.height);
+   expect(growthBox.y).toBeGreaterThan(upcomingBox.y+upcomingBox.height);
+   expect(waitBox.width).toBeCloseTo((await flow.boundingBox())!.width,1);
+  }
   for(const key of ['wait','upcoming','growth']){const card=flow.getByTestId(`glance-key-${key}`);await expect(card.locator('h3')).toBeVisible();await expect(card.locator('strong')).toBeVisible();await expect(card.locator(':scope>small')).toBeVisible();await expect(card).toHaveAttribute('href',/^\/ko\//);}
   await expect(flow.locator('.staff-brief-heading')).toContainText('출발편');await expect(flow.locator('.staff-brief-heading')).toContainText('수집');
   await expect(cards.first().getByRole('link')).toHaveAttribute('href',new RegExp(`/ko/airport\\?date=${date}`));
   await expect(cards.nth(1).getByRole('link',{name:'국가별 흐름·휴일 맥락 ↗'})).toHaveAttribute('href',new RegExp(`/ko/airport-countries\\?date=${date}`));
-  if(width>900){const first=(await cards.first().boundingBox())!,second=(await cards.nth(1).boundingBox())!;expect(first.width).toBeCloseTo(second.width,1);expect(first.y).toBeCloseTo(second.y,1);}
+  if(width>960){const first=(await cards.first().boundingBox())!,second=(await cards.nth(1).boundingBox())!;expect(first.width).toBeCloseTo(second.width,1);expect(first.y).toBeCloseTo(second.y,1);}
   else {const first=(await cards.first().boundingBox())!,second=(await cards.nth(1).boundingBox())!;expect(second.y).toBeGreaterThan(first.y+first.height);}
  }
  await wait.focus();await expect(wait).toBeFocused();await expect(wait).toHaveCSS('outline-style','solid');
