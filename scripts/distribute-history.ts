@@ -1,8 +1,10 @@
 import { appendFile } from 'node:fs/promises';
 import { historyStores, verifiedInventory, type HistoryRole } from '../lib/d1-free-reserve';
 import { maintenanceLimits } from '../lib/d1-maintenance-guard';
-import { checkHistoryStore, historyMode, distributePartition, placement, type Partition } from '../lib/history-distribution';
+import { earlierDates, checkHistoryStore, historyMode, distributePartition, placement, type Partition } from '../lib/history-distribution';
 import { scheduledWeatherDay, historyBudget, storeDay, readHistory, historyDate } from '../lib/d1-history';
+import { shiftKstDay } from '../lib/kst';
+import { rehearseReaders } from './rehearse-history-readers';
 import { CloudflareD1RestDatabase } from '../lib/d1-rest';
 import { accountUsage, fetchOnce, recoveryBookmark } from './d1-maintenance';
 import { resolveProductionDatabaseConfig } from './production-database';
@@ -15,14 +17,17 @@ async function report(record: object) {
 }
 
 async function distribute() {
+  const startedAt = Date.now();
   const day = new Date().toISOString().slice(0, 10);
   if (process.env.GITHUB_REF !== 'refs/heads/main') throw Error('HISTORY_MAIN_ONLY');
-  const { copy:apply, retireWeather } = historyMode(process.env.GITHUB_EVENT_NAME,process.env.HISTORY_OPERATION);
+  const { copy, retireWeather } = historyMode(process.env.GITHUB_EVENT_NAME,process.env.HISTORY_OPERATION);
+  const apply = copy || retireWeather;
+  const weatherOnly = retireWeather && !copy;
   const config = resolveProductionDatabaseConfig('production');
   const overflow = resolveProductionDatabaseConfig('production','A4_OVERFLOW_DB');
   const { accountId, databaseId, apiToken } = config;
   const usage = await accountUsage(day, config);
-  await report({ day, apply, retireWeather, usage });
+  await report({ day, apply, copy, retireWeather, usage });
   if (!usage) throw Error('HISTORY_USAGE_UNAVAILABLE');
   const response = await fetchOnce('https://api.cloudflare.com/client/v4/accounts/' + accountId + '/d1/database?per_page=100',
     { headers: { authorization: 'Bearer ' + apiToken } });
@@ -45,11 +50,19 @@ async function distribute() {
   if (apply && before.some(row => !row.usedBytes || row.usedBytes >= 500_000_000)) throw Error('HISTORY_STORAGE_UNKNOWN');
   // Prove all three identities before any setup, write or recovery action.
   for (const {role, db} of archives) await checkHistoryStore(db,role);
+  const readers = {
+    flights:archives.find(a=>a.role==='flights')!.db,
+    passengerForecast:archives.find(a=>a.role==='passengerForecast')!.db,
+  };
+  const earlier = weatherOnly ? [] : await earlierDates(readers.flights,day);
   let archiveWrites = 0;
   for (const {role, db} of archives) {
+    if (weatherOnly && role !== 'weather') continue;
     const date = historyDate(role, day);
     const candidate = role === 'weather' && retireWeather ? await scheduledWeatherDay(primary,db,day) : null;
-    if (apply && (role !== 'weather' || candidate)) {
+    if (role === 'weather' && retireWeather && !candidate) {
+      await report({ role, moved:0, status:'NO_ELIGIBLE_DAY_OR_ALREADY_CLAIMED' });
+    } else if (apply && (role !== 'weather' || candidate)) {
       const bookmark = role === 'weather' ? await recoveryBookmark(config) : undefined;
       const now = new Date().toISOString();
       if (!now.startsWith(day) || now.slice(11,16) >= '23:55') throw Error('HISTORY_BILLING_DAY_CHANGED');
@@ -65,14 +78,47 @@ async function distribute() {
     if (archive.unmeasuredStatements || source.unmeasuredStatements || archiveWrites > 500 ||
         source.rowsWritten > 12000 || source.rowsRead > 100000) throw Error('HISTORY_BUDGET');
   }
-  // The manual command never obtains a bookmark or mutates primary. With no
-  // grant, the exact same queries independently compare the committed values.
-  const grant = apply ? { usage, accountBytes:used, archiveWrites, utcDay:day } : undefined;
-  for (const name of Object.keys(placement) as Partition[]) {
+  if (weatherOnly) {
+    await reportProductionD1StorageHeadroom();
+    return;
+  }
+  // Allow at most 6 MB (including page slack) in addition to the three
+  // daily receipts. Stay inside the original 10 MB account reservation.
+  const grant = apply ? { usage, accountBytes:used, archiveWrites, utcDay:day, remainingBytes:6_000_000 } : undefined;
+  const copyRole = async (name: Partition, cursor: string) => {
     const target = archives.find(a => a.role === placement[name])!;
-    const { status, key } = await distributePartition(primary,target.db,name,day,grant);
+    const { status, key } = await distributePartition(primary,target.db,name,cursor,grant);
     await report({ name, key, status });
-    if (status === 'CORRECTION_REVIEW') console.warn('::warning title=History correction::' + name);
+    if (status === 'CORRECTION_REVIEW' || status.startsWith('DEFERRED')) {
+      console.warn('::warning title=History copy::' + name + ' ' + status);
+    }
+    return status;
+  };
+  const roles = Object.keys(placement) as Partition[];
+  for (const name of roles) await copyRole(name,day);
+  // Older data only. A second run on this UTC day checks the same keys.
+  // Stop optional work before the existing hard read and write ceilings.
+  older: for (const cursor of earlier) {
+    for (const name of roles) {
+      if (name === 'official') continue;
+      if (Date.now()-startedAt > 165000 || primary.usageSnapshot().rowsRead > 70000 || (grant && grant.archiveWrites > 480)) {
+        await report({status:'DEFERRED_BACKFILL_BUDGET'});
+        break older;
+      }
+      if ((await copyRole(name,cursor)).startsWith('DEFERRED')) break older;
+    }
+  }
+  // A preceding complete month, once per window instead of once per day.
+  const previous = shiftKstDay(earlier.at(-1)!.slice(0,7)+'-01',-1);
+  if (Date.now()-startedAt <= 165000 && primary.usageSnapshot().rowsRead <= 70000 && (!grant || grant.archiveWrites <= 480)) {
+    await copyRole('official',previous);
+  }
+  if (!apply) {
+    const parity = await rehearseReaders(primary,readers,[day,...earlier]);
+    await report({event:'ARCHIVE_READER_REHEARSAL',...parity});
+    if (parity.flights.changed || parity.passengerForecast.changed) {
+      console.warn('::warning title=History correction::Keep original readers');
+    }
   }
   const source = primary.usageSnapshot();
   const writes = archives.reduce((n,a) => n + a.db.usageSnapshot().rowsWritten,0);

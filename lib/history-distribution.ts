@@ -15,6 +15,9 @@ export type Partition = keyof typeof placement;
 
 export function historyMode(event: string | undefined, operation: string | undefined) {
   if (event !== 'schedule' && event !== 'workflow_dispatch') throw Error('HISTORY_MAIN_ONLY');
+  if (event === 'workflow_dispatch' && operation === 'retire-weather') {
+    return { copy:false, retireWeather:true };
+  }
   if (operation !== 'distribute' && operation !== 'inspect') throw Error('HISTORY_INVALID_OPERATION');
   const copy = operation === 'distribute';
   return { copy, retireWeather:copy && event === 'schedule' };
@@ -33,6 +36,23 @@ export async function checkHistoryStore(target: Db, store: typeof placement[Part
   }
   const key = probe.results[0].day;
   if (!isValidKstDay(key) || !await receiptRows(target,key,store)) throw Error('HISTORY_STORE_UNAVAILABLE');
+}
+
+// Use only previous UTC days as the cursor. A rerun of this job, or a
+// subsequent inspection, must cover exactly the same range as the first run.
+// Day range on the receipt primary key excludes operations and composition.
+export async function earlierDates(flights: Db, today: string) {
+  if (!isValidKstDay(today)) throw Error('HISTORY_INVALID_TARGET');
+  const cutoff = shiftKstDay(today,-hotDays.flights);
+  const target = await flights.prepare(`SELECT day FROM airport_history_v1
+    WHERE day >= ? AND day <= ? AND role='flights' AND saved_at < ?
+    ORDER BY day LIMIT 1`).bind(shiftKstDay(cutoff,-365),cutoff,today).all<{day:string}>();
+  if (!target.success || target.meta?.rows_written !== 0 || flights.usageSnapshot().unmeasuredStatements ||
+      flights.usageSnapshot().rowsRead > 10000) throw Error('HISTORY_READ_FAILED');
+  const first = target.results[0]?.day ?? cutoff;
+  if (!isValidKstDay(first) || first > cutoff) throw Error('HISTORY_INVALID_TARGET');
+  const anchor = shiftKstDay(first,hotDays.flights);
+  return Array.from({length:6},(_,i)=>shiftKstDay(anchor,-1-i));
 }
 
 // Reuse the existing receipt format. Namespaced keys never collide with bare
@@ -65,13 +85,14 @@ type CopyBudget = {
   accountBytes: number;
   utcDay: string;
   archiveWrites: number;
+  remainingBytes?: number;
 };
 
 // A dry run has no grant. The only writer call site is the existing
 // production-collector job, after account, target, lock and release checks.
 export async function distributePartition(primary: Db, target: Db, name: Partition, today: string,
   grant?: CopyBudget) {
-  if (primary === target) throw Error('HISTORY_INVALID_TARGET');
+  if (primary === target || (grant && today > grant.utcDay)) throw Error('HISTORY_INVALID_TARGET');
   const spec = partition(name,today);
   const store = placement[name];
   const base = { name, store, key: spec.key };
@@ -79,7 +100,10 @@ export async function distributePartition(primary: Db, target: Db, name: Partiti
   if (!source.success || source.meta?.rows_written !== 0 || !Number.isSafeInteger(source.meta.rows_read)
       || source.meta.rows_read! > 10000 || source.results.length > 2000 || primary.usageSnapshot().unmeasuredStatements
       || primary.usageSnapshot().rowsRead > 90000) throw Error('HISTORY_SOURCE_UNVERIFIED');
-  if (!source.results.length) return { ...base, status:'EMPTY', n:0 };
+  if (!source.results.length) {
+    const existing = await receiptRows(target,spec.key,name);
+    return { ...base, status:existing ? 'CORRECTION_REVIEW' : 'EMPTY', n:0 };
+  }
   const rows = source.results.map(row => {
     const id = row[spec.identity];
     if (typeof id !== 'string' || !id) throw Error('HISTORY_INVALID_ROW');
@@ -96,6 +120,15 @@ export async function distributePartition(primary: Db, target: Db, name: Partiti
   if (!historyBudget(grant.usage) || !maintenanceLimits(grant.usage,grant.accountBytes).allowCopies ||
       !Number.isSafeInteger(grant.archiveWrites) || grant.archiveWrites < 0 || grant.archiveWrites > 490 ||
       target.usageSnapshot().unmeasuredStatements) throw Error('HISTORY_BUDGET');
+  // Include conservative SQLite page and key overhead. All writes share
+  // one grant, including backfill. Never spend this reserve on retries.
+  const bytes = Buffer.byteLength(encoded.payload) + 32_768;
+  if (grant.remainingBytes !== undefined) {
+    if (!Number.isSafeInteger(grant.remainingBytes) || grant.remainingBytes < bytes) {
+      return { ...report, status:'DEFERRED_STORAGE_RESERVE' };
+    }
+    grant.remainingBytes -= bytes;
+  }
   await checkHistoryStore(target,store);
   const now = new Date().toISOString();
   if (!isValidKstDay(grant.utcDay) || !now.startsWith(grant.utcDay) || now.slice(11,16) >= '23:55') {
