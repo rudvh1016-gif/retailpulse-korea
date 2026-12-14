@@ -13,6 +13,28 @@ export const placement = {
 } as const;
 export type Partition = keyof typeof placement;
 
+export function historyMode(event: string | undefined, operation: string | undefined) {
+  if (event !== 'schedule' && event !== 'workflow_dispatch') throw Error('HISTORY_MAIN_ONLY');
+  if (operation !== 'distribute' && operation !== 'inspect') throw Error('HISTORY_INVALID_OPERATION');
+  const copy = operation === 'distribute';
+  return { copy, retireWeather:copy && event === 'schedule' };
+}
+
+export async function checkHistoryStore(target: Db, store: typeof placement[Partition]) {
+  // Require a pre-existing receipt from this exact store and an unmodified table.
+  const probe = await target.prepare(`SELECT day,role FROM airport_history_v1
+    WHERE day < '9999-12-31' AND day GLOB '????-??-??' AND NOT EXISTS
+      (SELECT 1 FROM sqlite_master WHERE tbl_name='airport_history_v1' AND type='trigger')
+    ORDER BY day DESC LIMIT 1`).all<{day:string;role:string}>();
+  if (!probe.success || probe.results[0]?.role !== store || probe.meta?.rows_written !== 0 ||
+      !probe.meta.size_after || probe.meta.size_after + 2_000_000 >= 420_000_000 ||
+      target.usageSnapshot().unmeasuredStatements || target.usageSnapshot().rowsRead > 10000) {
+    throw Error('HISTORY_STORE_UNAVAILABLE');
+  }
+  const key = probe.results[0].day;
+  if (!isValidKstDay(key) || !await receiptRows(target,key,store)) throw Error('HISTORY_STORE_UNAVAILABLE');
+}
+
 // Reuse the existing receipt format. Namespaced keys never collide with bare
 // YYYY-MM-DD keys. No schema change, new binding, or replacement of prior data.
 function partition(name: Partition, today: string) {
@@ -74,16 +96,7 @@ export async function distributePartition(primary: Db, target: Db, name: Partiti
   if (!historyBudget(grant.usage) || !maintenanceLimits(grant.usage,grant.accountBytes).allowCopies ||
       !Number.isSafeInteger(grant.archiveWrites) || grant.archiveWrites < 0 || grant.archiveWrites > 490 ||
       target.usageSnapshot().unmeasuredStatements) throw Error('HISTORY_BUDGET');
-  // Require a pre-existing receipt from this exact store and an unmodified table.
-  const probe = await target.prepare(`SELECT role FROM airport_history_v1
-    WHERE day GLOB '????-??-??' AND NOT EXISTS
-      (SELECT 1 FROM sqlite_master WHERE tbl_name='airport_history_v1' AND type='trigger')
-    ORDER BY day DESC LIMIT 1`).all<{role:string}>();
-  if (!probe.success || probe.results[0]?.role !== store || probe.meta?.rows_written !== 0 ||
-      !probe.meta.size_after || probe.meta.size_after + 2_000_000 >= 420_000_000 ||
-      target.usageSnapshot().unmeasuredStatements || target.usageSnapshot().rowsRead > 10000) {
-    throw Error('HISTORY_STORE_UNAVAILABLE');
-  }
+  await checkHistoryStore(target,store);
   const now = new Date().toISOString();
   if (!isValidKstDay(grant.utcDay) || !now.startsWith(grant.utcDay) || now.slice(11,16) >= '23:55') {
     throw Error('HISTORY_BILLING_DAY_CHANGED');

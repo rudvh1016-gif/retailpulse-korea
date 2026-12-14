@@ -52,10 +52,36 @@ export async function readHistory(db: Db, role: HistoryRole, day: string) {
   return { raw, count: row.n, recovery: row.recovery };
 }
 
-export async function storeDay(primary: Db, target: Db, role: HistoryRole, today: string, bookmark?: string, moveBudget = 0) {
+// A missed daily run must not strand an older issuance forever. Under the
+// existing production lock, the immutable receipt also records the UTC slot.
+// Never try a second deletion after a partial or ambiguous commit.
+export async function scheduledWeatherDay(primary: Db, target: Db, today: string) {
+  if (!isValidKstDay(today) || primary === target) throw Error('HISTORY_INVALID_TARGET');
+  const due = historyDate('weather',today);
+  const first = await primary.prepare(`SELECT issued_at FROM weather_forecast INDEXED BY weather_forecast_issued_area_idx
+    WHERE issued_at < ? ORDER BY issued_at LIMIT 1`).bind(shiftKstDay(due,1)).all<{issued_at:string}>();
+  if (!first.success || first.meta?.rows_written !== 0 || primary.usageSnapshot().unmeasuredStatements) {
+    throw Error('HISTORY_READ_FAILED');
+  }
+  if (!first.results.length) return null;
+  const oldest = first.results[0].issued_at.slice(0,10);
+  if (!isValidKstDay(oldest) || oldest > due) throw Error('HISTORY_INVALID_TARGET');
+  const claimed = await target.prepare(`SELECT 1 FROM airport_history_v1
+    WHERE role='weather' AND saved_at>=? LIMIT 1`).bind(today).all();
+  if (!claimed.success || claimed.meta?.rows_written !== 0 || target.usageSnapshot().unmeasuredStatements ||
+      target.usageSnapshot().rowsRead > 5000) throw Error('HISTORY_READ_FAILED');
+  if (claimed.results.length) return null;
+  // A retained subset or previous copy-only receipt cannot authorize a retry.
+  return oldest < due && await readHistory(target,'weather',oldest) ? due : oldest;
+}
+
+export async function storeDay(primary: Db, target: Db, role: HistoryRole, today: string, bookmark?: string, moveBudget = 0, catchUpDay?: string) {
   if (!isValidKstDay(today) || primary === target || !Object.hasOwn(tables,role)) throw Error('HISTORY_INVALID_TARGET');
   // The same KST date is used for all retries on a given UTC billing day.
-  const day = historyDate(role,today);
+  const due = historyDate(role,today);
+  if (catchUpDay !== undefined && (role !== 'weather' || !bookmark ||
+      !isValidKstDay(catchUpDay) || catchUpDay > due)) throw Error('HISTORY_INVALID_TARGET');
+  const day = catchUpDay ?? due;
   const spec = selectDay(role, day);
   const source = await primary.prepare(spec.sql).bind(...spec.args).all<Row>();
   if (!source.success || source.meta?.rows_written !== 0 || !Number.isSafeInteger(source.meta?.rows_read) ||
