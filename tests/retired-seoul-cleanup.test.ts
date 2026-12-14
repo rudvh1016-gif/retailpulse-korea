@@ -6,7 +6,7 @@ import { CloudflareD1RestDatabase } from '../lib/d1-rest';
 import { applySeoulCleanup, planSeoulCleanup, seoulDailyAllowance, seoulCleanupSkipReason } from '../lib/retired-seoul-cleanup';
 import { seoulCleanupSummary } from '../scripts/retired-seoul-cleanup-summary';
 
-function fixture() {
+function fixture(size?: number, writeFactor = 1) {
   const sqlite = new DatabaseSync(':memory:');
   for (const file of readdirSync('drizzle').filter(name => name.endsWith('.sql')).sort()) {
     sqlite.exec(readFileSync('drizzle/' + file, 'utf8'));
@@ -19,7 +19,7 @@ function fixture() {
         const results = sqlite.prepare(sql).all(...params);
         const mutates = /^(INSERT|DELETE) /i.test(sql);
         const changes = mutates ? Number(sqlite.prepare('SELECT changes() AS n').get()?.n) : 0;
-        return { results, success: true, meta: { changes, rows_written: changes, rows_read: results.length } };
+        return { results, success: true, meta: { changes, rows_written: changes * writeFactor, rows_read: results.length, size_after: size } };
       });
       sqlite.exec('COMMIT');
       return Response.json({ result, success: true });
@@ -140,5 +140,96 @@ test('a ledger trigger cannot amplify a daily claim outside the cleanup allowanc
   sqlite.exec("CREATE TRIGGER unexpected AFTER INSERT ON retired_seoul_cleanup_days BEGIN SELECT 1; END;");
   await assert.rejects(planSeoulCleanup(db, 8000), /SEOUL_SCOPE_UNVERIFIED/);
   assert.equal(db.usageSnapshot().rowsWritten, 0);
+  sqlite.close();
+});
+
+async function emergencyFixture(size?: number, factor = 1, mixed = false) {
+  const {sqlite, db} = fixture(size, factor);
+  sqlite.exec(`WITH RECURSIVE seed(i) AS (VALUES (1) UNION ALL SELECT i+1 FROM seed WHERE i<20000)
+    INSERT INTO seoul_realtime_forecast SELECT CAST(i AS TEXT),'s','hongdae','issued',CAST(i AS TEXT),
+      1,'label',0,1,'retrieved','v','ok','h' FROM seed;
+    INSERT INTO area_data_coverage VALUES ('airport','0','{}');`);
+  if (mixed) sqlite.exec(`INSERT INTO area_data_coverage VALUES
+    ('hongdae','0','{}'),('myeongdong','0','{}'),('seongsu','0','{}'),('itaewon','0','{}')`);
+  const day = '2026-12-15';
+  const base = await planSeoulCleanup(db, 8000);
+  await applySeoulCleanup(db,day,'daily','base',base.plans,8000);
+  const {plans} = await planSeoulCleanup(db,32000);
+  const original = plans[0].planned;
+  const apply = (follow?: Parameters<typeof applySeoulCleanup>[7]) =>
+    applySeoulCleanup(db,day,'daily','second',plans,32000,'additional',follow);
+  return {sqlite,db,apply,original};
+}
+
+const followUp = {
+  usage: async () => ({rowsRead: 1_000_000, rowsWritten: 10_000}),
+  bookmark: async () => 'fresh',
+};
+
+test('emergency cleanup reuses only measured spare writes inside one freshly claimed additional slot', async () => {
+  const {sqlite,db,apply,original} = await emergencyFixture(485_000_000);
+  const result = await apply(followUp);
+  assert.equal(original,6396);
+  assert.ok(result.deleted > original);
+  assert.equal(result.rowsWritten, result.deleted + 2);
+  assert.ok(result.rowsWritten <= 32000 && db.usageSnapshot().rowsWritten <= 40000);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM area_data_coverage').get()?.n,1);
+  assert.deepEqual(sqlite.prepare('SELECT recovery_bookmark FROM retired_seoul_cleanup_days ORDER BY day').all()
+    .map(r=>r.recovery_bookmark),['base','second','fresh']);
+  assert.equal((await apply(followUp)).deleted,0);
+  sqlite.close();
+});
+
+test('no extra clearance on manual runs, missing/normal storage, depleted quota or a previous claim', async () => {
+  for (const [size, usage] of [
+    [undefined, followUp.usage], [474_999_999, followUp.usage], [500_000_000, followUp.usage],
+    [485_000_000, async () => null],
+    [485_000_000, async () => ({rowsRead: 3_000_000, rowsWritten: 100})],
+    [485_000_000, async () => ({rowsRead: 100, rowsWritten: 35_000})],
+  ] as const) {
+    const {sqlite,apply,original} = await emergencyFixture(size);
+    const result = await apply({usage, bookmark: async () => assert.fail('no new bookmark expected')});
+    assert.equal(result.deleted,original);
+    assert.equal((await apply(followUp)).deleted,0);
+    sqlite.close();
+  }
+  const {sqlite,apply,original} = await emergencyFixture(485_000_000);
+  assert.equal((await apply()).deleted,original);
+  assert.equal((await apply(followUp)).deleted,0);
+  sqlite.close();
+});
+
+test('index amplification and ledger pruning are billed before planning the last forecast batch', async () => {
+  const {sqlite,db,apply,original} = await emergencyFixture(475_000_000,4);
+  sqlite.exec("INSERT INTO retired_seoul_cleanup_days VALUES ('2026-10-01','old','previous')");
+  const result = await apply({...followUp,usage:async()=>({rowsRead:500,rowsWritten:0})});
+  const firstCost = (original + 2) * 4;
+  assert.equal(result.deleted,original + Math.floor((32000 - firstCost - 16) / 5));
+  assert.ok(result.rowsWritten <= 32000 && db.usageSnapshot().rowsWritten <= 40000);
+  sqlite.close();
+});
+
+test('an interrupted recovery check cannot be replayed and a lost parent claim blocks the extra delete', async () => {
+  const first = await emergencyFixture(485_000_000);
+  await assert.rejects(first.apply({...followUp, bookmark:async()=>''}),/SEOUL_CLAIM_UNVERIFIED/);
+  assert.equal((await first.apply(followUp)).deleted,0);
+  assert.equal(first.sqlite.prepare('SELECT COUNT(*) AS n FROM retired_seoul_cleanup_days').get()?.n,2);
+  first.sqlite.close();
+  const {sqlite,apply,original} = await emergencyFixture(485_000_000);
+  const result = await apply({...followUp, bookmark:async()=>{
+    sqlite.exec("UPDATE retired_seoul_cleanup_days SET run_id='other' WHERE day LIKE '%/additional'");
+    return 'fresh';
+  }});
+  assert.equal(result.deleted,original);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM retired_seoul_cleanup_days').get()?.n,2);
+  sqlite.close();
+});
+
+test('a mixed plan spends its emergency remainder exclusively on the retired forecast backlog', async () => {
+  const {sqlite,apply,original} = await emergencyFixture(485_000_000,1,true);
+  const result = await apply(followUp);
+  assert.equal(result.deleted,original + 1 + Math.floor((39_500 - 10_000 - 7996 - 16) / 5));
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM area_data_coverage').get()?.n,3);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM area_data_coverage WHERE area='airport'").get()?.n,1);
   sqlite.close();
 });

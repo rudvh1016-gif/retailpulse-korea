@@ -24,6 +24,14 @@ try {
   }
   const total = { deleted: 0, rowsWritten: 0 };
   evidence.reason = seoulCleanupSkipReason(gates);
+  const checkpoint = async () => {
+    const bookmark = await recoveryBookmark(config);
+    const now = new Date().toISOString();
+    if (!now.startsWith(utcDay) || now.slice(11, 16) >= '23:59') throw Error('SEOUL_BILLING_DAY_CHANGED');
+    return bookmark;
+  };
+  const scheduled = process.env.GITHUB_EVENT_NAME === 'schedule'
+    ? { usage: () => accountUsage(utcDay, config), bookmark: checkpoint } : undefined;
   // Reserve the full primary slot against the same usage sample even if a
   // previous job claimed it. Re-plan on current rowids after each commit.
   for (const slot of ['primary', 'additional'] as const) {
@@ -34,12 +42,10 @@ try {
     }
     const { plans } = await planSeoulCleanup(db, cap);
     if (!plans.length) break;
-    const bookmark = await recoveryBookmark(config);
-    const now = new Date();
-    if (!now.toISOString().startsWith(utcDay) || now.toISOString().slice(11, 16) >= '23:59') {
-      throw Error('SEOUL_BILLING_DAY_CHANGED');
-    }
-    const result = await applySeoulCleanup(db, utcDay, process.env.GITHUB_RUN_ID ?? 'scheduled', bookmark, plans, cap, slot);
+    // Never present a partial total as the final result after an ambiguous response.
+    delete evidence.result;
+    const result = await applySeoulCleanup(db, utcDay, process.env.GITHUB_RUN_ID ?? 'scheduled',
+      await checkpoint(), plans, cap, slot, scheduled);
     console.log(JSON.stringify({ slot, cap, ...result }));
     total.deleted += result.deleted;
     total.rowsWritten += result.rowsWritten;

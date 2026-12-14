@@ -1,4 +1,5 @@
 import type { CloudflareD1RestDatabase } from './d1-rest';
+import { d1StorageHeadroom } from './storage-inventory';
 
 const retiredAreas = ['myeongdong', 'hongdae', 'seongsu', 'itaewon'] as const;
 const scope = [
@@ -105,18 +106,60 @@ export async function planSeoulCleanup(db: Db, allowance: number) {
   return { plans, inventory };
 }
 
-export async function applySeoulCleanup(db: Db, utcDay: string, runId: string, bookmark: string, plans: readonly Plan[], allowance: number, slot: Slot = 'primary') {
+type ScheduledCheck = {
+  usage: () => Promise<Usage | null>;
+  bookmark: () => Promise<string>;
+};
+
+export async function applySeoulCleanup(db: Db, utcDay: string, runId: string, bookmark: string,
+  plans: readonly Plan[], allowance: number, slot: Slot = 'primary', scheduled?: ScheduledCheck) {
   if (!plans.length) return { deleted: 0, rowsWritten: 0, status: 'COMPLETE' };
+  const first = await commitBatch(db, utcDay, runId, bookmark, plans, allowance, slot);
+  const { deleted, rowsWritten, status } = first;
+  const result = { deleted, rowsWritten, status };
+  // Only the job that just committed /additional gets one chance to use its
+  // remaining allowance. A retry or a previous version's claim is final.
+  const storage = d1StorageHeadroom(first.size);
+  if (!scheduled || slot !== 'additional' || status !== 'PROCESSED' ||
+      storage.level !== 'EMERGENCY' || !storage.remainingBytes ||
+      !plans.some(p => p.table === 'seoul_realtime_forecast') ||
+      deleted !== plans.reduce((sum, p) => sum + p.planned, 0) || rowsWritten < deleted + 1) return result;
+  const measured = db.usageSnapshot();
+  if (measured.unmeasuredStatements || measured.rowsRead > 100_000 || measured.rowsWritten < rowsWritten) return result;
+  const usage = await scheduled.usage();
+  // Count committed writes even if Analytics hasn't seen them. Keep the
+  // primary reservation intact, and leave room for weather and history.
+  if (!usage || usage.rowsRead + measured.rowsRead > 3_000_000) return result;
+  const remaining = Math.min(allowance - rowsWritten,
+    seoulDailyAllowance(usage) - cleanupSlots.primary - rowsWritten,
+    39_500 - usage.rowsWritten - measured.rowsWritten);
+  if (remaining <= 16) return result;
+  const next = await planSeoulCleanup(db, remaining);
+  const forecast = next.plans.filter(p => p.table === 'seoul_realtime_forecast');
+  if (!forecast.length || db.usageSnapshot().rowsRead > 100_000) return result;
+  const fresh = await scheduled.bookmark();
+  const last = await commitBatch(db, utcDay, runId, fresh, forecast, remaining, slot, first.claim);
+  return { deleted: deleted + last.deleted, rowsWritten: rowsWritten + last.rowsWritten, status,
+    extraForecastRows: last.deleted };
+}
+
+async function commitBatch(db: Db, utcDay: string, runId: string, bookmark: string,
+  plans: readonly Plan[], allowance: number, slot: Slot, parentClaim?: string) {
   const bound = plans.reduce((total, plan) => total + plan.writeBound, 16);
   if (!isCount(allowance) || !Object.hasOwn(cleanupSlots, slot) || allowance > cleanupSlots[slot] || bound > allowance) throw Error('SEOUL_WRITE_BUDGET');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(utcDay) || !bookmark) throw Error('SEOUL_CLAIM_UNVERIFIED');
-  const key = slot === 'primary' ? utcDay : utcDay + '/additional';
+  const parent = utcDay + '/additional';
+  const key = parentClaim ? parent + '/final' : slot === 'primary' ? utcDay : parent;
   // Fresh per invocation, including a retried job with the same run ID.
   const claim = runId + '/' + crypto.randomUUID();
   const statements = [
-    db.prepare(`INSERT OR IGNORE INTO retired_seoul_cleanup_days (day, run_id, recovery_bookmark)
-      SELECT ?, ?, ? WHERE ? = 'primary' OR EXISTS (SELECT 1 FROM retired_seoul_cleanup_days WHERE day = ?)`)
-      .bind(key, claim, bookmark, slot, utcDay),
+    parentClaim
+      ? db.prepare(`INSERT OR IGNORE INTO retired_seoul_cleanup_days (day, run_id, recovery_bookmark)
+          SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM retired_seoul_cleanup_days WHERE day = ? AND run_id = ?)`)
+        .bind(key, claim, bookmark, parent, parentClaim)
+      : db.prepare(`INSERT OR IGNORE INTO retired_seoul_cleanup_days (day, run_id, recovery_bookmark)
+          SELECT ?, ?, ? WHERE ? = 'primary' OR EXISTS (SELECT 1 FROM retired_seoul_cleanup_days WHERE day = ?)`)
+        .bind(key, claim, bookmark, slot, utcDay),
     ...plans.map(({ table, predicate, areas, maxRowid, planned }) =>
       db.prepare(`DELETE FROM "${table}" WHERE rowid IN (
         SELECT rowid FROM "${table}" WHERE ${predicate} AND rowid <= ? ORDER BY rowid LIMIT ?
@@ -133,5 +176,5 @@ export async function applySeoulCleanup(db: Db, utcDay: string, runId: string, b
   const rowsWritten = results.reduce((sum, result) => sum + result.meta!.rows_written!, 0);
   const deleted = results.slice(1, -1).reduce((sum, result) => sum + result.meta!.changes!, 0);
   if (rowsWritten > bound || (recorded === 0 && deleted !== 0)) throw Error('SEOUL_WRITE_BOUND_EXCEEDED');
-  return { deleted, rowsWritten, status: recorded ? 'PROCESSED' : 'ALREADY_PROCESSED' };
+  return { deleted, rowsWritten, claim, size: results.at(-1)?.meta?.size_after, status: recorded ? 'PROCESSED' : 'ALREADY_PROCESSED' };
 }
