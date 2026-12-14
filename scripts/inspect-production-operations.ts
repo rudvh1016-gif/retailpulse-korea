@@ -23,6 +23,10 @@ if (!since || Number.isNaN(Date.parse(since))) throw new Error("invalid_diagnost
 
 const sourceSelection = process.env.RPK_DIAGNOSTIC_SOURCES?.trim();
 if (!sourceSelection) throw new Error("diagnostic_sources_required");
+if (sourceSelection === "d1_inventory" || sourceSelection === "d1_rehearsal") {
+  const { inspectD1Roles } = await import("./inspect-d1-roles");
+  await inspectD1Roles(sourceSelection === "d1_rehearsal").catch(() => { throw Error("D1_INSPECTION_UNVERIFIED"); });
+} else {
 const sourceIds = resolveDiagnosticSourceIds(sourceSelection);
 const placeholders = sourceIds.map(() => "?").join(", ");
 
@@ -107,3 +111,4 @@ console.log(JSON.stringify({
 // coverage query actually succeeded. Keep the safe JSON output, then fail the
 // workflow so an absent migration/query error cannot be mistaken for proof.
 if (coverage.some((entry) => "error" in entry)) process.exitCode = 1;
+}

@@ -177,11 +177,10 @@ test("reading more categories cannot add a provider request", () => {
     "the normalizer parses a payload it is handed and never fetches");
 });
 
-test("the weather insert stays conflict-free so richer columns cost no extra writes", () => {
+test("the weather writer accepts changed values only within its own managed rows", () => {
   const collector = readFileSync("lib/collector.ts", "utf8");
   const insert = collector.slice(collector.indexOf("INSERT INTO weather_forecast"));
-  assert.match(insert.slice(0, 2000), /ON CONFLICT\(source_id, area, issued_at, target_at\) DO NOTHING/,
-    "an already stored forecast target is never rewritten, so past rows keep their NULLs");
+  assert.match(insert.slice(0, 3000), /WHERE weather_forecast.id=excluded.id AND weather_forecast.source_hash<>excluded.source_hash/);
 });
 
 test("the migration is additive and backfills nothing", () => {

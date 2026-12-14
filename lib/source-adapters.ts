@@ -1018,10 +1018,7 @@ export async function normalizeWeatherForecast(items: unknown[], area: string, r
     results.push({
       ...semanticRecord,
       retrievedAt,
-      // v2 records that the richer categories are now read. The hash covers
-      // them, but the weather insert is ON CONFLICT DO NOTHING, so an already
-      // stored forecast target is never rewritten and the write budget is
-      // unchanged.
+      // Hash the publication, including enriched values, independently of retrieval time.
       schemaVersion: "kma-vilage-fcst-v2",
       qualityStatus: pop === null && temp === null ? "PARTIAL" : "VALID",
       sourceHash: await sha256(semanticRecord),

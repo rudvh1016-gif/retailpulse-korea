@@ -78,7 +78,7 @@ import {
   storeDynamicsQuarterCandidates,
   type CanonicalStoreDynamicsAggregate,
 } from "./store-dynamics";
-import { kstDayOf, shiftKstDay } from "./kst";
+import { kstDayOf, kstHourStartIsoOf, shiftKstDay } from "./kst";
 import {isA4SchemaMissing,type A4Routing} from './a4-overflow-routing';
 
 type A4OverflowOptions={
@@ -1564,7 +1564,7 @@ export function latestKmaIssuance(now = new Date()): { baseDate: string; baseTim
   return { baseDate: date.toISOString().slice(0, 10).replaceAll("-", ""), baseTime: `${String(chosen).padStart(2, "0")}00` };
 }
 
-// W1 — KMA short-term forecast per unique grid cell, bounded to 48h targets.
+// W1 — KMA short-term forecast per unique grid cell, bounded to two KST calendar days.
 export interface WeatherCollectionOptions extends TargetedCollectionOptions {
   /** Restricts the run to these grid cells. Defaults to all three. */
   grids?: ReadonlyArray<{ nx: number; ny: number; areas: readonly string[] }>;
@@ -1585,13 +1585,15 @@ export async function collectWeatherForecasts(
     return { status: "NEEDS_KEY", records: 0 };
   }
   const { baseDate, baseTime } = latestKmaIssuance(now);
-  const horizon = new Date(now.getTime() + 48 * 3_600_000).toISOString();
-  const statements: D1PreparedStatement[] = [];
+  const today = kstDayOf(now.toISOString());
+  const end = shiftKstDay(today, 2);
+  const hour = kstHourStartIsoOf(now.toISOString());
+  const batches: D1PreparedStatement[][] = [];
   const failures: string[] = [];
   /** One failure class per failed grid, from the shared vocabulary. */
   const failureClasses: string[] = [];
   let lastForecast: CanonicalWeatherForecast | undefined;
-  let written: D1WriteCounts = NO_D1_WRITES;
+  const written: D1WriteCounts = { ...NO_D1_WRITES };
   let requestCount = 0;
   const countedFetch: typeof fetch = (input, init) => {
     requestCount += 1;
@@ -1615,8 +1617,29 @@ export async function collectWeatherForecasts(
       if (resultCode !== "00") throw new Error(`kma_result_${String(resultCode ?? "missing")}`);
       const items = Array.isArray(root?.response?.body?.items?.item) ? root.response.body.items.item : [];
       const retrievedAt = nowIso();
+      const gridBatches: D1PreparedStatement[][] = [];
       for (const areaId of grid.areas as readonly AreaId[]) {
-        const rows = (await normalizeWeatherForecast(items, areaId, retrievedAt)).filter((row) => row.targetAt <= horizon);
+        const rows = (await normalizeWeatherForecast(items, areaId, retrievedAt))
+          .filter(row => row.targetAt >= today && row.targetAt < end);
+        const issue = rows[0]?.issuedAt;
+        if (!issue || rows.length > 48 || !rows.some(row => row.targetAt >= hour)
+          || Date.parse(issue) > now.getTime() || rows.some(row => row.qualityStatus !== "VALID"
+            || row.issuedAt !== issue || row.temperatureTenthC === null
+            || row.precipitationProbability === null || row.precipitationProbability < 0
+            || row.precipitationProbability > 100)) throw new SourceFetchError("SCHEMA");
+        const statements: D1PreparedStatement[] = [];
+        if (env.DB) {
+          // A truncated publication must not hide valid future hours behind MAX(issued_at).
+          const prior = await env.DB.prepare(`SELECT issued_at, target_at FROM weather_forecast
+            WHERE source_id=? AND area=? AND issued_at=(SELECT MAX(issued_at) FROM weather_forecast
+              WHERE source_id=? AND area=?) ORDER BY target_at LIMIT 61`)
+            .bind(sourceId, areaId, sourceId, areaId).all<{issued_at:string; target_at:string}>();
+          const targets = new Set(rows.map(row => row.targetAt));
+          if (!prior.success || !prior.results || prior.results.length > 60 || prior.results.some(old => old.issued_at > issue ||
+            (old.target_at > issue && old.target_at >= hour && old.target_at < end && !targets.has(old.target_at)))) {
+            throw new SourceFetchError("SCHEMA");
+          }
+        }
         for (const row of rows) {
           lastForecast = row;
           if (!env.DB) continue;
@@ -1629,10 +1652,32 @@ export async function collectWeatherForecasts(
               snow_amount_raw, snow_amount_kind, snow_amount_tenth_cm,
               sky_code, precipitation_type_code,
               schema_version, quality_status, source_hash
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(source_id, area, issued_at, target_at) DO NOTHING`)
+             )
+            SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+            WHERE NOT EXISTS (SELECT 1 FROM weather_forecast WHERE source_id=? AND area=? AND issued_at>?)
+            ON CONFLICT(source_id, area, issued_at, target_at) DO UPDATE SET
+              retrieved_at=excluded.retrieved_at,
+              precipitation_probability=excluded.precipitation_probability,
+              temperature_tenth_c=excluded.temperature_tenth_c,
+              condition_code=excluded.condition_code,
+              humidity_percent=excluded.humidity_percent,
+              wind_speed_tenth_mps=excluded.wind_speed_tenth_mps,
+              daily_min_temperature_tenth_c=excluded.daily_min_temperature_tenth_c,
+              daily_max_temperature_tenth_c=excluded.daily_max_temperature_tenth_c,
+              precipitation_amount_raw=excluded.precipitation_amount_raw,
+              precipitation_amount_kind=excluded.precipitation_amount_kind,
+              precipitation_amount_tenth_mm=excluded.precipitation_amount_tenth_mm,
+              snow_amount_raw=excluded.snow_amount_raw,
+              snow_amount_kind=excluded.snow_amount_kind,
+              snow_amount_tenth_cm=excluded.snow_amount_tenth_cm,
+              sky_code=excluded.sky_code,
+              precipitation_type_code=excluded.precipitation_type_code,
+              schema_version=excluded.schema_version,
+              quality_status=excluded.quality_status,
+              source_hash=excluded.source_hash
+            WHERE weather_forecast.id=excluded.id AND weather_forecast.source_hash<>excluded.source_hash`)
             .bind(
-              await sha256({ sourceId, area: areaId, issuedAt: row.issuedAt, targetAt: row.targetAt }),
+              `w1:${areaId}:${row.issuedAt}:${row.targetAt}`,
               sourceId, areaId, row.issuedAt, row.targetAt, row.retrievedAt,
               row.precipitationProbability, row.temperatureTenthC, row.conditionCode,
               row.humidityPercent, row.windSpeedTenthMps,
@@ -1640,10 +1685,24 @@ export async function collectWeatherForecasts(
               row.precipitationAmountRaw, row.precipitationAmountKind, row.precipitationAmountTenthMm,
               row.snowAmountRaw, row.snowAmountKind, row.snowAmountTenthCm,
               row.skyCode, row.precipitationTypeCode,
-              row.schemaVersion, row.qualityStatus, row.sourceHash,
+              row.schemaVersion, row.qualityStatus, row.sourceHash, sourceId, areaId, issue,
             ));
         }
+        if (env.DB) {
+          // Only rotate this writer's own namespace. Historical hashes and recovery
+          // receipts are outside the range. Keep the preceding issue as fallback.
+          const prefix = `w1:${areaId}:`;
+          statements.push(env.DB.prepare(`DELETE FROM weather_forecast
+            WHERE rowid IN (SELECT rowid FROM weather_forecast WHERE id >= ? AND id < ?)
+              AND source_id=? AND area=?
+              AND (target_at < ? OR issued_at < (SELECT MAX(issued_at) FROM weather_forecast
+                WHERE source_id=? AND area=? AND issued_at < ?))
+              AND ? = (SELECT MAX(issued_at) FROM weather_forecast WHERE source_id=? AND area=?)`)
+            .bind(prefix, prefix + "~", sourceId, areaId, today, sourceId, areaId, issue, issue, sourceId, areaId));
+          gridBatches.push(statements);
+        }
       }
+      batches.push(...gridBatches);
     }
   };
   const recordFailure = (grid: (typeof grids)[number], error: unknown, note = "") => {
@@ -1654,7 +1713,17 @@ export async function collectWeatherForecasts(
     try { await collectGrid(grid); }
     catch (error) { recordFailure(grid, error); }
   }
-  if (env.DB && statements.length) written = await runBatches(env.DB, statements);
+  // D1 batch is transactional. Never split a publication at the generic 40-row boundary.
+  if (env.DB) for (const statements of batches) {
+    const results = await env.DB.batch(statements);
+    if (results.length !== statements.length || results.some(r => !r.success || !Number.isSafeInteger(r.meta?.changes))) {
+      throw Error("weather_commit_unverified");
+    }
+    for (const [i, result] of results.entries()) {
+      if (i < results.length - 1) written.changedRows += result.meta!.changes!;
+      written.storageWrites += result.meta!.rows_written ?? 0;
+    }
+  }
   const gridCount = grids.length;
   const okCount = gridCount - failures.length;
   const detail = `mode=${mode}; grids ok ${okCount}/${gridCount}; requests ${requestCount}; base ${baseDate}${baseTime}; ${describeWrites(written)}${failures.length ? `; failed ${failures.join(" | ")}` : ""}`;

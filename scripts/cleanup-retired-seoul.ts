@@ -19,6 +19,9 @@ try {
     scheduled: requested && process.env.GITHUB_REF === 'refs/heads/main', usage };
   const allowance = evidence.allowance = gates.retired && gates.enabled && gates.scheduled ? seoulDailyAllowance(usage) : 0;
   evidence.before = await reportProductionD1StorageHeadroom();
+  if (allowance && evidence.before.some(row => !row.usedBytes || row.usedBytes > 500_000_000)) {
+    throw Error('SEOUL_STORAGE_UNVERIFIED');
+  }
   const total = { deleted: 0, rowsWritten: 0 };
   evidence.reason = seoulCleanupSkipReason(gates);
   // Reserve the full primary slot against the same usage sample even if a
@@ -26,6 +29,9 @@ try {
   for (const slot of ['primary', 'additional'] as const) {
     const cap = Math.min(cleanupSlots[slot], allowance - (slot === 'additional' ? cleanupSlots.primary : 0));
     if (cap <= 16) break;
+    if (db.usageSnapshot().unmeasuredStatements || db.usageSnapshot().rowsRead > 100_000) {
+      throw Error('SEOUL_INVENTORY_BUDGET');
+    }
     const { plans } = await planSeoulCleanup(db, cap);
     if (!plans.length) break;
     const bookmark = await recoveryBookmark(config);
