@@ -59,6 +59,9 @@ test('mobile shortcuts open the hourly forecast while the only duty-free rate st
   await expect(rate).toBeVisible();
   await expect(shortcuts).toBeVisible();
   await expect(shortcuts).not.toContainText('면세환율');
+  await expect(shortcuts).not.toContainText('대기 시간');
+  await expect(shortcuts.getByRole('link',{name:'매장·시설'})).toHaveAttribute('href',/section=mystore/);
+  await expect(page.locator('.k-waits .k-heading')).toHaveText('출국장 대기 시간');
   await shortcuts.getByRole('button',{name:'시간별 예보'}).tap();
   const forecast=page.getByRole('dialog',{name:'시간대별 출국장 예보'});
   await expect(forecast).toBeVisible();

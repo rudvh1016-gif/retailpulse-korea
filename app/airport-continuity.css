@@ -575,7 +575,7 @@ html:has(#kt-directory[open]) {overflow:hidden}
  .app.lang-ko .topbar .header-meta:has(.kt-preferences) .duty-free-rate-line :is(strong,.duty-free-rate) {font-size:13px}
 }
 @media(max-width:365px) {
- :root body .app.lang-ko .airport-view>.airport-context-nav {grid-template-columns:1fr 1fr 1.14fr 1.26fr 1fr}
+ :root body .app.lang-ko .airport-view>.airport-context-nav>button {letter-spacing:-.07em;padding-inline:0;word-break:keep-all}
 }
 @media(min-width:970px){
  .app.lang-ko .airport-insight-shell .kt-hub .airport-insight-tab-nav {flex:1 0 100%;width:100%;min-width:0}

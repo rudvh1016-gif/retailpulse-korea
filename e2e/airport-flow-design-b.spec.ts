@@ -85,19 +85,34 @@ for(const width of [601,1440])test(`desktop cards preserve forced-colors contras
 for(const width of [320,390,1440])test('checkpoint positions stay fixed with gaps and tied waits '+width,async({page})=>{
  await page.setViewportSize({width,height:980});
  await data(page);
- const congestion=[['DG1_B','9'],['DG2_D','60+'],['DG1_A','60+']].map(([zone,waitTimeRaw])=>({
-  terminal:'T2',zone,waitTimeRaw,waitTimeMinutes:Number.parseInt(waitTimeRaw),observedAt:at,freshness:'LIVE'
+ const congestion=[['DG1_B','44'],['DG2_D','60+'],['DG1_A','60+'],['DG1_C','45'],['DG2_A','46']].map(([zone,waitTimeRaw])=>({
+  terminal:'T2',zone,waitTimeRaw,waitTimeMinutes:Number.parseInt(waitTimeRaw),waitingCount:115,observedAt:at,freshness:'LIVE'
  }));
  await page.route('**/api/live/summary*',r=>r.fulfill({json:{...summary,todayKst:date,serviceDateKst:date,dayRelation:'TODAY',generatedAt:at,airport:{...summary.airport,serviceDateKst:date,congestion}}}));
+ congestion.push({terminal:'T2',zone:'DG2_C',waitTimeRaw:'55',waitTimeMinutes:55,waitingCount:200,observedAt:date+'T00:00:00Z',freshness:'STALE'});
  await page.goto('/ko/airport?terminal=T2&date='+date);
+ await expect(page.locator('#wait-times .wait-alert-count')).toHaveText('45분 이상 4곳');
  const line=page.locator('#wait-times .checkpoint-line[data-layout=T2]');
  await expect(line.locator('.checkpoint-code')).toHaveText(['1A','1B','1C','1D','2A','2B','2C','2D']);
- await expect(line.locator('b')).toHaveText(['60+분','9분','—','—','—','—','—','60+분']);
+ await expect(line.locator('b')).toHaveText(['60+분','44분','45분','—','46분','—','—','60+분']);
  await expect(line.locator('[data-longest=true]')).toHaveCount(2);
+ const red='rgb(185, 31, 56)';
+ await expect(line.locator('[data-wait-alert] b')).toHaveText(['60+분','45분','46분','60+분']);
+ for(const label of await line.locator('[data-wait-alert] :is(.checkpoint-code,b,small)').all())await expect(label).toHaveCSS('color',red);
+ await expect(line.locator('b').nth(1)).not.toHaveCSS('color',red);
  const items=await line.locator('li').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().toJSON()));
  expect(items[0].x).toBeGreaterThan(items[1].x);
  expect(items[0].y).toEqual(items[3].y);
  expect(items[4].x).toBeGreaterThan(items[7].x);
  if(width===1440)expect(items[7].y).toEqual(items[0].y);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ await page.goto('/ko?terminal=T2&date='+date);
+ const home=page.locator('.k-waits .checkpoint-ranking');
+ await expect(home.locator('[data-wait-alert] b')).toHaveCount(4);
+ await expect(home.locator('[data-wait-alert] b').first()).toHaveCSS('color',red);
+ if(width===390){
+  await page.locator('.k-quick').getByRole('link',{name:'매장·시설'}).click();
+  await expect(page.locator('.airport-context-nav [aria-current=page]')).toHaveText('매장·시설');
+  await expect(page).toHaveURL(/terminal=T2/);
+ }
 });

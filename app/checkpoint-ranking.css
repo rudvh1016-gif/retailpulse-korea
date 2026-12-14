@@ -59,3 +59,26 @@
  .app .checkpoint-line [data-longest] a {outline:1px solid Highlight}
  .app .checkpoint-line i {border-bottom:1px solid CanvasText}
 }
+
+/* Highlight current waits at the service threshold, independent of rank and official grades. */
+.app .checkpoint-ranking>p:has(.wait-alert-count) {display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px 10px}
+.app .checkpoint-ranking>p>.wait-alert-count {font-size:14px;white-space:nowrap;font-weight:720;color:#b91f38}
+.app [data-wait-alert] {--wait-alert:#b91f38}
+.app .checkpoint-ranking li[data-wait-alert] a :is(.checkpoint-code,b,b small),
+.app .kt-compact .kt-terminal>summary [data-wait-alert],
+.app .kt-compact .kt-terminal>summary [data-wait-alert] b,
+.app .kt-wait-list [data-wait-alert]>:is(b,span),
+.app .checkpoint-schematic .checkpoint-schematic-reading[data-wait-alert]>:is(span,strong),
+.app .checkpoint-schematic .checkpoint-schematic-reading[data-wait-alert]>strong :is(span,small),
+.app .checkpoint-schematic [data-observation] [data-wait-alert]>:is(strong,span),
+.app .glance-map-queue[data-wait-alert],
+.app .glance-insights [data-wait-alert] :is(.flow-wait-location,.flow-wait-number,.flow-wait-unit) {
+  color:var(--wait-alert);
+  font-weight:740;
+}
+.app .checkpoint-line li[data-wait-alert] i::before {
+  background:var(--wait-alert);border-color:var(--wait-alert);box-shadow:0 0 0 4px #fde5e9
+}
+@media (forced-colors: active) {
+  .app .checkpoint-ranking [data-wait-alert] b {text-decoration:underline double}
+}

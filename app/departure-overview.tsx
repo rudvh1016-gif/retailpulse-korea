@@ -194,7 +194,7 @@ export function DepartureOverview(props:Props) {
         </div>
         <nav className="k-quick" aria-label={t('바로가기','Shortcuts','快捷入口','ショートカット')}>
           <button onClick={()=>search()}><i><Icon name="board" size={24}/></i>{t('항공편','Flights','航班','フライト')}</button>
-          <a href={waitHref}><i><Icon name="clock" size={24}/></i>{t('대기 시간','Wait times','等候时间','待ち時間')}</a>
+          <a href={`/${lang}/airport?section=mystore&terminal=${scope}`}><i><Icon name="stores" size={24}/></i>{t('매장·시설','Facilities','店铺·设施','店舗・施設')}</a>
           <button onClick={()=>setSheet('hours')} aria-haspopup="dialog"><i><Icon name="hourly" size={24}/></i>{t('시간별 예보','Hourly','分时预测','時間別予測')}</button>
           <button onClick={brief}><i><Icon name="tasks" size={24}/></i>{prepare}</button>
         </nav>
