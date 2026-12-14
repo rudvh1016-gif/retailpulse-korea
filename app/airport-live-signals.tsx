@@ -1399,8 +1399,8 @@ export function FlightBoard({ lang, terminal, date = null }: { lang: Lang; termi
     {terminal==='all'&&Object.keys(loaded?.terminalFallbacks??{}).length>0&&<p className="prep-note" data-testid="terminal-schedule-gap">{Object.keys(loaded?.terminalFallbacks??{}).join(' · ')} · {contextText(lang,'당일 출발 기록 미확인 · 해당 터미널을 선택하면 보유 공식 일정을 확인할 수 있습니다. 0편을 뜻하지 않습니다.','Today’s departure records unavailable; select the building to view its held official schedule. This is not zero flights.','当日出发记录未确认；选择航站楼查看已获取的官方计划，不表示零班。','本日の出発記録は未確認です。建物を選ぶと取得済みの公式予定を確認できます。0便ではありません。')}</p>}
     {summary && <HolidayContext months={summary.holidays} date={summary.serviceDateKst} lang={lang} /> }
     <div className="flight-summary-area">
-    {ranking && ranking.totalFlights > 0 && <div className="current-brief flight-summary">
-      <strong><span className="flight-summary-heading">{({ ko: "선택 터미널 출발 운항", en: "Departures in the selected scope", zh: "所选范围的出发航班", ja: "選択範囲の出発運航" })[lang]} {ranking.totalFlights}{unit}{flightComparison ? <> · <RateText text={flightComparison.summary} lang={lang}/><span className="flight-comparison-baseline">{flightComparison.baseline}</span></> : ""}</span></strong>
+    {ranking && ranking.totalFlights > 0 && <details className="current-brief flight-summary" open={lang!=="ko"}>
+      <summary><strong><span className="flight-summary-heading">{({ ko: "선택 터미널 출발 운항", en: "Departures in the selected scope", zh: "所选范围的出发航班", ja: "選択範囲の出発運航" })[lang]} {ranking.totalFlights}{unit}{flightComparison ? <> · <RateText text={flightComparison.summary} lang={lang}/><span className="flight-comparison-baseline">{flightComparison.baseline}</span></> : ""}</span></strong></summary>
       {terminal === "all" && summary && <FlightScopeNote airport={summary.airport} lang={lang} />}
       {airlineLine && <p>{airlineLine}</p>}
       {countryLine && <p>{({ ko: "항공사 등록 국가 순위", en: "Airline registration-country ranking", zh: "航空公司注册国家排名", ja: "航空会社登録国ランキング" })[lang]} · {countryLine}</p>}
@@ -1409,7 +1409,7 @@ export function FlightBoard({ lang, terminal, date = null }: { lang: Lang; termi
         {(['airlines','countries'] as const).map(kind=><p key={kind}><RateText lang={lang} text={composition[kind].slice(0,5).map(row=>`${kind==='countries'?regionName(row.id,lang):row.id} ${row.previous} → ${row.current}${unit} (${formatCountChange(row.delta,String)}${unit}${row.percent===null?'':`, ${formatChangeRate(row.percent)}`})`).join(' · ')}/></p>)}
       </details>}
       <small>{contextText(lang,'수집된 출발 운항 기록 비교 · 공동운항 중복 제외. 등록 국가는 승객 국적이 아닙니다.','Comparison of collected departure records, excluding codeshare duplicates. Registration country is not passenger nationality.','比较已收集的出发记录，排除代码共享重复。注册国家并非乘客国籍。','収集済み出発記録の比較・共同運航重複除外。登録国は旅客国籍ではありません。')}{!composition&&` · ${contextText(lang,'국가별 비교 기록 수집 중','Collecting country comparison history','收集各国比较记录中','国別比較記録を収集中')}`}</small>
-    </div>}
+    </details>}
     <div className="flight-zone-controls" role="group" aria-label={contextText(lang,'탑승구 구역','Gate area','登机口区域','搭乗口エリア')} data-testid="flight-zone-controls">
       {(['ALL','WEST','CENTER','EAST','UNVERIFIED'] as const).map(value => <button type="button" key={value} aria-pressed={zone === value} onClick={() => { setZone(value); setVisibleCount(10); }}>{value === 'ALL' ? contextText(lang,'전체','All','全部','すべて') : mapCopy.side[value][lang]}</button>)}
     </div>

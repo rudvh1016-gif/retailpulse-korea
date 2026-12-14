@@ -16,7 +16,8 @@ export function airportComparisonSentence(current:number,change:RangeChange,kind
  let sentence:string,delta:string|undefined;
  if(exact){
   const rate=`${magnitude(r)}%`,count=verifiedCount?`${n.format(Math.abs(current-base!))}${unit}`:null;
-  if(lang==='ko')delta=r===0?direction:count?`${count} ${direction} (${rate})`:`${rate} ${direction}`;
+  const sign=r<0?'△ ':r>0?'+':'';
+  if(lang==='ko')delta=r===0?direction:count?`${sign}${count} ${direction} (${sign}${rate})`:`${sign}${rate} ${direction}`;
   sentence=lang==='ko'?`${when} ${metric} ${delta}`:lang==='en'?`${metric}: ${r===0?'unchanged':count?`${r>0?'up':'down'} ${count} (${rate})`:`${r>0?'up':'down'} ${rate}`} ${when}`:lang==='zh'?`${when}，${metric}${r===0?direction:count?`${direction}${count}（${rate}）`:`${direction}${rate}`}`:`${when}、${metric}${r===0?direction:count?`${count}${direction}（${rate}）`:`${rate}${direction}`}`;
  }else sentence=`${when} · ${metric} · ${t('변화 범위','change range','变化范围','変化範囲')} ${comparisonValue(change)}`;
  const baseline=base!==undefined&&change.baselineMax!==undefined?`${n.format(base)}${base===change.baselineMax?'':` ~ ${n.format(change.baselineMax)}`}${unit}`:null;

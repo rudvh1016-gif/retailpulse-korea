@@ -1104,7 +1104,7 @@ test("server HTML never claims missing data or zero events before data loads", a
   assert.doesNotMatch(home, /class="glance-status"/, "no separate status line while the glance is settling");
   assert.doesNotMatch(home, /국가 전체 보기 \(0\)/, "no false zero country count");
   // Stop at the next briefing topic, not the first nested metric/comparison div.
-  const comparison = home.match(/class="focus-report-lines"[\s\S]*?(?=<div class="focus-selected-country-stack">)/)?.[0] ?? "";
+  const comparison = home.match(/class="focus-report-lines"[\s\S]*?(?=<\/section>)/)?.[0] ?? "";
   assert.match(comparison,/출국 확인 중/);
   assert.match(comparison,/환승 확인 중/);
   assert.match(comparison,/단순합계 확인 중/);
@@ -1171,7 +1171,9 @@ test('airport home and its alias render the original dashboard in the initial HT
   const response=await renderPath(path,'ko',async()=>new Response(null,{status:503}));
   assert.equal(response.status,200,path);
   const html=(await response.text()).replace(/<script\b[^>]*>[\s\S]*?<\/script>|<!--[\s\S]*?-->/g,'');
-  assert.ok(html.includes('출근 후 30초 확인'),path);
+  assert.ok(html.includes('기준일과 계산 내역'),path);
+  assert.ok(!html.includes('출근 후 30초 확인'),path);
+  assert.equal(html.match(/class="kt-hero-comparison"/g)?.length,1,path);
   assert.match(html,/class="focus-core-metric/,path);
   assert.doesNotMatch(html,/airport-travel-overview|공항 전체 최근 자료/,path);
   assert.doesNotMatch(html,/href="\/ko\/airport-guides\/(?:departure-wait|monthly-passengers)"/,path);

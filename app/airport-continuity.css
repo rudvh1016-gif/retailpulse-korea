@@ -371,6 +371,7 @@ html:has(#kt-directory[open]) {overflow:hidden}
 .app .kt-hero-comparison>table th:first-child {text-align:left;width:28%}
 .app .kt-hero-comparison>table thead th {border-top:1px solid var(--k-line);padding-block:12px 5px}
 .app .kt-hero-comparison>table small {font-size:.9em}
+.kt-hero-comparison td span[data-direction=same] {color:#59636e}
 .kt-hero-comparison td span[data-direction=up] {color:#075ad2}
 .kt-hero-comparison td span[data-direction=down] {color:#b32b44}
 .kt-hero-comparison>p {font:530 13px/1.45 var(--kr-type);color:#52627e}
@@ -492,4 +493,155 @@ html:has(#kt-directory[open]) {overflow:hidden}
  .app.lang-ko .k-waits .checkpoint-ranking {display:flex;flex-direction:column;flex:1}
  .app.lang-ko .k-waits .checkpoint-list {flex:1;align-content:stretch}
  .app.lang-ko .k-waits .checkpoint-list a {height:100%}
+}
+
+/* A single utility strip above the overview, including the installed web app. */
+.app.lang-ko .kt-hub {margin:0 0 18px}
+.app.lang-ko .kt-hub .kt-app-tools {margin:0;gap:8px;flex-wrap:nowrap}
+.app.lang-ko .kt-hub .kt-tools-heading {margin:0;font:680 16px/1.3 var(--kr-type);letter-spacing:-.035em;color:var(--k-ink)}
+.app.lang-ko .kt-hub .k-settings-row {min-width:0;flex:0 0 auto}
+.app.lang-ko .kt-hub .header-meta {gap:6px;padding:0;flex-wrap:nowrap}
+.app.lang-ko .kt-hub .k-settings-row :is(.install-app-button,.language-control select) {
+  display:flex;align-items:center;background:transparent;border:0;color:var(--k-sub);
+  font:600 14px/1.25 var(--kr-type);min-height:44px;width:auto;padding:0 6px
+}
+.app.lang-ko .kt-hub .k-settings-row .install-app-button {color:var(--k-blue);gap:4px}
+.app.lang-ko .kt-hub .k-settings-row .install-app-button::before {
+  content:"";width:16px;height:16px;background:currentColor;
+  mask:url("data:image/svg+xml,%3Csvg fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.7' viewBox='0 0 20 20' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M10 2v10m-4-4 4 4 4-4M3 12v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4'/%3E%3C/svg%3E") center/contain no-repeat
+}
+.app.lang-ko .kt-hub .airport-insight-tab-nav {margin:0}
+.app.lang-ko .kt-hub .airport-insight-tabs>button {min-height:44px}
+.app.lang-ko .kt-hub .airport-insight-tabs>button[aria-selected=true] {box-shadow:0 1px 4px #142a5210}
+@media(max-width:420px){
+ .app.lang-ko .kt-hub .kt-tools-heading {font-size:14px}
+ .app.lang-ko .kt-hub .k-settings-row :is(.install-app-button,.language-control select) {font-size:13px;padding-inline:3px}
+}
+@media(max-width:365px){
+ .app.lang-ko .kt-hub .k-settings-row .install-app-button::before {display:none}
+ .app.lang-ko .kt-hub .header-meta {gap:0}
+}
+.k-sheet .k-country-more {display:flex;justify-content:center;align-items:center;min-height:48px;gap:4px;font-weight:660;color:#0759d1}
+.k-sheet .k-sheet-caption {color:#52647d;font-size:14px;margin:6px 0 10px}
+.k-home .kt-hero-comparison td>span {white-space:nowrap}
+.app.lang-ko #today-changes {margin:0;padding:0}
+.app.lang-ko #today-changes .kt-route-changes {display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr))}
+.app.lang-ko #today-changes .kt-route-change {background:#f5f7fb;border-radius:16px;padding:15px 18px}
+.kt-route-change>div {display:flex;align-items:center;gap:8px;font:640 17px/1.45 var(--kr-type);color:var(--k-ink)}
+.kt-route-change>div img {border-radius:50%;object-fit:cover;box-shadow:0 0 0 1px #0d274209}
+.kt-route-change>div b {margin-left:auto;font-size:19px;line-height:1.28;letter-spacing:-.03em}
+.kt-route-change>div:nth-child(2) {justify-content:space-between;margin-top:9px;color:var(--k-sub);font-size:14px;font-weight:500}
+.kt-route-change .change-rate {font-size:15px;font-weight:660}
+.app.lang-ko #today-changes .kt-route-change .focus-preparation-event {margin-top:10px;border-radius:0;border-top:1px solid var(--k-line);padding:10px 0 0;background:none}
+.app.lang-ko #airport-insight-overview .glance-insights[aria-labelledby]>a[data-testid]:only-of-type {grid-column:1/-1}
+.app .airport-flow svg {touch-action:pan-y pinch-zoom}
+.app .airport-flow .airport-flow-band[data-active=true] {fill:#005cff;fill-opacity:.09}
+.kt-hour-reading {display:flex;align-items:center;justify-content:center;font:540 14px/1.4 var(--font-ui);font-variant-numeric:tabular-nums;color:#46627c;background:#f1f6fc;gap:14px;min-height:44px;border-radius:12px;text-align:center;padding:6px 10px}
+.kt-hour-reading[data-touch] {flex-wrap:wrap;row-gap:2px;padding-block:8px}
+.kt-hour-reading small {width:100%;text-align:center}
+.kt-hour-reading strong {color:#0055cd;font-size:18px;letter-spacing:-.015em}
+
+/* Service navigation follows the airport board, with one symbol per task. */
+.app.lang-ko .kt-hub .kst-chip {display:none}
+.app.lang-ko .airport-insight-shell .kt-hub .airport-insight-tab-nav {margin:2px 0 0}
+.app.lang-ko .airport-insight-shell .kt-hub .airport-insight-tabs>button {min-width:max-content;padding-inline:14px;letter-spacing:-.025em}
+.app.lang-ko .kt-hub .airport-insight-tabs {scroll-padding-inline:4px}
+.app.lang-ko .kt-hub .kt-app-tools .language-control select {max-width:92px}
+.app.lang-ko .kt-hub .kt-app-tools .install-app-button {color:var(--k-blue)}
+.app.lang-ko .site-header .topbar:has(.kt-preferences) .header-meta .duty-free-rate-line {
+ display:flex;flex-flow:row wrap;justify-content:flex-end;align-items:baseline;gap:0 8px
+}
+.app.lang-ko .topbar .header-meta:has(.kt-preferences) .duty-free-rate-line :is(strong,.duty-free-rate) {flex:0 0 auto;width:auto;white-space:nowrap;font-size:14px}
+.app.lang-ko .site-header .topbar .header-meta:has(.kt-preferences) .airport-duty-free-exchange .duty-free-rate-sources>summary {min-height:44px;display:flex;align-items:center;padding-right:16px}
+:root body .app.lang-ko .airport-view>.airport-context-nav>button {
+ display:flex;justify-content:center;align-items:center;gap:8px;letter-spacing:-.02em
+}
+.app.lang-ko :is(.airport-context-nav,.more-section-links) .navigation-icon {display:block;flex:0 0 auto;width:21px;height:21px}
+.app.lang-ko .airport-view .flow-waits {margin:0 0 18px;padding-bottom:20px}
+.app.lang-ko .airport-view .airport-current-brief .airport-hero {margin-top:12px}
+.app.lang-ko .airport-view .airport-current-brief .airport-hero .airport-sum-formula {margin-top:0;background:#f2f6fc}
+.app.lang-ko .airport-view .airport-hero :is(.passenger-transfer-limitation,.departure-hall-scope-note) {
+ display:block;color:var(--k-sub);font:500 13px/1.55 var(--kr-type);margin:8px 0;word-break:keep-all
+}
+.app.lang-ko .airport-view .airport-hero .airport-flow {margin-top:12px;padding:12px 0 0}
+.app.lang-ko .airport-view .airport-flow .airport-model-scope {color:var(--k-sub);font:640 14px/1.5 var(--kr-type)}
+.app.lang-ko .airport-view .airport-flow .airport-flow-now-label {fill:#37557c}
+@media(max-width:700px) {
+ :root body .app.lang-ko .airport-view>.airport-context-nav>button {flex-direction:column;gap:4px;min-height:59px;line-height:1.2;font-size:13px}
+ .app.lang-ko .airport-insight-shell:not(.airport-country-insights) .kt-hub {margin-bottom:13px}
+ .app.lang-ko .airport-insight-shell .kt-hub .airport-insight-tabs>button {font-size:14px;padding-inline:10px}
+ .app.lang-ko .site-header .topbar:has(.kt-preferences) .brand {font-size:19px}
+ .app.lang-ko .topbar .header-meta:has(.kt-preferences) .duty-free-rate-line :is(strong,.duty-free-rate) {font-size:13px}
+}
+@media(max-width:365px) {
+ :root body .app.lang-ko .airport-view>.airport-context-nav>button {font-size:12px}
+}
+@media(min-width:970px){
+ .app.lang-ko .airport-insight-shell .kt-hub .airport-insight-tab-nav {flex:1 0 100%;width:100%;min-width:0}
+ .app.lang-ko .airport-insight-shell .kt-hub .airport-insight-tabs>button {font-size:15px}
+ .app.lang-ko .kt-hub .kt-tools-heading {font-size:18px}
+ .app.lang-ko .site-header .top-nav {gap:clamp(12px,1.55vw,26px)}
+ .app.lang-ko .site-header .top-nav a {font:630 16px/1.4 var(--kr-type);letter-spacing:-.03em}
+ .app.lang-ko .airport-view .airport-hero .airport-sum-formula {
+   display:grid;grid-template-columns:1fr 1fr;gap:24px;padding:12px 20px
+ }
+ .app.lang-ko .airport-view .airport-hero .airport-sum-formula>.airport-sum-row {border:0}
+ .app.lang-ko .airport-view .airport-hero .airport-sum-formula .airport-sum-op {justify-content:start}
+}
+/* Flight lookup and monthly records */
+.app.lang-ko :is(.airport-history,.flight-board,.more-view)>.section-head,
+.app.lang-ko .more-view>.view-intro {border:none;margin-bottom:10px;padding:0}
+.app.lang-ko :is(.airport-history,.flight-board,.more-view) :is(.section-head,.view-intro) .eyebrow,
+.app.lang-ko .airport-history>.section-head .official-label {display:none}
+.app.lang-ko :is(.airport-history,.flight-board) :is(.section-intro,.flow-note,.flight-board-foot,.flight-summary p,.flight-summary small) {
+ color:var(--k-sub);font:500 14px/1.6 var(--kr-type);word-break:keep-all;margin:6px 0
+}
+.app.lang-ko .flight-board .flight-summary {margin:16px 0;padding:16px 18px;border:0;border-radius:16px;background:var(--k-bg)}
+.app .flight-board .flight-summary>summary {cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:15px;list-style:none;min-height:44px}
+.app .flight-board .flight-summary>summary::-webkit-details-marker {display:none}
+.app .flight-board .flight-summary>summary::after {content:"";flex:none;width:9px;height:9px;transform:rotate(45deg);border:solid currentColor;border-width:0 2px 2px 0;margin-right:3px}
+.app .flight-board .flight-summary[open]>summary::after {transform:rotate(225deg)}
+.app .flight-board .flight-summary[open]>summary {margin-bottom:12px}
+.app.lang-ko .flight-board .flight-summary strong:has(>.flight-summary-heading) {font-size:17px}
+.app.lang-ko .flight-board .flight-summary-heading {display:block;font:690 calc(1em - 1px)/1.45 var(--kr-type);letter-spacing:-.025em;color:var(--k-ink)}
+.app.lang-ko .flight-board .composition-changes {border-top:1px solid #dde6f1;margin-top:12px}
+.app.lang-ko .flight-board .composition-changes>summary {color:var(--k-blue);min-height:44px;font-size:14px}
+.app.lang-ko .flight-board .flight-search-field input {border:1px solid #cbd8e9;border-radius:12px;background:#f7f9fc;min-height:46px;padding-inline:14px;color:var(--k-ink)}
+.app.lang-ko .flight-board .flight-rows li {border-color:var(--k-line);min-height:60px;font-size:15px}
+.app.lang-ko .flight-board .flight-rows li b {font-variant-numeric:tabular-nums;color:#1356b8}
+.app.lang-ko :is(.flight-direction,.flight-zone-controls,.history-controls,.airport-period-modes) button {min-height:44px;color:var(--k-sub);font:580 14px/1.35 var(--kr-type)}
+.app.lang-ko :is(.flight-direction,.flight-zone-controls,.history-controls,.airport-period-modes) button:is(.active,[aria-pressed=true]) {
+ color:var(--k-blue);font-weight:710;border-color:var(--k-blue)
+}
+.app.lang-ko .airport-history .history-controls {margin:12px 0 18px}
+.app.lang-ko .airport-history .history-kpis {padding:18px;gap:14px;background:var(--k-bg);border-radius:16px}
+.app.lang-ko .airport-history .history-kpis>div {border:0;margin:0;padding:0}
+.app.lang-ko .airport-history .history-kpis>div>span {display:block;font:550 14px/1.45 var(--kr-type);color:var(--k-sub)}
+.app.lang-ko .airport-history .history-kpis>div>strong {color:var(--k-ink);letter-spacing:-.035em}
+.app.lang-ko .airport-history .history-kpis>div:first-child>strong {color:#073964;font-size:29px}
+.app.lang-ko .airport-history .history-bars li i {background:#6ca7f8}
+.app.lang-ko .airport-history .history-bars li.peak i {background:#145ad1}
+/* Preparation, settings and shift planning use the same labels and controls. */
+.app.lang-ko :is(.shift-settings,.shift-panel-controls,.kt-prep,.airport-country-insights,.more-view,.preference-block) :is(select,input[type=date],input[type=time]) {
+ border:1px solid #d3dfea;border-radius:11px;background-color:#f6f8fb;min-height:44px;font:540 16px var(--kr-type);color:var(--k-ink);box-shadow:none
+}
+.app.lang-ko .airport-insight-shell .shift-panel-controls {margin-block:0 12px;gap:12px;align-items:center}
+.app.lang-ko .airport-insight-shell .shift-settings {border:0;border-radius:18px;padding:18px;background:#f4f7fb}
+.app.lang-ko .airport-insight-shell .shift-settings :is(select,input[type=time]) {background-color:white}
+.app.lang-ko .airport-insight-shell .shift-settings label {font-size:14px;color:var(--k-sub)}
+.app.lang-ko .airport-insight-shell .shift-primary {border:0;border-radius:12px;background:var(--k-blue);color:white;min-height:48px}
+.app.lang-ko .kt-prep .preparation-arrival-link {border:1px solid #dce7f6;background:#f4f8ff;box-shadow:none;border-radius:16px}
+.app.lang-ko .kt-prep .preparation-arrival-icon {background:#e1eeff;color:#0759d6}
+.app.lang-ko .kt-prep .focus-lead {color:var(--k-sub);font:500 16px/1.6 var(--kr-type);word-break:keep-all}
+.app.lang-ko .more-view .more-section-links {gap:0 26px;border-radius:18px;padding:4px 18px;background:var(--k-bg)}
+.app.lang-ko .more-view .more-section-links :is(a,button) {display:flex;align-items:center;gap:10px;min-height:56px;font-size:16px;color:var(--k-ink);text-align:left}
+.app.lang-ko .more-view .more-section-links :is(a,button)::after {margin-left:auto;color:#7590ae}
+.app.lang-ko .more-section-links .navigation-icon {color:var(--k-blue)}
+.app.lang-ko .more-view [data-testid=site-share] {background:#edf5ff;border:0;border-radius:16px;padding:16px}
+.app.lang-ko .more-view [data-testid=site-share] button {background:#085bcf;border:0;border-radius:12px;color:white}
+.app.lang-ko .more-view .truth-note {font-size:14px;line-height:1.55;word-break:keep-all;color:var(--k-sub)}
+@media(max-width:600px){
+ .app.lang-ko .more-view .more-section-links {grid-template-columns:minmax(0,1fr)}
+ .app.lang-ko .more-view .more-section-links :is(a,button):last-child {border:0}
+ .app.lang-ko .airport-insight-shell .shift-settings {padding:14px}
 }

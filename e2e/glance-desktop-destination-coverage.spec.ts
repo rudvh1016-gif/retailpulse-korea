@@ -11,25 +11,23 @@ for(const lang of ['ko','en','zh','ja'])for(const width of [390,999,1000,1440])t
  let flightReads=0;await page.route('**/api/**',r=>r.fulfill({status:503,json:{}}));await page.route('**/api/live/summary*',r=>r.fulfill({json:summary}));
  await page.route('**/api/live/flights*',r=>{flightReads++;return r.fulfill({json:{mode:'live-flights',serviceDateKst:day,generatedAt:at,basis:'COLLECTED_FLIGHT_RECORDS',retrievedAt:at,truncated:false,flights:rows}});});
  await page.goto(`/${lang}?date=${day}`);
- if(lang==='ko'){
-  const detail=page.locator('.kt-destination-detail');
-  await expect(detail).not.toHaveAttribute('open','');
-  await detail.locator('summary').click();
-  await expect(detail).toHaveAttribute('open','');
- }
- const panel=page.locator('.glance-destinations');await panel.scrollIntoViewIfNeeded();
- const visible=panel.locator('li:visible'),expected=[...(width>=1000?destinations:destinations.slice(0,7)).map(([country])=>country),'UNKNOWN'];
- await expect(visible).toHaveCount(expected.length);expect(await visible.evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-country')))).toEqual(expected);
+ await expect(page.locator('.kt-destination-detail,.glance-destinations')).toHaveCount(0);
+ await expect(page.locator('.k-countries .k-country')).toHaveCount(5);
+ await page.locator('.k-countries .k-link').click();
+ const panel=page.locator('.k-sheet[open] .k-results');
+ const visible=panel.locator('.k-country'),expected=[...destinations.map(([country])=>country),'UNKNOWN'];
+ await expect(visible).toHaveCount(expected.length);
+ expect(await visible.evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-country')))).toEqual(expected);
  for(const [index,[country]] of destinations.entries()){
-  const row=panel.locator(`li[data-country=${country}]`);
-  await expect(row.locator(':scope>span').nth(1)).toContainText(String(counts[index]));
-  await expect(row.locator(':scope>strong')).toHaveText(new Intl.NumberFormat(lang,{maximumFractionDigits:0}).format(counts[index]/rows.length*100)+'%');
+  const row=panel.locator(`.k-country[data-country=${country}]`);
+  await expect(row.locator(':scope>span').nth(2)).toContainText(String(counts[index]));
+  await expect(row.locator(':scope>span').last()).toHaveText(new Intl.NumberFormat(lang,{maximumFractionDigits:0}).format(counts[index]/rows.length*100)+'%');
  }
  for(const row of await visible.all()){
   const bounds=await row.boundingBox();expect(bounds!.width).toBeGreaterThan(0);
-  for(const child of await row.locator(':scope>span,:scope>strong').all()){const box=await child.boundingBox();expect(box!.x).toBeGreaterThanOrEqual(bounds!.x-1);expect(box!.x+box!.width).toBeLessThanOrEqual(bounds!.x+bounds!.width+1);}
+  for(const child of await row.locator(':scope>span:visible,:scope>b').all()){const box=await child.boundingBox();expect(box!.x).toBeGreaterThanOrEqual(bounds!.x-1);expect(box!.x+box!.width).toBeLessThanOrEqual(bounds!.x+bounds!.width+1);}
  }
- await expect(panel.locator('.glance-detail-link')).toContainText('(18)');expect(flightReads).toBeLessThanOrEqual(1);
+ await expect(panel.locator('.k-country-more')).toContainText('(18)');expect(flightReads).toBeLessThanOrEqual(1);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  if(lang==='ko'&&(width===390||width===1440))await panel.screenshot({path:info.outputPath('destination-coverage.png')});
 });

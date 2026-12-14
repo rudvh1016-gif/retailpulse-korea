@@ -37,7 +37,7 @@ for(const width of [320,390,700,701,768,1440])test(`approved briefing metric lay
 
 // Synthetic comparison baselines exercise presentation states only. The selected
 // source counts remain the captured fixture, and no production records change.
-for(const [direction,delta,color] of [['up',1000,'rgb(36, 89, 166)'],['down',-1000,'rgb(161, 45, 63)'],['neutral',0,'rgb(89, 99, 110)']] as const)test(`approved briefing preserves ${direction} symbols and text color for both metrics`,async({page})=>{
+for(const [direction,delta,color] of [['up',1000,'rgb(7, 90, 210)'],['down',-1000,'rgb(179, 43, 68)'],['same',0,'rgb(89, 99, 110)']] as const)test(`approved briefing preserves ${direction} symbols and text color for both metrics`,async({page})=>{
  const {glanceFlights}=await import('../lib/airport-glance');
  const day='2026-10-19',selectedFlights=Object.fromEntries((['all','T1','CONCOURSE','T2'] as const).map(scope=>[scope,glanceFlights(day,flights.flights,scope).total]));
  await page.setViewportSize({width:390,height:1000});
@@ -50,12 +50,15 @@ for(const [direction,delta,color] of [['up',1000,'rgb(36, 89, 166)'],['down',-10
  await page.locator('.kt-compare-evidence>summary').click();
  const report=page.locator('.focus-report[data-brief-cards=approved]');await expect(report).not.toContainText('공항 리테일 분석');
  await expect(report.getByText('계산 기준',{exact:true})).toHaveCount(0);await expect(report.locator('.focus-people-metric details')).toHaveCount(0);
- for(const kind of ['people','flights']){
-  const comparison=report.locator(`.focus-week-comparison[data-kind=${kind}]`),count=comparison.locator('.glance-count-change');
-  await expect(count).toHaveAttribute('data-direction',direction);await expect(count).toHaveCSS('color',color);
-  for(const rate of await comparison.locator('.change-rate').all())await expect(rate).toHaveCSS('color',color);
-  if(direction==='down')await expect(count.locator('[aria-hidden=true]')).toContainText('△');
-  if(direction==='up')await expect(count.locator('[aria-hidden=true]')).toContainText('+');
-  if(direction==='neutral')await expect(comparison).toContainText('차이 없음');
+ const changes=page.locator('.kt-hero-comparison tbody tr:first-child td>[data-direction]');
+ await expect(changes).toHaveCount(2);
+ for(const count of await changes.all()){
+  await expect(count).toHaveAttribute('data-direction',direction);
+  await expect(count).toHaveCSS('color',color);
+  await expect(count.locator('small')).toHaveCSS('color',color);
+  const marker=direction==='down'?'△ ':direction==='up'?'+':'0';
+  await expect(count).toContainText(marker);
+  await expect(count.locator('small')).toContainText('('+marker);
  }
+ await expect(report.locator('.focus-week-change')).toHaveCount(0);
 });

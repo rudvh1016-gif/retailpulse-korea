@@ -6,7 +6,7 @@ import type {Lang} from './retailpulse-data';
 import {ChangeRate,CountChange} from './change-rate';
 const number=new Intl.NumberFormat('ko-KR',{maximumFractionDigits:0});
 
-export function PassengerBriefComparison({total,day,baseline,parts,marker,pending=false,lang='ko',showCountSymbol=true,showCalculation=true}:{showCalculation?:boolean;pending?:boolean;marker?:string;total:number|null;day:string;baseline?:PassengerReferenceMonth|null;lang?:Lang;parts?:ReactNode;showCountSymbol?:boolean}){
+export function PassengerBriefComparison({basisOnly=false,total,day,baseline,parts,marker,pending=false,lang='ko',showCountSymbol=true,showCalculation=true}:{basisOnly?:boolean;showCalculation?:boolean;pending?:boolean;marker?:string;total:number|null;day:string;baseline?:PassengerReferenceMonth|null;lang?:Lang;parts?:ReactNode;showCountSymbol?:boolean}){
  const t=(ko:string,en:string,zh:string,ja:string)=>({ko,en,zh,ja})[lang];
  const basisId=useId(),partsId=useId();
  const change=passengerReferenceDailyChange(total,day,baseline);
@@ -16,11 +16,11 @@ export function PassengerBriefComparison({total,day,baseline,parts,marker,pendin
    <p className="focus-passenger-comparison-core"><span className="focus-comparison-basis"><ComparisonBasisText data={{month:baseline!.month,
     includedDays:baseline!.observedDays?.map(row=>row.date)??Array.from({length:change.baselineDays},(_,i)=>`${baseline!.month}-${String(i+1).padStart(2,'0')}`),
     through:change.observedDaysOnly?[...baseline!.observedDays!].map(row=>row.date).sort().at(-1):baseline!.end,
-    provenance:'forecast'}} lang={lang}/> {number.format(change.mean)}{t('명 대비 ',' people compared with: ','人相比：','人比：')}</span>{' '}<span className="focus-comparison-change">{marker&&`${marker} `}
+    provenance:'forecast'}} lang={lang}/> {number.format(change.mean)}{t('명 대비 ',' people compared with: ','人相比：','人比：')}</span>{' '}{(!basisOnly||change.percent===null)&&<span className="focus-comparison-change">{marker&&`${marker} `}
     <CountChange integer delta={change.delta} format={value=>number.format(value)} lang={lang} unit={t('명/일',' people/day','人/天','人/日')} showSymbol={showCountSymbol}/>{' '}
     {change.delta>0?t('증가','increase','增加','増加'):change.delta<0?t('감소','decrease','减少','減少'):t('차이 없음','no change','无变化','変化なし')}{' '}
     {change.percent===null?<span className="focus-passenger-zero-basis">{t('기준값 0명 · 증감률 계산 불가','Zero baseline · percentage change unavailable','基准值为0人 · 无法计算变化率','基準値0人 · 増減率は算出不可')}</span>:<span className="focus-passenger-rate">(<ChangeRate value={change.percent} lang={lang}/>)</span>}
-   </span></p>
+   </span>}</p>
    {showCalculation&&<details className="focus-passenger-calculation">
     <summary aria-labelledby={basisId} aria-describedby={parts?partsId:undefined}><span id={basisId}>{t('계산 기준','Calculation basis','计算依据','計算基準')}</span>{parts&&<span id={partsId} className="focus-passenger-parts">{parts}</span>}</summary>
     <PassengerBriefCalculation total={total} day={day} baseline={baseline} lang={lang}/>

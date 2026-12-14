@@ -3,8 +3,8 @@ import {airportComparisonSentence as sentence} from '../lib/airport-comparison-s
 import {rangeChange} from '../lib/period-comparison';
 const at='2026-10-25T09:00:00+09:00';
 test('concise passenger and exact-flight sentences preserve direction, original counts and time',()=>{
- const people=sentence(800,rangeChange(800,800,1000,1000,at)!,'people',7,'ko')!;assert.equal(people.sentence,'지난주 같은 요일보다 출국장 예상 승객 20% 감소');assert.match(people.basis,/800명.*1,000명.*2026-10-25 09:00:00 KST/);
- const flights=sentence(120,rangeChange(120,120,100,100,at)!,'flights',7,'ko')!;assert.equal(flights.sentence,'지난주 같은 요일보다 출발편 20편 증가 (20%)');assert.match(flights.basis,/120편.*100편/);
+ const people=sentence(800,rangeChange(800,800,1000,1000,at)!,'people',7,'ko')!;assert.equal(people.sentence,'지난주 같은 요일보다 출국장 예상 승객 △ 20% 감소');assert.match(people.basis,/800명.*1,000명.*2026-10-25 09:00:00 KST/);
+ const flights=sentence(120,rangeChange(120,120,100,100,at)!,'flights',7,'ko')!;assert.equal(flights.sentence,'지난주 같은 요일보다 출발편 +20편 증가 (+20%)');assert.match(flights.basis,/120편.*100편/);
 });
 test('nonzero rounded changes keep direction, exact zero is neutral, and range uncertainty is retained',()=>{
  assert.match(sentence(1001,rangeChange(1001,1001,1000,1000,at)!,'people',7,'ko')!.sentence,/<1% 증가/);

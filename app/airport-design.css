@@ -366,19 +366,17 @@
   font-variant-numeric:tabular-nums;letter-spacing:-.022em;
 }
 .app.lang-ko .k-home .glance-brief-data {display:block;padding:0;border:0;margin:18px 0 0}
-.app.lang-ko .k-home :is(.kt-destination-detail,.glance-ranking) {border:none;min-width:0;background:white;border-radius:22px;padding:20px 26px;margin:0}
-.app.lang-ko .k-home .kt-destination-detail {padding-block:3px;margin-bottom:17px}
-.app.lang-ko :is(.kt-destination-detail,.kt-map)>summary {
+.app.lang-ko .k-home .glance-ranking {border:none;min-width:0;background:white;border-radius:22px;padding:20px 26px;margin:0}
+.app.lang-ko .kt-map>summary {
   display:flex;list-style:none;justify-content:space-between;align-items:center;min-height:48px;
   color:var(--k-blue);font-weight:600;font-size:15px;cursor:pointer;gap:10px;
 }
-.app.lang-ko :is(.kt-destination-detail,.kt-map)>summary::-webkit-details-marker {display:none}
-.app.lang-ko :is(.kt-destination-detail,.kt-map)>summary::after {
+.app.lang-ko .kt-map>summary::-webkit-details-marker {display:none}
+.app.lang-ko .kt-map>summary::after {
   content:"";width:7px;height:7px;transform:rotate(45deg);border:solid currentColor;
   border-width:0 1.6px 1.6px 0;margin:0 4px 4px;flex:none
 }
-.app.lang-ko :is(.kt-destination-detail,.kt-map)[open]>summary::after {transform:rotate(225deg)}
-.app.lang-ko .k-home .glance-destinations {margin:0;padding:8px 0 14px;border:0}
+.app.lang-ko .kt-map[open]>summary::after {transform:rotate(225deg)}
 .app.lang-ko .k-home .glance-ranking {display:grid;gap:6px 32px;grid-template-columns:repeat(2,minmax(0,1fr))}
 .app.lang-ko .k-home .glance-ranking>* {grid-column:1}
 .app.lang-ko .k-home .glance-ranking .glance-ranking-decline {grid-column:2;grid-row:1/5;margin:0;padding:0;border:none}
@@ -439,8 +437,7 @@
   .app.lang-ko .k-home .glance-ranking .glance-ranking-decline {margin-top:21px;padding-top:19px;border-top:1px solid var(--k-line)}
 }
 @media(max-width:820px){
-  .app.lang-ko .k-home .kt-destination-detail,.app.lang-ko .k-home .glance-ranking {padding:0;border-radius:0;border-block-start:1px solid var(--k-line)}
-  .app.lang-ko .k-home .kt-destination-detail {margin:0}
+  .app.lang-ko .k-home .glance-ranking {padding:0;border-radius:0;border-block-start:1px solid var(--k-line)}
   .app.lang-ko .k-home .glance-brief-data {margin-top:8px}
   .app.lang-ko .k-home .glance-ranking {padding-top:22px}
   .app.lang-ko .k-home .glance-ranking :is(th,td) {font-size:15px}

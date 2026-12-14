@@ -41,12 +41,15 @@ test('airport hourly count remains visible after the finger lifts and changes wi
   const tip = figure.locator('.airport-flow-tip');
   await expect(bars).toHaveCount(24);
   await figure.evaluate(el=>el.scrollIntoView({block:'center'}));
-  for (const i of [0,7,15,23]) {
+  for (const i of timeline.keys()) {
     await bars.nth(i).tap();
-    await expect(tip.locator('.strong')).toHaveText(timeline[i].expectedPassengers.toLocaleString('ko-KR')+'명');
+    await expect(tip).toBeHidden();
+    await expect(figure.locator('.kt-hour-reading[data-touch] span')).toContainText(String(i).padStart(2,'0')+':00');
+    await expect(bars.nth(i)).toHaveAttribute('data-active','true');
+    await expect(figure.locator('.kt-hour-reading strong')).toHaveText(timeline[i].expectedPassengers.toLocaleString('ko-KR')+'명');
   }
   await page.keyboard.press('Escape');
-  await expect(tip).toBeHidden();
+  await expect(figure.locator('.kt-hour-reading strong')).toHaveCount(0);
 });
 
 test('mobile shortcuts open the hourly forecast while the only duty-free rate stays in the header',async ({page}) => {

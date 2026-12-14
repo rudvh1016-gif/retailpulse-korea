@@ -87,7 +87,7 @@ for (const lang of ["ko", "en", "zh", "ja"] as const) {
           valueRight: box.right - value.right,
         };
       }));
-      expect(ledger.map(r => `${r.kind}:${r.opText}`)).toEqual(["hall:", "transfer:+", "total:="]);
+      expect(ledger.map(r => `${r.kind}:${r.opText}`)).toEqual(lang === "ko" ? ["hall:", "transfer:+"] : ["hall:", "transfer:+", "total:="]);
       for (const row of ledger) {
         expect(row.opMid > row.rowTop && row.opMid < row.rowBottom,
           `the ${row.kind} operator must sit on its own term's row, not float between rows`).toBe(true);

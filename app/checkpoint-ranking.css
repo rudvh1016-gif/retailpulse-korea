@@ -26,3 +26,36 @@
   .app .checkpoint-list b {font-size:16px}
 }
 @container (max-width:253px) { .app .checkpoint-list {grid-template-columns:1fr} }
+/* Position numbers stay fixed. Only the connector flows from right to left. */
+.app .checkpoint-map .checkpoint-terminal {padding:13px 8px 11px;background:#f4f7fc;border-radius:16px}
+.app .checkpoint-map .checkpoint-terminal+.checkpoint-terminal {margin-top:10px}
+.app .checkpoint-terminal>strong {display:block;margin:0 0 9px 7px;font-size:14px}
+.app .checkpoint-line {
+  --columns:8;direction:rtl;display:grid;grid-template-columns:repeat(var(--columns),minmax(0,1fr));
+  list-style:none;padding:0;margin:0;gap:9px 0;font-variant-numeric:tabular-nums
+}
+.app .checkpoint-line[data-layout=T1] {--columns:12}
+.app .checkpoint-line li {direction:ltr;padding:0;margin:0;min-width:0}
+.app .checkpoint-line a {
+  color:#172944;width:100%;min-height:68px;display:grid;text-align:center;grid-template-rows:auto 17px auto;
+  align-items:center;line-height:1.25;letter-spacing:-.025em;text-decoration:none;border-radius:9px
+}
+.app .checkpoint-line a:is(:hover,:focus-visible) {background:#e1ecff}
+.app .checkpoint-line span {font-size:clamp(13px,3.8cqi,16px);font-weight:650;color:#52637b}
+.app .checkpoint-line i {display:grid;place-items:center;background:linear-gradient(#b4c9e4,#b4c9e4) center / 100% 2px no-repeat}
+.app .checkpoint-line i::before {content:'';height:10px;width:10px;background:white;border-radius:50%;border:2px solid #6688ae;box-sizing:border-box}
+.app .checkpoint-line b {font-size:clamp(15px,4.45cqi,22px);font-weight:740;white-space:nowrap}
+.app .checkpoint-line small {font-size:.68em;font-weight:600;margin-left:1px}
+.app .checkpoint-line [data-longest] :is(span,b) {color:#045bdb}
+.app .checkpoint-line [data-longest] i::before {background:#075de4;border-color:#075de4;box-shadow:0 0 0 4px #d6e7ff}
+.app .checkpoint-line [data-missing] i::before {background:#e1e8f1;border-color:#b4c5db}
+.app .checkpoint-line [data-missing] b {color:#687a92}
+@container (max-width:600px){.app .checkpoint-line[data-layout=T1] {--columns:6}}
+@container (max-width:367px){.app .checkpoint-line[data-layout=T2] {--columns:4}}
+@container (max-width:285px){.app .checkpoint-line[data-layout=T1] {--columns:4}}
+.app .checkpoint-list .departure-wait .checkpoint-code {align-self:center}
+.app .checkpoint-line a:focus-visible {outline:2px solid #075de4;outline-offset:1px}
+@media (forced-colors:active) {
+ .app .checkpoint-line [data-longest] a {outline:1px solid Highlight}
+ .app .checkpoint-line i {border-bottom:1px solid CanvasText}
+}

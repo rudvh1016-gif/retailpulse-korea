@@ -24,6 +24,8 @@ import {usePresentationClock} from './presentation-clock';
 const ShiftBriefing=dynamic(()=>import('./shift-briefing'));
 function go(lang:Lang,slug:string,date?:string|null){const query=new URLSearchParams();if((lang==='ko'||lang==='zh'||lang==='en')&&slug==='airport-countries')query.set('mode','passengers');if(date)query.set('date',date);window.location.assign(`/${lang}/${slug}${query.size?'?'+query:''}`);}
 export function AirportFocusGlance(props:ComponentProps<typeof AirportGlance>){
+ useAirportHashReveal('destinations');
+ useAirportHashReveal('today-changes');
  const {lang,selectedDate,industry=null,onIndustryChange,onDateChange,onScopeChange}=props;
  const copy=airportFocusCopy(lang);
  const summary=useLiveSummary(selectedDate??null),day=selectedDate??summary?.serviceDateKst??'';

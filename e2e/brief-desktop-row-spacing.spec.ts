@@ -19,7 +19,7 @@ for(const {lang,width} of cases)test(`${lang} briefing hierarchy and compact row
  if(String(lang)==='ko'){
   await verifyHomeComparison(page);
   const stories=page.locator('.kt-home-stories');
-  await expect(stories.locator('.focus-country-change-copy').first()).toBeVisible();
+  await expect(stories.locator('.kt-route-change').first()).toBeVisible();
   await expect(stories.locator('.focus-preparation-brief')).toBeVisible();
   await expect(page.locator('.airport-insight-tabs:not(.country-tabs) [role=tab]')).toHaveCount(6);
   const topics=stories.locator('.focus-selected-country-changes');

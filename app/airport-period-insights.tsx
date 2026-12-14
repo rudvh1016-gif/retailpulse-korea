@@ -74,15 +74,18 @@ function LocalizedGlance({children,briefing,date,lang}:{children:ReactNode;brief
  const {mountSettings}=useContext(GlanceSlots)??{};
  const [stage,setStage]=useState<HTMLDivElement|null>(null);
  const query=useQuery(),raw=query.get('insight'),view=glanceTabs(lang).some(([key])=>key===raw)?raw!:'overview';
- return <section className="airport-insight-shell" aria-label={t('인천공항 한눈에')}><div className="glance-heading"><h1 data-heading="page"><span className="heading-marker" aria-hidden="true"/>{t('인천공항 한눈에')}</h1></div>
+ return <section className="airport-insight-shell" aria-label={t('인천공항 한눈에')}>
+  {lang==='ko'&&<div className="kt-hub">
+    {view==='overview'&&<div className="kt-app-tools">
+      <strong className="kt-tools-heading">공항 더 살펴보기</strong>
+      <div ref={mountSettings} className="k-settings-row"/>
+    </div>}
+    <GlanceTabNavigation view={view} lang={lang}/>
+  </div>}
+  <div className="glance-heading"><h1 data-heading="page"><span className="heading-marker" aria-hidden="true"/>{t('인천공항 한눈에')}</h1></div>
   {view==='overview'&&<div className="glance-stage" ref={setStage}/>}
   {lang!=='ko'&&<GlanceTabNavigation view={view} lang={lang}/>}
   <div id="airport-insight-overview" role="tabpanel" aria-labelledby="airport-insight-tab-overview" hidden={view!=='overview'}><GlanceStage.Provider value={stage}>{children}</GlanceStage.Provider></div>
-  {lang==='ko'&&<>
-    {view==='overview'&&<h2 className="kt-tools-heading" data-heading="section"><span className="heading-marker" aria-hidden="true"/>공항 더 살펴보기</h2>}
-    <GlanceTabNavigation view={view} lang={lang}/>
-    {view==='overview'&&<div className="kt-app-tools"><div ref={mountSettings} className="k-settings-row"/></div>}
-  </>}
   {view==='briefing'&&<div id="airport-insight-briefing" role="tabpanel" aria-labelledby="airport-insight-tab-briefing">{briefing}</div>}
   {view!=='overview'&&view!=='briefing'&&<div id="airport-insight-analysis" role="tabpanel" aria-labelledby={'airport-insight-tab-'+view}><PeriodFrame key={lang+':'+(date??'today')} lang={lang} date={date} view={view as View}/></div>}
  </section>;

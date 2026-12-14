@@ -1233,7 +1233,7 @@ function AirportSumFormula({ hall, transfer, total, lang, numberLocale, unit, is
   return <div className="airport-sum-formula" data-testid="airport-sum-formula">
     {row("", passengerCopy.hallComponent[lang], hall, "hall")}
     {row("+", passengerCopy.transferComponent[lang], transfer, "transfer")}
-    {row("=", passengerCopy[isToday ? "summedToday" : "summedSelected"][lang], total, "total")}
+    {lang!=="ko"&&row("=", passengerCopy[isToday ? "summedToday" : "summedSelected"][lang], total, "total")}
   </div>;
 }
 

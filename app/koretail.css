@@ -449,12 +449,12 @@
 /* Let the gaps count as taps on the nearest hour, even for zero-height bars. */
 .departure-bars button::after { content:""; position:absolute; inset:0 -3px; }
 .departure-count-tip {
-  display:none; position:absolute; z-index:1; pointer-events:none;
+  display:block; position:absolute; z-index:1; pointer-events:none;
   transform:translateX(-50%); padding:7px 10px; border-radius:10px;
   background:var(--k-ink); color:white; box-shadow:0 3px 9px #14233b20;
   font-size:12px; font-weight:500; line-height:1.4; white-space:nowrap;
 }
-.departure-bars button[aria-pressed=true]:focus ~ .departure-count-tip { display:block; }
+.departure-bars { touch-action:pan-y pinch-zoom; }
 .departure-count-tip b { font-size:14px; font-weight:700; margin-left:4px; }
 /* One hue across all hours. The active hour keeps the darker emphasis. */
 .departure-bars i { width:100%; background:#8fbcfa; border-radius:6px 6px 0 0; }
