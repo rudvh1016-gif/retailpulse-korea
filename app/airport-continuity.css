@@ -590,8 +590,8 @@ html:has(#kt-directory[open]) {overflow:hidden}
  .app.lang-ko .airport-view .airport-hero .airport-sum-formula .airport-sum-op {justify-content:start}
 }
 /* Flight lookup and monthly records */
-.app.lang-ko :is(.airport-history,.flight-board,.more-view)>.section-head,
-.app.lang-ko .more-view>.view-intro {border:none;margin-bottom:10px;padding:0}
+.app.lang-ko :is(.airport-history,.flight-board,.more-view)>.section-head {border:none;margin-bottom:10px;padding:0}
+.app.lang-ko .more-view>.view-intro {border:none;margin-bottom:0;padding:0 0 16px}
 .app.lang-ko :is(.airport-history,.flight-board,.more-view) :is(.section-head,.view-intro) .eyebrow,
 .app.lang-ko .airport-history>.section-head .official-label {display:none}
 .app.lang-ko :is(.airport-history,.flight-board) :is(.section-intro,.flow-note,.flight-board-foot,.flight-summary p,.flight-summary small) {
@@ -620,8 +620,11 @@ html:has(#kt-directory[open]) {overflow:hidden}
 .app.lang-ko .airport-history .history-kpis>div>span {display:block;font:550 14px/1.45 var(--kr-type);color:var(--k-sub)}
 .app.lang-ko .airport-history .history-kpis>div>strong {color:var(--k-ink);letter-spacing:-.035em}
 .app.lang-ko .airport-history .history-kpis>div:first-child>strong {color:#073964;font-size:29px}
-.app.lang-ko .airport-history .history-bars li i {background:#6ca7f8}
-.app.lang-ko .airport-history .history-bars li.peak i {background:#145ad1}
+@media (max-width:820px) {
+ .app.lang-ko .airport-history .history-kpis>div:first-child>strong {font-size:clamp(24px,6.8vw,27px)}
+}
+.app.lang-ko .airport-history .history-bars li i {background:linear-gradient(0deg,#6299e8,#79b1ff)}
+.app.lang-ko .airport-history .history-bars li.peak i {background:linear-gradient(0deg,#145ad1,#2d72de)}
 /* Preparation, settings and shift planning use the same labels and controls. */
 .app.lang-ko :is(.shift-settings,.shift-panel-controls,.kt-prep,.airport-country-insights,.more-view,.preference-block) :is(select,input[type=date],input[type=time]) {
  border:1px solid #d3dfea;border-radius:11px;background-color:#f6f8fb;min-height:44px;font:540 16px var(--kr-type);color:var(--k-ink);box-shadow:none
@@ -631,7 +634,7 @@ html:has(#kt-directory[open]) {overflow:hidden}
 .app.lang-ko .airport-insight-shell .shift-settings :is(select,input[type=time]) {background-color:white}
 .app.lang-ko .airport-insight-shell .shift-settings label {font-size:14px;color:var(--k-sub)}
 .app.lang-ko .airport-insight-shell .shift-primary {border:0;border-radius:12px;background:var(--k-blue);color:white;min-height:48px}
-.app.lang-ko .kt-prep .preparation-arrival-link {border:1px solid #dce7f6;background:#f4f8ff;box-shadow:none;border-radius:16px}
+.app.lang-ko .kt-prep .preparation-arrival-link {border:1px solid #dce7f6;background:#fff;box-shadow:none;border-radius:16px}
 .app.lang-ko .kt-prep .preparation-arrival-icon {background:#e1eeff;color:#0759d6}
 .app.lang-ko .kt-prep .focus-lead {color:var(--k-sub);font:500 16px/1.6 var(--kr-type);word-break:keep-all}
 .app.lang-ko .more-view .more-section-links {gap:0 26px;border-radius:18px;padding:4px 18px;background:var(--k-bg)}
