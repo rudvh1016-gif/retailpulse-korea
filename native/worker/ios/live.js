@@ -501,20 +501,22 @@
         tip.setAttribute('aria-hidden', 'true');
         tip.append(node('b', people(amount)));
         tip.style.left = 'clamp(86px, ' + ((hour + 0.5) / 24 * 100) + '%, 100% - 86px)';
-        tip.style.bottom = 'calc(' + bar.style.height + ' + 7px)';
         button.append(tip);
       });
-      bar.style.height = (high ? 92 * amount / high : 0) + '%';
+      bar.style.height = (high ? 100 * amount / high : 0) + '%';
       if (peaks.includes(hour)) bar.className = 'peak';
       button.append(bar);
       $('bars').append(button);
     }
     select(chosenHour ?? peaks[0] ?? bands[0].hour);
-    $('axis').replaceChildren(...periods.map((period, i) => {
-      const label = node('span', t(period));
-      label.append(node('b', pad(i*6) + '–' + pad((i+1)*6)));
-      return label;
-    }));
+    if (peaks.length) {
+      const marker = node('span', people(high));
+      marker.className = 'chart-crest';
+      marker.setAttribute('aria-hidden','true');
+      marker.style.left = 'clamp(40px, ' + ((peaks[0] + 0.5) / 24 * 100) + '%, 100% - 40px)';
+      plot.querySelector('[data-hour="' + peaks[0] + '"]')?.append(marker);
+    }
+    $('axis').replaceChildren(...[0,6,12,18,24].map(hour => node('span',pad(hour))));
   }
 
   function transferTotal(scope) {

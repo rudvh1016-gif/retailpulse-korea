@@ -211,23 +211,29 @@ div.wait-card b { color:var(--muted) }
 .wait-group p {flex-wrap:wrap}
 .wait-group p b {color:var(--red);font-size:.8125rem;font-weight:670}
 #trend .hint { margin: 7px 0 }
-#bars { position:relative; touch-action: pan-y pinch-zoom; display: flex; align-items: end; gap: 4px; height: 128px; margin-top: 23px;
-  background: repeating-linear-gradient(to top,var(--rule) 0 1px,transparent 1px 25%); border-bottom: 1px solid var(--rule) }
-#bars button { flex: 1; min-width: 0; height: 100%; align-items: end }
-#bars button { padding-inline: 2px; margin-inline: -2px }
-#bars .count-tip {
-  display:none; position:absolute; z-index:1; pointer-events:none;
-  transform:translateX(-50%); padding:7px 10px; border-radius:10px;
-  background:var(--ink); color:var(--paper); box-shadow:0 3px 9px #14233b20;
-  font-size:.75rem; font-weight:500; line-height:1.4; white-space:nowrap;
+/* Keep all 24 targets easy to scrub, even when the column itself is zero. */
+#bars {
+  position:relative; display:grid; grid-template-columns:repeat(24,minmax(0,1fr));
+  height:clamp(122px,35vw,150px); margin-top:44px; touch-action:pan-y pinch-zoom;
+  background:linear-gradient(transparent calc(50% - .5px),var(--rule) 50%,transparent calc(50% + .5px));
+  border-bottom:1px solid var(--rule)
 }
+#bars button { min-width:0; height:100%; align-items:end }
+#bars :is(.count-tip,.chart-crest) {
+  position:absolute; z-index:1; pointer-events:none; bottom:calc(100% + 7px);
+  transform:translateX(-50%); white-space:nowrap; line-height:1.4; font-size:.8125rem; font-variant-numeric:tabular-nums
+}
+#bars .chart-crest { color:var(--blue); font-weight:680 }
+#bars:has(button:focus .count-tip) .chart-crest { display:none }
+#bars .count-tip { display:none; padding:6px 10px; border-radius:9px; background:var(--ink); color:var(--paper); font-weight:500 }
 #bars button:focus .count-tip { display:block }
 #bars .count-tip b { margin-left:4px; font-size:.875rem; font-weight:700 }
-#bars i { display: block; width: 100%; background: var(--bar); border-radius: 4px 4px 0 0 }
-#bars [aria-pressed=true] i { outline: 2px solid var(--ink); outline-offset: 1px }
-#axis { display: grid; grid-template-columns: repeat(4,1fr); text-align: center; font-size: .75rem; color: var(--muted); font-variant-numeric: tabular-nums; padding-top: 8px }
-#axis span { display: flex; flex-wrap: wrap; gap: 0 4px; justify-content: center }
-#axis b { white-space: nowrap; font-weight: 490 }
+#bars i { display:block; width:66%; min-height:0; background:var(--bar); border-radius:2px 2px 0 0 }
+#bars [aria-pressed=true] i { background:#074fc9 }
+@media (prefers-color-scheme:dark) { #bars [aria-pressed=true] i { background:#95c1ff } }
+#axis { display:grid; grid-template-columns:1fr 2fr 2fr 2fr 1fr; text-align:center; font-size:.75rem; font-weight:540; color:var(--muted); font-variant-numeric:tabular-nums; padding-top:7px }
+#axis span:first-child { text-align:left }
+#axis span:last-child { text-align:right }
 #summary { margin-top: 14px; font-size: .8125rem }
 #summary:empty { display: none }
 #summary > p { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-height: 32px }
@@ -371,7 +377,6 @@ dialog .dismiss { float: right; font-size: 1.5rem; font-weight: 400 }
   #calendar-open svg:first-child { display: none }
   .metrics b { font-size: 1rem }
   .metrics span, .metrics em { font-size: .69rem }
-  #bars { gap: 3px }
   .country { grid-template-columns: 25px 1fr .9fr 45px 33px; gap: 5px }
   .flight { grid-template-columns: 43px 55px 1fr auto; gap: 5px; font-size: .84rem }
   .flight small { font-size: .72rem }

@@ -12,6 +12,7 @@
     await page.clock.setFixedTime(now);
     const stamp = new Date(now.getTime() - 60000).toISOString();
     let online = true, capped = false, partial = false;
+    const hourly = [0,1,3,5,28,74,158,109,94,89,110,111,79,82,114,88,70,78,96,73,33,21,10,123];
     const today = '2026-12-12', tomorrow = '2026-12-13';
     const countryMonth = (month, amount) => ({
       operationId:'ROUTE_COUNTRY_PASSENGERS', month, retrievedAt:stamp,
@@ -51,7 +52,7 @@
       calls.push(route.request().url());
       if (!online) return route.abort();
       const start = Date.parse(day+'T00:00:00+09:00');
-      const rows = Array.from({length:24},(_,h)=>({targetStartAt:new Date(start+h*3600000).toISOString(),targetEndAt:new Date(start+(h+1)*3600000).toISOString(),expectedPassengers:(day===tomorrow ? 200 : 100)+h}));
+      const rows = Array.from({length:24},(_,h)=>({targetStartAt:new Date(start+h*3600000).toISOString(),targetEndAt:new Date(start+(h+1)*3600000).toISOString(),expectedPassengers:day===tomorrow ? 200+h : hourly[h]}));
       const scheduled = ['T1','CONCOURSE','T2'].map((terminal, i) => ({terminal, flights:i+1, retrievedAt:stamp}));
       return route.fulfill({json:{serviceDateKst:day,generatedAt:stamp,airport:{
         serviceDateKst:day,
@@ -119,12 +120,18 @@
       const bar = page.locator('#bars [data-hour="'+hour+'"]');
       await bar.tap();
       assert.equal(await bar.getAttribute('aria-pressed'),'true');
-      assert.equal(await page.locator('#bars .count-tip:visible b').innerText(), (200+hour*2)+'명');
+      assert.equal(await page.locator('#bars .count-tip:visible b').innerText(), (hourly[hour]*2)+'명');
     }
     assert.match(await page.locator('#summary').innerText(), /246명/);
-    assert.equal(await page.locator('#axis span').count(),4);
-    assert.deepEqual(await page.locator('#bars i').evaluateAll(bars=>[...new Set(bars.map(bar=>getComputedStyle(bar).backgroundColor))]), ['rgb(68, 131, 238)']);
-    assert.equal(await page.locator('#bars [aria-pressed=true] i').evaluate(bar=>getComputedStyle(bar).outlineStyle),'solid');
+    assert.deepEqual(await page.locator('#axis span').allTextContents(), ['00','06','12','18','24']);
+    const bars = await page.locator('#bars i').evaluateAll(ns => ns.map(n => n.getBoundingClientRect().height));
+    const tallest = Math.max(...bars);
+    assert.ok(tallest > 100);
+    bars.forEach((height,h) => assert.ok(Math.abs(height - tallest*hourly[h]/Math.max(...hourly)) < .1));
+    const tipBox = await page.locator('#bars .count-tip:visible').boundingBox();
+    assert.ok(tipBox.y+tipBox.height < (await page.locator('#bars').boundingBox()).y);
+    assert.deepEqual(await page.locator('#bars [aria-pressed=false] i').evaluateAll(bars=>[...new Set(bars.map(bar=>getComputedStyle(bar).backgroundColor))]), ['rgb(68, 131, 238)']);
+    assert.equal(await page.locator('#bars [aria-pressed=true] i').evaluate(bar=>getComputedStyle(bar).backgroundColor),'rgb(149, 193, 255)');
     await page.locator('#quick-hours').click();
     await page.locator('#hours-sheet[open]').waitFor();
     assert.equal(await page.locator('#hours tbody tr').count(),24);
@@ -226,7 +233,7 @@
       await page.locator('#settings [type=submit]').click();
       assert.equal(await page.locator('html').getAttribute('data-place'),zone);
       assert.equal(await page.locator('#hours tr.peak td').first().evaluate(e=>getComputedStyle(e).color),color);
-      assert.equal(await page.locator('#bars [aria-pressed="true"] i').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(68, 131, 238)');
+      assert.equal(await page.locator('#bars [aria-pressed="true"] i').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(7, 79, 201)');
     }
     console.log('Approved iPhone visual layer: white light canvas, thin active-tab marker, 44px navigation, T1/T2 peaks and no overflow at 320/390px.');
 
