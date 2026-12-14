@@ -531,6 +531,7 @@ html:has(#kt-directory[open]) {overflow:hidden}
 .kt-route-change>div img {border-radius:50%;object-fit:cover;box-shadow:0 0 0 1px #0d274209}
 .kt-route-change>div b {margin-left:auto;font-size:19px;line-height:1.28;letter-spacing:-.03em}
 .kt-route-change>div:nth-child(2) {justify-content:space-between;margin-top:9px;color:var(--k-sub);font-size:14px;font-weight:500}
+.kt-route-change>div:nth-child(2)>strong {display:flex;flex-wrap:wrap;align-items:baseline;justify-content:flex-end;gap:0 4px;text-align:right}
 .kt-route-change .change-rate {font-size:15px;font-weight:660}
 .app.lang-ko #today-changes .kt-route-change .focus-preparation-event {margin-top:10px;border-radius:0;border-top:1px solid var(--k-line);padding:10px 0 0;background:none}
 .app.lang-ko #airport-insight-overview .glance-insights[aria-labelledby]>a[data-testid]:only-of-type {grid-column:1/-1}
@@ -567,14 +568,14 @@ html:has(#kt-directory[open]) {overflow:hidden}
 .app.lang-ko .airport-view .airport-flow .airport-model-scope {color:var(--k-sub);font:640 14px/1.5 var(--kr-type)}
 .app.lang-ko .airport-view .airport-flow .airport-flow-now-label {fill:#37557c}
 @media(max-width:700px) {
- :root body .app.lang-ko .airport-view>.airport-context-nav>button {flex-direction:column;gap:4px;min-height:59px;line-height:1.2;font-size:13px}
+ :root body .app.lang-ko .airport-view>.airport-context-nav>button {flex-direction:column;gap:4px;min-height:59px;line-height:1.2;font-size:14px}
  .app.lang-ko .airport-insight-shell:not(.airport-country-insights) .kt-hub {margin-bottom:13px}
  .app.lang-ko .airport-insight-shell .kt-hub .airport-insight-tabs>button {font-size:14px;padding-inline:10px}
  .app.lang-ko .site-header .topbar:has(.kt-preferences) .brand {font-size:19px}
  .app.lang-ko .topbar .header-meta:has(.kt-preferences) .duty-free-rate-line :is(strong,.duty-free-rate) {font-size:13px}
 }
 @media(max-width:365px) {
- :root body .app.lang-ko .airport-view>.airport-context-nav>button {font-size:12px}
+ :root body .app.lang-ko .airport-view>.airport-context-nav {grid-template-columns:1fr 1fr 1.14fr 1.26fr 1fr}
 }
 @media(min-width:970px){
  .app.lang-ko .airport-insight-shell .kt-hub .airport-insight-tab-nav {flex:1 0 100%;width:100%;min-width:0}

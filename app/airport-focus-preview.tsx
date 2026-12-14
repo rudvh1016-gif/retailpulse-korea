@@ -119,7 +119,7 @@ function SelectedCountryChanges({context,lang='ko'}:{context:GlanceOverviewConte
      return <div className="kt-route-change" key={row.country} data-country={row.country}>
        <div><CountryFlag code={row.country} size={24}/><strong>{row.label}행</strong><b>{row.count.toLocaleString('ko')}편</b></div>
        <div><span>전월 일평균 대비</span><strong>
-         <CountChange delta={row.delta} format={number.format} lang={lang} unit="편"/> (<ChangeRate value={row.percent} lang={lang}/>)
+         <CountChange delta={row.delta} format={number.format} lang={lang} unit="편"/> <span>(<ChangeRate value={row.percent} lang={lang}/>)</span>
        </strong></div>
        {related&&<PreparationEvent lang={lang} event={related.event} flights={context.eventFlights}/>}
      </div>;

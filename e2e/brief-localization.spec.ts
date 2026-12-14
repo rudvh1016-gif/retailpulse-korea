@@ -23,7 +23,13 @@ for(const lang of ['en','zh','ko'])for(const width of [390,1440])test(`${lang} f
  await expect(planning).not.toContainText(lang==='en'?'Next month':lang==='zh'?'下月':'다음 달');
  await expect(planning.locator('.focus-preparation-brief > div')).toHaveCount(1);
  const comparison=brief.locator('.focus-passenger-comparison');
- for(const value of ['120,000','7,597','△ 6%'])await expect(comparison).toContainText(value);
+ await expect(comparison).toContainText('120,000');
+ if(lang==='ko'){
+  const change=page.locator('.kt-hero-comparison tbody tr:last-child td').first();
+  await expect(change).toContainText('△ 7,597명');
+  await expect(change).toContainText('(△ 6.3%)');
+  await expect(comparison).not.toContainText('7,597');
+ }else for(const value of ['7,597','△ 6%'])await expect(comparison).toContainText(value);
  if(lang==='ko'){await expect(brief.locator('.focus-report-basis,.focus-calculation-evidence,.focus-passenger-calculation')).toHaveCount(0);await expect(brief).not.toContainText('2,640,000');}else{
  for(const value of ['2,640,000','22','30','8'])await expect(comparison).toContainText(value);
  await expect(comparison).toContainText(lang==='en'?'Not a full-month average':'非全月平均值');
