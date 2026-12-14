@@ -148,13 +148,14 @@ for (const locale of locales) {
           expect(geometry.y).toBeLessThan(geometry.viewportHeight);
           gutterY = geometry.y;
         }
-        // Retired district URLs redirect to the same localized home. Only
-        // its desktop ::before paints #f5f7fb beyond the white page shell.
+        // Retired district URLs redirect to the localized home. The Korean
+        // overview now keeps a continuous white canvas through the last section.
+        // Other desktop locales still paint #f5f7fb outside the page shell.
         const home = new URL(page.url()).pathname.replace(/\/$/, "") === `/${locale}`;
         if (route === "") expect(home).toBe(true);
         if (home) await expect(page.locator(".glance-stage .k-metrics")).toBeVisible();
         const desktopHome = home && width > 820;
-        const gutter = desktopHome ? GLANCE_GUTTER : [255, 255, 255];
+        const gutter = desktopHome && locale !== "ko" ? GLANCE_GUTTER : [255, 255, 255];
         for (const x of airportGutter || desktopHome ? [2, width - 3] : [2]) {
           expect(await samplePixel(page, x, gutterY), `${locale}${route} gutter pixel (${x},${gutterY})`).toEqual(gutter);
         }

@@ -1,14 +1,13 @@
 import {test,expect} from '@playwright/test';
 import {analyticsOptOutState} from '../scripts/analytics-opt-out.mjs';
 import {UPDATE_NOTICE_OPEN_EVENT} from '../lib/update-notice-preference';
-import {clickPassengerNotice,expectPassengerNoticeLanding} from '../e2e/helpers/notice-passenger-journey';
+import {clickPassengerNotice,expectKoreanUpdateNotice,expectPassengerNoticeLanding} from '../e2e/helpers/notice-passenger-journey';
 
 test.use({storageState:analyticsOptOutState(process.env.PLAYWRIGHT_BASE_URL??'https://koretaildata.com'),hasTouch:true});
 for(const width of [390,1440])test(`notice passenger journey · real click and visible results ${width}`,async({page},info)=>{
  test.setTimeout(120_000);await page.setViewportSize({width,height:width<600?844:900});
  const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
- await page.goto('/ko');await expect(page.getByRole('dialog')).toBeVisible();
- await expect(page.locator('#update-notice-title')).toHaveCSS('color','rgb(128, 0, 32)');
+ await page.goto('/ko');await expectKoreanUpdateNotice(page);
  await clickPassengerNotice(page,width);const target=await expectPassengerNoticeLanding(page,info);
  const reply=await page.request.get('/api/live/airport-passenger-stats');expect(reply.ok()).toBe(true);
  const stats=await reply.json(),month=stats.current?.ROUTE_COUNTRY_PASSENGERS;
