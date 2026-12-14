@@ -212,13 +212,13 @@ export function DepartureOverview(props:Props) {
               {profile.counts.map((n,i)=><button key={i} aria-pressed={hour===i}
                 onClick={event=>{event.currentTarget.focus({preventScroll:true});setSelected(i);}}
                 onKeyDown={event=>{if(event.key==='Escape'){setSelected(undefined);event.currentTarget.blur();}}}
-                aria-label={periods[Math.floor(i/6)]+' · '+range(i)+' · '+format(n)+c.people+(profile.peak===n?' · '+c.peak:'')}><i data-peak={profile.peak===n} style={{height:(n/profile.peak*92)+'%'}}/></button>)}
-              {selected!==undefined&&<span className="departure-count-tip" aria-hidden="true"
-                style={{left:`clamp(86px, ${(hour+.5)/24*100}%, 100% - 86px)`,bottom:`calc(${profile.counts[hour]/profile.peak*92}% + 7px)`}}>
+                aria-label={periods[Math.floor(i/6)]+' · '+range(i)+' · '+format(n)+c.people+(profile.peak===n?' · '+c.peak:'')}><i data-peak={profile.peak===n} style={{height:(n/profile.peak*100)+'%'}}/></button>)}
+              {selected===undefined?<span className="departure-crest" aria-hidden="true" style={{left:`clamp(40px, ${(hour+.5)/24*100}%, 100% - 40px)`}}>{format(profile.peak)}{c.people}</span>:<span className="departure-count-tip" aria-hidden="true"
+                style={{left:`clamp(86px, ${(hour+.5)/24*100}%, 100% - 86px)`}}>
                 {range(hour)} <b>{format(profile.counts[hour])}{c.people}</b>
               </span>}
             </div>
-            <div className="departure-hours" aria-hidden="true">{periods.map((period,i)=><span key={period}>{period} <b>{two(i*6)}–{two(i*6+6)}</b></span>)}</div>
+            <div className="departure-hours" aria-hidden="true">{[0,6,12,18,24].map(h=><span key={h}>{two(h)}</span>)}</div>
             <div className="departure-peak" aria-live="polite">
               <div><span>{c.peak}</span><b>{profile.interval}</b><b>{format(profile.peak)}{c.people}</b></div>
               {hour!==profile.first&&<div><span>{t('선택 시간','Selected','已选时间','選択時間')}</span><b>{range(hour)}</b><b>{format(profile.counts[hour])}{c.people}</b></div>}

@@ -5,7 +5,7 @@ const midnight = Date.parse('2026-08-31T00:00:00+09:00');
 const at = (hour: number) => new Date(midnight + hour * 3600000).toISOString();
 const timeline = Array.from({length:24}, (_, hour) => ({
   targetStartAt: at(hour), targetEndAt: at(hour + 1),
-  expectedPassengers: hour === 0 ? 0 : hour === 7 ? 8691 : 1000 + hour,
+  expectedPassengers: [0,12,5,147,560,2148,4901,8691,4135,3288,2215,2344,2220,2133,1990,1750,1860,2211,2712,1350,720,401,118,1][hour],
 }));
 const data = {...SUMMARY_FIXTURE, airport: {...SUMMARY_FIXTURE.airport, passengerForecastTimeline: timeline}};
 
@@ -21,12 +21,21 @@ test('each home column shows its own hourly count on touch, including zero and p
   const tip = page.locator('.departure-count-tip');
   await expect(bars).toHaveCount(24);
   await bars.first().evaluate(el=>el.scrollIntoView({block:'center'}));
+  await expect(page.locator('.departure-hours span')).toHaveText(['00','06','12','18','24']);
+  const heights=await bars.locator('i').evaluateAll(ns=>ns.map(n=>n.getBoundingClientRect().height));
+  const peakHeight=Math.max(...heights);
+  expect(peakHeight).toBeGreaterThan(100);
+  for(const [i,h] of heights.entries()){
+    expect(Math.abs(h-peakHeight*timeline[i].expectedPassengers/8691)).toBeLessThan(.1);
+  }
+  const top=(await page.locator('.departure-bars').boundingBox())!.y;
   for (const [i,band] of timeline.entries()) {
     await bars.nth(i).tap();
     await expect(tip).toBeVisible();
     await expect(tip).toContainText(String(i).padStart(2,'0')+':00–'+String(i+1).padStart(2,'0')+':00');
     await expect(tip).toContainText(band.expectedPassengers.toLocaleString('ko-KR')+'명');
     const box = await tip.boundingBox();
+    expect(box!.y+box!.height).toBeLessThanOrEqual(top);
     expect(box!.x).toBeGreaterThanOrEqual(0);
     expect(box!.x + box!.width).toBeLessThanOrEqual(360);
   }
