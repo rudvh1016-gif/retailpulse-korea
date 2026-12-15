@@ -80,5 +80,5 @@ test('first load preloads one shared summary and uses the small Korean shell fon
  await expect(page.locator('link[rel="preload"][as="fetch"][href="/api/live/summary"]')).toHaveCount(1);
  expect(requests).toBe(1);
  const family=await page.locator('.app').evaluate(el=>getComputedStyle(el).fontFamily);
- expect(family.split(',')[0]).toContain('KORETAIL Sans Variable');
+ expect(family.split(',')[0]).toContain('Pretendard Variable');
 });

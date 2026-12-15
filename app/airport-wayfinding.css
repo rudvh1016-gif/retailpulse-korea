@@ -79,12 +79,16 @@
 .app .airport-flow .flow-compare-toggle[aria-pressed=true]{background:#edf5ff;color:#0a53c7;border-color:#7faef5}
 .app .airport-flow .flow-compare-toggle[aria-pressed=true]:before{content:'−'}
 .app .flow-compare-toggle i{width:18px;border-top:2px dashed #727e8d}
-.app .airport-flow .airport-flow-tip rect{fill:#121e35;stroke:none;fill-opacity:1}
-.app .airport-flow .airport-flow-tip text{fill:#fff;fill-opacity:1;font-size:12px;font-weight:550}
+.app.lang-ko #airport-hourly-comparison .airport-flow-tip rect{fill:#121e35;stroke:none;fill-opacity:1}
+.app.lang-ko #airport-hourly-comparison .airport-flow-tip text{fill:#fff;fill-opacity:1;font-size:12px;font-weight:550}
 .app .airport-flow .airport-flow-band[data-active],.app .airport-flow .airport-flow-band:hover{fill:transparent}
 .app .airport-flow .airport-hourly-prisms rect[data-active]{fill:#064dc7!important}
 .app.lang-ko .airport-flow .kt-hour-reading:not(:has(strong)){display:none}
 .app.lang-ko .airport-flow .kt-hour-reading{margin:5px 0;min-height:36px;padding:6px}
+/* The chart already shows the hour and count. Keep the live region for screen readers. */
+.app.lang-ko #airport-hourly-comparison:has(.airport-flow-tip)+.kt-hour-reading {
+ position:absolute;width:1px;height:1px;min-height:0;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap
+}
 .app.lang-ko .airport-flow .airport-flow-legend:empty{display:none}
 .app.lang-ko .airport-hero .airport-detail-head{margin:12px 0 4px}
 .app.lang-ko .airport-hero .airport-detail-head [hidden],.app.lang-ko .airport-hero .flow-note[hidden],.app.lang-ko .airport-comparison-desktop[hidden]{display:none!important}
@@ -95,10 +99,26 @@
 .app .wait-source ul{padding:0}
 .app .wait-source li{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:12px;padding:8px 0;border-top:1px solid #e7eff8;font-size:14px}
 .app .wait-source :is(time,small){color:#53657e;font-size:13px}
+.app.lang-ko .airport-view .transfer-forecast small{font-size:clamp(11px,3vw,13px);letter-spacing:-.025em;line-height:1.4;margin:5px 0}
 .app .airport-mtd .airport-month-chart .airport-month-scroll{padding-top:40px}
 .app .airport-mtd .airport-month-chart .airport-month-plot{position:relative;overflow:visible}
 .app .airport-mtd .airport-month-plot .month-chart-tip {position:absolute;z-index:2;top:-38px;transform:translateX(-50%);background:#121e35;color:#fff;padding:7px 11px;line-height:1.4;font-size:14px;white-space:nowrap;pointer-events:none;border-radius:10px;font-variant-numeric:tabular-nums}
 .app .airport-mtd .month-chart-tip b{font-size:14px;margin-left:5px;color:white}
+/* While the daily total is on the bar, leave the running total and navigation below. */
+.app.lang-ko .airport-mtd .airport-month-chart:has(.month-chart-tip) .airport-month-readout {
+ display:flex;align-items:center;justify-content:center;gap:4px 10px;flex-wrap:wrap;padding:5px 0;
+ &>button:first-child{margin-right:auto}
+ &>button:last-child{margin-left:auto}
+ &>span{font-size:14px}
+ &>small{font-size:15px;color:#194f94}
+ &>b{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
+}
+@media(max-width:370px){
+ .app.lang-ko .airport-mtd .airport-month-chart:has(.month-chart-tip) .airport-month-readout{
+  gap:4px;
+  &>small,&>span{font-size:13px}
+ }
+}
 .app .airport-mtd .airport-month-plot .airport-month-bar[data-selected]{fill:#074cc9!important}
 .app .airport-mtd .airport-month-plot .airport-month-soft-depth{display:none}
 .app.lang-ko .airport-comparison-mobile {display:grid!important;grid-template-columns:minmax(0,1fr);margin:8px 0;gap:0}

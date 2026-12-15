@@ -1,5 +1,5 @@
 'use client';
-import {groupHolidayDates} from '../lib/holiday-dates';
+import {groupHolidayDates,holidayScope} from '../lib/holiday-dates';
 import {chineseText} from '../lib/chinese-ui';
 import type {Lang} from './retailpulse-data';
 import {useContext,useState} from 'react';
@@ -45,7 +45,7 @@ export default function HolidayList({full=false,onMore,lang='ko'}:{full?:boolean
    const event=events[0];
    const countries=[...new Set(events.map(e=>e.countryLabel))];
    const scopes=new Set(events.map(item=>item.scope));
-   const scope=scopes.size===1?event.scope.split(/[.;]/)[0]:scopes.size+'개 지역';
+   const scope=scopes.size===1?holidayScope(event.scope):scopes.size+'개 지역';
    const days=Math.round((Date.parse(event.start)-Date.parse(asOf))/86400000);
    const countdown=<span className="focus-day-count">{chineseText(lang,days<0?'진행 중':days===0?'오늘':`D−${days}`)}</span>;
    const flag=<CountryFlag code={preparationFlagCode(event)}/>;

@@ -40,10 +40,12 @@ test('missing, invalid, expired, superseded and national-scope school evidence s
  for(const asOf of ['','2026-02-30','2026-10-19','2027-03-01'])assert.deepEqual(koreanSchoolVacations({...query,asOf}),[]);
  assert.deepEqual(koreanSchoolVacations({day:'2026-02-30',asOf}),[]);
 });
-test('visible context labels the school example, dates, scope, source and non-causal boundary',()=>{
+test('school examples keep dates and scope without adding official links in Korean',()=>{
  const html=renderToStaticMarkup(createElement(KoreanVacationContext,query));
  for(const value of ['초등학교 방학기간 참고','개별 학교 예시','2026-07-28','2026-08-19','직전 월','학교별 일정 상이',KOREAN_VACATION_CAUTION])assert.ok(html.includes(value),value);
- assert.ok(html.includes(schools[0].sourceURL));
+ assert.doesNotMatch(html,/<a |공식 일정/);
+ const zh=renderToStaticMarkup(createElement(KoreanVacationContext,{...query,lang:'zh'}));
+ assert.ok(zh.includes(schools[0].sourceURL));
  assert.ok(!html.includes('내리숲초등학교'));
  assert.equal(renderToStaticMarkup(createElement(KoreanVacationContext,{day:'2026-10-20',asOf})), '');
  const winter=renderToStaticMarkup(createElement(KoreanVacationContext,{day:'2027-01-01',asOf}));
