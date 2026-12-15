@@ -84,7 +84,7 @@ for (const width of [390, 1440]) test(`changing the home terminal carries that c
   await prepare(page, width);
   await page.goto('/ko?terminal=T1');
   await expect(page.locator('.app')).toHaveAttribute('data-hydrated', 'true');
-  await page.locator('.glance-controls').getByRole('button', { name: 'T2', exact: true }).click();
+  await page.locator('.k-home .k-tabs').getByRole('button', { name: 'T2', exact: true }).click();
   const nav = page.locator(width < 1000 ? '.bottom-nav' : '.top-nav');
   await expect(nav.locator('a').last()).toHaveAttribute('href', /terminal=T2/);
   await nav.locator('a').last().click();

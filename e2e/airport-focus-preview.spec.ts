@@ -106,13 +106,15 @@ for(const width of [360,390,430,1440])test(`airport focus approval rendering ${w
  await expect(page.locator('.focus-preparation-brief>.focus-planning-basis')).toHaveCount(0);
  await expect(page.locator('.focus-preparation-brief .focus-planning-link')).toHaveCount(0);
  expect(await page.getByTestId('glance-key-growth').evaluate(node=>Boolean(node.compareDocumentPosition(document.querySelector('#focus-holidays')!)&Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
- await page.locator('#focus-holidays').scrollIntoViewIfNeeded();
+ await page.locator('.focus-calendar-deferred').first().evaluate(node=>node.scrollIntoView({block:'center',behavior:'instant'}));
  await expect(page.locator('#focus-holidays li').first()).toBeVisible();
  expect(await page.locator('#focus-holidays li').count()).toBeGreaterThan(0);
  expect(await page.locator('#focus-holidays li').count()).toBeLessThanOrEqual(3);
  await expect(page.locator('#focus-country-trends')).toHaveCount(0);
- await page.locator('.home-checkpoint-waits').scrollIntoViewIfNeeded();
- await expect(page.locator('.home-checkpoint-waits [data-testid=checkpoint-schematic]')).toHaveCount(2);
+ const diagrams=page.locator('.glance-preview > .home-checkpoint-details .kt-diagrams');
+ await diagrams.locator(':scope > summary').click();
+ await expect(diagrams.locator('figure[data-terminal]')).toHaveCount(2);
+ await diagrams.locator(':scope > summary').click();
  await expect(page.locator('.glance-art-frame > img')).toBeVisible();
  await expect.poll(()=>page.locator('.glance-art-frame > img').evaluate((img:HTMLImageElement)=>img.currentSrc)).toContain('approval-v2-');
  expect(await page.locator('.glance-art-frame > img').evaluate((img:HTMLImageElement)=>img.naturalWidth)).toBeGreaterThan(0);
@@ -142,11 +144,18 @@ for(const width of [360,390,430,1440])test(`airport focus approval rendering ${w
  await page.screenshot({path:testInfo.outputPath(`countries-${width}.png`),fullPage:true});
  await captureMobileViewports(page,testInfo,'countries',width);
  await page.getByRole(width<=820?'link':'button',{name:'미리 준비',exact:true}).click();
- await expect(page.locator('#focus-holidays')).toContainText('연방공무원 기준');
+ await expect(page.locator('.preparation-list-title')).toHaveText('다가오는 30일 일정');
+ const starts=await page.locator('#focus-holidays li[data-calendar-start]').evaluateAll(rows=>rows.map(row=>row.getAttribute('data-calendar-start')!));
+ expect(starts.length).toBeGreaterThan(0);expect(starts.every(d=>d<'2026-11-18')).toBeTruthy();
  await expect(page.locator('.focus-country-filter option')).toHaveCount(61);
  await page.locator('.focus-country-filter select').selectOption('괌');
- await expect(page.locator('#focus-holidays li')).toContainText(['괌','괌']);
- await expect(page.locator('#focus-holidays li').first()).toContainText('괌 세무국');
+ await expect(page.locator('#focus-holidays li')).toHaveCount(0);
+ await page.locator('.focus-country-filter select').selectOption('일본');
+ const holiday=page.locator('#focus-holidays li').first();
+ await expect(holiday).toContainText('일본');
+ await expect(holiday).toHaveAttribute('data-calendar-start','2026-11-03');
+ await holiday.locator('summary').click();
+ await expect(holiday.locator('details a').first()).toBeVisible();
  await page.locator('.focus-country-filter select').selectOption('all');
  await page.screenshot({path:testInfo.outputPath(`preparation-${width}.png`),fullPage:false});
  await captureMobileViewports(page,testInfo,'preparation',width);
@@ -196,18 +205,18 @@ for(const width of [390,1440])test(`approved notice has only bottom close ${widt
  await page.route('**/api/live/airport-months*',r=>r.fulfill({json:months}));
  await page.route('**/api/live/airport-passenger-stats*',r=>r.fulfill({json:passengerStats}));
  await page.route(/google-analytics\.com|googletagmanager\.com|analytics\.google\.com/,r=>r.abort());
- await page.goto('/ko/airport-focus-preview',{waitUntil:'domcontentloaded'});const dialog=page.getByRole('dialog',{name:'new update!'});
+ await page.goto('/ko/airport-focus-preview',{waitUntil:'domcontentloaded'});const dialog=page.getByRole('dialog',{name:'달라진 점'});
  await expect(dialog).toBeVisible();await expect(dialog.locator('.update-notice-x')).toHaveCount(0);
- await expect(dialog).toHaveCSS('background-color','rgba(255, 255, 255, 0.72)');
- await expect(dialog).toHaveCSS('backdrop-filter','blur(28px) saturate(1.1)');
- const noticeContrast=await dialog.locator('p').first().evaluate(node=>{const rgb=getComputedStyle(node).color.match(/[\d.]+/g)!.slice(0,3).map(Number);const luminance=(v:number[])=>v.map(n=>{const x=n/255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4;}).reduce((sum,n,i)=>sum+n*[.2126,.7152,.0722][i],0);return (luminance([255*.72,255*.72,255*.72])+.05)/(luminance(rgb)+.05);});
+ await expect(dialog).toHaveCSS('background-color','rgb(255, 255, 255)');
+ await expect(dialog).toHaveCSS('backdrop-filter','none');
+ const noticeContrast=await dialog.locator('p').first().evaluate(node=>{const rgb=getComputedStyle(node).color.match(/[\d.]+/g)!.slice(0,3).map(Number);const luminance=(v:number[])=>v.map(n=>{const x=n/255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4;}).reduce((sum,n,i)=>sum+n*[.2126,.7152,.0722][i],0);return (luminance([255,255,255])+.05)/(luminance(rgb)+.05);});
  expect(noticeContrast).toBeGreaterThanOrEqual(4.5);
  await expect(dialog.getByRole('button',{name:'닫기',exact:true})).toBeInViewport({ratio:1});
  await expect(dialog.getByRole('button',{name:'일주일 동안 안 보기',exact:true})).toBeInViewport({ratio:1});
  const items=dialog.locator('.update-notice-items > section');await expect(items).toHaveCount(3);
- expect(await items.evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-notice-item')))).toEqual(['shift-briefing','monthly-passengers','shopping-report']);
+ expect(await items.evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-notice-item')))).toEqual(['checkpoint-waits','shift-briefing','monthly-passengers']);
  await expect(dialog.locator('[data-notice-item="shift-briefing"]').getByRole('link',{name:'브리핑 보기 →',exact:true})).toHaveAttribute('href','/ko?insight=briefing');
- await expect(dialog.getByRole('link',{name:'\uBCF4\uACE0\uC11C \uBCF4\uAE30 \u2192'})).toHaveAttribute('href','/shopping-report/index.html');
+ await expect(dialog.getByRole('link',{name:'출국장 대기 시간 보기 →'})).toHaveAttribute('href','/ko/airport#airport-checkpoints-title');
  await page.screenshot({path:testInfo.outputPath(`notice-${width}.png`)});
  await dialog.getByRole('button',{name:'닫기',exact:true}).click();await expect(dialog).not.toBeVisible();
 });
@@ -259,7 +268,7 @@ for(const width of [390,1440])test(`arrival allowances preserve traveller condit
 // The single current announcement must navigate on a cold load; retained preview anchors remain independently reachable.
 for(const attempt of [1,2,3])test(`notice destinations cold load 390 attempt ${attempt}`,async({browser})=>{
  test.setTimeout(120000);
- const destinations=[['\uBCF4\uACE0\uC11C \uBCF4\uAE30 \u2192','/shopping-report/index.html']] as const;
+ const destinations=[['출국장 대기 시간 보기 →','/ko/airport#airport-checkpoints-title']] as const;
  for(const [name,target] of destinations){
   const context=await browser.newContext({viewport:{width:390,height:1000}});
   const page=await context.newPage();
@@ -270,11 +279,11 @@ for(const attempt of [1,2,3])test(`notice destinations cold load 390 attempt ${a
   await page.route('**/api/live/airport-passenger-stats*',r=>r.fulfill({json:passengerStats}));
   await page.route(/google-analytics\.com|googletagmanager\.com|analytics\.google\.com/,r=>r.abort());
   await page.goto('/ko/airport-focus-preview',{waitUntil:'domcontentloaded'});
-  const dialog=page.getByRole('dialog',{name:'new update!'});
+  const dialog=page.getByRole('dialog',{name:'달라진 점'});
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('link',{name})).toHaveAttribute('href',target);
   await dialog.getByRole('link',{name}).click();
-  await expect(page).toHaveURL(/\/shopping-report\/index\.html$/);
+  await expect(page).toHaveURL(/airport#airport-checkpoints-title$/);
   await expect(page.locator('main')).toBeVisible();
   await page.goBack({waitUntil:'domcontentloaded'});
   await expect(page.locator('.focus-report')).toBeVisible();

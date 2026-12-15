@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto';
 import { gzipSync, gunzipSync } from 'node:zlib';
-import { isValidKstDay, kstDayBounds, shiftKstDay } from './kst';
+import { selectDay, type Row } from './history-reader';
+import { isValidKstDay, shiftKstDay } from './kst';
 import type { HistoryRole } from './d1-free-reserve';
 import type { CloudflareD1RestDatabase } from './d1-rest';
 
 type Db = Pick<CloudflareD1RestDatabase, 'prepare' | 'batch' | 'usageSnapshot'>;
-type Row = Record<string, string | number | null>;
 const tables = { flights: 'airport_flights', passengerForecast: 'airport_passenger_forecast', weather: 'weather_forecast' };
 const limit = 2000;
 const schema = `CREATE TABLE IF NOT EXISTS airport_history_v1 (
@@ -25,23 +25,7 @@ export function historyDate(role: HistoryRole, today: string) {
   return shiftKstDay(today, role === 'weather' ? -15 : -5);
 }
 
-function selectDay(role: HistoryRole, day: string) {
-  const { startAt, endAt } = kstDayBounds(day);
-  if (role === 'passengerForecast') return {
-    sql: 'SELECT * FROM airport_passenger_forecast INDEXED BY airport_passenger_forecast_target_idx WHERE target_date = ? LIMIT 2001',
-    args: [day],
-  };
-  if (role === 'flights') return {
-    sql: "SELECT * FROM airport_flights INDEXED BY airport_flights_direction_scheduled_idx WHERE direction IN ('departure','arrival') AND scheduled_at >= ? AND scheduled_at < ? LIMIT 2001",
-    args: [startAt, endAt],
-  };
-  return {
-    sql: 'SELECT * FROM weather_forecast INDEXED BY weather_forecast_issued_area_idx WHERE issued_at >= ? AND issued_at < ? LIMIT 2001',
-    args: [startAt, endAt],
-  };
-}
-
-function encode(rows: Row[]) {
+export function encodeHistory(rows: Row[]) {
   const keys = Object.keys(rows[0]).sort();
   if (!keys.includes('id') || keys.some(k => !/^[a-z][a-z0-9_]*$/.test(k))
       || new Set(rows.map(r => r.id)).size !== rows.length
@@ -68,19 +52,46 @@ export async function readHistory(db: Db, role: HistoryRole, day: string) {
   return { raw, count: row.n, recovery: row.recovery };
 }
 
-export async function storeDay(primary: Db, target: Db, role: HistoryRole, today: string, bookmark?: string, moveBudget = 0) {
+// A missed daily run must not strand an older issuance forever. Under the
+// existing production lock, the immutable receipt also records the UTC slot.
+// Never try a second deletion after a partial or ambiguous commit.
+export async function scheduledWeatherDay(primary: Db, target: Db, today: string) {
+  if (!isValidKstDay(today) || primary === target) throw Error('HISTORY_INVALID_TARGET');
+  const due = historyDate('weather',today);
+  const first = await primary.prepare(`SELECT issued_at FROM weather_forecast INDEXED BY weather_forecast_issued_area_idx
+    WHERE issued_at < ? ORDER BY issued_at LIMIT 1`).bind(shiftKstDay(due,1)).all<{issued_at:string}>();
+  if (!first.success || first.meta?.rows_written !== 0 || primary.usageSnapshot().unmeasuredStatements) {
+    throw Error('HISTORY_READ_FAILED');
+  }
+  if (!first.results.length) return null;
+  const oldest = first.results[0].issued_at.slice(0,10);
+  if (!isValidKstDay(oldest) || oldest > due) throw Error('HISTORY_INVALID_TARGET');
+  const claimed = await target.prepare(`SELECT 1 FROM airport_history_v1
+    WHERE role='weather' AND saved_at>=? LIMIT 1`).bind(today).all();
+  if (!claimed.success || claimed.meta?.rows_written !== 0 || target.usageSnapshot().unmeasuredStatements ||
+      target.usageSnapshot().rowsRead > 5000) throw Error('HISTORY_READ_FAILED');
+  if (claimed.results.length) return null;
+  // A retained subset or previous copy-only receipt cannot authorize a retry.
+  return oldest < due && await readHistory(target,'weather',oldest) ? due : oldest;
+}
+
+export async function storeDay(primary: Db, target: Db, role: HistoryRole, today: string, bookmark?: string, moveBudget = 0, catchUpDay?: string) {
   if (!isValidKstDay(today) || primary === target || !Object.hasOwn(tables,role)) throw Error('HISTORY_INVALID_TARGET');
   // The same KST date is used for all retries on a given UTC billing day.
-  const day = historyDate(role,today);
+  const due = historyDate(role,today);
+  if (catchUpDay !== undefined && (role !== 'weather' || !bookmark ||
+      !isValidKstDay(catchUpDay) || catchUpDay > due)) throw Error('HISTORY_INVALID_TARGET');
+  const day = catchUpDay ?? due;
   const spec = selectDay(role, day);
   const source = await primary.prepare(spec.sql).bind(...spec.args).all<Row>();
   if (!source.success || source.meta?.rows_written !== 0 || !Number.isSafeInteger(source.meta?.rows_read) ||
     source.meta!.rows_read! > 10_000 || source.results.length > limit) throw Error('HISTORY_SOURCE_UNVERIFIED');
   const n = source.results.length;
   if (!n) return { role, day, n, moved: 0, status: 'NO_SOURCE_ROWS' };
-  const encoded = encode(source.results);
+  const encoded = encodeHistory(source.results);
   const setup = await target.prepare(schema).run();
-  if (!setup.success || (setup.meta?.size_after ?? Infinity) >= 420_000_000) throw Error('HISTORY_ARCHIVE_FULL');
+  if (!setup.success || !setup.meta?.size_after || setup.meta.size_after + 2_000_000 >= 420_000_000
+    || target.usageSnapshot().unmeasuredStatements) throw Error('HISTORY_ARCHIVE_FULL');
   const prior = await readHistory(target,role,day);
   if (prior) {
     // A previous run may have retained the newest issuance in a single
@@ -101,7 +112,7 @@ export async function storeDay(primary: Db, target: Db, role: HistoryRole, today
     VALUES(?,?,?,?,?,?,?)`).bind(day,role,n,encoded.sha,encoded.payload,new Date().toISOString(),bookmark ?? null).run();
   const proof = await readHistory(target,role,day);
   if (target.usageSnapshot().unmeasuredStatements || primary.usageSnapshot().unmeasuredStatements ||
-      !save.success || proof?.raw !== encoded.raw || proof.count !== n) throw Error('HISTORY_VERIFY_FAILED');
+      !save.success || !save.meta?.size_after || save.meta.size_after >= 420_000_000 || proof?.raw !== encoded.raw || proof.count !== n) throw Error('HISTORY_VERIFY_FAILED');
   // Airport rows are still served through the date picker and historical comparisons.
   // Only expired weather can leave primary. Never modify the immutable forecast ledger.
   if (role !== 'weather' || !bookmark || proof.recovery !== bookmark || save.meta?.changes !== 1) {
@@ -127,10 +138,12 @@ export async function storeDay(primary: Db, target: Db, role: HistoryRole, today
   const sql = `DELETE FROM weather_forecast WHERE rowid IN (
     SELECT w.rowid FROM json_each(?) AS j CROSS JOIN weather_forecast w
     WHERE w.id=json_extract(j.value,'$[${id}]') AND ${fields}
+    AND substr(w.id,1,3) <> 'w1:'
+    AND w.target_at < ?
     AND w.issued_at < (SELECT MAX(l.issued_at) FROM weather_forecast l WHERE l.area=w.area)
   )`;
   const parts = [];
-  for (let i=0; i<n; i+=50) parts.push(primary.prepare(sql).bind(JSON.stringify(encoded.values.slice(i,i+50))));
+  for (let i=0; i<n; i+=50) parts.push(primary.prepare(sql).bind(JSON.stringify(encoded.values.slice(i,i+50)),today));
   const result = await primary.batch(parts);
   if (result.length !== parts.length || result.some(r => !r.success || !Number.isSafeInteger(r.meta?.changes)
     || !Number.isSafeInteger(r.meta?.rows_written))) throw Error('HISTORY_MOVE_UNVERIFIED');

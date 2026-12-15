@@ -19,7 +19,7 @@ for (const width of [320,390,430]) test(`airport mobile selectors and gate text 
   await page.route('**/api/live/flights*',route=>route.fulfill({json:{mode:'live-flights',basis:'OFFICIAL_DEPARTURE_SCHEDULE',flights,truncated:false,retrievedAt:base.retrievedAt}}));
   await page.goto('/ko/airport');
 
-  const top=page.locator('.airport-view > .terminal-selector');
+  const top=page.locator('.airport-view #airport-data-flow');
   await expect(top.getByRole('tab').first()).toContainText('T1 · T2');
   await expect(top.getByRole('tab').first()).toHaveAttribute('aria-selected','true');
   const overview=page.getByTestId('airport-departure-overview');
@@ -95,6 +95,6 @@ for (const lang of ['en','zh','ja'] as const) test(`building labels remain conta
   const map=page.getByTestId('departure-map');
   await expect(map).toBeVisible();
   await expect(map.locator(':scope > .terminal-selector')).toHaveCount(0);
-  await expect(page.locator('.airport-view > .terminal-selector').getByRole('tab').last()).toBeVisible();
+  await expect(page.locator('.airport-view #airport-data-flow').getByRole('tab').last()).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });

@@ -1,3 +1,4 @@
+import { showDateChoices } from './date-selection';
 import { test, expect } from '@playwright/test';
 import { SUMMARY_FIXTURE } from './summary-fixture';
 import { PREFERENCE_KEY } from '../lib/personal-briefing';
@@ -19,6 +20,7 @@ for (const lang of ['ko','en','zh','ja'] as const) {
     await expect(page.getByTestId('airport-glance-preview')).toBeVisible();
     await page.locator(`.bottom-nav a[href="/${lang}/airport"]`).click();
     await expect(page.getByTestId('personal-briefing')).toHaveCount(0);
+    await showDateChoices(page);
     if (tomorrow) await page.locator('.date-nav-shortcuts button').last().click();
     const personal=page.locator('.airport-current-brief');
     await expect(personal).toContainText(passengerCopy[tomorrow?'summedSelected':'summedToday'][lang]);
@@ -31,7 +33,10 @@ for (const lang of ['ko','en','zh','ja'] as const) {
     const scope=await personal.locator('.departure-hall-scope-note').first().textContent();
     await page.goto(`/${lang}/airport`);
     await expect(page.locator(".app")).toHaveAttribute("data-hydrated","true");
-    if (tomorrow) await page.getByRole('button',{name:{ko:'내일',en:'Tomorrow',zh:'明天',ja:'明日'}[lang],exact:true}).click();
+    if (tomorrow) {
+      await showDateChoices(page);
+      await page.getByRole('button',{name:{ko:'내일',en:'Tomorrow',zh:'明天',ja:'明日'}[lang],exact:true}).click();
+    }
     // 숫자 혼용 금지. 한눈에 보기 줄의 칸들은 선택한 터미널 자기 필드만 읽어야
     // 한다. 픽스처는 세 범위를 서로 다른 숫자로 갈라 두었으므로(전체 5,110 /
     // 6,320, T1 3,500, T2 2,900), 탭을 옮겼을 때 앞 범위의 숫자가 남아 있으면

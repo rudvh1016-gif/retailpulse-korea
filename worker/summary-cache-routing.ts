@@ -14,6 +14,7 @@
 
 /** Public bounded reads served through the existing cached entrypoint. */
 export const SUMMARY_CACHE_PATH = "/api/live/summary";
+export const WEEK_REFERENCE_CACHE_PATH = "/api/live/glance-week-reference";
 export const DUTY_FREE_CACHE_PATH = "/api/live/duty-free-exchange";
 /**
  * The flight record of one KST day. Measured 2026-10-14 (measure-read-budget
@@ -43,5 +44,5 @@ const CACHEABLE_METHODS = new Set(["GET", "HEAD"]);
  */
 export function shouldRouteToSummaryCache(method: string, pathname: string): boolean {
   if (!CACHEABLE_METHODS.has(method.toUpperCase())) return false;
-  return pathname === SUMMARY_CACHE_PATH || pathname === DUTY_FREE_CACHE_PATH || pathname === "/api/live/duty-free-exchange/monthly" || pathname === FLIGHTS_CACHE_PATH || pathname === PREDICTIONS_CACHE_PATH || AIRPORT_MONTH_CACHE_PATHS.some(path => path === pathname);
+  return pathname === WEEK_REFERENCE_CACHE_PATH || pathname === SUMMARY_CACHE_PATH || pathname === DUTY_FREE_CACHE_PATH || pathname === "/api/live/duty-free-exchange/monthly" || pathname === FLIGHTS_CACHE_PATH || pathname === PREDICTIONS_CACHE_PATH || AIRPORT_MONTH_CACHE_PATHS.some(path => path === pathname);
 }

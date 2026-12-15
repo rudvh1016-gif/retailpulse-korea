@@ -7,6 +7,7 @@ const paths={
   clock:'M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0ZM12 6v6l4 2',
   hourly:'M4 20v-7h3v7H4Zm6.5 0V4h3v16h-3Zm6.5 0V9h3v11h-3Z',
   tasks:'M8 5H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3M8 3h8v4H8ZM8 14l3 3 5-6',
+  stores:'M3 10h18l-2-6H5ZM5 10v10h14V10m-9 10v-5h4v5',
   board:'M3 5h18v13H3zM7 21h10M12 18v3M7 9h2m3 0h5M7 14h2m3 0h5',
 };
 export function GlanceIcon({name,size=20}:{name:keyof typeof paths;size?:number}) {

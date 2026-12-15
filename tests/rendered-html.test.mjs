@@ -713,7 +713,13 @@ test("the airport page reads summary, then next, then composition, then the obse
   // <details>, so a reader who wanted the hourly shape had to scroll past a
   // closed disclosure to reach it. The grid is reference material below.
   assert.ok(forecast < grid, "the hourly chart splits the day total and follows it directly");
-  assert.ok(grid < composition, "the detail grid closes 'next' before the composition group opens");
+  const terminalMap = signals.indexOf('id="airport-departure-model-slot"');
+  const breakdown = signals.indexOf('id="departure-breakdown">{composition}');
+  const month = signals.indexOf('id="airport-departure-month-slot"');
+  assert.ok(forecast < terminalMap && terminalMap < breakdown && breakdown < month && month < grid,
+    "the Korean departure breakdown follows the map and precedes monthly comparisons");
+  const otherLanguages = signals.indexOf("{lang!=='ko'&&composition}");
+  assert.ok(grid < otherLanguages && otherLanguages < checkpoints, "other languages keep their breakdown after the detail grid");
   assert.ok(composition < tabs && tabs < gates && gates < airlines && airlines < countries,
     "three tab panels sit inside the composition group");
   assert.ok(countries < checkpoints, "the checkpoint table is reference material and comes last");
@@ -929,7 +935,7 @@ test("keeps the source catalog visible and honest about what each source is", as
 test("the About page explains the airport product without developer jargon", async () => {
  const page=await read("../app/retailpulse-app.tsx"),about=await read("../app/site-usage-guide.tsx");
  assert.match(page,/view === "about" && <AirportAboutView/);
- assert.ok(about.includes("누가, 어떻게 쓰면 좋을까요"));
+ assert.ok(about.includes("이용 안내"));
  for(const jargon of ["modelVersion","featureVersion","predictionHash","recordOrigin","dataCutoff","isAggregate"])assert.doesNotMatch(about,new RegExp(jargon));
  for(const locale of ["ko","en","zh","ja"]){const response=await renderPath(`/${locale}/about`,locale);assert.equal(response.status,200);const html=await response.text();assert.match(html,/site-usage-guide/);assert.match(html,/<h1[^>]*data-heading="page"/);assert.match(html,/ABOUT KORETAIL/);}
 });
@@ -1104,7 +1110,7 @@ test("server HTML never claims missing data or zero events before data loads", a
   assert.doesNotMatch(home, /class="glance-status"/, "no separate status line while the glance is settling");
   assert.doesNotMatch(home, /국가 전체 보기 \(0\)/, "no false zero country count");
   // Stop at the next briefing topic, not the first nested metric/comparison div.
-  const comparison = home.match(/class="focus-report-lines"[\s\S]*?(?=<div class="focus-selected-country-stack">)/)?.[0] ?? "";
+  const comparison = home.match(/class="focus-report-lines"[\s\S]*?(?=<\/section>)/)?.[0] ?? "";
   assert.match(comparison,/출국 확인 중/);
   assert.match(comparison,/환승 확인 중/);
   assert.match(comparison,/단순합계 확인 중/);
@@ -1171,7 +1177,9 @@ test('airport home and its alias render the original dashboard in the initial HT
   const response=await renderPath(path,'ko',async()=>new Response(null,{status:503}));
   assert.equal(response.status,200,path);
   const html=(await response.text()).replace(/<script\b[^>]*>[\s\S]*?<\/script>|<!--[\s\S]*?-->/g,'');
-  assert.ok(html.includes('출근 후 30초 확인'),path);
+  assert.ok(html.includes('기준일과 계산 내역'),path);
+  assert.ok(!html.includes('출근 후 30초 확인'),path);
+  assert.equal(html.match(/class="kt-hero-comparison"/g)?.length,1,path);
   assert.match(html,/class="focus-core-metric/,path);
   assert.doesNotMatch(html,/airport-travel-overview|공항 전체 최근 자료/,path);
   assert.doesNotMatch(html,/href="\/ko\/airport-guides\/(?:departure-wait|monthly-passengers)"/,path);

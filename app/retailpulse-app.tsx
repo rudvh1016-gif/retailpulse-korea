@@ -1,11 +1,12 @@
 "use client";
 import {createPortal} from 'react-dom';
+import {GlanceIcon} from './glance-icons';
+import {ServiceDirectory} from './service-directory';
 import {GlanceSlots} from './glance-slots';
 import {isSeoulOnlySourceId} from "../lib/product-scope";
 import { airportOnlyDestination } from "./airport-only-routes";
 import {formatDisplayInteger} from "../lib/display-number";
 import './airport-history-polish.css';
-import { ShoppingDesktopEntry } from './shopping-entry';
 import {deviceAirportScope,saveAirportScope,pushAirportHistory} from '../lib/airport-scope-preference';
 import {UPDATE_NOTICE_OPEN_EVENT} from '../lib/update-notice-preference';
 import {ConciseExplainer} from './concise-explainer';
@@ -106,7 +107,7 @@ function OnDemandAirportView(props: ComponentProps<typeof AirportViewComponent>)
 import { recordText } from './monthly-records-copy';
 import { activeSourceCatalog,sourceName,sourceUse,CollectionStatus } from "./source-status";
 
-import { Fragment, useEffect, useState, type ComponentProps, type ComponentType } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type ComponentType } from "react";
 import {useBottomNavigationViewport} from "./use-bottom-navigation-viewport";
 import {NavigationIcon} from "./navigation-icon";
 import {useGlassNavigation} from "./use-glass-navigation";
@@ -414,6 +415,10 @@ export default function Home({ initialLang = "ko", initialView = "airport-glance
         setTerminal(airportScope==='CONCOURSE'?'T1':airportScope);
         setConcourse(airportScope==='CONCOURSE');
         if (query.get('section') === 'mystore' || window.location.hash === '#mystore') setAirportSection('stores');
+        if (initialView==='airport') {
+          const section=query.get('section');
+          if(section==='arrivals'||section==='flights'||section==='history')setAirportSection(section);
+        }
         setPreferencesReady(true);
       }
     }, 0);
@@ -566,11 +571,16 @@ export default function Home({ initialLang = "ko", initialView = "airport-glance
   const [glanceActions,setGlanceActions]=useState<HTMLDivElement|null>(null);
   const [glanceSettings,setGlanceSettings]=useState<HTMLDivElement|null>(null);
   const [glanceRate,setGlanceRate]=useState<HTMLDivElement|null>(null);
-  const headerTools=(
-        <div className="header-meta">
-          <KstTodayChip lang={lang} date={view==='where-to'||view==='consumption'?null:serviceDate} />
-          <InstallAppButton lang={lang} />
-          <AirportDutyFreeExchange lang={lang} slot={glanceRate} date={serviceDate} initialRate={initialTravelSnapshot?.rate} initialAt={initialTravelAt}/>
+  const preferences = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const closeOutside = (event: PointerEvent) => {
+      const menu = preferences.current;
+      if (menu?.open && event.target instanceof Node && !menu.contains(event.target)) menu.open = false;
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    return () => document.removeEventListener("pointerdown", closeOutside);
+  }, []);
+  const languageMenu=(
           <label className="language-control">
             <span className="sr-only">Language</span>
             <select value={lang} onChange={(event) => changeLanguage(event.target.value as Lang)} aria-label="Language">
@@ -580,6 +590,18 @@ export default function Home({ initialLang = "ko", initialView = "airport-glance
               <option value="ja">日本語</option>
             </select>
           </label>
+  );
+  const headerTools=(
+        <div className="header-meta">
+          <KstTodayChip lang={lang} date={view==='where-to'||view==='consumption'?null:serviceDate} />
+          {(lang!=='ko'||glanceSettings)&&<InstallAppButton lang={lang} />}
+          <AirportDutyFreeExchange lang={lang} slot={glanceRate} date={serviceDate} initialRate={initialTravelSnapshot?.rate} initialAt={initialTravelAt}/>
+          {lang==='ko'&&!glanceSettings?<details ref={preferences} className="kt-preferences" key={view}
+            onKeyDown={e=>{if(e.key==='Escape'&&!e.currentTarget.querySelector('.install-modal')){e.currentTarget.open=false;e.currentTarget.querySelector('summary')?.focus();}}}
+            onBlur={e=>{if(e.relatedTarget instanceof Node&&!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open=false;}}>
+            <summary aria-label="언어 및 앱 설치"><GlanceIcon name="settings" size={20}/></summary>
+            <div><InstallAppButton lang={lang}/>{languageMenu}</div>
+          </details>:languageMenu}
         </div>
   );
 
@@ -604,11 +626,12 @@ export default function Home({ initialLang = "ko", initialView = "airport-glance
         </button>
         <nav className="top-nav" aria-label="Primary">
           {(["airport-glance", "airport", "airport-countries", "airport-prepare", "more"] as View[]).map((item) => (
-            <Fragment key={item}>{item === "more" && lang === "ko" && <ShoppingDesktopEntry />}<a key={item} href={navigationHref(item)} className={view === item || (item === "more" && ["today","where-to","consumption","business","tourism-desk","forecast","about"].includes(view)) ? "active" : ""} onClick={(event) => { event.preventDefault(); navigate(item); }} onPointerEnter={item === "airport" ? prepareAirport : item === "airport-glance" ? prepareAirportGlance : item === "business" ? prepareBusinessView : item === "today" ? prepareTodaySignals : item === "where-to" || item === "consumption" ? prepareSeoulComparison : undefined} onFocus={item === "airport" ? prepareAirport : item === "airport-glance" ? prepareAirportGlance : item === "business" ? prepareBusinessView : item === "today" ? prepareTodaySignals : item === "where-to" || item === "consumption" ? prepareSeoulComparison : undefined} aria-current={view === item ? "page" : item === "more" && ["today","where-to","consumption","business","tourism-desk","forecast","about"].includes(view) ? "location" : undefined}>{navLabel(item)}</a></Fragment>
+            <a key={item} href={navigationHref(item)} className={view === item || (item === "more" && ["today","where-to","consumption","business","tourism-desk","forecast","about"].includes(view)) ? "active" : ""} onClick={(event) => { event.preventDefault(); navigate(item); }} onPointerEnter={item === "airport" ? prepareAirport : item === "airport-glance" ? prepareAirportGlance : item === "business" ? prepareBusinessView : item === "today" ? prepareTodaySignals : item === "where-to" || item === "consumption" ? prepareSeoulComparison : undefined} onFocus={item === "airport" ? prepareAirport : item === "airport-glance" ? prepareAirportGlance : item === "business" ? prepareBusinessView : item === "today" ? prepareTodaySignals : item === "where-to" || item === "consumption" ? prepareSeoulComparison : undefined} aria-current={view === item ? "page" : item === "more" && ["today","where-to","consumption","business","tourism-desk","forecast","about"].includes(view) ? "location" : undefined}>{navLabel(item)}</a>
           ))}
         </nav>
         {view === "airport-glance" && <div className="k-header-actions" ref={setGlanceActions} />}
         {glanceSettings ? createPortal(headerTools,glanceSettings) : headerTools}
+        {lang==='ko'&&<ServiceDirectory href={navigationHref}/>}
       </header>
       </div>
 
@@ -1008,14 +1031,13 @@ function MoreView({
       <p className="truth-note" data-testid="change-reading-guide">{localText(lang, { ko: "수치 읽는 법: 파란색 +는 증가, 빨간색 △는 감소입니다. 비교 기간과 단위를 함께 확인하세요. 인원·비율은 소수 첫째 자리 5 이상 올림, 5 미만 버림으로 표시합니다. 계산은 원본값 기준이며, 0%로 표시돼도 작은 증감이 있을 수 있습니다.", en: "Reading changes: blue + means increase; red △ means decrease. Check the comparison period and unit together. People and percentages are rounded to whole numbers: a fractional part of 0.5 or more rounds up in magnitude, otherwise down. Calculations use original values; 0% may still represent a small change.", zh: "数值读法：蓝色 + 表示增加，红色 △ 表示减少。请同时确认比较时段和单位。人数及百分比按绝对值四舍五入到整数；计算使用原始值，显示0%仍可能存在小幅变化。", ja: "数値の読み方：青の + は増加、赤の △ は減少です。比較期間と単位も確認してください。人数・比率は絶対値の小数第1位を四捨五入して整数表示します。計算は元の値を使い、0%表示でも小さな増減がある場合があります。" })}</p>
 
       <nav className="more-section-links" aria-label={localText(lang,{ko:'서비스 메뉴',en:'Service sections',zh:'服务菜单',ja:'サービスメニュー'})}>
-        <button type="button" className="update-notice-trigger" aria-haspopup="dialog" onClick={()=>window.dispatchEvent(new Event(UPDATE_NOTICE_OPEN_EVENT))}>{localText(lang,{ko:'공지사항 보기',en:'View update notice',zh:'查看更新公告',ja:'更新のお知らせ'})}</button>
-        {(lang === "ko" || lang === "zh") && <button type="button" className="update-notice-trigger" onClick={() => { const guide = document.getElementById("airport-usage-guide"); if (guide instanceof HTMLDetailsElement) { guide.open = true; guide.scrollIntoView({ behavior: "smooth", block: "start" }); } }}>{lang==='zh'?'仁川机场使用指南':'인천공항 이용 방법'}</button>}
-        {(['airport-glance','airport','airport-countries','airport-prepare','business','about'] as const).map(item=><a key={item} href={item === 'business' ? businessHref : routeFor(lang,item,selected)} onPointerEnter={item==='business'?prepareBusinessView:undefined} onFocus={item==='business'?prepareBusinessView:undefined} onClick={event=>{if(event.button===0&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey){event.preventDefault();onNavigate(item);}}}>{copy[lang][item]}</a>)}
+        <button type="button" className="update-notice-trigger" aria-haspopup="dialog" onClick={()=>window.dispatchEvent(new Event(UPDATE_NOTICE_OPEN_EVENT))}>{lang==='ko'&&<NavigationIcon name="notice"/>}{localText(lang,{ko:'공지사항 보기',en:'View update notice',zh:'查看更新公告',ja:'更新のお知らせ'})}</button>
+        {(lang === "ko" || lang === "zh") && <button type="button" className="update-notice-trigger" onClick={() => { const guide = document.getElementById("airport-usage-guide"); if (guide instanceof HTMLDetailsElement) { guide.open = true; guide.scrollIntoView({ behavior: "smooth", block: "start" }); } }}>{lang==='ko'&&<NavigationIcon name="about"/>}{lang==='zh'?'仁川机场使用指南':'인천공항 이용 방법'}</button>}
+        {(['airport-glance','airport','airport-countries','airport-prepare','business','about'] as const).map(item=><a key={item} href={item === 'business' ? businessHref : routeFor(lang,item,selected)} onPointerEnter={item==='business'?prepareBusinessView:undefined} onFocus={item==='business'?prepareBusinessView:undefined} onClick={event=>{if(event.button===0&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey){event.preventDefault();onNavigate(item);}}}>{lang==='ko'&&<NavigationIcon name={item==='airport-countries'?'where-to':item==='airport-prepare'?'today':item}/>}{copy[lang][item]}</a>)}
       </nav>
-      <AnalyticsConsent lang={lang} />
+      <div className="service-guide-layout">
       <SiteUsageGuide lang={lang} />
-      <CollectionStatus lang={lang} />
-
+      <div className="service-settings">
       <section className="preference-block" aria-labelledby="preference-title">
         <div className="section-head"><div><p className="eyebrow">CURRENT PREFERENCES</p><h2 data-heading="section" id="preference-title"><span className="heading-marker" aria-hidden="true"/>{localText(lang, { ko: "현재 설정", en: "Current preferences", zh: "当前设置", ja: "現在の設定" })}</h2></div></div>
         <ul className="preference-rows">
@@ -1025,15 +1047,19 @@ function MoreView({
           <li><span>{localText(lang, { ko: "업종", en: "Business type", zh: "业态", ja: "業種" })}</span><b>{industry ? industryLabels[industry][lang] : unselectedIndustryLabel[lang]}</b></li>
         </ul>
         <div className="language-choices" role="group" aria-label="Language">
-          {(["ko", "en", "zh", "ja"] as Lang[]).map((item) => <button key={item} className={lang === item ? "active" : ""} onClick={() => setLang(item)}>{item === "ko" ? "한국어" : item === "en" ? "English" : item === "zh" ? "简体中文" : "日本語"}</button>)}
+          {(["ko", "en", "zh", "ja"] as Lang[]).map((item) => <button key={item} className={lang === item ? "active" : ""} aria-pressed={lang===item} onClick={() => setLang(item)}>{item === "ko" ? "한국어" : item === "en" ? "English" : item === "zh" ? "简体中文" : "日本語"}</button>)}
         </div>
-        <p className="truth-note">{localText(lang, { ko: "설정은 이 기기에만 저장되며 서버로 보내지 않습니다.", en: "Preferences are stored on this device only and are never sent to a server.", zh: "设置仅保存在本设备，不会发送至服务器。", ja: "設定はこの端末にのみ保存され、サーバーには送信されません。" })}</p>
+        <p className="truth-note">{localText(lang, { ko: "설정은 현재 기기에만 저장됩니다.", en: "Preferences are stored on this device only and are never sent to a server.", zh: "设置仅保存在本设备，不会发送至服务器。", ja: "設定はこの端末にのみ保存され、サーバーには送信されません。" })}</p>
       </section>
 
-      <section className="about-link-block">
+      <AnalyticsConsent lang={lang} />
+      <CollectionStatus lang={lang} />
+      </div>
+      </div>
+      {lang!=='ko'&&<section className="about-link-block">
         <div><p className="eyebrow">ABOUT</p><h2 data-heading="section"><span className="heading-marker" aria-hidden="true"/>{localText(lang, { ko: "KORETAIL이 처음이신가요?", en: "New to KORETAIL?", zh: "第一次使用 KORETAIL？", ja: "KORETAIL は初めてですか？" })}</h2><p>{localText(lang, { ko: "무엇을 보여주는 서비스인지, 어떤 데이터를 쓰는지 소개 페이지에 정리했습니다.", en: "The About page explains what this service shows and which data it uses.", zh: "关于页面介绍了本服务展示的内容与所用数据。", ja: "紹介ページで、何を表示するサービスかと使用データを説明しています。" })}</p></div>
         <button onClick={onAbout}>{localText(lang, { ko: "소개 보기", en: "READ ABOUT", zh: "查看介绍", ja: "紹介を見る" })} ↗</button>
-      </section>
+      </section>}
 
       <section className="source-block" aria-labelledby="source-title">
         <div className="section-head"><div><p className="eyebrow">DATA SOURCES</p><h2 data-heading="section" id="source-title"><span className="heading-marker" aria-hidden="true"/>{localText(lang, { ko: "사용 중인 공식 자료", en: "Official sources in use", zh: "使用中的官方资料", ja: "利用中の公式資料" })}</h2></div>

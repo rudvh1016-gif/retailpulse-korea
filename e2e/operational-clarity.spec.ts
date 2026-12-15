@@ -43,7 +43,7 @@ test('source page excludes unconnected candidates and shows a truthful nominal r
 test('a stale weather source says whether KMA had no data or the connection failed',async({page})=>{
  const noData='mode=scheduled; grids ok 0/4; failed grid 60,127: failureClass=NO_DATA causeCode=KMA_RESULT_03 attempts=1 | grid 61,126: failureClass=NO_DATA causeCode=KMA_RESULT_03 attempts=1';
  const timeout='mode=scheduled; grids ok 3/4; failed grid 60,127: failureClass=TIMEOUT causeCode=UND_ERR_HEADERS_TIMEOUT attempts=2';
- for(const [detail,reason,other] of [[noData,'기상청이 이번 발표 자료를 아직 주지 않음(자료 없음)','응답 대기시간 초과'],[timeout,'응답 대기시간 초과','자료 없음']]){
+ for(const [detail,reason,other] of [[noData,'기상청 발표 전(자료 없음)','응답 대기시간 초과'],[timeout,'응답 대기시간 초과','자료 없음']]){
   await page.unrouteAll();
   await page.route('**/api/live/summary*',routeSummary({...SUMMARY_FIXTURE,sources:[{sourceId:'KMA_VILAGE_FCST',status:'STALE',retrievedAt:'2026-08-31T02:10:00Z',detail}]}));
   await page.goto('/ko/more');

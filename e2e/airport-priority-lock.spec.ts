@@ -87,7 +87,7 @@ for (const lang of ["ko", "en", "zh", "ja"] as const) {
           valueRight: box.right - value.right,
         };
       }));
-      expect(ledger.map(r => `${r.kind}:${r.opText}`)).toEqual(["hall:", "transfer:+", "total:="]);
+      expect(ledger.map(r => `${r.kind}:${r.opText}`)).toEqual(lang === "ko" ? ["hall:", "transfer:+"] : ["hall:", "transfer:+", "total:="]);
       for (const row of ledger) {
         expect(row.opMid > row.rowTop && row.opMid < row.rowBottom,
           `the ${row.kind} operator must sit on its own term's row, not float between rows`).toBe(true);
@@ -164,8 +164,9 @@ for (const lang of ["ko", "en", "zh", "ja"] as const) {
         expect(x + w, "no bar may run past the plot's right edge").toBeLessThanOrEqual(100.01);
       }
 
-      // Nothing may overflow its box, and the page may not scroll sideways.
-      const clipped = await page.locator('.airport-sum-formula *, .airport-mtd *').evaluateAll(els => els
+      // Only the dedicated day scroller can overflow. Keep each day accessible without scrolling the page.
+      await expect(page.locator('.airport-month-scroll')).toHaveCSS('overflow-x', 'auto');
+      const clipped = await page.locator('.airport-sum-formula *, .airport-mtd *:not(.airport-month-scroll)').evaluateAll(els => els
         .map(el => ({ text: (el.textContent ?? "").trim().slice(0, 40), over: el.scrollWidth - el.clientWidth }))
         .filter(x => x.over > 1));
       expect(clipped, "no clipped figure in the sum or month block").toEqual([]);
@@ -251,7 +252,8 @@ for (const lang of ["ko", "en", "zh", "ja"] as const) {
       expect(cumulativeText, "no cumulative figure may be reported past a gap").not.toMatch(/[0-9]/);
       expect(cumulativeText).toContain(mtdCopy.cumulative[lang]);
 
-      expect(await page.locator('.airport-mtd *').evaluateAll(els => els
+      await expect(page.locator('.airport-month-scroll')).toHaveCSS('overflow-x', 'auto');
+      expect(await page.locator('.airport-mtd *:not(.airport-month-scroll)').evaluateAll(els => els
         .map(el => ({ text: (el.textContent ?? "").trim().slice(0, 40), over: el.scrollWidth - el.clientWidth }))
         .filter(x => x.over > 1)), "no clipped text in the partial month block").toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

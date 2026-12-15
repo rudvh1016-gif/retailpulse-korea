@@ -130,3 +130,62 @@
 
 /* Keep the approved compact size when participating in the shared heading roles. */
 :root body .shift-briefing h2.shift-title[data-heading="section"]{font-size:18px!important;line-height:1.4!important}
+
+/* The live briefing uses the same scale and blue as the home forecast. */
+.app.lang-ko #airport-insight-briefing {color:var(--k-ink,#13243e);font-variant-numeric:tabular-nums}
+.app.lang-ko #airport-insight-briefing .shift-panel-controls {margin:0 0 6px;font-size:14px;line-height:1.5;gap:6px}
+.app.lang-ko #airport-insight-briefing .shift-panel-controls input {background:#edf5ff;border:0;border-radius:12px;padding-inline:12px;font-size:16px;min-height:46px;color:#124984}
+.app.lang-ko #airport-insight-briefing .shift-panel-controls button {min-width:48px;color:#075bd6;font-weight:600}
+#airport-insight-briefing .shift-briefing[lang=ko] {color:#13243e;margin-top:0;word-break:keep-all;overflow-wrap:anywhere}
+#airport-insight-briefing .shift-briefing[lang=ko] .shift-heading {min-height:46px;margin:0 0 4px}
+#airport-insight-briefing .shift-briefing[lang=ko] .shift-heading button {border:0;color:#075bd6;text-decoration:none;font-size:15px;min-height:44px;padding-inline:12px;background:#f1f6fd;border-radius:12px}
+#airport-insight-briefing .shift-briefing[lang=ko] .shift-intro {font-size:16px;line-height:1.6;color:#415873;margin-bottom:14px}
+#airport-insight-briefing .shift-briefing[lang=ko] .shift-settings {background:#f2f6fc;border-radius:18px;padding:20px}
+#airport-insight-briefing .shift-briefing[lang=ko] .shift-settings select {border:1px solid #dce5f0;border-radius:11px;min-height:48px}
+#airport-insight-briefing .shift-briefing[lang=ko] .shift-settings-footer p {font-size:14px;color:#48607e}
+#airport-insight-briefing .shift-briefing[lang=ko] .shift-settings-footer .shift-primary {padding-inline:24px;font-size:16px}
+#airport-insight-briefing .shift-briefing[lang=ko] .shift-scope {display:flex;align-items:center;gap:6px 18px;flex-wrap:wrap;margin-bottom:16px}
+#airport-insight-briefing .shift-briefing[lang=ko] .shift-scope p {margin:0;font-size:15px}
+#airport-insight-briefing .shift-briefing[lang=ko] .shift-scope p:first-child {color:#526781;font-size:14px}
+#airport-insight-briefing .shift-briefing[lang=ko] .shift-data {gap:14px;align-items:stretch}
+#airport-insight-briefing .shift-briefing[lang=ko] :is(.shift-current,.shift-comparisons) {border-radius:18px;padding:20px 22px;background:#f4f7fb}
+#airport-insight-briefing .shift-briefing[lang=ko] .shift-current {background:linear-gradient(110deg,#ebf6ff,#d2eaff);color:#0b315f;align-content:center;gap:5px 12px}
+#airport-insight-briefing .shift-briefing[lang=ko] h3 {font-size:17px;line-height:1.46;font-weight:670;letter-spacing:-.03em;color:inherit;margin:0}
+#airport-insight-briefing .shift-briefing[lang=ko] .shift-count strong {font-weight:720;font-size:clamp(30px,3vw,38px)}
+#airport-insight-briefing .shift-briefing[lang=ko] .shift-peak strong {font-size:18px;line-height:1.45;color:#0c4795}
+#airport-insight-briefing .shift-briefing[lang=ko] .shift-peak p {font-size:14px;color:#234770}
+#airport-insight-briefing .shift-briefing[lang=ko] .shift-comparison-pair {display:grid;grid-template-columns:1fr;gap:0;margin:6px 0 0}
+#airport-insight-briefing .shift-briefing[lang=ko] .shift-comparison-pair>.shift-comparison {margin:0;padding:7px 0;display:flex;align-items:baseline;justify-content:space-between;gap:2px 8px;flex-wrap:wrap}
+#airport-insight-briefing .shift-briefing[lang=ko] .shift-comparison-pair>.shift-comparison+.shift-comparison {border-top:1px solid #dce5ee}
+#airport-insight-briefing .shift-briefing[lang=ko] .shift-comparison-pair :is(p,strong) {font-size:15px;margin:0}
+#airport-insight-briefing .shift-briefing[lang=ko] .shift-comparison-pair small {flex-basis:100%}
+#airport-insight-briefing .shift-briefing[lang=ko] :is(.shift-destinations,.shift-preparation,.shift-resources){margin:24px 0 0;padding:0;border:0}
+#airport-insight-briefing .shift-briefing[lang=ko] :is(.shift-section-heading small,.shift-destination-note,.shift-preparation-basis,.shift-source-line,.shift-current small,.shift-data-note) {font-size:13px;line-height:1.55;color:#516781}
+#airport-insight-briefing .shift-briefing[lang=ko] .shift-destinations ul {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 32px}
+#airport-insight-briefing .shift-briefing[lang=ko] .shift-destinations li {display:grid;grid-template-columns:minmax(6em,auto) 1fr auto;align-items:center;gap:12px;min-height:46px;border-bottom:1px solid #e6ecf4}
+#airport-insight-briefing .shift-briefing[lang=ko] :is(.shift-destination-name,.shift-destinations li strong) {font-size:16px}
+#airport-insight-briefing .shift-briefing[lang=ko] .shift-destinations li strong {grid-column:3;min-width:3.8em;text-align:right}
+.shift-share-track {height:6px;border-radius:6px;background:#edf2fa;overflow:hidden}
+.shift-share-track i {display:block;height:100%;background:#3981ef;border-radius:inherit}
+#airport-insight-briefing .shift-briefing[lang=ko] .shift-store-checks {display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start;margin-top:12px}
+#airport-insight-briefing .shift-briefing[lang=ko] .shift-store-check {background:#f3f6fb;border-radius:15px;padding:4px 16px;border:0}
+#airport-insight-briefing .shift-briefing[lang=ko] .shift-store-check summary strong {font-size:16px}
+#airport-insight-briefing .shift-briefing[lang=ko] .shift-store-check :is(summary span>span,ol) {font-size:14px;color:#425776}
+#airport-insight-briefing .shift-briefing[lang=ko] .shift-store-check summary::after {color:#075bd6;font-size:19px}
+#airport-insight-briefing .shift-resources {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#airport-insight-briefing .shift-resources h3 {grid-column:1/-1}
+#airport-insight-briefing .shift-resources a {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;padding:14px;background:white;border:1px solid #dbe5f1;border-radius:15px;color:#153152;font-weight:640;font-size:16px;text-decoration:none}
+#airport-insight-briefing .shift-resources a:hover,#airport-insight-briefing .shift-resources a:active {background:#eef5ff}
+.shift-resources a svg {color:#075bd6}
+#airport-insight-briefing .shift-resources a small {display:block;color:#506783;font-size:14px;line-height:1.5;font-weight:450}
+#airport-insight-briefing .shift-briefing[lang=ko] .shift-details {margin-top:20px}
+#airport-insight-briefing .shift-briefing[lang=ko] .shift-details summary {font-size:15px;color:#254161;min-height:48px;align-content:center}
+#airport-insight-briefing .shift-briefing[lang=ko] .shift-detail-link {display:flex;justify-content:flex-end;margin-left:auto;width:fit-content;min-height:44px;align-items:center;color:#075bd6;text-decoration:none;font-size:15px}
+@media(max-width:800px){
+ #airport-insight-briefing .shift-briefing[lang=ko] :is(.shift-data,.shift-destinations ul,.shift-store-checks,.shift-resources) {grid-template-columns:1fr;gap:8px}
+ #airport-insight-briefing .shift-briefing[lang=ko] .shift-destinations ul {gap:0}
+ #airport-insight-briefing .shift-briefing[lang=ko] :is(.shift-current,.shift-comparisons,.shift-settings) {padding:16px}
+ #airport-insight-briefing .shift-briefing[lang=ko] .shift-current {grid-template-columns:minmax(0,.8fr) minmax(0,1.3fr)}
+ #airport-insight-briefing .shift-briefing[lang=ko] .shift-peak strong {font-size:16px}
+ #airport-insight-briefing .shift-briefing[lang=ko] .shift-destinations li {gap:8px;grid-template-columns:minmax(5em,auto) 1fr auto}
+}

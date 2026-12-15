@@ -1,3 +1,4 @@
+import { showDateChoices } from './date-selection';
 import {test,expect,type Locator} from '@playwright/test';
 import {SUMMARY_FIXTURE} from './summary-fixture';
 
@@ -25,14 +26,19 @@ for(const width of [390,1280])test(`white airport ground and restrained action s
  const news=page.getByTestId('airport-customs-news-entry');
  await expect(news).toHaveCSS('background-color','rgb(255, 255, 255)');
  await expect(news).toHaveCSS('border-radius','0px');await expect(news).toHaveCSS('box-shadow','none');
- const selectedDay=page.locator('.date-nav-shortcuts button[aria-pressed=true]');
+ await showDateChoices(page);
+  const selectedDay=page.locator('.date-nav-shortcuts button[aria-pressed=true]');
  await expect(selectedDay).toHaveCSS('background-color','rgba(0, 0, 0, 0)');await expect(selectedDay).toHaveCSS('border-radius','0px');await expect(selectedDay).toHaveCSS('box-shadow','none');
  await expect(page.getByTestId('date-calendar-trigger')).toHaveCount(0);
  await expectWhiteGround(page.locator('.airport-view .view-intro'));
  const sections=page.locator('.airport-context-nav button');
  for(const [index,selector] of [[1,'.airport-arrival-brief'],[2,'.flight-board'],[3,'.airport-facilities'],[4,'.airport-history']] as const){
   await sections.nth(index).click();await expect(page.locator(selector)).toBeVisible();await expectWhiteGround(page.locator(selector));
-  if(index===3){await expectWhiteGround(page.locator('.facility-search input'));for(const filter of await page.locator('.facility-filter-row').all())await expectWhiteGround(filter);}
+  if(index===3){
+   await expect(page.locator('.facility-search input')).toHaveCSS('background-color','rgb(249, 251, 254)');
+   await expect(page.locator('.facility-filter-row:nth-child(2)')).toHaveCSS('background-color','rgb(240, 244, 250)');
+   for(const filter of await page.locator('.facility-filter-row:not(:nth-child(2))').all())await expectWhiteGround(filter);
+  }
   await page.screenshot({path:info.outputPath(`airport-white-${index}-${width}.png`)});
  }
  await expect(page.locator('.airport-history .history-bars i').first()).not.toHaveCSS('background-image','none');

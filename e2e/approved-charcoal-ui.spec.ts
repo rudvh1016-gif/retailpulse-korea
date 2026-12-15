@@ -19,27 +19,36 @@ for(const lang of ['ko','en','zh','ja'] as const)for(const width of [320,1440])t
  let monthlyReads=0;await page.route('**/api/live/duty-free-exchange/recent',r=>{monthlyReads++;return r.fulfill({json:recentFxFixture(date,[null,null,null,null,null,null,1400.67])});});
  expect(kstExchangeDate(Date.parse(at))).toBe(date);expect(datedSummary.todayKst).toBe(date);
  await page.goto(`/${lang}?date=${date}`);
- const bands=page.locator('.focus-report h3.focus-brief-band');await expect(bands).toHaveCount(3);
- await expect(page.locator('.focus-today-title')).toHaveCount(0);await expect(page.locator('.focus-report-date')).toContainText(date);
+ if(lang==='ko')await page.locator('.kt-compare-evidence>summary').click();
+ const bands=page.locator(lang==='ko'?'.kt-home-stories h3.focus-brief-band':'.focus-report h3.focus-brief-band');await expect(bands).toHaveCount(3);
+ await expect(page.locator('.focus-today-title')).toHaveCount(0);if(lang==='ko'){
+  await expect(page.locator('.focus-report-date')).toHaveCount(0);
+  await expect(page.locator('.kt-hero-comparison table')).toContainText('지난주 같은 요일');
+ }else await expect(page.locator('.focus-report-date')).toContainText(date);
  await expect(page.locator('.focus-preparation-brief [data-line-icon="month"]')).toHaveCount(0);
  for(const band of await bands.all()){
-  await expect(band).toHaveCSS('background-color','rgba(0, 0, 0, 0)');await expect(band).toHaveCSS('border-top-width','0px');await expect(band).toHaveCSS('padding-left','0px');await expect(band).toHaveCSS('font-size','16px');await expect(band).toHaveCSS('font-weight','600');
+  await expect(band).toHaveCSS('background-color','rgba(0, 0, 0, 0)');await expect(band).toHaveCSS('border-top-width','0px');await expect(band).toHaveCSS('padding-left','0px');await expect(band).toHaveCSS('font-size',lang==='ko'?'18px':'16px');await expect(band).toHaveCSS('font-weight','600');
   await expect(band.locator('svg.ui-line-icon')).toHaveCount(0);
  }
- await expect(page.locator('.focus-passenger-total')).toHaveCSS('font-size',lang==='ko'?(width<=700?'38px':'44px'):(width===320?'20px':'28px'));
+ await expect(page.locator('.focus-passenger-total')).toHaveCSS('font-size',lang==='ko'?'23px':(width===320?'20px':'28px'));
  for(const sentence of await page.locator('.focus-selected-country-changes:not([aria-label])>p').all())expect((await sentence.innerText()).trim()).not.toMatch(/\.$/);
- const flow=page.locator('.glance-insights[aria-labelledby="airport-staff-briefing-title"]');await expect(flow.locator('.airport-flow-item-title')).toHaveCount(5);
+ const flow=page.locator('.glance-insights[aria-labelledby="airport-staff-briefing-title"]');await expect(flow.locator('.airport-flow-item-title')).toHaveCount(lang==='ko'?4:5);
  for(const heading of await flow.locator('.airport-flow-item-title').all()){await expect(heading.locator('.ui-line-icon')).toHaveCount(0);await expect(heading).toHaveCSS('font-size',width<=600?'14px':'16px');await expect(heading).toHaveCSS('font-weight',lang==='zh'||lang==='ja'?'600':'700');}
- for(const metric of await flow.locator(':scope > a > strong').all()){const wait=await metric.evaluate(el=>el.parentElement?.getAttribute('data-testid')==='glance-key-wait');await expect(metric).toHaveCSS('font-size',width<=600?(wait?'21px':'19px'):'20px');await expect(metric).toHaveCSS('font-weight',width<=600?(wait?'700':'650'):'650');}
+ for(const metric of await flow.locator(':scope > a > strong').all()){const wait=await metric.evaluate(el=>el.parentElement?.getAttribute('data-testid')==='glance-key-wait');await expect(metric).toHaveCSS('font-size',lang==='ko'?'19px':width<=600?(wait?'21px':'19px'):'20px');await expect(metric).toHaveCSS('font-weight',lang==='ko'?'720':width<=600?(wait?'700':'650'):'650');}
  const content=flow.locator('.staff-brief-grid');
  for(const node of await content.locator('p:visible,h4:visible').all()){await expect(node).toHaveCSS('font-size','14px');await expect(node).toHaveCSS('font-weight','400');}
- for(const node of await flow.locator(':scope > a > small,.staff-brief-grid small:visible').all()){await expect(node).toHaveCSS('font-size',width<=600&&await node.evaluate(el=>el.matches('.glance-insights>a>small,.staff-brief-grid>section>small'))?'11px':'12px');await expect(node).toHaveCSS('font-weight','400');}
- const routeDetails=content.locator('.staff-route-details');await expect(routeDetails).not.toHaveAttribute('open','');await routeDetails.locator('summary').focus();await page.keyboard.press('Enter');await expect(routeDetails).toHaveAttribute('open','');
+ for(const node of await flow.locator(':scope > a > small,.staff-brief-grid small:visible').all()){
+  if(lang==='ko'&&await node.evaluate(el=>el.matches('.glance-insights>a>small'))){
+   await expect(node).toHaveCSS('font-size','13px');await expect(node).toHaveCSS('font-weight','500');continue;
+  }
+  await expect(node).toHaveCSS('font-size',width<=600&&await node.evaluate(el=>el.matches('.glance-insights>a>small,.staff-brief-grid>section>small'))?'11px':'12px');await expect(node).toHaveCSS('font-weight','400');}
+ if(lang==='ko')await page.locator('#focus-holidays').scrollIntoViewIfNeeded();
+ const routeDetails=lang==='ko'?page.locator('#focus-holidays .kt-holiday-detail').first():content.locator('.staff-route-details');await expect(routeDetails).toBeVisible();await expect(routeDetails).not.toHaveAttribute('open','');await routeDetails.locator('summary').focus();await page.keyboard.press('Enter');await expect(routeDetails).toHaveAttribute('open','');
  if(width>600)for(const node of await flow.locator('.staff-brief-grid b:visible,.staff-brief-grid strong:visible').all())await expect(node).toHaveCSS('font-weight','400');
  else for(const node of await flow.locator('.staff-brief-grid b:visible,.staff-brief-grid strong:visible').all())await expect(node).toHaveCSS('font-weight','650');
  for(const control of await content.locator('summary:visible').all()){const basis=await control.evaluate(node=>node.matches('.staff-route-details>summary'));await expect(control).toHaveCSS('font-size',basis?'12px':'14px');await expect(control).toHaveCSS('font-weight','600');}
  expect((await routeDetails.locator('summary').boundingBox())!.height).toBeGreaterThanOrEqual(44);
- for(const paragraph of await routeDetails.locator('p:visible').all()){await expect(paragraph).toHaveCSS('font-size','14px');await expect(paragraph).toHaveCSS('font-weight','400');}
+ for(const paragraph of await routeDetails.locator('p:visible').all()){if(lang==='ko')expect(await paragraph.evaluate(n=>parseFloat(getComputedStyle(n).fontSize))).toBeGreaterThanOrEqual(14);else{await expect(paragraph).toHaveCSS('font-size','14px');await expect(paragraph).toHaveCSS('font-weight','400');}}
  await routeDetails.locator('summary').focus();await page.keyboard.press('Space');await expect(routeDetails).not.toHaveAttribute('open','');
  const strip=page.getByTestId('airport-duty-free-exchange');await expect(strip).toHaveAttribute('data-state','VERIFIED_TODAY');
  if(width===320){
@@ -80,7 +89,7 @@ for(const lang of ['ko','en','zh','ja'] as const)for(const width of [320,1440])t
  await toggle.focus();await page.keyboard.press('Space');await expect(toggle).toHaveAttribute('aria-expanded','false');await expect(strip.locator('.duty-free-monthly-chart')).toHaveCount(0);await expect(toggle).toBeFocused();
  await page.keyboard.press('Enter');await expect(strip.locator('.duty-free-monthly-chart')).toBeVisible();expect(monthlyReads).toBe(2);
  expect(await strip.locator('.duty-free-rate-detail').evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
- await expect(page.locator('.home-checkpoint-waits')).toHaveCount(1);await expect(page.locator('#focus-country-trends')).toHaveCount(0);
+ await expect(page.locator('.glance-stage .k-waits .home-checkpoint-details')).toHaveCount(1);await expect(page.locator('#focus-country-trends')).toHaveCount(0);
  await page.goto(`/${lang}/airport-countries?mode=passengers&date=${date}`);await expect(page.getByTestId('monthly-airport-scope')).toHaveCount(1);
  const countryTitle=page.locator((lang!=='ja')?'.airport-country-insights>h1':'.focus-detail>h1');await expect(countryTitle).toHaveText(({ko:'국가별 흐름',en:'Route-country trends',zh:'国家趋势',ja:'T1 + T2 路線国別の推移'} as const)[lang]);
  const countryScope=page.getByTestId('monthly-airport-scope');await expect(countryScope.locator('small')).toBeVisible();if(lang!=='ja')await expect(page.locator('.airport-country-insights>.country-tabs')).toBeVisible();else expect(await countryScope.evaluate(node=>node.previousElementSibling?.tagName)).toBe('H1');

@@ -12,13 +12,13 @@ async function blockOtherApis(page:Page){
  await page.route('**/api/**',route=>route.fulfill({status:503,json:{status:'UNAVAILABLE'}}));
  await page.emulateMedia({reducedMotion:'reduce'});
 }
-async function boundary(node:Locator,margin:number,padding:number){
+async function boundary(node:Locator,margin:number,padding:number,color='rgb(213, 217, 222)'){
  await expect(node).toBeVisible();
  const style=await node.evaluate(element=>{
   const css=getComputedStyle(element);
   return {margin:parseFloat(css.marginTop),padding:parseFloat(css.paddingTop),width:css.borderTopWidth,color:css.borderTopColor,style:css.borderTopStyle};
  });
- expect(style).toEqual({margin,padding,width:'1px',color:'rgb(213, 217, 222)',style:'solid'});
+ expect(style).toEqual({margin,padding,width:'1px',color,style:'solid'});
 }
 async function noOverflow(page:Page){
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
@@ -31,14 +31,21 @@ for(const lang of ['ko','en','zh','ja'])for(const width of [360,390,1280]){
   for(const [path,json] of [['flights',flights],['airport-months',months],['airport-passenger-stats',passengerStats]] as const)await page.route(`**/api/live/${path}*`,route=>route.fulfill({json}));
   await page.goto((lang==='ko'||lang==='zh'||lang==='en')?`/${lang}/airport-countries?mode=zones&date=2026-10-19&building=all`:`/${lang}/airport?date=2026-10-19`);
   const month=page.getByTestId('airport-month-flights');
-  await month.scrollIntoViewIfNeeded();await boundary(month,12,12);
+  // The first monthly response replaces the loading section on Japanese routes.
+  await expect(month.getByTestId('destination-daily-changes')).toBeVisible();
+  await boundary(month,12,12);
   const countries=month.getByTestId('destination-daily-changes');
   await boundary(countries,12,12);
-  await boundary(month.locator(':scope > .airport-country-changes + .airport-month-table'),0,8);
+  const table=month.locator(':scope > .airport-country-changes + .airport-month-table');
+  if(lang==='ko')await boundary(table,25,22,'rgb(222, 230, 240)');
+  else await boundary(table,0,8);
   const count=await countries.locator(':scope > ul > li').count();expect(count).toBeGreaterThan(0);
   expect(await countries.evaluate(element=>getComputedStyle(element).marginBottom)).toBe('16px');
-  // Per-country rows retain their previous rule, rather than inheriting another new line.
-  await expect(countries.locator(':scope > ul > li').first()).toHaveCSS('border-top-color','rgb(221, 221, 221)');
+  const first=countries.locator(':scope > ul > li').first();
+  if(lang==='ko'){
+   await expect(first).toHaveCSS('border-top-width','0px');
+   await expect(first).toHaveCSS('background-color','rgb(246, 248, 251)');
+  }else await expect(first).toHaveCSS('border-top-color','rgb(221, 221, 221)');
   await noOverflow(page);
  });
 
@@ -60,7 +67,9 @@ for(const lang of ['ko','en','zh','ja'])for(const width of [360,390,1280]){
 
   await page.goto(`/${lang}/more`);
   const guide=page.locator('.site-usage-guide'),method=guide.locator(':scope > h3');
-  await boundary(guide,14,13);await boundary(method,13,12);
+  if(lang==='ko')await boundary(guide,24,24,'rgb(229, 234, 241)');
+  else await boundary(guide,14,13);
+  await boundary(method,lang==='ko'?24:13,lang==='ko'?20:12,lang==='ko'?'rgb(229, 234, 241)':undefined);
   const examples=guide.getByTestId('usage-examples');
   await examples.locator('summary').focus();await page.keyboard.press('Enter');
   await expect(examples).toHaveAttribute('open','');
@@ -68,7 +77,7 @@ for(const lang of ['ko','en','zh','ja'])for(const width of [360,390,1280]){
   await expect(method).toHaveCSS('border-top-width','0px');
   await expect(method).toHaveCSS('padding-top','0px');
   await expect(method).toHaveCSS('margin-top','26px');
-  await examples.locator('summary').click();await boundary(method,13,12);
+  await examples.locator('summary').click();await boundary(method,lang==='ko'?24:13,lang==='ko'?20:12,lang==='ko'?'rgb(229, 234, 241)':undefined);
   const methodology=guide.getByTestId('usage-method');
   await methodology.locator('summary').click();await expect(methodology).toHaveAttribute('open','');
   await methodology.locator('summary').click();await expect(methodology).not.toHaveAttribute('open','');

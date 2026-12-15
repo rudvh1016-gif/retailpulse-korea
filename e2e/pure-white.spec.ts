@@ -31,7 +31,7 @@ const surfaces = [
 
 /** Walks up from the element until a painted background is found; returns that colour. */
 const paintedBackground = async (page: import("@playwright/test").Page, selector: string) => page.evaluate((sel) => {
-  const results: { colour: string; compactDate: boolean }[] = [];
+  const results: { colour: string; compactDate: boolean; guideRow: boolean }[] = [];
   for (const start of Array.from(document.querySelectorAll(sel)).slice(0, 6)) {
     // The airport sky panel (owner decision 2026-10-02) is a figure, not a page surface.
     if (start.closest(".airport-hero")) continue;
@@ -43,17 +43,17 @@ const paintedBackground = async (page: import("@playwright/test").Page, selector
       const bg = style.backgroundColor;
       const transparent = bg === "rgba(0, 0, 0, 0)" || bg === "transparent";
       if (!transparent || style.backgroundImage !== "none") {
-        results.push({ colour: style.backgroundImage !== "none" ? `image:${style.backgroundImage.slice(0, 40)}` : bg, compactDate: start.matches('.glance-controls > .glance-date-control > input[type="date"][name="airport-date"]') });
+        results.push({ guideRow: start.matches('.lang-ko .more-view :is(.site-usage-guide,.collection-status)>details'), colour: style.backgroundImage !== "none" ? `image:${style.backgroundImage.slice(0, 40)}` : bg, compactDate: start.matches('.glance-controls > .glance-date-control > input[type="date"][name="airport-date"]') });
         break;
       }
       node = node.parentElement;
     }
-    if (!node) results.push({ colour: "unpainted", compactDate: false });
+    if (!node) results.push({ colour: "unpainted", compactDate: false, guideRow: false });
   }
   return results;
 }, selector);
 
-test("glance backdrop starts above 820px and leaves the header and cards white", async ({ page }) => {
+test("glance keeps a continuous white backdrop across the desktop breakpoint", async ({ page }) => {
   await page.route("**/api/live/summary*", routeSummary(SUMMARY_FIXTURE));
   await page.goto("/ko");
   const stage = page.locator(".glance-stage");
@@ -64,7 +64,7 @@ test("glance backdrop starts above 820px and leaves the header and cards white",
       const style = getComputedStyle(node, "::before");
       return style.content === "none" ? null : style.backgroundColor;
     });
-    expect(backdrop).toBe(width === 820 ? null : "rgb(245, 247, 251)");
+    expect(backdrop).toBe(width === 820 ? null : WHITE);
     expect((await paintedBackground(page, ".topbar")).map(row => row.colour)).toEqual([WHITE]);
     await expect(stage.locator(".k-waits")).toHaveCSS("background-color", WHITE);
   }
@@ -80,10 +80,11 @@ for (const locale of locales) {
         await expect(page.locator("main.page-shell")).toBeVisible();
         for (const selector of surfaces) {
           const found = await paintedBackground(page, selector);
-          for (const { colour, compactDate } of found) {
-            // Owner approval Sentinel_f30294521f9c8191ba81a4d739722130: only the compact native date surface is neutral
+          for (const { colour, compactDate, guideRow } of found) {
+            // Only the compact date, airport segment and the two Korean guide disclosures are tinted.
             // Airport body, including history, is plain white again; no gray canvas exception.
-            expect(colour, `${locale}${route} @${width}px ${selector}`).toBe(compactDate ? "rgb(241, 243, 246)" : WHITE);
+            const segment = locale === 'ko' && selector === '.airport-context-nav';
+            expect(colour, `${locale}${route} @${width}px ${selector}`).toBe(guideRow ? 'rgb(244, 247, 252)' : segment ? 'rgb(241, 244, 248)' : compactDate ? "rgb(241, 243, 246)" : WHITE);
             if (compactDate) {
               const dateInput = page.locator('.glance-controls > .glance-date-control > input[type="date"][name="airport-date"]');
               await expect(dateInput).toHaveCSS("border-radius", "14px");

@@ -5,7 +5,7 @@ const midnight = Date.parse('2026-08-31T00:00:00+09:00');
 const at = (hour: number) => new Date(midnight + hour * 3600000).toISOString();
 const timeline = Array.from({length:24}, (_, hour) => ({
   targetStartAt: at(hour), targetEndAt: at(hour + 1),
-  expectedPassengers: hour === 0 ? 0 : hour === 7 ? 8691 : 1000 + hour,
+  expectedPassengers: [0,12,5,147,560,2148,4901,8691,4135,3288,2215,2344,2220,2133,1990,1750,1860,2211,2712,1350,720,401,118,1][hour],
 }));
 const data = {...SUMMARY_FIXTURE, airport: {...SUMMARY_FIXTURE.airport, passengerForecastTimeline: timeline}};
 
@@ -21,12 +21,21 @@ test('each home column shows its own hourly count on touch, including zero and p
   const tip = page.locator('.departure-count-tip');
   await expect(bars).toHaveCount(24);
   await bars.first().evaluate(el=>el.scrollIntoView({block:'center'}));
+  await expect(page.locator('.departure-hours span')).toHaveText(['00','06','12','18','24']);
+  const heights=await bars.locator('i').evaluateAll(ns=>ns.map(n=>n.getBoundingClientRect().height));
+  const peakHeight=Math.max(...heights);
+  expect(peakHeight).toBeGreaterThan(100);
+  for(const [i,h] of heights.entries()){
+    expect(Math.abs(h-peakHeight*timeline[i].expectedPassengers/8691)).toBeLessThan(.1);
+  }
+  const top=(await page.locator('.departure-bars').boundingBox())!.y;
   for (const [i,band] of timeline.entries()) {
     await bars.nth(i).tap();
     await expect(tip).toBeVisible();
     await expect(tip).toContainText(String(i).padStart(2,'0')+':00–'+String(i+1).padStart(2,'0')+':00');
     await expect(tip).toContainText(band.expectedPassengers.toLocaleString('ko-KR')+'명');
     const box = await tip.boundingBox();
+    expect(box!.y+box!.height).toBeLessThanOrEqual(top);
     expect(box!.x).toBeGreaterThanOrEqual(0);
     expect(box!.x + box!.width).toBeLessThanOrEqual(360);
   }
@@ -41,12 +50,15 @@ test('airport hourly count remains visible after the finger lifts and changes wi
   const tip = figure.locator('.airport-flow-tip');
   await expect(bars).toHaveCount(24);
   await figure.evaluate(el=>el.scrollIntoView({block:'center'}));
-  for (const i of [0,7,15,23]) {
+  for (const i of timeline.keys()) {
     await bars.nth(i).tap();
-    await expect(tip.locator('.strong')).toHaveText(timeline[i].expectedPassengers.toLocaleString('ko-KR')+'명');
+    await expect(tip).toBeHidden();
+    await expect(figure.locator('.kt-hour-reading[data-touch] span')).toContainText(String(i).padStart(2,'0')+':00');
+    await expect(bars.nth(i)).toHaveAttribute('data-active','true');
+    await expect(figure.locator('.kt-hour-reading strong')).toHaveText(timeline[i].expectedPassengers.toLocaleString('ko-KR')+'명');
   }
   await page.keyboard.press('Escape');
-  await expect(tip).toBeHidden();
+  await expect(figure.locator('.kt-hour-reading strong')).toHaveCount(0);
 });
 
 test('mobile shortcuts open the hourly forecast while the only duty-free rate stays in the header',async ({page}) => {
@@ -56,6 +68,9 @@ test('mobile shortcuts open the hourly forecast while the only duty-free rate st
   await expect(rate).toBeVisible();
   await expect(shortcuts).toBeVisible();
   await expect(shortcuts).not.toContainText('면세환율');
+  await expect(shortcuts).not.toContainText('대기 시간');
+  await expect(shortcuts.getByRole('link',{name:'매장·시설'})).toHaveAttribute('href',/section=mystore/);
+  await expect(page.locator('.k-waits .k-heading')).toHaveText('출국장 대기 시간');
   await shortcuts.getByRole('button',{name:'시간별 예보'}).tap();
   const forecast=page.getByRole('dialog',{name:'시간대별 출국장 예보'});
   await expect(forecast).toBeVisible();
@@ -67,4 +82,42 @@ test('mobile shortcuts open the hourly forecast while the only duty-free rate st
   await expect(page.locator('.departure-bars button').nth(7)).toHaveAttribute('aria-pressed','true');
   await rate.tap();
   await expect(page.locator('.k-exchange .duty-free-rate-detail')).toBeVisible();
+});
+
+test('hover previews all 24 hourly counts without a click and restores the pinned hour on exit',async({page})=>{
+  await page.setViewportSize({width:1440,height:920});
+  await page.goto('/ko');
+  const bars=page.locator('.departure-bars button'),tip=page.locator('.departure-count-tip');
+  await expect(bars).toHaveCount(24);
+  await bars.first().evaluate(el=>el.scrollIntoView({block:'center'}));
+  for(const [index,band] of timeline.entries()){
+    await bars.nth(index).hover({position:{x:2,y:8}});
+    await expect(tip).toHaveText(String(index).padStart(2,'0')+':00–'+String(index+1).padStart(2,'0')+':00 '+band.expectedPassengers.toLocaleString('ko-KR')+'명');
+  }
+  await page.mouse.move(0,0);
+  await expect(tip).toBeHidden();
+  await bars.nth(10).click();
+  await bars.nth(7).hover();
+  await expect(tip).toContainText('8,691명');
+  await page.mouse.move(0,0);
+  await expect(tip).toContainText('2,215명');
+  await page.keyboard.press('ArrowRight');
+  await expect(tip).toContainText('2,344명');
+  await page.keyboard.press('Escape');
+  await expect(tip).toBeHidden();
+});
+
+for(const width of [390,1024,1440])test('comparison details leave checkpoint size and state unchanged '+width,async({page})=>{
+  await page.setViewportSize({width,height:900});
+  await page.goto('/ko');
+  const waits=page.locator('.k-waits'),details=page.locator('#kt-compare-evidence');
+  await expect(waits).toBeVisible();
+  await page.evaluate(()=>document.fonts.ready);
+  const before=(await waits.boundingBox())!;
+  const height=(await details.boundingBox())!.height;
+  await details.locator('summary').click();
+  await expect(details).toHaveJSProperty('open',true);
+  expect((await details.boundingBox())!.height).toBeGreaterThan(height);
+  await expect(waits.locator('details[open]')).toHaveCount(0);
+  expect((await waits.boundingBox())!.height).toBeCloseTo(before.height,0);
 });

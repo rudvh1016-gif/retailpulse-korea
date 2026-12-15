@@ -4,14 +4,29 @@ import Link from 'next/link';
 import {usePathname} from 'next/navigation';
 import {NOTICE_WEEK_MS,noticeDeadline,UPDATE_NOTICE_TITLE,UPDATE_NOTICE_OPEN_EVENT,UPDATE_NOTICE_SESSION_KEY,UPDATE_NOTICE_UNTIL_KEY} from '../lib/update-notice-preference';
 import './update-notice.css';
+import {GlanceIcon} from './glance-icons';
 import ReferenceChangeNotices from './reference-change-notices';
 
+// One feature, one short change, one destination. Detailed figures belong on the linked screen.
 const copy={
- ko:{briefingTitle:'내 근무 브리핑',briefingBody:'터미널을 선택하고 ‘하루 전체’를 끈 뒤 근무시간을 저장하면, 내일 가장 붐빌 시간과 한산할 시간을 볼 수 있어요. 공항 예상 출국객 기준이에요.',briefingLink:'브리핑 보기',reportTitle:'외국인은 뭘 살까?',reportBody:'방한 외국인의 구매 품목·쇼핑 장소와 판판면세점 6개 매장의 판매 구성을 확인하세요.',reportLink:'보고서 보기',updated:'업데이트 기준',close:'닫기',closeLabel:'공지 닫기',week:'일주일 동안 안 보기'},
- en:{briefingTitle:'My shift briefing',briefingBody:'Save your terminal, store location, business type and shift hours. Check whole-terminal departures, main destinations, comparisons with the same weekday last week and last month’s average, store checks and a staff summary to share.',briefingLink:'Open briefing',reportTitle:'What do foreign visitors buy?',reportBody:'See visitors’ purchases and shopping places, plus the sales mix of six Panpan duty-free stores.',reportLink:'Read report (Korean)',updated:'Updated',close:'Close',closeLabel:'Close update notice',week:'Hide for one week'},
- zh:{briefingTitle:'我的当班简报',briefingBody:'保存航站楼、店铺位置、行业和班次时间；查看航站楼全部出发航班、主要目的地及上周同一天和上月平均值的对比，并获取备店清单和员工分享文案。',briefingLink:'查看简报',reportTitle:'外国游客买什么？',reportBody:'查看访韩游客的购买品类、购物地点和6家Panpan免税店的销售构成。',reportLink:'查看报告（韩文）',updated:'更新日期',close:'关闭',closeLabel:'关闭更新公告',week:'一周内不再显示'},
- ja:{briefingTitle:'勤務ブリーフィング',briefingBody:'ターミナル・店舗の位置・業種・勤務時間を保存。ターミナル全体の出発便・主な目的地・前週同曜日／前月平均との違い、店舗準備とスタッフへの共有文を確認できます。',briefingLink:'ブリーフィングを見る',reportTitle:'外国人旅行者は何を買う？',reportBody:'訪韓客の購入品目・買い物先と、Panpan免税店6店舗の販売構成を確認できます。',reportLink:'レポートを見る（韓国語）',updated:'更新日',close:'閉じる',closeLabel:'更新のお知らせを閉じる',week:'1週間表示しない'},
+ ko:{brief:['내 근무 브리핑','근무 시간을 저장하면 내일 붐빌 때와 한산할 때를 볼 수 있어요','브리핑 보기'],
+     waits:['출국장 대기 시간','운영 중인 출국장을 대기가 긴 순으로 정리했어요','출국장 대기 시간 보기'],close:'닫기',week:'일주일 동안 안 보기'},
+ en:{brief:['My shift briefing','Save your shift to see tomorrow’s busy and quiet hours.','View briefing'],
+     waits:['Departure hall waits','Open checkpoints are listed by longest wait first.','View waits'],close:'Close',week:'Hide for one week'},
+ zh:{brief:['我的当班简报','保存班次后，可查看明天的繁忙和空闲时段。','查看简报'],
+     waits:['出境等候时间','开放的出境区按等候时间从长到短排列。','查看等候时间'],close:'关闭',week:'一周内不再显示'},
+ ja:{brief:['勤務ブリーフィング','勤務時間を保存すると、明日の混雑する時間と空いている時間がわかります。','ブリーフィングを見る'],
+     waits:['出国場の待ち時間','利用できる出国場を待ち時間が長い順に並べました。','待ち時間を見る'],close:'閉じる',week:'1週間表示しない'},
 } as const;
+
+function NoticeRow({item,icon,href,copy,onNavigate}:{item:string;icon:'tasks'|'hourly'|'clock';href:string;copy:readonly [string,string,string];onNavigate:()=>void}){
+ const [label,change,action]=copy;
+ const content=<><span className="notice-symbol"><GlanceIcon name={icon} size={21}/></span>
+   <div><h3>{label}</h3><p id={'notice-'+item}>{change}</p></div><GlanceIcon name="right" size={15}/></>;
+ const attrs={href,onClick:onNavigate,'aria-label':action+' →','aria-describedby':'notice-'+item};
+ return <section data-notice-item={item}>{item==='shift-briefing'?<Link {...attrs} prefetch={false}>{content}</Link>:
+   <a {...attrs}>{content}</a>}</section>;
+}
 
 export default function UpdateNotice({lang}:{lang:string}){
  const preview=usePathname()?.endsWith('/airport-focus-preview')??false;
@@ -36,6 +51,7 @@ export default function UpdateNotice({lang}:{lang:string}){
    root.style.overflow='hidden';body.style.overflow='hidden';
    restore=()=>{root.style.overflow=oldRoot;body.style.overflow=oldBody;};
    node.showModal();
+   node.querySelector('.update-notice-items')?.scrollTo(0,0);
    node.querySelector<HTMLElement>('#update-notice-title')?.focus({preventScroll:true});
   };
   dismiss.current=(week)=>{
@@ -51,28 +67,22 @@ export default function UpdateNotice({lang}:{lang:string}){
   reconcile(); // First hydration: no display-delay timer, network call or analytics event.
   return()=>{window.clearTimeout(timer);window.removeEventListener('storage',storage);window.removeEventListener('focus',focus);window.removeEventListener(UPDATE_NOTICE_OPEN_EVENT,reopen);close();dismiss.current=()=>{};};
  },[]);
- return <dialog ref={dialog} className="update-notice" data-airport-focus={focusNotice?'true':undefined} aria-labelledby="update-notice-title" aria-modal="true" onCancel={event=>{event.preventDefault();dismiss.current(false);}} onKeyDown={event=>{
+ return <dialog ref={dialog} className="update-notice" aria-labelledby="update-notice-title" aria-modal="true" onCancel={event=>{event.preventDefault();dismiss.current(false);}} onKeyDown={event=>{
   if(event.key!=='Tab')return;
   const items=event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled),a[href]'),first=items[0],last=items[items.length-1];
   if(event.shiftKey&&(document.activeElement===first||document.activeElement?.id==='update-notice-title')){event.preventDefault();last?.focus();}
   else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}
  }}>
-  <div className="update-notice-top"><span className="update-notice-new">NEW</span></div>
-  <h2 data-heading="section" id="update-notice-title" tabIndex={-1}><span className="heading-marker" aria-hidden="true"/>{UPDATE_NOTICE_TITLE}</h2><small className="update-notice-date">{c.updated} <time dateTime={locale==='ko'?'2026-12-07':'2026-11-02'}>{new Intl.DateTimeFormat({ko:'ko-KR',en:'en-US',zh:'zh-CN',ja:'ja-JP'}[locale],{year:'numeric',month:'long',day:'numeric',timeZone:'UTC'}).format(new Date(locale==='ko'?'2026-12-07T00:00:00Z':'2026-11-02T00:00:00Z'))}</time></small>
+  <div className="update-notice-top">
+   <h2 data-heading="section" id="update-notice-title" tabIndex={-1}><span className="heading-marker" aria-hidden="true"/>{UPDATE_NOTICE_TITLE[locale]}</h2>
+   <time dateTime="2026-12-14">2026. 12. 14.</time>
+  </div>
   <div className="update-notice-items">
-   <section data-notice-item="shift-briefing"><div><h3>{c.briefingTitle}</h3><p>{c.briefingBody}</p>{locale==='ko'&&<p><strong>현재 출국장:</strong> 관측이 오래됐거나 없으면 T1·T2 공식 대기 링크를 표시해요. 지난 관측이 있으면 시각도 함께 표시해요.</p>}</div><Link href={`/${locale}?insight=briefing`} prefetch={false} onClick={()=>dismiss.current(false)}>{c.briefingLink} →</Link></section>
-   {locale==='ko'&&<section data-notice-item="monthly-passengers"><div>
-    <h3>11월 인천공항 출발 여객 실적 공개</h3>
-    <p>공식 지역별 통계의 출발 여객은 11월 3,331,043명으로, 10월 3,413,398명보다 2.4% 줄었습니다. 전년 같은 달보다는 8.3% 늘었습니다.</p>
-    <p>10월은 31일, 11월은 30일입니다. 일평균 출발 여객은 110,110명 → 111,035명으로 0.8% 늘었습니다.</p>
-    <p>목적지별로 일본 961,051명, 중국 624,625명, 베트남 306,459명, 미국 261,639명입니다.</p>
-    <small>국가는 승객 국적이 아니라 상대 공항이 위치한 나라입니다. T1·T2 구분 없는 공항 전체 출발 실적입니다.</small>
-    <a className="monthly-passengers-source" href="https://www.airport.kr/fsmFsn/co_ko/statisticCategoryOfLocal.do?nvgSe=&amp;arplnSe=&amp;pas=&amp;bag=&amp;terminalId=&amp;areaSe=&amp;stYear=2026&amp;stMonth=11&amp;edYear=2026&amp;edMonth=11">인천공항 공식 통계 · 2026년 12월 7일 확인</a>
-   {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- The country view needs its server-selected route on document navigation. */}
-   </div><a href="/ko/airport-countries?mode=passengers#airport-route-passengers" onClick={()=>dismiss.current(false)}>국가별 실적 보기 →</a></section>}
+   <NoticeRow item="checkpoint-waits" icon="clock" href={`/${locale}/airport#airport-checkpoints-title`} copy={c.waits} onNavigate={()=>dismiss.current(false)}/>
+   <NoticeRow item="shift-briefing" icon="tasks" href={`/${locale}?insight=briefing`} copy={c.brief} onNavigate={()=>dismiss.current(false)}/>
+   {locale==='ko'&&<NoticeRow item="monthly-passengers" icon="hourly" href="/ko/airport-countries?mode=passengers#airport-route-passengers"
+     copy={['국가별 출발 여객','11월 출발 여객 수를 목적지별로 추가했어요','국가별 실적 보기']} onNavigate={()=>dismiss.current(false)}/>}
    {focusNotice&&<ReferenceChangeNotices dialog={dialog} calendarHref={calendarHref} allowanceHref={allowanceHref} onNavigate={()=>dismiss.current(false)}/>}
-   {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- The standalone static report requires full document navigation. */}
-   <section data-notice-item="shopping-report"><div><h3>{c.reportTitle}</h3><p>{c.reportBody}</p></div><a href="/shopping-report/index.html" onClick={()=>dismiss.current(false)}>{c.reportLink} →</a></section>
   </div>
   <footer><button type="button" className="update-notice-week" onClick={()=>dismiss.current(true)}>{c.week}</button><button type="button" className="update-notice-close" onClick={()=>dismiss.current(false)}>{c.close}</button></footer>
  </dialog>;

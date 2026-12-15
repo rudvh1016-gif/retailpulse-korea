@@ -62,7 +62,7 @@ for(const width of [360,1440])test(`Chinese core screens, calendar details, allo
 });
 test('Chinese terminal and date controls retain scope through refresh and unavailable dates',async({page})=>{
  await fixtures(page);await page.goto('/zh/airport?date=2026-10-19');
- const tabs=page.locator('.airport-view > .terminal-selector').getByRole('tab');
+ const tabs=page.locator('.airport-view #airport-data-flow').getByRole('tab');
  await expect(tabs.first()).toBeVisible();await expect(page.locator('.date-nav')).toBeVisible();
  for(const index of [1,2,3,0]){await tabs.nth(index).click();await expect(tabs.nth(index)).toHaveAttribute('aria-selected','true');await noKoreanUI(page);}
  await tabs.nth(2).click();await expect(page).toHaveURL(/terminal=T2/);await page.reload();await expect(tabs.nth(2)).toHaveAttribute('aria-selected','true');
@@ -71,6 +71,7 @@ test('Chinese terminal and date controls retain scope through refresh and unavai
 });
 test('Chinese stays selected through language change, refresh, date query and tab navigation',async({page})=>{
  await fixtures(page);await page.goto('/ko/airport-countries?mode=passengers&date=2026-10-19');await expect(page.locator('.focus-country-brief li').first()).toBeVisible();
+ await page.locator('.kt-preferences>summary').click();
  const language=page.locator('select').filter({has:page.locator('option[value="zh"]')}).first();await language.selectOption('zh');
  await expect(page).toHaveURL(/\/zh\/airport-countries\?/);expect(new URL(page.url()).searchParams.get('date')).toBe('2026-10-19');expect(new URL(page.url()).searchParams.get('mode')).toBe('passengers');await page.reload();await expect(language).toHaveValue('zh');
  await expect(page.locator('.focus-country-brief')).toContainText('最新公布月份');await noKoreanUI(page);

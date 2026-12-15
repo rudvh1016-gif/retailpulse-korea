@@ -112,3 +112,20 @@ test('an optional statement ceiling includes failed batches and distinguishes sk
   assert.equal(trips.reduce((n,t)=>n+(t.kind==='batch'?t.count:1),0),6);
   assert.deepEqual(result.rows.a,[{sql:'a'}]);
 });
+
+test("account-wide read exhaustion never fans out into isolated retries", async () => {
+  for (const message of ["Your account has exceeded D1's free tier daily row read limit",
+    "7500_YOUR_ACCOUNT_HAS_EXCEEDED_D1_S_FREE_TIER_DAILY_ROW_READ_"]) {
+    const {client,trips} = makeClient();
+    client.batch = async () => {
+      trips.push("batch");
+      throw new Error("D1_ERROR", {cause: new Error(message)});
+    };
+    const result = await readGroups(client, { a: [client.prepare("a")], off: [], b: [client.prepare("b")] });
+    assert.deepEqual(trips, ["batch"]);
+    assert.equal(result.roundTrips, 1);
+    assert.equal(result.statementsAttempted, 2);
+    assert.deepEqual(result.failedGroups, ["a","b"]);
+    assert.deepEqual(result.rows, {a:[],off:[],b:[]});
+  }
+});

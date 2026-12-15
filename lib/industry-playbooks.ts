@@ -191,22 +191,58 @@ export type AirportStoreArea = 'landside' | 'airside' | 'arrival' | 'arrivalDuty
 export const airportStoreAreas: Record<AirportStoreArea, { label: Copy; action: Copy }> = {
   landside: {
     label: l('출국장 일반구역', 'Departures · public area', '出境大厅·公共区', '出発階・一般区域'),
-    action: l('매장 앞 줄과 손님 질문을 직접 보고 인원을 정하세요. 보안검색 줄은 매장 손님 수가 아닙니다.', 'Staff from the queue in front of your store and what customers ask. The security queue is not your customer count.', '按店前实际排队和顾客咨询安排人手。安检排队人数不等于门店客流。', '店前の待ち行列とお客様の質問を見て人員を決めます。保安検査の列は来店人数ではありません。'),
+    action: l('수속을 앞둔 손님에게는 결제 예상 시간을 먼저 알려 주세요.', 'Staff from the queue in front of your store and what customers ask. The security queue is not your customer count.', '按店前实际排队和顾客咨询安排人手。安检排队人数不等于门店客流。', '店前の待ち行列とお客様の質問を見て人員を決めます。保安検査の列は来店人数ではありません。'),
   },
   airside: {
     label: l('출국장 면세구역', 'Departures · duty-free area', '出境·免税区', '出国・免税区域'),
-    action: l('탑승 시간을 문의하는 손님과 실제 줄을 보고 상담·계산·포장 담당을 나누세요. 액체류·환승 안내도 확인하세요.', 'Split advice, checkout and packing by the actual queue and boarding-time questions. Check liquid and transfer guidance.', '按实际排队和登机时间咨询分配接待、收银、包装，并核对液体与转机指引。', '実際の待ちと搭乗時刻の質問で相談・会計・包装を分担し、液体・乗継案内を確認します。'),
+    action: l('탑승이 임박했다면 결제와 포장에 필요한 시간을 먼저 알려 주세요.', 'Split advice, checkout and packing by the actual queue and boarding-time questions. Check liquid and transfer guidance.', '按实际排队和登机时间咨询分配接待、收银、包装，并核对液体与转机指引。', '実際の待ちと搭乗時刻の質問で相談・会計・包装を分担し、液体・乗継案内を確認します。'),
   },
   arrival: {
     label: l('입국장 일반구역', 'Arrivals · public area', '入境大厅·公共区', '到着階・一般区域'),
-    action: l('입국 심사와 짐 찾기를 마치고 실제로 나오는 손님을 보며 준비하세요. 착륙 시각이나 예상 입국객 수로 매장 손님 수를 짐작하지 마세요.', 'Prepare from the travellers actually coming out after immigration and baggage. Landing times and immigration forecasts do not tell you store visits.', '按通关取行李后实际走出的旅客准备，勿用着陆时间或入境预测推断到店人数。', '入国審査と荷物受取を終えて実際に出てくる客を見て準備します。着陸時刻や審査予想を来店人数にしません。'),
+    action: l('입국장 출구에 손님이 몰리면 캐리어가 지날 통로부터 비워 주세요.', 'Prepare from the travellers actually coming out after immigration and baggage. Landing times and immigration forecasts do not tell you store visits.', '按通关取行李后实际走出的旅客准备，勿用着陆时间或入境预测推断到店人数。', '入国審査と荷物受取を終えて実際に出てくる客を見て準備します。着陸時刻や審査予想を来店人数にしません。'),
   },
   arrivalDutyFree: {
     label: l('입국장 면세구역', 'Arrivals · duty-free area', '入境·免税区', '入国・免税区域'),
-    action: l('입국 손님의 실제 줄과 질문으로 담당을 나누세요. 구매 조건·반입·신고는 매장과 관세청의 최신 안내로 확인하세요.', 'Split work by the actual arrival queue and questions. Check current store and customs guidance for purchase, import and declaration rules.', '按入境顾客实际排队和咨询分工。购买条件、携带入境与申报以店铺和海关最新指引为准。', '入国客の実際の待ちと質問で分担します。購入条件・持込・申告は店舗と税関の最新案内で確認します。'),
+    action: l('구매 조건과 신고 기준은 매장과 관세청의 최신 안내를 확인하세요.', 'Split work by the actual arrival queue and questions. Check current store and customs guidance for purchase, import and declaration rules.', '按入境顾客实际排队和咨询分工。购买条件、携带入境与申报以店铺和海关最新指引为准。', '入国客の実際の待ちと質問で分担します。購入条件・持込・申告は店舗と税関の最新案内で確認します。'),
   },
   concourse: {
     label: l('탑승동', 'Concourse', '登机楼', 'コンコース'),
-    action: l('매장 앞 손님 흐름과 탑승구 변경을 직접 보고 응대 순서를 조정하세요. 탑승구 번호만으로 거리나 이동 시간을 짐작하지 마세요.', 'Adjust service from the flow in front of the store and gate changes. A gate number alone does not tell distance or walking time.', '按店前实际人流和登机口变更调整接待，勿仅凭登机口号码推断距离或步行时间。', '店前の流れと搭乗口の変更で接客を調整します。搭乗口番号だけで距離や移動時間を推定しません。'),
+    action: l('탑승구가 바뀌었는지 확인하고 이동 시간은 단정하지 마세요.', 'Adjust service from the flow in front of the store and gate changes. A gate number alone does not tell distance or walking time.', '按店前实际人流和登机口变更调整接待，勿仅凭登机口号码推断距离或步行时间。', '店前の流れと搭乗口の変更で接客を調整します。搭乗口番号だけで距離や移動時間を推定しません。'),
+  },
+};
+
+/** Staff task and customer-facing wording are deliberately separate. */
+export const counterGuide: Record<IndustryId, { task: Copy; phrase: Copy }> = {
+  beauty: {
+    task: l('테스터를 준비하기 전에 색상별 재고부터 확인하세요', 'Check shade availability before offering a tester', '试用前先确认色号库存', 'お試しの前に色番ごとの在庫を確認'),
+    phrase: l('찾으시는 색상이나 용량이 있으세요?', 'Is there a shade or size you have in mind?', '请问您想要哪种色号或容量？', 'お探しの色や容量はございますか？'),
+  },
+  fashion: {
+    task: l('피팅 전에 원하는 사이즈와 색상부터 확인하세요', 'Check size and colour before a fitting', '试穿前先确认尺码和颜色', '試着の前にサイズと色を確認'),
+    phrase: l('어떤 사이즈를 찾으세요? 재고를 확인해 드릴게요.', 'What size are you looking for? I can check our stock.', '请问您穿什么尺码？我帮您查一下库存。', 'どのサイズをお探しですか？在庫をお調べします。'),
+  },
+  food: {
+    task: l('주문을 받기 전에 밀린 주문과 조리 시간을 확인하세요', 'Check the queue and prep time before taking an order', '接单前确认待做订单和出餐时间', '注文を受ける前に待ち状況と調理時間を確認'),
+    phrase: l('먼저 나오는 메뉴를 안내해 드릴까요?', 'If you’re in a hurry, would you like to see our quickest options?', '如果您赶时间，需要我推荐出餐快的餐品吗？', 'お急ぎでしたら、早くご用意できるメニューをご案内しましょうか？'),
+  },
+  convenience: {
+    task: l('필요한 물건의 위치부터 안내하고 약 상담은 약사에게 연결하세요', 'Show where to find items and refer medicine questions to a pharmacist', '先指引商品位置，用药问题请咨询药师', '売り場をご案内し、薬の相談は薬剤師へ'),
+    phrase: l('어떤 물건을 찾으세요? 위치를 알려 드릴게요.', 'What are you looking for? I can show you where it is.', '请问您在找什么商品？我给您指一下位置。', '何をお探しですか？売り場をご案内します。'),
+  },
+  popup: {
+    task: l('줄을 서기 전에 대기 시간과 체험 시간을 따로 알려 주세요', 'Explain the wait and activity duration before guests queue', '排队前分别告知等待时间和体验时长', '並ぶ前に待ち時間と体験時間を分けてご案内'),
+    phrase: l('참여하시기 전에 대기 시간과 체험 시간을 알려 드릴게요.', 'Let me explain the wait and how long the activity takes.', '我先为您介绍一下排队和体验各需要多长时间。', '待ち時間と体験にかかる時間をご案内します。'),
+  },
+  tourism: {
+    task: l('픽업 예약은 터미널과 만날 장소를 함께 확인하세요', 'Confirm the terminal and meeting point for pickups', '接机前确认航站楼和见面地点', 'お迎えのターミナルと待ち合わせ場所を確認'),
+    phrase: l('예약하신 픽업 장소를 함께 확인해 드릴까요?', 'Shall we check the pickup point on your booking?', '需要我帮您确认预约的接机地点吗？', 'ご予約のお迎え場所を一緒に確認しましょうか？'),
+  },
+  liquor: {
+    task: l('결제 전에 구매 조건과 목적지의 반입 기준을 확인하세요', 'Check purchase rules and destination allowances before checkout', '结账前确认购买条件和目的地入境规定', 'お会計の前に購入条件と渡航先の持ち込み規定を確認'),
+    phrase: l('어느 나라로 가세요? 환승하시는 곳도 있으세요?', 'Which country are you travelling to? Will you be changing planes?', '请问您的目的地是哪个国家？途中需要转机吗？', 'どちらの国へ行かれますか？途中でお乗り継ぎはありますか？'),
+  },
+  luxury: {
+    task: l('상담 전에 모델명과 색상을 확인하고 실물 재고를 찾아보세요', 'Check the model, colour and stock before the consultation', '接待前确认款式、颜色和现货', 'ご案内の前に品番・色と店頭在庫を確認'),
+    phrase: l('찾으시는 모델명이나 사진이 있으세요?', 'Do you have the model name or a photo of the item?', '您有想找的款号或商品照片吗？', 'お探しの商品の品番かお写真はございますか？'),
   },
 };

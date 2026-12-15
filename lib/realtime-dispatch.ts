@@ -182,6 +182,7 @@ async function dispatchAllowedWorkflow(
   env: DispatchEnv,
   fetchImpl: typeof fetch = fetch,
   now: () => Date = () => new Date(),
+  scheduledTime?: number,
 ): Promise<DispatchLog> {
   const token = env.GITHUB_DISPATCH_TOKEN?.trim();
   const base = { workflow, ref: DISPATCH_REF };
@@ -190,7 +191,12 @@ async function dispatchAllowedWorkflow(
   }
 
   const url = dispatchUrl(workflow);
-  const body = JSON.stringify({ ref: DISPATCH_REF });
+  // Tag one existing dispatch, never add a timer or a second request. Use
+  // the platform's event time, so delay/retry cannot shift the billing day.
+  const alarm = new Date(scheduledTime ?? NaN);
+  const inputs = workflow === REALTIME_WORKFLOW_FILE && alarm.getUTCHours() === 0 && alarm.getUTCMinutes() === 37
+    ? { maintenance_utc: alarm.toISOString().slice(0, 16) + 'Z' } : undefined;
+  const body = JSON.stringify({ ref: DISPATCH_REF, inputs });
   let attempts = 0;
   let last: DispatchClassification = { outcome: "dispatch_network_error", retryable: true };
   let lastStatus: number | null = null;
@@ -228,12 +234,13 @@ async function dispatchAllowedWorkflow(
 }
 
 
-/** Routes only the three production Cron expressions; unknown values are inert. */
+/** Routes only the five production Cron expressions; unknown values are inert. */
 export async function dispatchScheduledCollection(
   cron: string,
   env: DispatchEnv,
   fetchImpl: typeof fetch = fetch,
   now: () => Date = () => new Date(),
+  scheduledTime?: number,
 ): Promise<DispatchLog> {
   const workflow = workflowForCron(cron);
   if (!workflow) {
@@ -246,7 +253,7 @@ export async function dispatchScheduledCollection(
       at: now().toISOString(),
     };
   }
-  return dispatchAllowedWorkflow(workflow, env, fetchImpl, now);
+  return dispatchAllowedWorkflow(workflow, env, fetchImpl, now, scheduledTime);
 }
 
 /** Backwards-compatible realtime entry used by the local CPU benchmark. */

@@ -315,6 +315,43 @@ approvedCanonicalPatches['app/airport-live-signals.tsx'].unshift(
  [`import {AirportWaitSnapshot} from "./airport-wait-snapshot";\n`, ''],
  [`    {lang==='ko' && summary.dayRelation==="TODAY" && <AirportWaitSnapshot rows={airport.congestion??[]} terminal={terminal} now={presentationNow}/>}\n`, ''],
 );
+// Restore just the four approved header, date and layout edits before all earlier UI locks.
+const continuity=JSON.parse(readFileSync('tests/fixtures/airport-continuity-patches.json','utf8'));
+assert.deepEqual(Object.keys(continuity),['app/airport-view.tsx','app/layout.tsx','app/live-signals.tsx','app/retailpulse-app.tsx']);
+for(const [file,patches] of Object.entries(continuity)){
+ approvedCanonicalPatches[file]=[...patches,...(approvedCanonicalPatches[file]??[])];
+}
+// The Korean total is already the headline. Keep the two separate operands below.
+approvedCanonicalPatches['app/live-signals.tsx'].unshift([
+ 'lang!=="ko"&&row("=", passengerCopy[isToday ?', 'row("=", passengerCopy[isToday ?'
+]);
+// Pin the exact service pictograms while retaining the original menu and routing locks.
+approvedCanonicalPatches['app/airport-view.tsx'].unshift(
+ ['import {NavigationIcon} from "./navigation-icon";\n',''],
+ [`          {lang==='ko'&&<NavigationIcon name={item==='stores'?'business':item}/>}\n`,''],
+);
+approvedCanonicalPatches['app/retailpulse-app.tsx'].unshift(
+ [`{lang==='ko'&&<NavigationIcon name="notice"/>}`,''],
+ [`{lang==='ko'&&<NavigationIcon name="about"/>}`,''],
+ [`{lang==='ko'&&<NavigationIcon name={item==='airport-countries'?'where-to':item==='airport-prepare'?'today':item}/>}`,''],
+);
+// The flight totals remain visible while the same breakdown opens on demand.
+approvedCanonicalPatches["app/airport-live-signals.tsx"].unshift(
+ ["<details className=\"current-brief flight-summary\" open={lang!==\"ko\"}>\n      <summary><strong><span className=\"flight-summary-heading\">", "<div className=\"current-brief flight-summary\">\n      <strong><span className=\"flight-summary-heading\">"],
+ ["</span></strong></summary>\n      {terminal === \"all\" && summary && <FlightScopeNote", "</span></strong>\n      {terminal === \"all\" && summary && <FlightScopeNote"],
+ ["    </details>}\n    <div className=\"flight-zone-controls\"", "    </div>}\n    <div className=\"flight-zone-controls\""],
+);
+// Reverse only the exact history-read optimization. Keep every earlier UI
+// hash and schedule check intact, including the A4 and holiday patches.
+approvedCanonicalPatches["app/api/live/summary/route.ts"].unshift(
+ ...JSON.parse(readFileSync("tests/fixtures/d1-read-guard-20261215-patches.json","utf8")),
+);
+// Reverse only the approved UI changes before checking the original hashes.
+const salesGuidePatches=JSON.parse(readFileSync("tests/fixtures/airport-sales-guide-patches.json","utf8"));
+assert.deepEqual(Object.keys(salesGuidePatches),["app/retailpulse-app.tsx","app/site-usage-guide.tsx","app/source-status.tsx","app/live-signals.tsx","app/airport-view.tsx","app/month-range-picker.tsx","app/airport-live-signals.tsx","app/layout.tsx"]);
+for(const [file,edits] of Object.entries(salesGuidePatches)){
+ (approvedCanonicalPatches[file]??=[]).unshift(...edits);
+}
 function protectedUiBytes(file){
  const bytes=readFileSync(file);if(!approvedCanonicalPatches[file])return bytes;
  let source=bytes.toString('utf8');
@@ -445,15 +482,15 @@ test('unrecorded transfer and holiday collectors stay unknown without erasing ho
  assert.equal(evaluateSource(sourceObservation(diagnosticMeasurement('SEOUL_CITYDATA_PPLTN'),'collect-realtime.yml',900000),at).walk.state,'MISSED_RUN');
 });
 test('documented facility refresh skips do not prove missed daily runs or a healthy source',()=>{
- const run={status:'SUCCESS',started_at:new Date(Date.parse(at)-4*86400000).toISOString(),finished_at:at,records_read:1,records_written:1};
+ const run={status:'SUCCESS',started_at:new Date(Date.parse(at)-2*3600000).toISOString(),finished_at:at,records_read:1,records_written:1};
  const m=diagnosticMeasurement('INCHEON_FACILITY_DIRECTORY',run);
  const obs=sourceObservation(m,'collect-production.yml',86400000);
- assert.equal(evaluateSource(obs,at).walk.state,'UNKNOWN');assert.match(obs.runEvidenceUnavailableReason,/6 days/);
+ assert.equal(evaluateSource(obs,at).walk.state,'UNKNOWN');assert.match(obs.runEvidenceUnavailableReason,/1 days/);
  run.started_at=new Date(Date.parse(at)-6*86400000).toISOString();
  assert.equal(evaluateSource(sourceObservation(m,'collect-production.yml',86400000),at).walk.state,'MISSED_RUN');
  run.started_at=at;run.status='ERROR';
  assert.equal(evaluateSource(sourceObservation(m,'collect-production.yml',86400000),at).walk.state,'EXECUTION_ERROR');
- run.status='SUCCESS';run.started_at=new Date(Date.parse(at)-4*86400000).toISOString();m.health.status='ERROR';
+ run.status='SUCCESS';run.started_at=new Date(Date.parse(at)-2*3600000).toISOString();m.health.status='ERROR';
  assert.equal(sourceObservation(m,'collect-production.yml',86400000).runEvidenceUnavailableReason,undefined);
 });
 for(const [option,state] of [['futureInput','INPUT_NOT_FROZEN'],['badOutcome','OUTCOME_MATCH_FAILED']])test(`forecast evidence rejects ${option}`,async()=>{

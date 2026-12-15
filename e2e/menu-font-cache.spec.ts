@@ -13,10 +13,10 @@ for(const width of [1000,1440])test(`menu uses one face even when a legacy font 
  await page.route('**/api/**',r=>r.fulfill({status:503,json:{}}));
  await page.route('**/fonts/koretail-sans-variable.woff2',r=>{legacyRequests++;return r.fulfill({contentType:'font/woff2',body:legacy});});
  await page.goto('/ko/airport');await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');await page.evaluate(()=>document.fonts.ready);
- const menu=page.locator('.shopping-desktop-entry');await expect(menu).toBeVisible();await expect(menu).toHaveText('외국인은 뭘 살까?');
+ const menu=page.locator('.top-nav a:nth-child(3)');await expect(menu).toBeVisible();await expect(menu).toHaveText('국가별 흐름');
  expect(await tofuCharacters(menu)).toEqual([]);
  const cdp=await page.context().newCDPSession(page);await cdp.send('DOM.enable');await cdp.send('CSS.enable');
- const {root}=await cdp.send('DOM.getDocument'),{nodeId}=await cdp.send('DOM.querySelector',{nodeId:root.nodeId,selector:'.shopping-desktop-entry'});
+ const {root}=await cdp.send('DOM.getDocument'),{nodeId}=await cdp.send('DOM.querySelector',{nodeId:root.nodeId,selector:'.top-nav a:nth-child(3)'});
  const {fonts}=await cdp.send('CSS.getPlatformFontsForNode',{nodeId}) as {fonts:Array<{glyphCount:number;isCustomFont:boolean;familyName:string}>};
  expect(fonts.filter(font=>font.glyphCount>0).map(font=>({custom:font.isCustomFont,family:font.familyName}))).toEqual([{custom:true,family:'KORETAIL Sans Variable'}]);
  expect(legacyRequests).toBe(0);expect(new Set(fontRequests).size).toBe(1);expect(fontRequests.length).toBe(1);

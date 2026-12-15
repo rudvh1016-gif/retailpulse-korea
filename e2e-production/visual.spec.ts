@@ -1,3 +1,4 @@
+import { showDateChoices } from '../e2e/date-selection';
 import { expectAirportOnly } from '../e2e/airport-only-fixture';
 import { expect, test } from "@playwright/test";
 import {waitForRenderedRoute} from './route-readiness';
@@ -103,7 +104,8 @@ for (const locale of locales) {
         await openRoute(page, `/${locale}${route}`);
         for (const selector of surfaces) {
           for (const colour of await paintedBackground(page, selector)) {
-            expect(colour, `${locale}${route} @${width}px ${selector}`).toBe(WHITE);
+            const segment = locale === 'ko' && selector === '.airport-context-nav';
+            expect(colour, `${locale}${route} @${width}px ${selector}`).toBe(segment ? 'rgb(241, 244, 248)' : WHITE);
           }
         }
         // Pixel samples at safe empty positions: page gutter (left edge, mid
@@ -120,6 +122,7 @@ for (const locale of locales) {
           // above the action/day controls, at both gutters at every width.
           // It follows heading reflow in every language; no fixed text height, blank-space
           // requirement, material change or colour-based pixel search.
+          await showDateChoices(page);
           const geometry = await page.evaluate(() => {
             const intro = document.querySelector(".airport-view > .view-intro")?.getBoundingClientRect();
             if (!intro || intro.height <= 0) {
@@ -145,13 +148,14 @@ for (const locale of locales) {
           expect(geometry.y).toBeLessThan(geometry.viewportHeight);
           gutterY = geometry.y;
         }
-        // Retired district URLs redirect to the same localized home. Only
-        // its desktop ::before paints #f5f7fb beyond the white page shell.
+        // Retired district URLs redirect to the localized home. The Korean
+        // overview now keeps a continuous white canvas through the last section.
+        // Other desktop locales still paint #f5f7fb outside the page shell.
         const home = new URL(page.url()).pathname.replace(/\/$/, "") === `/${locale}`;
         if (route === "") expect(home).toBe(true);
         if (home) await expect(page.locator(".glance-stage .k-metrics")).toBeVisible();
         const desktopHome = home && width > 820;
-        const gutter = desktopHome ? GLANCE_GUTTER : [255, 255, 255];
+        const gutter = desktopHome && locale !== "ko" ? GLANCE_GUTTER : [255, 255, 255];
         for (const x of airportGutter || desktopHome ? [2, width - 3] : [2]) {
           expect(await samplePixel(page, x, gutterY), `${locale}${route} gutter pixel (${x},${gutterY})`).toEqual(gutter);
         }
@@ -220,7 +224,11 @@ for (const width of viewports) {
       body: await guide.screenshot(), contentType: 'image/png',
     });
 
-    await page.locator(".header-meta .install-app-button").click();
+    const settings = page.locator(".header-meta .kt-preferences");
+    await expect(settings.locator(".install-app-button")).toBeHidden();
+    await settings.locator("summary").click();
+    await expect(settings.locator("select")).toBeVisible();
+    await settings.locator(".install-app-button").click();
     const install = page.locator(".install-modal");
     await expect(install).toBeVisible();
     await expect(install).toContainText("플레이스토어나 앱스토어에서 내려받는 앱은 아니며");

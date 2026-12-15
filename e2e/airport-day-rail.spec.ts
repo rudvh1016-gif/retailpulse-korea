@@ -1,3 +1,4 @@
+import { showDateChoices } from './date-selection';
 import { expect, test } from '@playwright/test';
 import { SUMMARY_FIXTURE } from './summary-fixture';
 
@@ -16,7 +17,8 @@ for (const lang of ['ko', 'en', 'zh', 'ja'] as const) for (const width of [320, 
     await page.route('**/api/live/flights*', route => route.fulfill({ json: { mode: 'live-flights', flights: [], truncated: false } }));
     await page.goto(`/${lang}/airport?terminal=T2`);
     await expect(page.locator('.app')).toHaveAttribute('data-hydrated', 'true');
-    const rail = page.locator('.airport-date-reserved .date-nav-shortcuts');
+    await showDateChoices(page);
+  const rail = page.locator('.airport-date-reserved .date-nav-shortcuts');
     const days = rail.locator('button');
     await expect(days).toHaveCount(3);
     await expect(rail).toHaveAttribute('aria-label', /.+/);

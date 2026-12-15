@@ -182,7 +182,7 @@ test("coverage counts what was actually collected, per terminal, group and side"
 });
 
 test("a successful run within the refresh window makes zero provider requests", async () => {
-  const { client } = fakeDb({ runs: [{ started_at: "2026-09-01T00:00:00.000Z" }] });
+  const { client } = fakeDb({ runs: [{ started_at: "2026-09-02T15:00:00.000Z" }] });
   let calls = 0;
   const result = await collectAirportFacilities(
     { DB: client, DATA_GO_KR_SERVICE_KEY: "fixture" },
@@ -196,7 +196,7 @@ test("a successful run within the refresh window makes zero provider requests", 
 });
 
 test("forceRefresh is the only way past the window, and the scheduler never sets it", async () => {
-  const { client } = fakeDb({ runs: [{ started_at: "2026-09-01T00:00:00.000Z" }] });
+  const { client } = fakeDb({ runs: [{ started_at: "2026-09-02T15:00:00.000Z" }] });
   const page = (items, totalCount) => ({ response: { header: { resultCode: "00" }, body: { items: { item: items }, totalCount } } });
   let calls = 0;
   const result = await collectAirportFacilities(

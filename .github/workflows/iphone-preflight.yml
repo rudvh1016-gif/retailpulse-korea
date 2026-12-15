@@ -37,14 +37,9 @@ jobs:
           export NODE_PATH="$RUNNER_TEMP/qa/node_modules"
           node native/worker/check-ui.cjs
           node native/worker/ios/qa/bundled.cjs
-          node --experimental-strip-types --input-type=module - <<'JS'
-          import assert from 'node:assert/strict';
-          for (const slug of ['privacy','support']) {
-            const {GET}=await import('./app/'+slug+'/route.ts');
-            const res=GET(new Request('http://127.0.0.1:4182/'+slug));
-            assert.equal(res.status,307);
-            const url=res.headers.get('location');
-            assert.equal(new URL(url).pathname,'/worker-iphone/'+slug+'.html');
-            assert.equal((await fetch(url)).status,200);
-          }
-          JS
+          # Public routes serve the web documents. App help remains available offline.
+          npm ci --ignore-scripts
+          node --import tsx --test tests/service-documents.test.ts
+          for slug in privacy support; do
+            curl --silent --show-error --fail "http://127.0.0.1:4183/worker-iphone/$slug.html" >/dev/null
+          done

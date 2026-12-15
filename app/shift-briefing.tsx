@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect,useId,useMemo,useRef,useState} from 'react';
+import {type ReactNode,useEffect,useId,useMemo,useRef,useState} from 'react';
 import type {Lang} from './retailpulse-data';
 import type {FlightsPayload} from './flights-client';
 import type {GlanceWeekReference} from '../lib/glance-week-comparison';
@@ -40,7 +40,7 @@ const copy={
  allDestinations:row('전체 목적지','All destinations','全部目的地','すべての目的地'),
  details:row('구역·목적지·비교 자세히','Area, destinations and comparisons','区域、目的地与比较详情','エリア・目的地・比較の詳細'),
  title:row('내 근무 브리핑','My shift briefing','我的当班简报','勤務ブリーフィング'),
- intro:row('근무하는 곳과 시간을 저장하면, 필요한 변화와 준비사항을 바로 볼 수 있어요.','Save your work location and hours to see relevant changes and preparation.','保存工作区域和时间，即可查看相关变化与准备事项。','勤務場所と時間を保存すると、関連する変化や準備をすぐ確認できます。'),
+ intro:row('터미널과 근무시간을 저장하면 출발편이 가장 많은 시간과 매장 준비사항을 볼 수 있어요.','Save your work location and hours to see relevant changes and preparation.','保存工作区域和时间，即可查看相关变化与准备事项。','勤務場所と時間を保存すると、関連する変化や準備をすぐ確認できます。'),
  edit:row('설정 변경','Edit settings','修改设置','設定を変更'),
  terminal:row('터미널','Terminal','航站楼','ターミナル'),
  zone:row('매장 위치 (선택)','Store location (optional)','门店位置（选填）','店舗の位置（任意）'),
@@ -162,6 +162,7 @@ function destinationName(country:string,lang:Lang){
 }
 
 export interface ShiftBriefingViewProps {
+ resources?:ReactNode;
  lang:Lang;day:string;preferences:BusinessPreferences;industry:IndustryId|null;configured:boolean;
  /** Main figures always cover the whole terminal during the shift. */
  result:ShiftBriefingResult|null;areaReference?:ShiftBriefingResult|null;
@@ -170,7 +171,7 @@ export interface ShiftBriefingViewProps {
 }
 
 /** The production and review pages render the same compact briefing and share document. */
-export function ShiftBriefingView({lang,day,preferences,industry,configured,result,areaReference,onSave,storageFailed=false,previousCheck=null,preview=false,businessHref}:ShiftBriefingViewProps){
+export function ShiftBriefingView({lang,day,resources,preferences,industry,configured,result,areaReference,onSave,storageFailed=false,previousCheck=null,preview=false,businessHref}:ShiftBriefingViewProps){
  const [editing,setEditing]=useState(false),[saved,setSaved]=useState(false);
  const id=useId(),format=new Intl.NumberFormat(lang,{maximumFractionDigits:1}).format;
  const current=result?.current,peak=current?.peak,destinations=current?.destinations;
@@ -211,6 +212,7 @@ export function ShiftBriefingView({lang,day,preferences,industry,configured,resu
   {(!configured||editing)&&<ShiftSettings key={`${configured}:${editing}:${condition}`} lang={lang} preferences={preferences} industry={industry} configured={configured} preview={preview} onSave={(next,nextIndustry)=>{onSave(next,nextIndustry);setEditing(false);setSaved(true);}} onCancel={()=>setEditing(false)}/>}
   {saved&&<p className="shift-save-status" role="status">{storageFailed?copy.failed[lang]:copy.saved[lang]}</p>}
   {storageFailed&&!saved&&<p className="shift-save-status" role="status">{copy.failed[lang]}</p>}
+  {!configured&&resources}
   {configured&&<>
    <div className="shift-scope" data-testid="shift-scope"><p>{shortDay(day)} · {copy.savedBasis[lang]}</p><p><strong className={`shift-terminal shift-terminal-${preferences.terminal}`}>{preferences.terminal}</strong><span>{preferences.side==='WEST'?copy.west[lang]:preferences.side==='EAST'?copy.east[lang]:copy.unspecified[lang]}</span><b>{hoursText(preferences,lang)}</b><span>{industry?industryLabels[industry][lang]:copy.unselected[lang]}</span></p></div>
    {lastUnchanged?<p className="shift-unchanged" role="status"><strong>{copy.unchanged[lang]}</strong><small>{copy.checked[lang]} {time(previousCheck?.checkedAt)} KST</small></p>:result?.status==='NO_CHANGE'?<p className="shift-unchanged">{copy.comparisonSame[lang]}</p>:null}
@@ -227,7 +229,7 @@ export function ShiftBriefingView({lang,day,preferences,industry,configured,resu
    </div>
    <section className="shift-destinations" aria-labelledby={`${id}-destinations`} data-testid="shift-destinations">
     <div className="shift-section-heading"><h3 id={`${id}-destinations`}>{copy.destinations[lang]}</h3>{leading.length===6&&<small>{copy.topSix[lang]}</small>}</div>
-    {leading.length?<ul>{leading.map(item=><li key={item.country}><span className="shift-destination-name"><CountryFlag code={item.country} size={18}/><span>{destinationName(item.country,lang)}</span></span><strong>{format(item.flights)}<small>{copy.flights[lang]}</small></strong></li>)}</ul>:<p className="shift-data-note">{destinationFallback}</p>}
+    {leading.length?<ul>{leading.map(item=><li key={item.country}><span className="shift-destination-name"><CountryFlag code={item.country} size={18}/><span>{destinationName(item.country,lang)}</span></span>{lang==='ko'&&count!==null&&count>0&&<span className="shift-share-track" aria-hidden="true"><i style={{width:Math.min(100,item.flights/count*100)+'%'}}/></span>}<strong>{format(item.flights)}<small>{copy.flights[lang]}</small></strong></li>)}</ul>:<p className="shift-data-note">{destinationFallback}</p>}
     <p className="shift-destination-note">{copy.destinationBasis[lang]}</p>
     {destinations&&!destinations.complete&&<p className="shift-data-note">{copy.destinationPartial[lang]}{destinations.unknown>0&&<> · {copy.destinationUnknown[lang]} {format(destinations.unknown)}{copy.flights[lang]}</>}</p>}
    </section>
@@ -239,6 +241,7 @@ export function ShiftBriefingView({lang,day,preferences,industry,configured,resu
     </details>)}</div>
     <p className="shift-preparation-basis">{copy.preparationBasis[lang]}</p>
    </section>
+   {resources}
    <details className="shift-details" data-testid="shift-details"><summary>{copy.details[lang]}</summary><div className="shift-details-content">
     {preferences.side&&<section><h3>{copy.areaReference[lang]}</h3><p>{preferences.terminal} · {preferences.side==='WEST'?copy.westArea[lang]:copy.eastArea[lang]} · {hoursText(preferences,lang)}</p><p>{areaCount===null?copy.unavailable[lang]:`${areaReference?.current.status==='PARTIAL'?copy.confirmed[lang]:copy.current[lang]} ${format(areaCount)}${copy.flights[lang]}`}</p><p>{copy.sideLimits[lang]}</p></section>}
     <section><h3>{copy.allDestinations[lang]}</h3>{destinations?.countries.length?<ul>{destinations.countries.map(item=><li key={item.country}>{destinationName(item.country,lang)} <b>{format(item.flights)}{copy.flights[lang]}</b></li>)}</ul>:<p>{destinationFallback}</p>}{destinations?.unknown? <p>{copy.destinationUnknown[lang]} {format(destinations.unknown)}{copy.flights[lang]}</p>:null}<p>{copy.destinationBasis[lang]}</p></section>
@@ -281,7 +284,7 @@ function TomorrowShiftBriefing({lang,day,terminal,hours,nowIso,ownsSelectedDate,
  </section>;
 }
 
-export default function ShiftBriefing({lang,day,industry,onIndustryChange,selectedSummary,preferredTerminal='T1',flights,weekReference,nowIso}:{lang:Lang;day:string;industry:IndustryId|null;onIndustryChange:(id:IndustryId|null)=>void;preferredTerminal?:'T1'|'T2';selectedSummary?:LiveSummary|null;flights:FlightsPayload|null|undefined;weekReference?:GlanceWeekReference|null;nowIso:string}){
+export default function ShiftBriefing({lang,day,resources,industry,onIndustryChange,selectedSummary,preferredTerminal='T1',flights,weekReference,nowIso}:{resources?:ReactNode;lang:Lang;day:string;industry:IndustryId|null;onIndustryChange:(id:IndustryId|null)=>void;preferredTerminal?:'T1'|'T2';selectedSummary?:LiveSummary|null;flights:FlightsPayload|null|undefined;weekReference?:GlanceWeekReference|null;nowIso:string}){
  const stored=useBusinessPreferences(),configured=stored.saved&&stored.preferences.place==='airport';
  const preferences=configured?stored.preferences:{...stored.preferences,place:'airport' as const,terminal:preferredTerminal,side:null,hours:null};
  const history=useAirportHistory(configured&&day?day:null);
@@ -293,5 +296,5 @@ export default function ShiftBriefing({lang,day,industry,onIndustryChange,select
  const previousCheck=usePreviousCheck(checkKey,signature);
  if(!stored.ready)return <section className="shift-briefing" aria-label={copy.title[lang]}><h2 data-heading="section" className="shift-title"><span className="heading-marker" aria-hidden="true"/>{copy.title[lang]}</h2><p className="shift-data-note">{copy.loadingSettings[lang]}</p></section>;
  const tomorrow=nowIso.startsWith('1970-')?null:tomorrowKst(nowIso);
- return <><ShiftBriefingView lang={lang} day={day} preferences={preferences} industry={configured?industry:null} configured={configured} result={result} areaReference={areaReference} previousCheck={previousCheck} storageFailed={stored.storageFailed} businessHref={shareLink(siteOrigin,lang,day,{kind:'airport',terminal:preferences.terminal,side:preferences.side})} onSave={(next,nextIndustry)=>{saveBusinessPreferences(next);onIndustryChange(nextIndustry);trackPersonalEvent('business_hours_saved',{language:lang,location:'airport',terminal:next.terminal});}}/>{configured&&preferences.hours&&tomorrow&&<TomorrowShiftBriefing lang={lang} day={tomorrow} terminal={preferences.terminal} hours={preferences.hours} nowIso={nowIso} ownsSelectedDate={day===tomorrow} selectedSummary={selectedSummary}/>}</>;
+ return <><ShiftBriefingView resources={resources} lang={lang} day={day} preferences={preferences} industry={configured?industry:null} configured={configured} result={result} areaReference={areaReference} previousCheck={previousCheck} storageFailed={stored.storageFailed} businessHref={shareLink(siteOrigin,lang,day,{kind:'airport',terminal:preferences.terminal,side:preferences.side})} onSave={(next,nextIndustry)=>{saveBusinessPreferences(next);onIndustryChange(nextIndustry);trackPersonalEvent('business_hours_saved',{language:lang,location:'airport',terminal:next.terminal});}}/>{configured&&preferences.hours&&tomorrow&&<TomorrowShiftBriefing lang={lang} day={tomorrow} terminal={preferences.terminal} hours={preferences.hours} nowIso={nowIso} ownsSelectedDate={day===tomorrow} selectedSummary={selectedSummary}/>}</>;
 }

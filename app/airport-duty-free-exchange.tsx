@@ -126,7 +126,7 @@ export function AirportDutyFreeExchange({lang,initialRate,initialAt,slot}:{lang:
           <strong data-disclosure-title>
             <span className="duty-free-trigger-closed">{slot&&previous?previousLabel:words.title}</span><span className="duty-free-trigger-open">{words.collapse}</span>
           </strong>
-          {slot&&displayed&&checked&&<span className="k-rate-time">
+          {(slot||lang==='ko')&&displayed&&checked&&<span className="k-rate-time">
             {previous&&<span>{words.applies} <time dateTime={previous.day}>{previous.day}</time> · </span>}
             <time dateTime={displayed.checkedAt}>{checked.slice(previous?(previous.day===checked.slice(0,10)?11:0):5,16).replace('T',' ')} KST</time> {words.checked}
           </span>}
@@ -146,5 +146,5 @@ export function AirportDutyFreeExchange({lang,initialRate,initialAt,slot}:{lang:
       </div>
     </details>
   </aside>;
-  return slot ? createPortal(panel,slot) : panel;
+  return slot ? createPortal(panel,slot) : lang==='ko'?<div className="k-exchange">{panel}</div>:panel;
 }

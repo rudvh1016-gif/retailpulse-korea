@@ -1,4 +1,5 @@
 "use client";
+import { GlanceIcon } from "./glance-icons";
 import {unverifiedPurposeText} from '../lib/purpose-display';
 import {AirportPeriodSentence} from './airport-period-sentence';
 import {RateText} from './change-rate';
@@ -929,8 +930,10 @@ const unfinishedYear = (value: string) => value < "1000-01-01";
  * Retain only navigation context on a failed date request, never its numbers.
  */
 export function DateNavigator({
+  airportPanel,
   lang, date, onChange, historyHref, airportDates = false, modernCalendar = false, compactDatePicker = false,
-}: { lang: Lang; date: string | null; onChange: (date: string | null) => void; historyHref?: string; airportDates?: boolean; modernCalendar?: boolean; compactDatePicker?: boolean }) {
+}: { lang: Lang; date: string | null; onChange: (date: string | null) => void; historyHref?: string; airportDates?: boolean; modernCalendar?: boolean; compactDatePicker?: boolean; airportPanel?: "arrivals" | "departures" | "concourse" }) {
+  const [datesOpen, setDatesOpen] = useState(false);
   const dayDescriptionId = useId();
   const summary = useLiveSummary(date);
   const [navigation, setNavigation] = useState(summary);
@@ -1016,7 +1019,7 @@ export function DateNavigator({
         }}
       />
     </label>;
-  return <nav className="date-nav" data-selected-date={selected} aria-label={dateNavText.label[lang]}>
+  const navigationBar = <nav className="date-nav" data-selected-date={selected} aria-label={dateNavText.label[lang]}>
     <div className="date-nav-shortcuts" role="group" aria-label={dateNavText.label[lang]}>
       {shortcuts.map(([value, label]) => <button
         key={value}
@@ -1037,6 +1040,24 @@ export function DateNavigator({
     </div>}
     {(airportDates || compactDatePicker) && <StoredAirportDates lang={lang} date={date} selected={selected} onChange={onChange} showStored={airportDates}>{compactDatePicker ? datePicker : null}</StoredAirportDates>}
   </nav>;
+  if (!airportPanel) return navigationBar;
+  const panelId = dayDescriptionId + "-panel";
+  const shortDate = selected.split("-").slice(1).map(Number).join("/");
+  return <div className="kt-date-filter" onKeyDown={e => {
+    if (e.key === "Escape" && datesOpen && !e.defaultPrevented) {
+      setDatesOpen(false);
+      e.currentTarget.querySelector("button")?.focus();
+    }
+  }}>
+    <button type="button" aria-expanded={datesOpen} aria-controls={panelId} aria-label={`날짜 선택 · ${selected}${selected === today ? " 오늘" : ""}`}
+      onClick={() => setDatesOpen(open => !open)}>
+      <GlanceIcon name="date" size={16}/><time dateTime={selected}>{shortDate}</time><GlanceIcon name="down" size={14}/>
+    </button>
+    <div id={panelId} hidden={!datesOpen}>
+      {navigationBar}
+    </div>
+    {airportPanel !== "concourse" && <DateScopeNote lang={lang} date={date} scope={airportPanel} collapsed={!datesOpen}/>}
+  </div>;
 }
 
 function AirportCalendarWithAvailability({lang,date,selected,today,onChange}:{lang:Lang;date:string|null;selected:string;today:string;onChange:(date:string)=>void}) {
@@ -1101,9 +1122,10 @@ function StoredAirportMonth({ lang, date, selected, onChange }: {
 }
 
 /** Explains, in one line, what a chosen date can and cannot show. */
-export function DateScopeNote({ lang, date, scope = "departures" }: {
+export function DateScopeNote({ lang, date, scope = "departures", collapsed = false }: {
   lang: Lang;
   date: string | null;
+  collapsed?: boolean;
   /**
    * Which screen is asking.
    *
@@ -1149,11 +1171,13 @@ export function DateScopeNote({ lang, date, scope = "departures" }: {
       : contextText(lang, '해당 날짜 예정편 자료 없음 / 제공 범위 확인 불가', 'No held schedule for this date / provider coverage unconfirmed', '该日期无已存计划航班／提供范围未确认', 'この日の予定便資料なし・提供範囲は未確認'));
   }
   const forecastSource = summary.sources?.find(source => source.sourceId === 'INCHEON_PASSENGER_FORECAST');
-  if (forecastSource?.status === 'ERROR' || forecastSource?.status === 'DEGRADED') {
+  const sourceIssue = forecastSource?.status === 'ERROR' || forecastSource?.status === 'DEGRADED';
+  if (sourceIssue) {
     parts.push(contextText(lang, '승객 예보 자료원의 최근 수집 오류', 'Latest passenger-source collection had an error', '旅客预测资料源最近采集出错', '旅客予報の資料源の直近収集にエラー'));
   }
   if (!parts.length) return null;
-  return <p className="date-scope-note" role="status">{summary.clientRefresh?.failedAt && <span data-testid="summary-refresh-failed">{contextText(lang,
+  // The collapsed date picker may hide routine timestamps, never a stale-data warning.
+  return <p className="date-scope-note" role="status" hidden={collapsed && !sourceIssue && !summary.clientRefresh?.failedAt}>{summary.clientRefresh?.failedAt && <span data-testid="summary-refresh-failed">{contextText(lang,
     '화면 갱신 실패 · 마지막 정상 자료를 표시합니다.',
     'Refresh failed · showing the last successful data.',
     '页面更新失败 · 显示上次成功取得的资料。',
@@ -1209,7 +1233,7 @@ function AirportSumFormula({ hall, transfer, total, lang, numberLocale, unit, is
   return <div className="airport-sum-formula" data-testid="airport-sum-formula">
     {row("", passengerCopy.hallComponent[lang], hall, "hall")}
     {row("+", passengerCopy.transferComponent[lang], transfer, "transfer")}
-    {row("=", passengerCopy[isToday ? "summedToday" : "summedSelected"][lang], total, "total")}
+    {lang!=="ko"&&row("=", passengerCopy[isToday ? "summedToday" : "summedSelected"][lang], total, "total")}
   </div>;
 }
 
@@ -1244,6 +1268,12 @@ function AirportMonthChart({ days, lang, numberLocale, unit }: {
   days: readonly MtdDay[]; lang: Lang; numberLocale: string; unit: string;
 }) {
   const [active, setActive] = useState<string | null>(null);
+  const scroller=useRef<HTMLDivElement>(null);
+  const lastDate=days.at(-1)?.date;
+  useEffect(()=>{
+    const track=scroller.current;
+    if(track)track.scrollLeft=track.scrollWidth;
+  },[lastDate]);
   if (!days.length) return null;
   const width = 100, height = 100;
   // Keep early-month dates in the first columns. Empty drawing space adds no dates or values; missing observations remain gaps.
@@ -1253,9 +1283,9 @@ function AirportMonthChart({ days, lang, numberLocale, unit }: {
   const barWidth = Math.min(8, slot * 0.66);
   const maxDay = days.reduce((best, day) => Math.max(best, day.total ?? 0), 0);
   const showEachValue = days.length <= 5;
-  // Long strips grow from 12px/date on phones to 22px/date on desktop,
-  // bounded by the card. Plot, ticks and full-date controls share this width.
-  const plotStyle = { width: days.length > 9 ? `min(100%, calc(${slots} * clamp(12px, 1.6vw, 22px)))` : undefined, maxWidth: "100%" };
+  // The plot, tick labels and touch targets move together. The readout
+  // stays outside the scroll region so it always fits the phone.
+  const plotStyle = { minWidth: days.length > 5 ? slots * 44 : undefined };
 
   // The running total is still COMPUTED — the readout below prints the selected
   // day's cumulative figure — it is simply no longer DRAWN. The owner removed
@@ -1285,6 +1315,7 @@ function AirportMonthChart({ days, lang, numberLocale, unit }: {
     <figcaption>
       <span>{mtdCopy.daily[lang]} ({unit.trim()})</span>
     </figcaption>
+    <div className="airport-month-scroll" ref={scroller}>
     <div className="airport-month-plot" style={plotStyle}>
       <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden="true">
         <line className="airport-month-baseline" x1="0" x2={width} y1={height - 0.5} y2={height - 0.5}/>
@@ -1303,17 +1334,26 @@ function AirportMonthChart({ days, lang, numberLocale, unit }: {
       </div>}
       <div className="airport-month-picks" role="group" aria-label={mtdCopy.daily[lang]}>
         {days.map((day) => <button key={day.date} type="button" aria-pressed={day.date === shownDay.date} style={{ flex: `0 0 ${100 / slots}%` }}
-          onClick={() => setActive(day.date)} onPointerEnter={() => setActive(day.date)} onFocus={() => setActive(day.date)}
+          onClick={() => setActive(day.date)} onPointerMove={e=>{if(e.pointerType==='mouse')setActive(day.date);}} onFocus={() => setActive(day.date)}
+          onKeyDown={e=>{
+            if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
+            e.preventDefault();
+            const sibling=e.key==='ArrowLeft'?e.currentTarget.previousElementSibling:e.currentTarget.nextElementSibling;
+            if(sibling instanceof HTMLButtonElement)sibling.focus();
+          }}
           aria-label={`${shortDay(day.date)} · ${day.total === null ? airportTodayText.unavailable[lang] : `${Math.round(day.total).toLocaleString(numberLocale)}${unit}`}`} />)}
       </div>
     </div>
     <div className="airport-month-ticks" style={plotStyle} aria-hidden="true">
       {ticks.map((index) => <span key={index} style={{ left: `${Math.min(97.5, Math.max(2.5, (x(index) / width) * 100))}%`, transform: 'translateX(-50%)' }}>{showEachValue ? shortDay(days[index].date) : Number(days[index].date.slice(8, 10))}</span>)}
     </div>
+    </div>
     <p className="airport-month-readout" aria-live="polite">
+      <button type="button" aria-label={{ko:'이전 날짜',en:'Previous day',zh:'前一天',ja:'前日'}[lang]} disabled={shown===0} onClick={()=>{setActive(days[shown-1].date);scroller.current?.querySelectorAll('button')[shown-1]?.scrollIntoView({block:'nearest',inline:'nearest'});}}>‹</button>
       <span>{shortDay(shownDay.date)}</span>
       <b>{mtdCopy.perDay[lang]} {shownDay.total === null ? airportTodayText.unavailable[lang] : `${Math.round(shownDay.total).toLocaleString(numberLocale)}${unit}`}</b>
       <small>{mtdCopy.cumulative[lang]} {cumulative[shown] === null ? airportTodayText.unavailable[lang] : `${Math.round(cumulative[shown]!).toLocaleString(numberLocale)}${unit}`}</small>
+      <button type="button" aria-label={{ko:'다음 날짜',en:'Next day',zh:'后一天',ja:'翌日'}[lang]} disabled={shown===days.length-1} onClick={()=>{setActive(days[shown+1].date);scroller.current?.querySelectorAll('button')[shown+1]?.scrollIntoView({block:'nearest',inline:'nearest'});}}>›</button>
     </p>
   </figure>;
 }
@@ -1456,6 +1496,7 @@ export function AirportAtAGlance({summary,lang,terminal="all",showPassengers=tru
         const prefix=days===7?contextText(lang,'전주 동요일','Same weekday last week','上周同星期','先週同曜日'):contextText(lang,'4주 전 같은 요일','Same weekday 4 weeks ago','4周前同星期','4週前同曜日');
         return <span key={days} style={days===28?{fontWeight:'var(--weight-strong)'}:undefined}> · {prefix}{exact?` ${change.baselineMin!.toLocaleString(numberLocale)}${flightUnit}${contextText(lang,'보다',' compared with','相比','比')}`:''} <strong className="airport-comparison-change"><RateText text={comparisonValue(change)} lang={lang}/></strong> {days===28?<strong>({change.baselineAt.slice(0,10)})</strong>:<>({change.baselineAt.slice(0,10)})</>}</span>;
       })}</p>}
+      {lang==='ko'&&((showPassengers&&passengerChanges.length>0)||(showFlights&&flightChanges.length>0))&&<h3 className="kt-period-title" data-heading="subsection"><span className="heading-marker" aria-hidden="true"/>같은 요일과 비교</h3>}
       <div className="airport-comparison-mobile">
        {showPassengers&&expectedTotal!==null&&([7,28] as const).map(days=>{const change=comparisons?.[days]?.passengers;return change?<AirportPeriodSentence key={`people-${days}`} current={expectedTotal} change={change} kind="people" days={days} lang={lang}/>:null;})}
        {showFlights&&flightsCount!==null&&flightChanges.map(({days,change})=><AirportPeriodSentence key={`flights-${days}`} current={flightsCount} change={change} kind="flights" days={days} lang={lang}/>)}

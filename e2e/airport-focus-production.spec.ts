@@ -38,31 +38,26 @@ for(const width of [360,390,430,1440])test(`airport production composition ${wid
  for(const [path,json] of [['flights',flights],['airport-months',months],['airport-passenger-stats',passengerStats]] as const)await page.route(`**/api/live/${path}*`,route=>route.fulfill({json}));
  await page.goto('/ko?date=2026-10-19',{waitUntil:'domcontentloaded'});
  for(const text of ['단순합계 112,403명','103,124명','9,279명'])await expect(page.locator('.focus-report-lines')).toContainText(text);
- // Approved briefing: prominent total, stacked mobile metrics and balanced desktop columns.
- if(width<=600){
-  await expect(page.locator('.focus-figures-title')).toHaveCSS('font-size','18px');
-  await expect(page.locator('.focus-core-metric .focus-metric-label').first()).toHaveCSS('font-size','13px');
-  await expect(page.locator('.focus-core-metric .focus-metric-total').first()).toHaveCSS('font-size','38px');
- }else if(width>=1000){
-  await expect(page.locator('.focus-figures-title')).toHaveCSS('font-size','20px');
-  await expect(page.locator('.focus-core-metric .focus-metric-label').first()).toHaveCSS('font-size','13px');
-  await expect(page.locator('.focus-core-metric .focus-metric-total').first()).toHaveCSS('font-size','44px');
- }
+ const hero=page.locator('.k-hero');
+ await expect(hero.locator('table')).toContainText('환승 포함 112,403명');
+ await expect(hero.locator('.departure-reading')).toContainText('103,124');
+ await expect(hero.locator('.k-metrics')).toContainText('9,279');
+ await expect(page.getByText('출근 후 30초 확인',{exact:true})).toHaveCount(0);
+ await expect(page.locator('#airport-insight-overview .focus-core-metric')).toHaveCount(0);
  await expect(page.locator('.focus-selected-country-changes')).toContainText('일본행');
- await expect(page.getByRole('link',{name:'터미널·시간대 확인 ↗',exact:true})).toHaveAttribute('href','/ko/airport?date=2026-10-19');
- for(const rate of await page.locator('.focus-report-lines .change-rate').all()){
-  const coreCount=await rate.evaluate(node=>node.matches('.focus-core-metric .glance-count-change'));
-  await expect(rate).toHaveCSS('white-space',coreCount?'normal':'nowrap');
- }
+ await expect(page.locator('.focus-staff-links,.shift-resources')).toHaveCount(0);
  await expect(page.locator('.airport-focus-operating')).toHaveCSS('padding-left','0px');
- const today=await page.locator('.focus-report-lines').boundingBox(),future=await page.locator('.focus-preparation-brief').boundingBox();
- if(width>=1000){
-  expect(Math.abs(future!.x-today!.x)).toBeLessThanOrEqual(2);
-  expect(future!.y).toBeGreaterThan(today!.y+today!.height);
- }else expect(future!.y).toBeGreaterThan(today!.y+today!.height);
- const nav=page.locator(width<=820?'.bottom-nav':'.top-nav');await expect(nav.locator('a')).toHaveCount(width<=820?5:6);
+ const today=await hero.boundingBox(),future=await page.locator('.focus-preparation-brief').boundingBox();
+ expect(future!.y).toBeGreaterThan(today!.y+today!.height);
+ const nav=page.locator(width<=820?'.bottom-nav':'.top-nav');await expect(nav.locator('a')).toHaveCount(5);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  await page.screenshot({path:info.outputPath(`production-home-${width}.png`)});
+ await page.locator('#airport-insight-tab-briefing').click();
+ const links=page.locator('.shift-resources a');
+ await expect(links).toHaveCount(3);
+ await expect(links.first()).toHaveAttribute('href','/ko/airport?date=2026-10-19');
+ await expect(links.nth(1)).toHaveAttribute('href','/ko/airport-news');
+ await expect(links.last()).toHaveAttribute('href','/ko/airport-prepare#arrival-allowances');
  await nav.getByRole('link',{name:'국가별 흐름',exact:true}).click();await expect(page).toHaveURL(/airport-countries/);
  await expect(page.getByRole('heading',{name:'국가별 흐름',exact:true})).toBeVisible();await page.getByRole('tab',{name:'국가별 출국 여객'}).click();await expect(page.getByTestId('airport-route-passengers')).toBeVisible();
  await expectPriorityCountryTables(page);await page.screenshot({path:info.outputPath(`production-countries-${width}.png`)});

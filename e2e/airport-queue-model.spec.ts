@@ -23,7 +23,7 @@ for(const lang of ['ko','en','zh','ja'])for(const width of [320,360,390,430,1280
  expect(await model.locator('[data-checkpoint] strong').first().evaluate(el=>getComputedStyle(el).fontSize)).toBe('12px');
  await toggle.click();await toggle.click();await expect(rows.first()).toBeVisible();await toggle.focus();await page.keyboard.press('Space');await expect(rows.first()).toBeHidden();await expect(toggle).toBeFocused();
  if(lang==='ko')await model.screenshot({path:info.outputPath(`checkpoint-compact-${width}.png`)});
- await page.locator('.airport-view > .terminal-selector').getByRole('tab',{name:'T1',exact:true}).click();await expect(model).toHaveAttribute('data-terminal','T1');await model.scrollIntoViewIfNeeded();
+ await page.locator('.airport-view #airport-data-flow').getByRole('tab',{name:'T1',exact:true}).click();await expect(model).toHaveAttribute('data-terminal','T1');await model.scrollIntoViewIfNeeded();
  await model.locator('summary').click();await expect(model.locator('[data-observation]')).toHaveCount(2);await expect(model.locator('[data-observation]').first()).toContainText('24');await expect(model).not.toContainText('308');
 });
 

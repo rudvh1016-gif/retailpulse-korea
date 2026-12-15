@@ -25,6 +25,7 @@ for (const width of [320, 390, 1440]) for (const locale of ['ko', 'en', 'zh', 'j
     await page.setViewportSize({ width, height: 900 });
     await prepare(page);
     await page.goto(`/${locale}/more?terminal=T2&email=private#settings`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
     const share = page.getByTestId('site-share');
     await expect(share).toBeVisible();
     const bounds = await share.boundingBox(), intro = await page.locator('.more-view > .view-intro').boundingBox();
@@ -99,6 +100,7 @@ test('a language change discards the old pending result and shares the new local
   await prepare(page, 'pending'); await page.goto('/ko/more', { waitUntil: 'domcontentloaded' });
   const share = page.getByTestId('site-share');
   await share.getByRole('button').first().click();
+  await page.locator('.kt-preferences>summary').click();
   await page.getByRole('combobox', { name: 'Language' }).selectOption('en');
   await expect(share.getByRole('button', { name: 'Share', exact: true })).toBeEnabled();
   await page.evaluate(() => { window.siteShareCapture.resolve?.(); window.siteShareCapture.mode = 'success'; });

@@ -8,6 +8,7 @@
  */
 import { useState, type ReactNode } from "react";
 import { useAirportHashReveal } from "./use-airport-hash-reveal";
+import {NavigationIcon} from "./navigation-icon";
 import { ChangeRate } from "./change-rate";
 import { AirportParkingGuide } from "./facility-guide";
 import { airportAnnual, airportMonthly, airportValue, formatCount, monthDays, type AirportDirection, type Lang, type Terminal } from "./retailpulse-data";
@@ -37,6 +38,7 @@ export function AirportView({
 }) {
   useAirportHashReveal();
   const [direction, setDirection] = useState<AirportDirection>("departure");
+  const [showTotals,setShowTotals]=useState(false);
   const [historyPeriod, setHistoryPeriod] = useState<"6m" | "12m" | "all" | "custom">("6m");
   const [historyRangeOpen, setHistoryRangeOpen] = useState(false);
   const [historyStart, setHistoryStart] = useState(airportMonthly.at(-6)!.month);
@@ -54,6 +56,9 @@ export function AirportView({
   const rangeEndRow = historyRows.at(-1);
   const periodLabel = rangeStartRow && rangeEndRow ? (rangeStartRow.month === rangeEndRow.month ? rangeStartRow.month : `${rangeStartRow.month} — ${rangeEndRow.month}`) : "—";
   const rangeTotal = historyRows.reduce((sum, item) => sum + airportValue(item, terminal, direction), 0);
+  const monthlyMean=historyValues.length?rangeTotal/historyValues.length:0;
+  const spread=Math.max(0,...historyValues.map(value=>Math.abs(value-monthlyMean)));
+  const deviations=lang==='ko'&&!showTotals&&spread>0;
   const rangeDays = historyRows.reduce((sum, item) => sum + monthDays(item.month), 0);
   const rangeDailyAverage = rangeDays ? Math.round(rangeTotal / rangeDays) : 0;
   const firstValue = rangeStartRow ? airportValue(rangeStartRow, terminal, direction) : 0;
@@ -70,6 +75,20 @@ export function AirportView({
     total: localText(lang, { ko: "전체여객", en: "TOTAL", zh: "总旅客", ja: "全旅客" }),
   };
 
+  const terminalSelector = <AirportTerminalSelector lang={lang} terminal={terminal} concourse={concourse} setTerminal={setTerminal} setConcourse={setConcourse}/>;
+  const scope = section === "arrivals" ? "arrivals" : "departures";
+  const dates = (concourse || (section !== "history" && section !== "stores")) && (
+    <div className={`airport-date-reserved${concourse ? " airport-date-concourse" : ""}`}>
+      <DateNavigator lang={lang} date={date} onChange={setDate} airportDates={!concourse} compactDatePicker
+        airportPanel={lang === "ko" ? (concourse ? "concourse" : scope) : undefined}/>
+      {lang !== "ko" && !concourse && <DateScopeNote lang={lang} date={date} scope={scope}/>}
+    </div>
+  );
+  const news = (concourse || section === "now") && <AirportNewsEntry lang={lang}/>;
+  const guide = !concourse && (section === "now" || section === "arrivals") && (
+    <a className="operating-jump" href="#airport-industry-guide">{localText(lang, { ko: "업종별 공항 매장 운영 가이드 ↓", en: "Airport store operating guide ↓", zh: "按业态查看机场店铺指南 ↓", ja: "業種別の空港店舗ガイド ↓" })}</a>
+  );
+
   return (
     <section className="view-section airport-view">
       <div className="view-intro">
@@ -79,9 +98,7 @@ export function AirportView({
         </div>
       </div>
 
-      {(concourse||section === "now")&&<AirportNewsEntry lang={lang}/>}
-      <AirportTerminalSelector lang={lang} terminal={terminal} concourse={concourse} setTerminal={setTerminal} setConcourse={setConcourse}/>
-
+      {lang === "ko" ? <div className="kt-scope">{terminalSelector}{dates}</div> : <>{news}{terminalSelector}</>}
       {!concourse&&<p className="airport-menu-label airport-section-label">{localText(lang,{ko:'공항 정보 선택',en:'Choose airport information',zh:'选择机场信息',ja:'空港情報を選択'})}</p>}
       {!concourse&&<nav className="airport-context-nav" aria-label={localText(lang, { ko: "공항 정보 구분", en: "Airport sections", zh: "机场信息分类", ja: "空港情報の分類" })}>
         {/*
@@ -91,6 +108,7 @@ export function AirportView({
           * that is the only thing that separates them.
           */}
         {(["now", "arrivals", "flights", "stores", "history"] as AirportSection[]).map((item) => <button key={item} className={section === item ? "active" : ""} onClick={() => setSection(item)} aria-current={section === item ? "page" : undefined}>
+          {lang==='ko'&&<NavigationIcon name={item==='stores'?'business':item}/>}
           {item === "now" ? localText(lang, { ko: "출국", en: "DEPARTURES", zh: "出境", ja: "出国" })
             : item === "arrivals" ? localText(lang, { ko: "입국", en: "ARRIVALS", zh: "入境", ja: "入国" })
             : item === "flights" ? localText(lang, { ko: "항공편", en: "FLIGHTS", zh: "航班", ja: "フライト" })
@@ -100,15 +118,10 @@ export function AirportView({
         </button>)}
       </nav>}
 
-      {(concourse||(section !== "history" && section !== "stores")) && <div className={`airport-date-reserved${concourse?' airport-date-concourse':''}`}>
-        <DateNavigator lang={lang} date={date} onChange={setDate} airportDates={!concourse} compactDatePicker />
-        {!concourse&&<DateScopeNote lang={lang} date={date} scope={section === "arrivals" ? "arrivals" : "departures"} />}
-      </div>}
-
-      {!concourse&&(section === "now" || section === "arrivals") && <a className="operating-jump" href="#airport-industry-guide">{localText(lang, { ko: "업종별 공항 매장 운영 가이드 ↓", en: "Airport store operating guide ↓", zh: "按业态查看机场店铺指南 ↓", ja: "業種別の空港店舗ガイド ↓" })}</a>}
-
+      {lang !== "ko" && <>{dates}{guide}</>}
       {concourse&&<AirportConcourse lang={lang} date={date}/>}
       {!concourse&&section === "now" && <AirportTodaySummary lang={lang} terminal={terminal} date={date} />}
+      {lang === "ko" && (news || guide) && <div className="kt-guide-links">{news}{guide}</div>}
       {!concourse&&section === "now" && <AirportDepartureOverview lang={lang} terminal={terminal} date={date} />}
       {!concourse&&section === "arrivals" && <AirportArrivalSummary lang={lang} terminal={terminal} date={date} />}
       {!concourse&&section === "flights" && <FlightBoard lang={lang} terminal={terminal} date={date} />}
@@ -147,14 +160,23 @@ export function AirportView({
           <div><span>{localText(lang, { ko: "일평균 최고 월", en: "PEAK MONTH BY DAILY AVG.", zh: "日均峰值月", ja: "日平均ピーク月" })}</span><strong>{peakRow?.month ?? "—"}</strong><small>{peakRow ? formatCount(lang, Math.round(airportValue(peakRow, terminal, direction) / monthDays(peakRow.month))) : "—"}</small></div>
         </div>
 
-        <ol className="history-bars" aria-label={localText(lang, { ko: "월별 여객 추이", en: "Monthly passenger trend", zh: "月度旅客趋势", ja: "月次旅客推移" })}>
+        {lang==='ko'&&spread>0&&<div className="history-scale">
+          <div role="group" aria-label="차트 기준">
+            <button type="button" aria-pressed={!showTotals} onClick={()=>setShowTotals(false)}>평균 대비</button>
+            <button type="button" aria-pressed={showTotals} onClick={()=>setShowTotals(true)}>월별 총인원</button>
+          </div>
+          <span>{deviations?<>가운데 선은 월평균 <b>{formatCount(lang,Math.round(monthlyMean))}</b></>:'0명부터 월별 총인원을 표시합니다.'}</span>
+        </div>}
+        <ol className="history-bars" data-deviation={deviations||undefined} aria-label={localText(lang, { ko: "월별 여객 추이", en: "Monthly passenger trend", zh: "月度旅客趋势", ja: "月次旅客推移" })}>
           {historyRows.map((row) => {
             const value = airportValue(row, terminal, direction);
             const isPeak = peakRow?.month === row.month;
             return <li key={row.month} className={isPeak ? "peak" : ""}>
               <span>{row.month}</span>
-              <i style={{ width: `${Math.max(2, value / historyMax * 100)}%` }} />
-              <b>{formatCount(lang, value)}</b>
+              {deviations?<div className="history-offset" data-delta={Math.round(value-monthlyMean)} data-side={value<monthlyMean?'lower':'higher'}>
+                <i style={{width:Math.abs(value-monthlyMean)/spread*50+'%'}}/>
+              </div>:<i style={{width:value/historyMax*100+'%'}}/>}
+              <b>{formatCount(lang, value)}{deviations&&<small>{value===monthlyMean?'동일':(value>monthlyMean?'+':'△ ')+formatCount(lang,Math.round(Math.abs(value-monthlyMean)))}</small>}</b>
             </li>;
           })}
         </ol>

@@ -22,15 +22,34 @@ for(const lang of ['ko','en','zh','ja'] as const)for(const width of[360,390,430,
   await expect(page.locator('.topbar .install-app-button')).toHaveCount(1);
   await expect(page.locator('.date-nav-tools .install-app-button, .comparison-date .install-app-button')).toHaveCount(0);
   const install=page.locator('.header-meta .install-app-button'),language=page.getByLabel('Language',{exact:true});
+  const preferences=page.locator('.kt-preferences > summary');
+  if(lang==='ko'){
+    await expect(install).toBeHidden();
+    await expect(language).toBeHidden();
+    await preferences.click();
+    await expect(language).toBeVisible();
+  }
   const positions=await Promise.all([install.boundingBox(),strip.boundingBox(),language.boundingBox()]);
   expect(positions.every(Boolean)).toBe(true);
   const [installBox,rateBox,languageBox]=positions as Array<{x:number;y:number;width:number;height:number}>;
-  // Korean status pages put the rate at the far right, after language.
-  const [middle,last] = lang==='ko' ? [languageBox,rateBox] : [rateBox,languageBox];
-  expect(installBox.x+installBox.width).toBeLessThanOrEqual(middle.x+1);
-  expect(middle.x+middle.width).toBeLessThanOrEqual(last.x+1);
-  expect(last.x+last.width).toBeLessThanOrEqual(width+1);
-  expect(Math.abs(installBox.y+installBox.height/2-rateBox.y-rateBox.height/2)).toBeLessThanOrEqual(2);
+  if(lang==='ko'){
+    const gear=(await preferences.boundingBox())!;
+    if(width<=430){
+      expect(rateBox.y).toBeGreaterThanOrEqual(gear.y+gear.height-1);
+      expect(rateBox.x+rateBox.width).toBeLessThanOrEqual(width);
+      expect(rateBox.y+rateBox.height).toBeLessThanOrEqual((await page.locator('.airport-view .view-intro h1').boundingBox())!.y+1);
+    }else expect(gear.x+gear.width).toBeLessThanOrEqual(rateBox.x+1);
+    expect(gear.height).toBeGreaterThanOrEqual(44);
+    expect(installBox.y+installBox.height).toBeLessThanOrEqual(languageBox.y);
+    expect(languageBox.x+languageBox.width).toBeLessThanOrEqual(width);
+    await preferences.press('Escape');
+    await expect(install).toBeHidden();
+  }else{
+    expect(installBox.x+installBox.width).toBeLessThanOrEqual(rateBox.x+1);
+    expect(rateBox.x+rateBox.width).toBeLessThanOrEqual(languageBox.x+1);
+    expect(languageBox.x+languageBox.width).toBeLessThanOrEqual(width+1);
+    expect(Math.abs(installBox.y+installBox.height/2-rateBox.y-rateBox.height/2)).toBeLessThanOrEqual(2);
+  }
   const equation=strip.locator('summary .duty-free-rate'),equals=strip.locator('.duty-free-rate-equals');
   const [equationBox,equalsBox]=await Promise.all([equation.boundingBox(),equals.boundingBox()]);
   expect(equationBox).not.toBeNull();expect(equalsBox).not.toBeNull();expect(equalsBox!.width).toBeGreaterThanOrEqual(5);
@@ -38,11 +57,11 @@ for(const lang of ['ko','en','zh','ja'] as const)for(const width of[360,390,430,
   expect(equationBox!.x+equationBox!.width).toBeLessThanOrEqual(rateBox.x+rateBox.width+1);
   expect(await equals.evaluate(el=>getComputedStyle(el).transform)).toBe('none');
   expect(await equation.evaluate(el=>{const range=document.createRange();range.selectNodeContents(el);const tops=[...range.getClientRects()].map(r=>r.top);return Math.max(...tops)-Math.min(...tops)<4;})).toBe(true);
-  if(width<=820){expect(installBox.width).toBeGreaterThanOrEqual(44);expect(installBox.height).toBeGreaterThanOrEqual(44);expect((await install.locator('.install-app-compact-label').boundingBox())!.height).toBeLessThan(32);}
+  if(width<=820){expect(installBox.width).toBeGreaterThanOrEqual(44);expect(installBox.height).toBeGreaterThanOrEqual(44);if(lang!=='ko')expect((await install.locator('.install-app-compact-label').boundingBox())!.height).toBeLessThan(32);}
  await strip.locator('summary').focus();await page.keyboard.press('Enter');await expect(strip.locator('details')).toHaveAttribute('open');
   const detailBox=await strip.locator('.duty-free-rate-detail').boundingBox();expect(detailBox).not.toBeNull();expect(detailBox!.x).toBeGreaterThanOrEqual(0);expect(detailBox!.x+detailBox!.width).toBeLessThanOrEqual(width+1);
  await expect(strip.locator('a[href="https://www.shilladfs.com/estore/kr/ko/"]')).toHaveCount(1);await expect(strip.locator('a[href="https://www.ssgdfs.com/kr/main/initMain/"]')).toHaveCount(0);
- await expect(strip.locator('time')).toHaveCount(2);expect(await tofuCharacters(strip)).toEqual([]);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);expect(errors).toEqual([]);expect(vendorRequests).toEqual([]);
+ await expect(strip.locator('.duty-free-rate-detail time')).toHaveCount(2);expect(await tofuCharacters(strip)).toEqual([]);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);expect(errors).toEqual([]);expect(vendorRequests).toEqual([]);
   if(lang==='ko')await strip.locator('.duty-free-rate-detail').screenshot({path:info.outputPath(`duty-free-sources-${width}.png`)});
   await page.keyboard.press('Escape');await expect(strip.locator('details')).not.toHaveAttribute('open');await expect(strip.locator('summary')).toBeFocused();
   // Native summary supports repeated keyboard and pointer opening; close returns focus.
@@ -57,9 +76,11 @@ for(const lang of ['ko','en','zh','ja'] as const)for(const width of[360,390,430,
   await close.click();await expect(strip.locator('details')).not.toHaveAttribute('open');await expect(strip.locator('summary')).toBeFocused();
   await strip.locator('summary').click();await close.focus();await page.keyboard.press('Enter');
   await expect(strip.locator('details')).not.toHaveAttribute('open');await expect(strip.locator('summary')).toBeFocused();
+  if(lang==='ko')await preferences.click();
   await install.click();await expect(page.locator('.install-modal')).toBeVisible();await page.keyboard.press('Escape');await expect(install).toBeFocused();
   await language.selectOption(lang==='en'?'ko':'en');await expect(language).toHaveValue(lang==='en'?'ko':'en');
   await expect(strip).toHaveAttribute('data-state','VERIFIED_TODAY');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  if(lang==='en')await preferences.click();
   await language.selectOption(lang);if(lang==='ko'){await page.evaluate(()=>(document.activeElement as HTMLElement)?.blur());await page.locator('.site-header').screenshot({path:info.outputPath(`duty-free-exchange-${width}.png`)});}
 });
 test('a mounted strip expires across KST midnight and focus cannot revive yesterday',async({page})=>{
@@ -114,7 +135,7 @@ for(const failure of ['network','storage'] as const)test(`API ${failure} failure
  await page.route('**/api/live/duty-free-exchange',r=>{reads++;return reads===1?r.fulfill({json:autoSnapshot}):failure==='network'?r.abort():r.fulfill({json:{...autoSnapshot,sources:autoSnapshot.sources.map(source=>({...source,observation:null,lastAttemptStatus:'NEVER',errorCode:'STORAGE_UNAVAILABLE'}))}});});
  await page.goto('/ko/airport');const strip=page.getByTestId('airport-duty-free-exchange');await expect(strip).toHaveAttribute('data-state','VERIFIED_TODAY');
  await page.clock.runFor(15*60_000+100);await expect.poll(()=>reads).toBe(2);await expect(strip).toHaveAttribute('data-state','VERIFIED_TODAY');await strip.locator('summary').click();
- await expect(strip.locator('[role=status]')).toContainText('새 환율을 불러오지 못해');await expect(strip.locator('time[datetime="2026-10-08T02:49:39.401Z"]')).toHaveCount(1);
+ await expect(strip.locator('[role=status]')).toContainText('새 환율을 불러오지 못해');await expect(strip.locator('.duty-free-rate-detail time[datetime="2026-10-08T02:49:39.401Z"]')).toHaveCount(1);
 });
 
 test('legacy two-source cached payload keeps Shilla current and omits retired vendor evidence',async({page})=>{
@@ -165,7 +186,7 @@ test('midnight stored reads are bounded at twelve, and recover on an existing sc
 test('blocked browser storage still reads today and retains it in memory after failure',async({page})=>{
  await page.addInitScript(()=>{Object.defineProperty(window,'localStorage',{get(){throw new Error('unavailable');}});});
  await page.clock.install({time:new Date('2026-10-08T03:00:00Z')});await fixtures(page);await page.goto('/ko/airport');
-  const notice=page.getByRole('dialog',{name:'new update!'});await expect(notice).toBeVisible();await notice.getByRole('button',{name:'닫기',exact:true}).click();await expect(notice).not.toBeVisible();
+  const notice=page.getByRole('dialog',{name:'달라진 점'});await expect(notice).toBeVisible();await notice.getByRole('button',{name:'닫기',exact:true}).click();await expect(notice).not.toBeVisible();
  const strip=page.getByTestId('airport-duty-free-exchange');await expect(strip).toHaveAttribute('data-state','VERIFIED_TODAY');
  await page.route('**/api/live/duty-free-exchange',r=>r.abort());await page.clock.runFor(15*60_000+100);
  await strip.locator('summary').click();await expect(strip.locator('[role=status]')).toBeVisible();await expect(strip).toHaveAttribute('data-state','VERIFIED_TODAY');

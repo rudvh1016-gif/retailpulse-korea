@@ -1,3 +1,4 @@
+import { showDateChoices } from './date-selection';
 import {test,expect,type Page} from '@playwright/test';
 import summary from './fixtures/airport-focus/summary.json' with {type:'json'};
 import flights from './fixtures/airport-focus/flights.json' with {type:'json'};
@@ -40,11 +41,11 @@ for(const width of [360,390,430,1440])test(`airport period comparison preserves 
  let historyRequests=0;page.on('request',r=>{if(r.url().includes('/api/live/airport-days')&&r.frame().parentFrame())historyRequests++;});
  await page.goto('/ko?date=2026-10-19');
  await expect(page.getByRole('heading',{name:'인천공항 한눈에',exact:true})).toBeVisible();
- await expect(page.locator('#airport-insight-overview .focus-report')).toBeVisible();
+ await expect(page.locator('.k-home .kt-hero-comparison table')).toBeVisible();
  await expect(page.locator('.airport-period-frame')).toHaveCount(0);expect(historyRequests).toBe(0);
- await expect(async()=>{const tab=page.getByRole('tab',{name:'언제 몰렸나요?',exact:true});await tab.click();await expect(tab).toHaveAttribute('aria-selected','true',{timeout:500});}).toPass();
+ await expect(async()=>{const tab=page.getByRole('tab',{name:'출발편 비교',exact:true});await tab.click();await expect(tab).toHaveAttribute('aria-selected','true',{timeout:500});}).toPass();
  const frame=page.frameLocator('.airport-period-frame');
- await expect(frame.getByText('오전·오후의 변화를 쉽게 파악해보세요')).toBeVisible();
+ await expect(frame.getByText('기준 기간과 비교 기간의 시간대별 출발편 비중입니다.')).toBeVisible();
  await expect(frame.locator('#takeaway')).toContainText('기준 대비 하루 평균 출발편');
  await expect(frame.locator('#boundary')).toContainText('하루 출발편 중 비중 · 예정시각 기준');
  await frame.getByLabel('기준 기간 시작일').fill('2026-09-12');await frame.getByLabel('기준 기간 종료일').fill('2026-09-18');
@@ -54,10 +55,10 @@ for(const width of [360,390,430,1440])test(`airport period comparison preserves 
  await expect(page).toHaveURL(/aStart=2026-09-12/);
  await expect(frame.locator('.series.current')).toHaveCSS('stroke','rgb(36, 73, 103)');
  await expect(frame.locator('.series.before')).toHaveCount(1);
- for(const name of ['항공편 주말이 더 많나요?','어느 터미널이 달라졌나요?','연휴에는 늘었나요?']){
-  await page.getByRole('tab',{name,exact:true}).click();await expect(frame.locator('#section-title')).toHaveText(name);
+ for(const [key,name] of [['weekday','요일별 출발편'],['terminal','터미널별 출발편'],['holiday','연휴 전후 출발편']]){
+  await page.locator('.comparison-view select').selectOption(key);await expect(frame.locator('#section-title')).toHaveText(name);
   await expect(frame.getByLabel('기준 기간 시작일')).toHaveValue('2026-09-12');
-  if(name==='항공편 주말이 더 많나요?'){
+  if(name==='요일별 출발편'){
    await expect(frame.locator('#takeaway')).toContainText('출발편이 가장 많은 요일');
    await expect(frame.locator('#boundary')).toContainText(/요일 \d+일 평균 · 휴일·계절 영향 미분리/);
   }
@@ -87,7 +88,7 @@ for(const width of [360,1440])test(`airport navigation has clear aligned selecti
  await expect(async()=>{const tab=terminals.getByRole('tab',{name:'T2',exact:true});await tab.click();await expect(tab).toHaveAttribute('aria-selected','true',{timeout:500});}).toPass();
  const selected=terminals.getByRole('tab',{name:'T2',exact:true});
  await expect(selected).toHaveCSS('border-bottom','2px solid rgb(7, 93, 228)');
- await expect(selected.locator('.terminal-choice-check')).toBeVisible();
+ await expect(selected.locator('.terminal-choice-check')).toBeHidden();
  const nav=page.locator('.airport-context-nav');await nav.getByRole('button',{name:'항공편',exact:true}).click();
  await expect(nav.getByRole('button',{name:'항공편',exact:true})).toHaveAttribute('aria-current','page');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
@@ -145,8 +146,8 @@ test('failed calendar leaves flights visible and says unknown, never no holidays
 });
 test('More explains airport roles with compact type and notice links match the release',async({page})=>{
  await page.goto('/ko/more');await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');const guide=page.locator('.site-usage-guide');
- await expect(guide.locator('h2')).toHaveText('누가, 어떻게 쓰면 좋을까요?');
- await expect(guide.locator('p').first()).toHaveCSS('font-size','13px');
+ await expect(guide.locator('h2')).toHaveText('이용 안내');
+ await expect(guide.locator('p').first()).toHaveCSS('font-size','15px');
  const airportGuideButton=page.locator('.more-section-links').getByRole('button',{name:'인천공항 이용 방법'});
  await expect(airportGuideButton).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
  await expect(airportGuideButton).toHaveCSS('border-bottom-width','1px');
@@ -160,8 +161,8 @@ test('More explains airport roles with compact type and notice links match the r
 test('소개 prioritizes airport staff and explains change symbols',async({page})=>{
  await page.goto('/ko/about');
  const guide=page.locator('.site-usage-guide');
- await expect(guide.getByRole('heading',{name:'누가, 어떻게 쓰면 좋을까요?'})).toBeVisible();
- await expect(guide).toContainText('인천공항에서 일하며');
+ await expect(guide.getByRole('heading',{name:'이용 안내'})).toBeVisible();
+ await expect(guide).toContainText('근무할 터미널과 시간을 선택하면');
  await guide.getByText('집계 기준 보기',{exact:true}).click();
  await expect(guide).toContainText('+는 신장, △는 역신장');
  await expect(guide).toContainText('목적지 국가는 승객 국적이 아닙니다');
@@ -174,6 +175,7 @@ for(const width of [320,390,1440])test(`mobile airport controls and country head
  await page.goto('/ko/airport');
  const terminal=page.locator('#airport-data-flow > button');
  const nav=page.locator('.airport-context-nav > button');
+ await showDateChoices(page);
  const days=page.locator('.airport-date-reserved .date-nav-shortcuts > button');
  await expect(terminal).toHaveCount(4);await expect(nav).toHaveCount(5);await expect(days).toHaveCount(3);
  if(width<=600){
@@ -186,8 +188,8 @@ for(const width of [320,390,1440])test(`mobile airport controls and country head
    expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
    await expect(button).toHaveCSS('text-align','center');
   }
-  await expect(terminal.first().locator('.terminal-choice-title')).toHaveCSS('font-size','15px');
-  await expect(nav.first()).toHaveCSS('font-size',width<370?'12px':'14px');
+  await expect(terminal.first().locator('.terminal-choice-title')).toHaveCSS('font-size',width<=365?'14px':'15px');
+  await expect(nav.first()).toHaveCSS('font-size','14px');
   for(const button of await days.all()){
    expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(56);
    await expect(button).toHaveCSS('text-align','center');
@@ -206,27 +208,27 @@ for(const width of [320,390,1440])test(`mobile airport controls and country head
 });
 
 // Owner mobile alignment regression: these widths straddle both phone gutters.
-for(const width of [320,360,365,390,430,600,700])test(`phone heading menu and date share briefing text edge with compact left-aligned terminals ${width}`,async({page},testInfo)=>{
+for(const width of [320,360,365,390,430,600,700])test(`phone overview uses one date and one full width terminal row ${width}`,async({page},testInfo)=>{
  await page.setViewportSize({width,height:1000});await page.emulateMedia({reducedMotion:'reduce'});await records(page);
  await page.goto('/ko?date=2026-10-19');await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
- const report=page.locator('.focus-report'),tabs=page.locator('.airport-insight-tabs:not(.country-tabs)'),controls=page.locator('.glance-controls');
- await expect(report).toBeVisible();await expect(controls.locator('.glance-date-control')).toBeVisible();
- const edges=await page.evaluate(()=>{
-  const textLeft=(selector:string)=>{const element=document.querySelector(selector)!;const range=document.createRange();range.selectNodeContents(element);return range.getBoundingClientRect().x;};
-  return {heading:textLeft('.airport-insight-shell>.glance-heading h1'),menu:textLeft('.airport-insight-tabs:not(.country-tabs) button:first-child'),date:document.querySelector('.glance-date-control')!.getBoundingClientRect().x,report:document.querySelector('.focus-report')!.getBoundingClientRect().x+parseFloat(getComputedStyle(document.querySelector('.focus-report')!).paddingLeft)+parseFloat(getComputedStyle(document.querySelector('.focus-report')!).borderLeftWidth)};
- });
- for(const edge of [edges.heading,edges.menu,edges.date])expect(Math.abs(edge-edges.report)).toBeLessThanOrEqual(1.5);
- const card=(await report.boundingBox())!;expect(card.x).toBeCloseTo(8,0);expect(card.x+card.width).toBeCloseTo(width-8,0);
- await expect(report.locator('.focus-metric-total').first()).toHaveCSS('font-size','38px');
- const terminalButtons=controls.locator('div>button');await expect(terminalButtons).toHaveCount(4);
- const terminalRow=controls.locator('div[role=group]');const row=(await terminalRow.boundingBox())!;
+ const report=page.locator('.k-hero'),tabs=page.locator('.airport-insight-tabs:not(.country-tabs)');
+ await expect(report).toBeVisible();
+ await expect(page.locator('.glance-controls')).toHaveCount(0);
+ const date=page.locator('.k-home .k-date');
+ await expect(date).toHaveAttribute('data-day','2026-10-19');
+ const terminalRow=page.locator('.k-home .k-tabs'),terminalButtons=terminalRow.locator('button');
+ await expect(terminalButtons).toHaveCount(4);
+ const row=(await terminalRow.boundingBox())!, day=(await date.boundingBox())!, card=(await report.boundingBox())!;
+ expect(day.y+day.height).toBeLessThanOrEqual(row.y+1);
+ expect(day.x+day.width).toBeLessThanOrEqual(width-12);
+ expect(Math.abs(card.x-row.x)).toBeLessThanOrEqual(4);
+ expect(Math.abs(width-card.x*2-card.width)).toBeLessThanOrEqual(1);
+ expect(await report.locator('.departure-reading,.k-empty-count').first().evaluate(e=>parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(24);
  const boxes=await terminalButtons.evaluateAll(nodes=>nodes.map(node=>{const b=node.getBoundingClientRect();return {left:b.left,right:b.right,top:b.top,width:b.width,height:b.height};}));
  for(const box of boxes){expect(box.width).toBeGreaterThanOrEqual(44);expect(box.height).toBeGreaterThanOrEqual(44);expect(box.top).toBe(boxes[0].top);}
  expect(boxes[0].left).toBeCloseTo(row.x,1);
- for(let i=1;i<boxes.length;i++)expect(boxes[i].left-boxes[i-1].right).toBeCloseTo(i===1?0:i===2?16:8,1);
- expect(boxes[3].right).toBeLessThanOrEqual(row.x+row.width+1);
- await expect(controls).toHaveCSS('margin-top','0px');await expect(controls).toHaveCSS('padding-bottom','0px');await expect(controls).toHaveCSS('row-gap','4px');
- await expect(terminalButtons.first()).toHaveCSS('padding-left','0px');
+ for(let i=1;i<boxes.length;i++)expect(boxes[i].left-boxes[i-1].right).toBeCloseTo(0,1);
+ expect(boxes[3].right).toBeCloseTo(row.x+row.width,1);
  for(const button of await terminalButtons.all())expect(await button.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
  await terminalButtons.last().click();await expect(terminalButtons.last()).toHaveAttribute('aria-pressed','true');
  await terminalButtons.first().click();await expect(terminalButtons.first()).toHaveAttribute('aria-pressed','true');
@@ -255,7 +257,8 @@ for(const lang of ['en','zh','ja'])test(`localized phone glance uses the same ca
 });
 for(const width of [320,360,390,600])test(`airport phone terminal and date rows start at the left edge ${width}`,async({page})=>{
  await page.setViewportSize({width,height:1000});await records(page);await page.goto('/ko/airport?date=2026-10-19');await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
- const dateButtons=page.locator('.airport-date-reserved .date-nav-shortcuts > button');await expect(dateButtons).toHaveCount(3);
+ await showDateChoices(page);
+  const dateButtons=page.locator('.airport-date-reserved .date-nav-shortcuts > button');await expect(dateButtons).toHaveCount(3);
  const rows=await page.evaluate(()=>['#airport-data-flow','.airport-date-reserved .date-nav-shortcuts'].map(selector=>{const el=document.querySelector(selector)!,rect=el.getBoundingClientRect(),parent=el.parentElement!.getBoundingClientRect();return {left:rect.left,parentLeft:parent.left,width:rect.width,parentWidth:parent.width};}));
  for(const row of rows){expect(Math.abs(row.left-row.parentLeft)).toBeLessThanOrEqual(1.5);expect(row.width).toBeLessThanOrEqual(row.parentWidth+1);}
  for(const button of await dateButtons.all())expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -266,54 +269,29 @@ for(const width of [701,1024,1440])test(`desktop keeps deployed airport gutters 
  await page.setViewportSize({width,height:1000});await records(page);await page.goto('/ko?date=2026-10-19');await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
  await expect(page.locator('.airport-insight-shell')).toHaveCSS('padding-left','24px');
  await expect(page.locator('.airport-insight-tabs:not(.country-tabs)')).toHaveCSS('display','grid');
- const controls=page.locator('.airport-focus-operating .glance-controls');
- await expect(controls).toHaveCSS('margin-top','8px');await expect(controls).toHaveCSS('padding-bottom','8px');
- await expect(controls.locator(':scope > div[role=group]')).toHaveCSS('gap','6px');
+ const controls=page.locator('.k-home .k-tabs');
+ await expect(page.locator('.glance-controls')).toHaveCount(0);
+ await expect(controls.locator('button')).toHaveCount(4);
+ await expect(controls).toHaveCSS('gap',width<=820?'0px':'15px');
  await page.screenshot({path:testInfo.outputPath(`desktop-glance-unchanged-${width}.png`),fullPage:true});
  await page.goto('/ko/airport-countries?date=2026-10-19');await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');await expect(page.locator('.country-tabs')).toHaveCSS('display','grid');
  const columns=await page.locator('.country-tabs').evaluate(node=>getComputedStyle(node).gridTemplateColumns.split(' ').map(Number.parseFloat));expect(columns).toHaveLength(3);expect(Math.max(...columns)-Math.min(...columns)).toBeLessThanOrEqual(1);
  await page.screenshot({path:testInfo.outputPath(`desktop-country-unchanged-${width}.png`),fullPage:true});
 });
 
-for(const width of [320,390,430])test(`phone glance arrows reveal all menus without selecting tabs ${width}`,async({page},testInfo)=>{
- await page.setViewportSize({width,height:1000});await page.emulateMedia({reducedMotion:'reduce'});await records(page);
- await page.goto('/ko?date=2026-10-19');await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
- const strip=page.locator('#airport-glance-tabs'),next=page.getByRole('button',{name:'다음 메뉴 보기',exact:true}),previous=page.getByRole('button',{name:'이전 메뉴 보기',exact:true}),buttons=strip.getByRole('tab');
- await expect(next).toBeVisible();await expect(next).toBeEnabled();await expect(previous).toHaveCount(0);
- const url=page.url(),initial=await strip.evaluate(node=>node.scrollLeft),target=(await next.boundingBox())!;expect(target.width).toBeGreaterThanOrEqual(44);expect(target.height).toBeGreaterThanOrEqual(44);
- await next.focus();await page.keyboard.press('Enter');await expect.poll(()=>strip.evaluate(node=>node.scrollLeft)).toBeGreaterThan(initial);await expect(buttons.first()).toHaveAttribute('aria-selected','true');expect(page.url()).toBe(url);
- await expect(previous).toBeVisible();const forwardOffset=await strip.evaluate(node=>node.scrollLeft);await previous.focus();await page.keyboard.press('Space');await expect.poll(()=>strip.evaluate(node=>node.scrollLeft)).toBeLessThan(forwardOffset);
- for(let i=0;i<8;i++){const before=await strip.evaluate(node=>node.scrollLeft);if(before<=1)break;await previous.click();await expect.poll(()=>strip.evaluate(node=>node.scrollLeft)).toBeLessThan(before);}await expect.poll(()=>strip.evaluate(node=>node.scrollLeft)).toBe(0);await expect(next).toBeFocused();
- for(let i=0;i<8;i++){const before=await strip.evaluate(node=>node.scrollLeft),remaining=await strip.evaluate(node=>node.scrollWidth-node.clientWidth-node.scrollLeft);if(remaining<=1)break;await expect(next).toBeEnabled();await next.click();await expect.poll(()=>strip.evaluate(node=>node.scrollLeft)).toBeGreaterThan(before);}await expect(next).toBeDisabled();
- const last=(await buttons.last().boundingBox())!,box=(await strip.boundingBox())!;expect(last.x).toBeGreaterThanOrEqual(box.x-1);expect(last.x+last.width).toBeLessThanOrEqual(box.x+box.width+1);
- await page.screenshot({path:testInfo.outputPath(`phone-nav-arrow-end-${width}.png`),fullPage:true});
- for(let i=0;i<8;i++){const before=await strip.evaluate(node=>node.scrollLeft);if(before<=1)break;await previous.click();await expect.poll(()=>strip.evaluate(node=>node.scrollLeft)).toBeLessThan(before);}await expect.poll(()=>strip.evaluate(node=>node.scrollLeft)).toBe(0);await expect(next).toBeEnabled();await expect(previous).toHaveCount(0);await expect(next).toBeFocused();
- // Existing swipe/trackpad scroll, selected tabs and history remain independent of the arrow buttons.
- await buttons.first().focus();await page.keyboard.press('Home');await strip.hover();await page.mouse.wheel(160,0);await expect.poll(()=>strip.evaluate(node=>node.scrollLeft)).toBeGreaterThan(0);await expect(previous).toBeVisible();
- await page.keyboard.press('Home');await expect.poll(()=>strip.evaluate(node=>node.scrollLeft)).toBe(0);await page.keyboard.press('End');await expect(buttons.last()).toBeFocused();await expect(buttons.last()).toHaveAttribute('aria-selected','true');
- await expect.poll(()=>strip.evaluate(node=>{const selected=node.querySelector('[role=tab][aria-selected=true]')!.getBoundingClientRect(),box=node.getBoundingClientRect();return selected.left>=box.left-1&&selected.right<=box.right+1;})).toBe(true);
- await page.keyboard.press('Home');await expect(buttons.first()).toHaveAttribute('aria-selected','true');await expect(page.locator('.focus-report')).toBeVisible();
- await buttons.nth(1).click();await expect(buttons.nth(1)).toHaveAttribute('aria-selected','true');await page.goBack();await expect(buttons.first()).toHaveAttribute('aria-selected','true');
- expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
- await page.screenshot({path:testInfo.outputPath(`phone-nav-arrow-start-${width}.png`),fullPage:true});
-});
-test('phone glance arrows reflect the actual six-tab overflow at 700px',async({page},testInfo)=>{
- await page.setViewportSize({width:700,height:1000});await records(page);await page.goto('/ko?date=2026-10-19');await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
- const strip=page.locator('#airport-glance-tabs');await expect(strip).toHaveCSS('display','flex');await expect(strip.getByRole('tab')).toHaveCount(6);
- const overflows=await strip.evaluate(node=>node.scrollWidth-node.clientWidth>1);
- if(overflows){
-  const next=page.getByRole('button',{name:'다음 메뉴 보기',exact:true});await expect(next).toBeVisible();await expect(next).toBeEnabled();
-  await expect(page.getByRole('button',{name:'이전 메뉴 보기',exact:true})).toHaveCount(0);
-  await strip.getByRole('tab').first().focus();await page.keyboard.press('End');await expect(strip.getByRole('tab').last()).toBeFocused();
-  await expect.poll(()=>strip.evaluate(node=>{const selected=node.querySelector('[role=tab][aria-selected=true]')!.getBoundingClientRect(),box=node.getBoundingClientRect();return selected.left>=box.left-1&&selected.right<=box.right+1;})).toBe(true);
- }else await expect(page.locator('.airport-insight-scroll')).toHaveCount(0);
- const box=(await strip.boundingBox())!,last=(await strip.getByRole('tab').last().boundingBox())!;expect(last.x+last.width).toBeLessThanOrEqual(box.x+box.width+1);
- expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
- await page.screenshot({path:testInfo.outputPath('phone-nav-six-tabs-700.png'),fullPage:true});
-});
-for(const width of [701,1440])test(`desktop glance arrow controls stay hidden ${width}`,async({page})=>{
+for(const width of [320,390,430,700,701,1440])test(`glance shows all three menus with keyboard navigation ${width}`,async({page},testInfo)=>{
  await page.setViewportSize({width,height:1000});await records(page);await page.goto('/ko?date=2026-10-19');await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
- await expect(page.locator('#airport-glance-tabs')).toHaveCSS('display','grid');await expect(page.locator('.airport-insight-scroll:visible')).toHaveCount(0);
+ const strip=page.locator('#airport-glance-tabs'),tabs=strip.getByRole('tab');
+ await expect(tabs).toHaveCount(3);await expect(strip).toHaveCSS('display','grid');
+ await expect(page.locator('.airport-insight-scroll:visible')).toHaveCount(0);
+ expect(await strip.evaluate(n=>n.scrollWidth<=n.clientWidth+1&&[...n.querySelectorAll('button')].every(b=>b.scrollWidth<=b.clientWidth+1&&b.offsetHeight>=44&&b.offsetTop===(n.querySelector('button') as HTMLElement).offsetTop))).toBe(true);
+ await tabs.first().focus();
+ for(const [key,i] of [['ArrowRight',1],['End',2],['Home',0]] as const){
+  await page.keyboard.press(key);await expect(tabs.nth(i)).toBeFocused();await expect(tabs.nth(i)).toHaveAttribute('aria-selected','true');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ }
+ await page.goBack();await expect(tabs.last()).toHaveAttribute('aria-selected','true');
+ await page.screenshot({path:testInfo.outputPath(`glance-navigation-${width}.png`)});
 });
 for(const width of [390,1440])test(`empty comparison copy stays small without shrinking headings ${width}`,async({page},testInfo)=>{
  await page.setViewportSize({width,height:1000});await records(page);await page.route('**/api/live/airport-months*',r=>r.fulfill({json:{...months,months:[],data:{...months.data,months:[]}}}));
@@ -321,4 +299,17 @@ for(const width of [390,1440])test(`empty comparison copy stays small without sh
  const copy=page.locator('.focus-country-change-empty');await expect(copy).toHaveText('표시할 비교 항목이 없습니다.');await expect(copy).toHaveCSS('font-size','12px');
  expect(await copy.evaluate(node=>parseFloat(getComputedStyle(node.previousElementSibling!).fontSize))).toBeGreaterThan(12);
  await page.screenshot({path:testInfo.outputPath(`empty-comparison-copy-${width}.png`),fullPage:true});
+});
+
+test('missing country days explain the exclusion and show the last complete day',async({page})=>{
+ await records(page);
+ await page.route('**/api/live/airport-days*',r=>r.fulfill({json:{
+  mode:'airport-days',date:new URL(r.request().url()).searchParams.get('date'),history:[],
+  countryDays:dates.map(date=>({country:'JP',scope:'ALL',date,complete:date<'2026-10-01',value:date<'2026-10-01'?150:null})),
+ }}));
+ await page.goto('/ko/airport-countries?mode=flights&date=2026-10-19');
+ const frame=page.frameLocator('.airport-period-frame');
+ await expect(frame.locator('#chart-title')).toHaveText('최근 집계일 · 2026-09-30');
+ await expect(frame.locator('.country-gap')).toContainText('목적지와 터미널');
+ await expect(frame.locator('#finding-title')).toHaveText('선택한 두 기간을 비교할 수 없습니다');
 });

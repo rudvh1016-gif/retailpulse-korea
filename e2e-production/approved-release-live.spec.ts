@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 
-const insightLabels=['공항한눈에','내 근무 브리핑','언제 몰렸나요?','항공편 주말이 더 많나요?','어느 터미널이 달라졌나요?','연휴에는 늘었나요?'];
+const insightLabels=['공항한눈에','내 근무 브리핑','출발편 비교'];
 
 for(const width of [390,1440]){
  test(`new airport store defaults live ${width}`,async({page},testInfo)=>{
@@ -32,7 +32,7 @@ for(const width of [390,1440]){
   await expect(page.locator('.airport-insight-shell > .glance-heading')).not.toContainText('공개 반영 전');
   const nav=page.locator(width<1000?'.bottom-nav':'.top-nav'),names=['한눈에','공항현황','국가별 흐름','미리 준비','더보기'];
   const paths=['/ko','/ko/airport','/ko/airport-countries','/ko/airport-prepare','/ko/more'];
-  if(width>=1000){names.splice(4,0,'외국인은 뭘 살까?');paths.splice(4,0,'/shopping-report/index.html');}
+
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href',new URL('/ko',page.url()).href);
   await expect(nav).toBeVisible();
   await expect(nav.locator('a')).toHaveText(names);
@@ -42,7 +42,8 @@ for(const width of [390,1440]){
   await expect(nav.locator('a').first()).toHaveAttribute('aria-current','page');
 
   const insightTabs=page.locator('#airport-glance-tabs'),briefingTab=insightTabs.getByRole('tab',{name:'내 근무 브리핑',exact:true});
-  await expect(insightTabs.getByRole('tab')).toHaveText(insightLabels);
+  await expect(insightTabs.getByRole('tab')).toHaveCount(insightLabels.length);
+  for(const [i,label] of insightLabels.entries())await expect(insightTabs.getByRole('tab').nth(i)).toHaveAccessibleName(label);
   await briefingTab.click();
   await expect(page).toHaveURL(url=>url.pathname==='/ko/airport-glance'&&url.searchParams.get('insight')==='briefing');
   await expect(briefingTab).toHaveAttribute('aria-selected','true');
@@ -65,26 +66,26 @@ for(const width of [390,1440]){
   await expect(page).toHaveURL(url=>url.pathname==='/ko/airport-glance'&&!url.searchParams.has('insight'));
   await expect(glance).toBeVisible();
 
-  await expect(glance.getByRole('button',{name:'탑승동',exact:true})).toBeVisible();
-  await glance.getByRole('button',{name:'탑승동',exact:true}).click();
-  await expect(glance.getByTestId('glance-shared-processing')).toContainText('탑승동도 T1에서 출국수속');
-  // The destination comparison is rendered in the home overview, above the briefing.
-  const destinations=page.locator('.k-home .kt-destination-detail');
-  await destinations.locator(':scope > summary').click();
-  const detail=destinations.locator('.glance-destinations .glance-detail-link');
+  await expect(page.locator('.k-home .k-tabs').getByRole('button',{name:'탑승동',exact:true})).toBeVisible();
+  await page.locator('.k-home .k-tabs').getByRole('button',{name:'탑승동',exact:true}).click();
+  await expect(page.getByTestId('glance-shared-processing')).toContainText('탑승동도 T1에서 출국수속');
+  await expect(page.locator('.kt-destination-detail, .glance-destinations')).toHaveCount(0);
+  await page.locator('.k-countries .k-link').click();
+  const detail=page.locator('.k-sheet[open] .k-country-more');
   await expect(detail).toBeVisible();
   await expect(detail).toHaveAttribute('href',/building=CONCOURSE/);
   const target=new URL((await detail.getAttribute('href'))!,page.url());
   expect(target.pathname).toBe('/ko/airport-countries');
   expect(target.searchParams.get('building')).toBe('CONCOURSE');
-  await destinations.locator(':scope > summary').click();
+  await page.keyboard.press('Escape');
+  await expect(detail).toBeHidden();
   await glance.locator('.kt-map > summary').click();
   await expect(glance.locator('.glance-art-frame>img')).toBeVisible();
   await expect.poll(()=>glance.locator('.glance-art-frame>img').evaluate(e=>(e as HTMLImageElement).complete&&(e as HTMLImageElement).naturalWidth>0)).toBe(true);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   await testInfo.attach(`approved-release-${width}.png`,{body:await page.screenshot({fullPage:true}),contentType:'image/png'});
   // T2 differs from the new-reader default, so this catches lost airport context.
-  await glance.getByRole('button',{name:'T2',exact:true}).click();
+  await page.locator('.k-home .k-tabs').getByRole('button',{name:'T2',exact:true}).click();
   const businessQuery={place:'airport',terminal:'T2'},moreNav=nav.locator('a').last();
   const moreUrl=new URL((await moreNav.getAttribute('href'))!,page.url());
   expect(moreUrl.pathname).toBe('/ko/more');

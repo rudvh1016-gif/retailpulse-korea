@@ -58,18 +58,18 @@ test('new event intervals are inclusive, never holiday replacements and never re
  assert.equal(preparationEvents(asOf).filter(e=>e.country==='JP'&&e.name==='문화의 날'&&e.start==='2026-11-03').length,1);
  assert.equal(preparationEvents(asOf).filter(e=>e.country==='US'&&e.countryLabel==='미국'&&e.name==='추수감사절'&&e.start==='2026-11-26').length,1);
 });
-test('preparation grid and full 90-day explanations show major events; compact holiday card does not mislabel them',()=>{
+test('preparation grid and full 30-day explanations show major events; compact holiday card does not mislabel them',()=>{
  const events=preparationEvents(asOf);
  const grid=renderToStaticMarkup(React.createElement(PreparationCalendar,{events:preparationEventsInMonth(events,'2026-11'),month:'2026-11',today:asOf,onMonthChange:()=>{}}));
  for(const name of ['2027학년도 대학수학능력시험','제9회 중국 국제수입박람회','2026년 연방 총선거'])assert.ok(grid.includes(name),name);
  const render=(full:boolean)=>renderToStaticMarkup(React.createElement(AirportFocusData.Provider,{value:{asOf,trends:[],checkedAt:null,preview:false,failed:false}},React.createElement(HolidayList,{full})));
  const full=render(true),compact=render(false);
  for(const e of reviewed.events){
-  if(e.start<'2027-02-01')assert.ok(full.includes(e.id),e.id);
+  assert.equal(full.includes('id="holiday-'+e.id+'"'),e.end>=asOf&&Date.parse(e.start)-Date.parse(asOf)<30*86400000,e.id);
   assert.ok(!compact.includes(e.id),e.id);
  }
  assert.match(full,/적용 대상·공식 출처/);assert.match(full,/시험·행사 날짜이며 전국 공통 휴무일을 뜻하지 않습니다/);assert.match(full,/공식 자료 확인 2026-10-30/);assert.match(full,/수동 검토 일정이며 자동 갱신 대상이 아닙니다/);
- assert.ok(!full.includes('holiday-KR-2027-11-18-csat'),'far-future date is in calendar, not next 90 days');
+ assert.ok(!full.includes('holiday-KR-2027-11-18-csat'),'far-future date is in calendar, not next 30 days');
 });
 test('all new visible fields have reviewed Chinese translations and no backend/scheduler dependency',()=>{
  for(const e of reviewed.events){

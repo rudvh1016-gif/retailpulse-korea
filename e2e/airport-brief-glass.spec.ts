@@ -10,28 +10,30 @@ for(const width of [390,1440])test(`number-first today/week report stays opaque 
  for(const [path,json] of [['flights',flights],['airport-months',months],['airport-passenger-stats',passengerStats]] as const)await page.route(`**/api/live/${path}*`,r=>r.fulfill({json}));
  await page.route('**/api/live/passenger-reference*',r=>r.fulfill({json:{status:'UNAVAILABLE',data:null}}));
  await page.goto('/ko?date=2026-10-19',{waitUntil:'domcontentloaded'});
+ await page.locator('.kt-compare-evidence>summary').click();
+ const stories=page.locator('.kt-home-stories');
  const report=page.locator('.airport-focus-shell .focus-report');
  await expect(report).toHaveCount(1);await expect(report).toContainText('단순합계 112,403명');
  await expect(report).toHaveCSS('background-color','rgb(255, 255, 255)');
  await expect(report).toHaveCSS('background-image','none');await expect(report).toHaveCSS('backdrop-filter','none');
  await expect(report).toHaveCSS('box-shadow','none');
- await expect(report).toHaveCSS('border-radius',width<=700?'14px':'18px');
+ await expect(report.locator('.focus-people-metric')).toBeVisible();
  await expect(report.locator('.focus-people-metric > .focus-metric-label')).toHaveText('예상 인원 · 단순합계');
  await expect(report.locator('.focus-passenger-total')).toHaveText('112,403명');
  for(const selector of ['body','.airport-focus-shell'])await expect(page.locator(selector).first()).toHaveCSS('background-color','rgb(255, 255, 255)');
  const appPaint=await page.locator('.app').first().evaluate(node=>{const css=getComputedStyle(node);return {background:css.backgroundColor,image:css.backgroundImage,blur:css.backdropFilter};});
  expect(['rgb(255, 255, 255)','rgba(0, 0, 0, 0)']).toContain(appPaint.background);expect(appPaint.image).toBe('none');expect(appPaint.blur).toBe('none');
  const bounds=await report.boundingBox();expect(bounds).not.toBeNull();
- for(const child of [report.locator('.focus-report-lines'),report.locator('.focus-preparation-brief>div').nth(0)]){
+ for(const child of [report.locator('.focus-report-lines')]){
   const box=await child.boundingBox();expect(box).not.toBeNull();
   expect(box!.x).toBeGreaterThanOrEqual(bounds!.x);expect(box!.y).toBeGreaterThanOrEqual(bounds!.y);
   expect(box!.x+box!.width).toBeLessThanOrEqual(bounds!.x+bounds!.width+1);expect(box!.y+box!.height).toBeLessThanOrEqual(bounds!.y+bounds!.height+1);
  }
- await expect(report.locator('.focus-event-country img')).toHaveCount(2);
- for(const flag of await report.locator('.focus-event-country img').all()){
+ await expect(stories.locator('.focus-event-country img')).toHaveCount(2);
+ for(const flag of await stories.locator('.focus-event-country img').all()){
   await expect(flag).toHaveAttribute('width','24');await expect(flag).toHaveAttribute('height','24');await expect(flag).toHaveAttribute('alt','');
  }
- const nextWeek=report.locator('.focus-preparation-brief>div');await expect(nextWeek).toHaveCount(1);
+ const nextWeek=stories.locator('.focus-preparation-brief>div');await expect(nextWeek).toHaveCount(1);
  await expect(nextWeek.locator('h3')).toContainText('다음 주');await expect(nextWeek.locator('time').first()).toBeVisible();
  await expect(report.locator('[data-line-icon="month"],.focus-country-month-trend')).toHaveCount(0);
  for(const evidence of await nextWeek.locator('.focus-event-details').all()){

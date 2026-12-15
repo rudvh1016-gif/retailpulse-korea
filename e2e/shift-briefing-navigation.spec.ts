@@ -5,8 +5,8 @@ import {BUSINESS_KEY} from '../lib/business-preferences';
 
 const day='2026-11-01',now=`${day}T13:00:00+09:00`;
 const checkKey='koretail-shift-check-v1';
-const tabOrder=['overview','briefing','rhythm','weekday','terminal','holiday'];
-const tabLabels=['공항한눈에','내 근무 브리핑','언제 몰렸나요?','항공편 주말이 더 많나요?','어느 터미널이 달라졌나요?','연휴에는 늘었나요?'];
+const tabOrder=['overview','briefing','rhythm'];
+const tabLabels=['공항한눈에','내 근무 브리핑','출발편 비교'];
 const shift={version:1,place:'airport',terminal:'T2',side:'WEST',hours:{open:'07:00',close:'15:00'}};
 const shiftHours=Array.from({length:24},(_,hour)=>hour===7?1:hour===8?2:hour===10?1:0);
 const historicalDay=(date:string,terminal:'T1'|'T2')=>({day:date,complete:true,sidesVersion:AIRPORT_SIDES_VERSION,total:terminal==='T2'?4:1,hours:terminal==='T2'?shiftHours:Array.from({length:24},(_,hour)=>hour===9?1:0),sides:terminal==='T2'?[2,1,1,0]:[1,0,0,0],groups:{}});
@@ -53,26 +53,52 @@ async function saveShift(page:Page){
  await expect(page.getByTestId('shift-count').locator('strong')).toHaveText('4');
 }
 
+async function checkHeader(page:Page){
+ await page.evaluate(()=>document.fonts.ready);
+ const links=page.locator('.site-header .top-nav a:visible');
+ if(page.viewportSize()!.width>=1200)await expect(links).toHaveCount(5);
+ const problems=await page.evaluate(()=>{
+  const issues:string[]=[];
+  const controls=[...document.querySelectorAll<HTMLElement>('.site-header .top-nav a,.site-header .k-header-actions>*,.site-header .topbar>button,.site-header .kt-preferences>summary,.site-header .header-meta>.k-exchange')].filter(n=>n.offsetWidth);
+  const boxes=controls.map(n=>n.getBoundingClientRect());
+  controls.forEach((n,i)=>{
+   const box=boxes[i],label=n.textContent||n.className;
+   if(box.left< -1||box.right>innerWidth+1||n.scrollWidth>n.clientWidth+2)issues.push('cut off '+label);
+   if(n.closest('.top-nav')){
+    const r=document.createRange();r.selectNodeContents(n);
+    const lines=[...r.getClientRects()].filter(rect=>rect.width&&rect.height);
+    if(new Set(lines.map(rect=>Math.round(rect.top))).size!==1)issues.push('wrap '+label);
+   }
+   for(const other of boxes.slice(i+1))if(Math.min(box.right,other.right)-Math.max(box.left,other.left)>1&&Math.min(box.bottom,other.bottom)-Math.max(box.top,other.top)>1)issues.push('overlap '+label);
+  });
+  if(document.documentElement.scrollWidth>innerWidth+1)issues.push('page overflow');
+  return issues;
+ });
+ expect(problems,'header at '+page.viewportSize()!.width).toEqual([]);
+}
 for(const width of [320,430,701,1440])test(`shift briefing is the second reachable tab and mounts only when opened ${width}`,async({page},info)=>{
  await page.setViewportSize({width,height:1000});await fixtures(page);await page.goto(`/ko?date=${day}&terminal=T2`);
  await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
- const tabs=page.locator('#airport-glance-tabs [role=tab]');await expect(tabs).toHaveText(tabLabels);
+ const tabs=page.locator('#airport-glance-tabs [role=tab]');for(const [i,label] of tabLabels.entries())await expect(tabs.nth(i)).toHaveAccessibleName(label);
  expect(await tabs.evaluateAll(nodes=>nodes.map(node=>node.id))).toEqual(tabOrder.map(view=>'airport-insight-tab-'+view));
  await expect(page.getByTestId('shift-briefing')).toHaveCount(0);await expect(page.locator('#airport-insight-overview')).toBeVisible();
  expect(await page.evaluate(key=>localStorage.getItem(key),checkKey)).toBeNull();
+ await checkHeader(page);
  const tab=page.locator('#airport-insight-tab-briefing');await tab.click();await expect(tab).toHaveAttribute('aria-selected','true');await expect(tab).toHaveAttribute('aria-controls','airport-insight-briefing');
  expect(new URL(page.url()).searchParams.get('insight')).toBe('briefing');
  const panel=page.locator('#airport-insight-briefing');await expect(panel).toHaveAttribute('role','tabpanel');await expect(panel).toHaveAttribute('aria-labelledby','airport-insight-tab-briefing');await expect(panel).toBeVisible();
  await expect(panel.getByTestId('shift-briefing')).toHaveCount(1);await expect(page.locator('#airport-insight-overview')).toBeHidden();await expect(page.locator('.airport-period-frame')).toHaveCount(0);
  const settings=panel.getByTestId('shift-settings');await expect(settings.getByRole('combobox',{name:'터미널',exact:true})).toHaveValue('T2');await expect(settings.getByRole('combobox',{name:'업종',exact:true})).toHaveValue('');await expect(panel).not.toContainText('명동');
  for(const control of await settings.locator('select,button').all())expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+ await checkHeader(page);
+ if(width===1440)for(const viewport of [821,960,1024,1100,1180,1200,1280,1440]){await page.setViewportSize({width:viewport,height:1000});await checkHeader(page);}
  if(width===320){
   await page.evaluate(()=>document.fonts.ready);
   const brand=page.getByRole('button',{name:'KORETAIL home',exact:true}),word=brand.locator(':scope > span').first();await expect(word).toHaveText('KORETAIL');
   const geometry=await word.evaluate(node=>{
    const range=document.createRange();range.selectNodeContents(node);
    const textRects=[...range.getClientRects()].filter(rect=>rect.width>0&&rect.height>0);
-   const button=node.closest('button')!.getBoundingClientRect(),meta=node.closest('.topbar')!.querySelector('.header-meta')!.getBoundingClientRect();
+   const button=node.closest('button')!.getBoundingClientRect(),meta=node.closest('.topbar')!.querySelector('.k-header-actions .k-search')!.getBoundingClientRect();
    return {lines:new Set(textRects.map(rect=>Math.round(rect.top))).size,textLeft:Math.min(...textRects.map(rect=>rect.left)),textRight:Math.max(...textRects.map(rect=>rect.right)),buttonLeft:button.left,buttonRight:button.right,metaLeft:meta.left};
   });
   expect(geometry.lines,'KORETAIL stays on one painted text line at 320px').toBe(1);
@@ -124,7 +150,7 @@ test('Japanese exposes only overview and briefing while locale changes preserve 
  await expect(page.locator('#airport-insight-tab-briefing')).toHaveAttribute('aria-selected','true');await expect(page.locator('#airport-insight-briefing').getByTestId('shift-settings')).toBeVisible();await expect(page.locator('#airport-insight-briefing')).not.toContainText(/[가-힣]/);await expect(page.locator('.airport-period-frame')).toHaveCount(0);
  const language=page.locator('select').filter({has:page.locator('option[value="zh"]')}).first();
  for(const lang of ['en','zh','ko']){
-  await language.selectOption(lang);await expect.poll(()=>new URL(page.url()).pathname).toBe('/'+lang);await expect(tabs).toHaveCount(6);await expect(page.locator('#airport-insight-tab-briefing')).toHaveAttribute('aria-selected','true');await expect(page.locator('#airport-insight-briefing').getByTestId('shift-settings')).toBeVisible();expect(new URL(page.url()).searchParams.get('date')).toBe(day);expect(new URL(page.url()).searchParams.get('insight')).toBe('briefing');if(lang!=='ko')await expect(page.locator('#airport-insight-briefing')).not.toContainText(/[가-힣]/);
+  await language.selectOption(lang);await expect.poll(()=>new URL(page.url()).pathname).toBe('/'+lang);await expect(tabs).toHaveCount(lang==='ko'?3:6);await expect(page.locator('#airport-insight-tab-briefing')).toHaveAttribute('aria-selected','true');await expect(page.locator('#airport-insight-briefing').getByTestId('shift-settings')).toBeVisible();expect(new URL(page.url()).searchParams.get('date')).toBe(day);expect(new URL(page.url()).searchParams.get('insight')).toBe('briefing');if(lang!=='ko')await expect(page.locator('#airport-insight-briefing')).not.toContainText(/[가-힣]/);
  }
  await page.goto(`/ja?insight=rhythm&date=${day}`);await expect(page.locator('#airport-insight-tab-overview')).toHaveAttribute('aria-selected','true');await expect(page.locator('.airport-period-frame')).toHaveCount(0);
 });
@@ -179,4 +205,22 @@ for(const width of [390,1440])test(`tomorrow shows only comparable terminal fore
  await expect(card).not.toContainText('재고 확인');
  expect(futureReads).toBe(1);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});
+
+for(const width of [390,1024,1440])test(`shared Korean header holds its typography and line boxes across routes at ${width}`,async({page})=>{
+ await page.setViewportSize({width,height:900});await fixtures(page);
+ let reference:unknown;
+ for(const path of ['','/airport','/airport-countries','/airport-prepare','/more','/business','/about']){
+  await page.goto('/ko'+path+'?date='+day,{waitUntil:'domcontentloaded'});
+  await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
+  await checkHeader(page);
+  const metrics=await page.locator('.site-header .topbar').evaluate(header=>{
+   const brand=header.querySelector('.brand')!;
+   const nav=header.querySelector('.top-nav a:not(.active)');
+   const style=getComputedStyle(brand),mark=getComputedStyle(brand,'::before');
+   return [style.fontFamily,style.fontWeight,style.fontSize,style.letterSpacing,mark.width,mark.height,header.clientHeight,nav&&getComputedStyle(nav).fontSize];
+  });
+  reference??=metrics;
+  expect(metrics,path).toEqual(reference);
+ }
 });

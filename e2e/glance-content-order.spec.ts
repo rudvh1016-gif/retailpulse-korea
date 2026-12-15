@@ -1,18 +1,20 @@
 import {test,expect} from '@playwright/test';
-for(const lang of ['ko','en','zh','ja'])for(const width of [320,1440])test(`${lang} current checkpoints are final glance content at ${width}px`,async({page})=>{
+import {SUMMARY_FIXTURE,routeSummary} from './summary-fixture';
+
+for(const lang of ['ko','en','zh','ja'])for(const width of [320,1440])test(`${lang} wait panel appears once, never after the final overview section at ${width}px`,async({page})=>{
  await page.setViewportSize({width,height:900});
- await page.goto(`/${lang}`,{waitUntil:'domcontentloaded'});
- const tail=page.locator('.glance-preview > .home-checkpoint-waits');
- await expect(tail).toHaveCount(1);
- await expect(tail.locator('#focus-country-trends')).toHaveCount(0);
- await expect(tail.locator('h2')).toHaveCount(1);
- await tail.scrollIntoViewIfNeeded();
- const order=await tail.evaluate(element=>{
-  const siblings=[...element.parentElement!.children];const index=siblings.indexOf(element);
-  return {after:siblings.slice(index+1).map(node=>node.tagName),before:siblings.slice(0,index).map(node=>node.className),top:element.getBoundingClientRect().top,previousBottom:element.previousElementSibling!.getBoundingClientRect().bottom};
- });
- expect(order.after).toEqual(['FOOTER']);
- expect(order.before).toContain('glance-future');
- expect(order.top).toBeGreaterThanOrEqual(order.previousBottom);
+ await page.clock.setFixedTime(new Date(SUMMARY_FIXTURE.generatedAt));
+ await page.route('**/api/**',r=>r.fulfill({status:503,json:{}}));
+ await page.route('**/api/live/summary*',routeSummary(SUMMARY_FIXTURE));
+ await page.goto(`/${lang}?terminal=T2`,{waitUntil:'domcontentloaded'});
+ const top=page.locator('.glance-stage .k-home .k-waits');
+ await expect(top).toHaveCount(1);
+ await expect(top.locator('.k-heading')).toBeVisible();
+ await expect(top.locator('.k-link')).toHaveAttribute('href',/airport\?terminal=T2&date=.*#airport-checkpoints-title$/);
+ await expect(top.locator('details.kt-diagrams')).toHaveCount(1);
+ await expect(top.locator('details.kt-diagrams')).not.toHaveAttribute('open','');
+ await expect(page.locator('.home-checkpoint-waits,#home-checkpoint-waits-title,.kt-compact,.kt-terminal,.kt-wait-list')).toHaveCount(0);
+ await expect(page.locator('.glance-preview > .glance-future + footer')).toHaveCount(1);
+ await expect(page.getByRole('heading',{name:'현재 출국장',exact:true})).toHaveCount(0);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
 });

@@ -1,3 +1,4 @@
+import {verifyHomeComparison} from './helpers/hero-comparison';
 import {test,expect} from '@playwright/test';
 import summary from './fixtures/airport-focus/summary.json' with {type:'json'};
 import flights from './fixtures/airport-focus/flights.json' with {type:'json'};
@@ -15,6 +16,22 @@ for(const {lang,width} of cases)test(`${lang} briefing hierarchy and compact row
  await page.route('**/api/live/passenger-reference*',route=>route.fulfill({json:{status:'UNAVAILABLE',data:null}}));
  await page.route('**/api/airport/calendar*',route=>route.fulfill({json:{status:'PARTIAL',events:[{id:'layout-return-fixture',country:'TH',name:'Layout test holiday',kind:'public_holiday',status:'verified',scope:'national',start:'2026-10-19',end:'2026-10-19',verifiedAt:'2026-10-01',reviewValidUntil:'2026-12-31',sourceURL:'https://example.test/layout-fixture'}],calendarReplacementScopes:[],sources:[],checkedAt:null}}));
  await page.goto(`/${lang}?date=2026-10-19`,{waitUntil:'domcontentloaded'});
+ if(String(lang)==='ko'){
+  await verifyHomeComparison(page);
+  const stories=page.locator('.kt-home-stories');
+  await expect(stories.locator('.kt-route-change').first()).toBeVisible();
+  await expect(stories.locator('.focus-preparation-brief')).toBeVisible();
+  await expect(page.locator('.airport-insight-tabs:not(.country-tabs) [role=tab]')).toHaveCount(3);
+  const topics=stories.locator('.focus-selected-country-changes');
+  await expect(topics).toHaveCount(2);
+  const event=stories.locator('.focus-preparation-brief .focus-event-details').first();
+  await event.locator('summary').click();await expect(event).toHaveAttribute('open','');
+  const after=await stories.locator('.focus-preparation-brief').boundingBox(),prior=await stories.locator('.focus-selected-country-stack').boundingBox();
+  expect(after!.y).toBeGreaterThanOrEqual(prior!.y+prior!.height);
+  await event.locator('summary').click();await expect(event).not.toHaveAttribute('open','');
+  await page.screenshot({path:info.outputPath('hero-comparison.png')});
+  return;
+ }
  const report=page.locator('.airport-focus-shell .focus-report');
  const figures=report.locator('.focus-report-lines'),stack=report.locator('.focus-selected-country-stack');
  await expect(figures).toContainText('112,403');
@@ -22,12 +39,12 @@ for(const {lang,width} of cases)test(`${lang} briefing hierarchy and compact row
  await expect(figuresTitle).toHaveText(({ko:'출국객 수 (환승객 포함)',en:'Departing passengers (incl. transfers)',zh:'出境旅客人数（含中转）',ja:'出国者数（乗継客含む）'} as Record<string,string>)[lang]);
  await expect(figuresTitle).toHaveAttribute('data-heading','subsection');
  await expect(figuresTitle).toHaveCSS('font-size',lang==='ko'?(width<=700?'18px':'20px'):(width<=600?'15px':'18px'));
- await expect(report.locator('.focus-report-date')).toHaveCSS('font-size',lang==='ko'&&width<=700?'11px':'12px');
+ await expect(report.locator('.focus-report-date')).toHaveCSS('font-size',lang==='ko'?'13px':'12px');
  const parent=report.locator('.focus-report-title > h2');
  await expect(parent).toHaveCSS('font-size',lang==='ko'&&width>700?'26px':'22px');await expect(parent).toHaveAttribute('data-heading','section');
  const parentSize=await parent.evaluate(e=>parseFloat(getComputedStyle(e).fontSize));
  expect(parentSize).toBeGreaterThan(await figuresTitle.evaluate(e=>parseFloat(getComputedStyle(e).fontSize)));
- const keyNumber=report.locator('.focus-passenger-total');await expect(keyNumber).toHaveCSS('font-size',lang==='ko'?(width<=700?'38px':'44px'):(width>=1000?'28px':width<=600?'20px':'24px'));
+ const keyNumber=report.locator('.focus-passenger-total');await expect(keyNumber).toHaveCSS('font-size',lang==='ko'?Number(Math.min(30,Math.max(24,width*.069)).toFixed(3))+'px':(width>=1000?'28px':width<=600?'20px':'24px'));
  expect(await keyNumber.evaluate(e=>parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThan(width<=600?await figuresTitle.evaluate(e=>parseFloat(getComputedStyle(e).fontSize)):parentSize);
  const topics=stack.locator(':scope > .focus-selected-country-changes');await expect(topics).toHaveCount(2);
  await page.evaluate(()=>document.fonts.ready);
@@ -38,7 +55,7 @@ for(const {lang,width} of cases)test(`${lang} briefing hierarchy and compact row
   if(quiet){await expect(heading).toHaveCSS('font-size','16px');await expect(heading).toHaveCSS('border-top-width','0px');await expect(heading.locator('.ui-line-icon')).toHaveCount(0);}
  }
  // Supporting dates remain subordinate rather than inheriting title weight/color.
- await expect(report.locator('.focus-report-date')).toHaveCSS('font-weight','400');
+ await expect(report.locator('.focus-report-date')).toHaveCSS('font-weight',lang==='ko'?'500':'400');
  const future=report.locator('.focus-preparation-brief'),disclosures=future.locator('details');
  expect(await disclosures.count()).toBeGreaterThan(0);
  await expect(future.locator(':scope > div > small')).toHaveCount(0);
@@ -87,8 +104,11 @@ for(const {lang,width} of cases)test(`${lang} briefing hierarchy and compact row
   const {title,reportTitle,numbers,right,changeTitle,returnTitle,changeEnd,scrollY}=layout;
   heights.push(right.height);leftTops.push([title.y,numbers.y,changeTitle.y,returnTitle.y].map(y=>y+scrollY));
   if(lang==='ko'){
-   expect(title.y-reportTitle.y-reportTitle.height).toBeGreaterThanOrEqual(-7);
-   expect(title.y-reportTitle.y-reportTitle.height).toBeLessThanOrEqual(1);
+   if(width<=700) expect(title.y-reportTitle.y-reportTitle.height).toBeCloseTo(4,0);
+   else{
+    expect(title.x).toBeGreaterThan(reportTitle.x+reportTitle.width);
+    expect(title.y+title.height/2).toBeCloseTo(reportTitle.y+reportTitle.height/2,0);
+   }
    expect(numbers.y).toBeGreaterThan(title.y+title.height);
    expect(layout.changes.y).toBeGreaterThanOrEqual(numbers.y+numbers.height+20);
    expect(right.y).toBeGreaterThanOrEqual(layout.changes.y+layout.changes.height+16);

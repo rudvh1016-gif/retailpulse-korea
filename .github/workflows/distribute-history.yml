@@ -3,9 +3,9 @@ on:
   workflow_dispatch:
     inputs:
       operation:
-        description: Inspect current receipts or distribute a bounded day
+        description: Inspect, copy history only, or move the approved daily expired weather date
         type: choice
-        options: [inspect, distribute]
+        options: [inspect, distribute, retire-weather]
         default: inspect
         required: true
 

@@ -23,6 +23,7 @@ import { refreshCommercialMonths } from '../lib/commercial-monthly-store';
  * satisfies this guard. See lib/airport-today.ts:hasCompleteA1RecentHistoryToday.
  */
 import { latestKmaIssuance, pruneOperationalHistory } from "../lib/collector";
+import { fetchOnce } from "./d1-maintenance";
 import { CloudflareD1RestDatabase } from "../lib/d1-rest";
 import {
   attentionNotices,
@@ -53,7 +54,6 @@ function annotate(level: "warning" | "error", title: string, message: string): v
 // CLOUDFLARE_ACCOUNT_ID secret. See scripts/production-database.ts.
 const config = resolveProductionDatabaseConfig("production");
 const { accountId, databaseId, apiToken } = config;
-const database = new CloudflareD1RestDatabase(accountId, databaseId, apiToken);
 
 const requested = (process.env.RPK_PRODUCTION_SOURCES ?? "airport_recent")
   .split(",")
@@ -64,6 +64,9 @@ const unknown = requested.filter((name) => !PRODUCTION_SOURCE_NAMES.includes(nam
 if (unknown.length) throw new Error(`unknown_sources_${unknown.join("_")}`);
 if (!requested.length) throw new Error("no_sources_selected");
 
+// An ambiguous W1 commit must not be replayed by the transport.
+const database = new CloudflareD1RestDatabase(accountId, databaseId, apiToken,
+  requested.some(source => source === "weather" || source === "weather_recovery") ? fetchOnce : fetch);
 const overflow = requested.some(source => source === 'airport_congestion' || source === 'airport_congestion_t2')
   ? productionA4Overflow(config) : undefined;
 const attempt = Math.max(1, Number(process.env.RPK_OPERATIONAL_ATTEMPT) || 1);

@@ -46,8 +46,15 @@ for (const width of [320, 390, 430]) {
     await expect(month).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     expect((await heading.boundingBox())!.y + (await heading.boundingBox())!.height).toBeLessThanOrEqual((await month.boundingBox())!.y);
     const chart = month.locator('.airport-month-chart');
-    await expect(month.locator('.airport-month-compare-wide')).not.toBeVisible();
-    await expect(month.locator('.airport-month-compare-model')).toBeVisible();
+    const comparison = month.locator('.airport-month-compare-wide');
+    await expect(comparison).toBeVisible();
+    await expect(month.locator('.airport-month-compare-model')).not.toBeVisible();
+    await expect(comparison.locator('b')).toHaveText(['480,000명', '506,000명']);
+    const fills = comparison.locator('.airport-month-compare-track span');
+    await expect(fills).toHaveCount(2);
+    const lengths = await fills.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().width));
+    expect(lengths[0] / lengths[1]).toBeCloseTo(480_000 / 506_000, 3);
+    expect((await comparison.boundingBox())!.width).toBeGreaterThanOrEqual((await month.boundingBox())!.width * .9);
     await expect(chart).toHaveAttribute('data-short-series', 'true');
     await expect(chart.locator('.airport-month-value-labels span')).toHaveText(['100,000', '104,000', '98,000', '101,000', '103,000']);
     await expect(chart.locator('.airport-month-ticks span')).toHaveText(['9/1', '9/2', '9/3', '9/4', '9/5']);
@@ -81,7 +88,7 @@ test('a missing day is a gap rather than a zero and stops the running total', as
 });
 
 for (const width of [821, 1280, 1600]) {
-  test(`desktop monthly comparison uses the card width without enlarging text at ${width}px`, async ({page}) => {
+  test(`desktop monthly comparison uses the card width with consistent totals at ${width}px`, async ({page}) => {
     await page.setViewportSize({width,height:900});
     await page.emulateMedia({reducedMotion:'reduce'});
     await page.route('**/api/live/summary**',routeSummary(fiveDays()));
@@ -102,7 +109,7 @@ for (const width of [821, 1280, 1600]) {
     expect(geometry.barsWidth).toBeGreaterThan(geometry.width*.45);
     expect(geometry.chartTop).toBeGreaterThanOrEqual(geometry.barsBottom);
     expect(geometry.overflow).toBe(false);
-    expect(await comparison.locator('b').first().evaluate(element=>getComputedStyle(element).fontSize)).toBe('14px');
+    await expect(comparison.locator('b').first()).toHaveCSS('font-size','16px');
     const bars=comparison.locator('.airport-month-compare-track span');
     const ratios=await bars.evaluateAll(elements=>elements.map(element=>parseFloat((element as HTMLElement).style.width)));
     expect(ratios[0]/ratios[1]).toBeCloseTo(480_000/506_000,5);
@@ -142,15 +149,15 @@ for (const count of [22, 31]) {
       const plot = (await chart.locator('.airport-month-plot').boundingBox())!;
       const ticks = (await chart.locator('.airport-month-ticks').boundingBox())!;
       const figure = (await chart.boundingBox())!;
-      expect(plot.width).toBeCloseTo(Math.min(figure.width, count * Math.max(12, Math.min(width * .016, 22))), 0);
-      expect(plot.x).toBeCloseTo(figure.x, 0);
+      expect(plot.width).toBeCloseTo(Math.max(figure.width, count * 44), 0);
+      expect((await chart.locator('.airport-month-scroll').boundingBox())!.width).toBeCloseTo(figure.width,0);
       expect(ticks.width).toBeCloseTo(plot.width, 0);
       const first = (await bars.first().boundingBox())!;
       const second = (await bars.nth(1).boundingBox())!;
-      expect(second.x - first.x).toBeLessThanOrEqual(22.1);
+      expect(second.x - first.x).toBeGreaterThanOrEqual(43.9);
       expect(first.width).toBeCloseTo((second.x - first.x) * .66, 1);
       expect(first.width).toBeGreaterThan(5.5);
-      expect(first.width).toBeLessThanOrEqual(14.6);
+      expect(first.width).toBeLessThan(second.x-first.x);
       await expect(bars.first()).toHaveAttribute('data-value','40000');
       await buttons.nth(1).hover();
       await expect(chart.locator('.airport-month-readout')).toContainText('40,100');
