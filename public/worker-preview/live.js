@@ -40,9 +40,66 @@
     short:['비교할 근무시간을 선택해 주세요','같은 날의 완전한 한 시간 구간이 두 개 이상 필요해요'],
     flat:['모든 시간대의 예보가 같아요','시간대별 예상 인원은 공항 현황에서 볼 수 있어요']
   };
+  // Validate every zone with the shared source, duplicate and freshness rules.
+  let expiry;
+  function renderWaits(place){
+    clearTimeout(expiry);
+    const source=loaded?.status==='live'?loaded.summary:null;
+    const rows=source?.airport?.congestion;
+    const halls=byId('wait-halls');
+    const label=byId('wait-line');
+    const link=byId('wait-official');
+    const scopes=place==='ALL'?['T1','T2']:[place==='CONCOURSE'?'T1':place];
+    const times=[];
+    halls.replaceChildren();
+    link.hidden=scopes.length!==1;
+    for(const scope of scopes) {
+      const read=window.KoretailWorkerData.readCheckpoint;
+      const overall=read(source,activeDay,scope);
+      if(!link.hidden&&overall.url)link.href=overall.url;
+      if(overall.status!=='current'||!Array.isArray(rows))continue;
+      const zones=scope==='T1'?['1E','1W','2E','2W','3E','3W','4E','4W','5E','5W','6E','6W']:['1A','1B','1C','1D','2A','2B','2C','2D'];
+      const order=document.createElement('ol');
+      const title=document.createElement('strong');
+      title.textContent=scope==='T1'?'제1터미널':'제2터미널';
+      order.setAttribute('aria-label',title.textContent+' 출국장 대기 시간');
+      for(const zone of zones){
+        const congestion=rows.filter(row=>row?.terminal===scope && typeof row.zone==='string' && row.zone.replace(/^DG/,'').replace('_','')===zone);
+        const wait=read({...source,airport:{...source.airport,congestion}},activeDay,scope);
+        const item=document.createElement('li'),code=document.createElement('span'),duration=document.createElement('b');
+        code.textContent=zone;
+        if(wait.status==='current'&&wait.minutes>0){
+          times.push(Date.parse(wait.observedAt));
+          duration.textContent=wait.minutes+(wait.lowerBound?'+':'')+'분';
+          item.toggleAttribute('data-wait-alert',wait.minutes>=45);
+          item.title=stamp.format(new Date(wait.observedAt))+' 관측';
+        }else{
+          duration.textContent='—';
+          duration.setAttribute('aria-label','현재 대기 시간 미확인');
+        }
+        item.append(code,duration);
+        order.append(item);
+      }
+      halls.append(title,order);
+    }
+    byId('checkpoint').hidden=!place;
+    if(!times.length){
+      halls.replaceChildren();
+      label.textContent=activeDay>dateOf(0)?'대기 시간은 당일에 확인할 수 있습니다.':'현재 확인된 대기 시간이 없습니다.';
+      return;
+    }
+    const oldest=Math.min(...times),latest=Math.max(...times);
+    label.textContent=stamp.format(new Date(oldest))+(latest===oldest?'':' ~ '+stamp.format(new Date(latest)))+' 관측';
+    expiry=setTimeout(()=>renderWaits(settings.place),Math.max(0,oldest+20*60_000-Date.now())+1);
+  }
   function render() {
     const {place,shift} = settings;
     const forecast = window.KoretailWorkerData.readForecast(loaded?.summary, activeDay, place, shift);
+    const briefing = new URL('/ko','https://koretaildata.com');
+    briefing.searchParams.set('insight','briefing');
+    if (activeDay) briefing.searchParams.set('date',activeDay);
+    if (place) briefing.searchParams.set('terminal',place);
+    byId('shift-briefing').href = briefing.href;
     byId('filters').hidden = ['guide','countries'].includes(tab);
     byId('countries-panel').hidden = tab !== 'countries';
     document.documentElement.dataset.place = place || '';
@@ -55,22 +112,7 @@
     byId('forecast').hidden = tab !== 'work';
     byId('airport').hidden = tab !== 'airport';
     byId('guide').hidden = tab !== 'guide';
-    byId('checkpoint').hidden = !place || place==='ALL';
-    if (place && place!=='ALL') {
-      const wait = window.KoretailWorkerData.readCheckpoint(loaded?.status === 'live' ? loaded.summary : null, activeDay, place);
-      byId('wait-official').href = wait.url;
-      const checkpoint = wait.scope + (place === 'CONCOURSE' ? ' 공통' : '') + ' 출국장';
-      if (wait.status === 'current') {
-        const duration = wait.lowerBound ? wait.minutes + '분 이상' : wait.minutes === 0 ? '0분 표시 · 운영 여부 확인' : wait.minutes + '분';
-        byId('wait-line').textContent = checkpoint + ' ' + wait.zone + ' · ' + duration + ' · ' + stamp.format(new Date(wait.observedAt)) + ' 관측';
-      } else if (wait.status === 'last') {
-        byId('wait-line').textContent = checkpoint + ' · 마지막 관측 ' + stamp.format(new Date(wait.observedAt));
-      } else if (wait.status === 'upcoming') {
-        byId('wait-line').textContent = '내일 대기는 당일 관측 뒤 확인할 수 있어요';
-      } else {
-        byId('wait-line').textContent = checkpoint + ' · 현재 관측을 확인할 수 없어요';
-      }
-    }
+    renderWaits(place);
     const daily = byId('day-summary');
     daily.replaceChildren();
     const terminal = place==='CONCOURSE'?'T1':place;
@@ -89,7 +131,7 @@
       for (const [days,label] of [[7,'전주 같은 요일'],[28,'4주 전 같은 요일']]) {
         const change=air.periodComparisons?.[terminal==='ALL'?'all':terminal]?.[days]?.passengers;
         if(Number.isFinite(change?.minPercent) && change.minPercent===change.maxPercent)
-          add(label,(change.minPercent>0?'+':'')+number.format(Math.round(change.minPercent))+'%');
+          add(label,(change.minPercent>0?'+':change.minPercent<0?'△ ':'')+number.format(Math.round(Math.abs(change.minPercent)))+'%');
       }
     }
     daily.hidden = !daily.childElementCount;
@@ -146,12 +188,39 @@
     byId('hours').tBodies[0].replaceChildren();
     if (hasBands) {
       const max = Math.max(1,...forecast.bands.map(x=>x.people));
-      byId('axis').textContent = time(forecast.bands[0].hour) + '부터 ' + time(forecast.bands.at(-1).hour+1) + '까지';
+      const plot=byId('bars'), axis=byId('axis');
+      const caption = time(forecast.bands[0].hour) + '부터 ' + time(forecast.bands.at(-1).hour+1) + '까지';
+      let selected;
+      const show = button => {
+        for(const bar of plot.children) bar.setAttribute('aria-pressed',String(bar===button));
+        axis.textContent=button?.getAttribute('aria-label') || caption;
+      };
+      show();
+      plot.onpointermove=event=>{
+        if(event.pointerType!=='mouse'&&!event.buttons)return;
+        const rect=plot.getBoundingClientRect();
+        const i=Math.max(0,Math.min(plot.children.length-1,Math.floor((event.clientX-rect.left)/rect.width*plot.children.length)));
+        if(event.pointerType!=='mouse')selected=plot.children[i];
+        if(plot.children[i]?.getAttribute('aria-pressed')!=='true')show(plot.children[i]);
+      };
+      plot.onpointerleave=event=>{if(event.pointerType==='mouse')show(selected);};
       for (const item of forecast.bands) {
         const bar=document.createElement('i'), isPeak=forecast.peaks.includes(item.hour);
         bar.style.height = (item.people / max * 100)+'%';
         if (isPeak) bar.classList.add('peak');
-        byId('bars').appendChild(bar);
+        const button=document.createElement('button');
+        button.type='button';
+        button.setAttribute('aria-pressed','false');
+        button.setAttribute('aria-label',bandText(item.hour)+' · '+number.format(item.people)+'명');
+        button.appendChild(bar);
+        button.onclick=()=>{ selected=button; show(button); };
+        button.onfocus=()=>show(button);
+        button.onkeydown=event=>{
+          if(event.key==='Escape'){selected=undefined;show();button.blur();}
+          if(event.key==='ArrowLeft')button.previousElementSibling?.focus();
+          if(event.key==='ArrowRight')button.nextElementSibling?.focus();
+        };
+        plot.appendChild(button);
         const row = byId('hours').tBodies[0].insertRow();
         if (isPeak) row.classList.add('max');
         row.insertCell().textContent = bandText(item.hour) + (isPeak ? ' · 최다' : '');

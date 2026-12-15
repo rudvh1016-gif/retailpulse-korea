@@ -73,7 +73,9 @@
     assert.equal(await page.locator('#day-summary dd').nth(1).innerText(), '6편');
     assert.equal(await page.locator('.brand img').evaluate(img => img.complete && img.naturalWidth > 0), true);
     assert.equal(await page.locator('.welcome').evaluate(img => img.complete && img.naturalWidth > 0), true);
-    assert.equal(await page.locator('.quick :is(button,a)').count(), 4);
+    assert.equal(await page.locator('.quick :is(button,a)').count(), 3);
+    assert.equal(await page.locator('.shift-launch [data-go=guide]').innerText(), '내 근무 브리핑');
+    assert.ok(await page.locator('.shift-launch').evaluate(el=>el.nextElementSibling.matches('.brief')));
     await page.locator('#fx-head[data-state="today"]').waitFor();
     assert.ok(await page.locator('#fx-head').evaluate(el => el.getBoundingClientRect().right >= document.querySelector('#edit').getBoundingClientRect().right));
     assert.equal(await page.locator('#fx-short').innerText(), '1 USD = 1,400.50원');
@@ -110,6 +112,10 @@
     await page.locator('#country-rows button').filter({hasText:'일본'}).click();
     assert.equal(await page.locator('#result-count').innerText(),'3편');
     await page.locator('#flight-sheet .dismiss').click();
+    await page.locator('#bars [data-hour="10"]').hover();
+    assert.match(await page.locator('#bars .count-tip:visible').innerText(), /10:00.*11:00.*220명/);
+    await page.mouse.move(0,0);
+    assert.equal(await page.locator('#bars .count-tip:visible').count(),0);
     await page.locator('#bars [data-hour="10"]').click();
     assert.match(await page.locator('#summary').innerText(), /220명/);
     assert.match(await page.locator('#bars .count-tip:visible').innerText(), /10:00.*11:00.*220명/);

@@ -168,12 +168,21 @@ em { font-size: .47em; font-weight: 610; font-style: normal; margin-left: 2px; l
 .metrics span { font-size: .75rem; color: #465d74; font-weight: 540 }
 .metrics b { font-size: 1.125rem; letter-spacing: -.035em }
 .metrics em { font-size: .75rem; margin-left: 1px }
-.quick { display: grid; grid-template-columns: repeat(4,1fr); padding-block: 19px 18px; border-bottom: 1px solid var(--rule); gap: 3px }
+.quick { display: grid; grid-template-columns: repeat(3,1fr); padding-block: 19px 18px; border-bottom: 1px solid var(--rule); gap: 3px }
 .quick :is(button,a) { flex-direction: column; font-size: .8125rem; font-weight: 560; justify-content: flex-start }
 .quick i { display: grid; place-items: center; width: 45px; height: 45px; background: #e7f1ff; color: #0065e6; border-radius: 16px }
 .quick a:nth-child(2) i { background: #e4f8f4; color: #058478 }
 .quick button:nth-child(3) i { background: #f1edff; color: #7253c8 }
-.quick button:nth-child(4) i { background: #fff1de; color: #cb6704 }
+/* Keep the briefing and its saved hours together above the forecast. */
+.shift-launch {display:flex;align-items:stretch;gap:6px;margin:8px 0 14px;padding:5px;background:var(--pill);border-radius:16px}
+.shift-launch [data-go] {gap:7px;padding:10px 12px;min-height:52px;border-radius:12px;background:#085cca;color:#fff;font-size:.9375rem;font-weight:680;white-space:nowrap}
+.shift-launch i {display:flex}
+.shift-launch svg {width:19px;height:19px}
+.shift-launch #shift {display:grid;grid-template-columns:1fr auto;gap:2px 4px;margin:0;min-width:0;width:auto;flex:1;padding:5px 8px;border:none;text-align:left;color:var(--ink);font-size:.8125rem}
+.shift-launch #shift-label {grid-column:1;word-break:keep-all;overflow-wrap:anywhere}
+.shift-launch #shift-hours {grid-column:1;font-variant-numeric:tabular-nums;margin:0;font-weight:650;color:var(--blue)}
+.shift-launch #shift::after {grid-column:2;grid-row:1/3}
+@media(max-width:359px) { .shift-launch [data-go] {padding-inline:8px;font-size:.875rem} .shift-launch i {display:none} }
 .quick svg { width: 25px; height: 25px }
 .panel { padding: 23px 1px 21px; border-bottom: 1px solid var(--rule) }
 #airport .panel:first-child, #flight-sections .panel:first-child { padding-top: 11px }
@@ -227,9 +236,8 @@ div.wait-card b { color:var(--muted) }
   transform:translateX(-50%); white-space:nowrap; line-height:1.4; font-size:.8125rem; font-variant-numeric:tabular-nums
 }
 #bars .chart-crest { color:var(--blue); font-weight:680 }
-#bars:has(button:focus .count-tip) .chart-crest { display:none }
-#bars .count-tip { display:none; padding:6px 10px; border-radius:9px; background:var(--ink); color:var(--paper); font-weight:500 }
-#bars button:focus .count-tip { display:block }
+#bars:has(.count-tip) .chart-crest { display:none }
+#bars .count-tip { display:block; padding:6px 10px; border-radius:9px; background:var(--ink); color:var(--paper); font-weight:500 }
 #bars .count-tip b { margin-left:4px; font-size:.875rem; font-weight:700 }
 #bars i { display:block; width:66%; min-height:0; background:var(--bar); border-radius:2px 2px 0 0 }
 #bars [aria-pressed=true] i { background:#074fc9 }

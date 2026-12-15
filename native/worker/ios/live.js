@@ -418,7 +418,7 @@
   // 24 hours usable without requiring a precise tap on a narrow column.
   const plot = $('bars');
   plot.addEventListener('keydown', event => {
-    if (event.key === 'Escape') { event.target.blur(); return; }
+    if (event.key === 'Escape') { plot.querySelector('.count-tip')?.remove(); event.target.blur(); return; }
     const current = Number(event.target.dataset.hour);
     const target = {ArrowLeft:current - 1, ArrowRight:current + 1, Home:0, End:23}[event.key];
     if (!Number.isInteger(target)) return;
@@ -486,22 +486,39 @@
       $('summary').replaceChildren(peaks.length ? readout('peak',peaks.map(band).join(', '),high) : node('p',t('flat')));
       if (!peaks.includes(hour)) $('summary').append(readout('chosen',band(hour),row.people));
     };
+    const show = button => {
+      const hour = Number(button.dataset.hour);
+      const row = bands.find(item => item.hour === hour);
+      if (!row) return;
+      select(hour);
+      plot.querySelector('.count-tip')?.remove();
+      const tip = node('span', band(hour) + ' ');
+      tip.className = 'count-tip';
+      tip.setAttribute('aria-hidden', 'true');
+      tip.append(node('b', people(row.people)));
+      tip.style.left = 'clamp(86px, ' + ((hour + 0.5) / 24 * 100) + '%, 100% - 86px)';
+      button.append(tip);
+    };
+    plot.onpointerleave = event => {
+      if (event.pointerType !== 'mouse') return;
+      const focused = plot.querySelector('button:focus');
+      if (focused) show(focused);
+      else {
+        plot.querySelector('.count-tip')?.remove();
+        select(chosenHour ?? peaks[0] ?? bands[0].hour);
+      }
+    };
     for (const {hour, people:amount} of bands) {
       const button = node('button'), bar = node('i');
       button.dataset.hour = hour;
       button.dataset.period = periods[Math.floor(hour / 6)];
       button.setAttribute('aria-label', [t(button.dataset.period),band(hour),people(amount),peaks.includes(hour) && t('peak')].filter(Boolean).join(' · '));
+      button.addEventListener('pointerenter',event=>{if(event.pointerType==='mouse')show(button);});
+      button.addEventListener('blur',()=>button.querySelector('.count-tip')?.remove());
       button.addEventListener('click', () => {
         chosenHour = hour;
-        select(hour);
+        show(button);
         button.focus({preventScroll:true});
-        plot.querySelector('.count-tip')?.remove();
-        const tip = node('span', band(hour) + ' ');
-        tip.className = 'count-tip';
-        tip.setAttribute('aria-hidden', 'true');
-        tip.append(node('b', people(amount)));
-        tip.style.left = 'clamp(86px, ' + ((hour + 0.5) / 24 * 100) + '%, 100% - 86px)';
-        button.append(tip);
       });
       bar.style.height = (high ? 100 * amount / high : 0) + '%';
       if (peaks.includes(hour)) bar.className = 'peak';

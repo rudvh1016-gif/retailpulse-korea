@@ -47,7 +47,7 @@ window.KoretailStrings = {
   work:['인천공항 한눈에','Incheon at a glance','仁川机场一览','仁川空港ひと目で'],
   airport:['공항현황','Terminals & queues','航站楼与排队','ターミナル・待ち時間'],
   countries:['국가별 흐름','Countries & routes','国家与航线','国・路線'],
-  guide:['근무 브리핑','Shift briefing','班前简报','勤務の準備'],
+  guide:['내 근무 브리핑','Shift briefing','班前简报','勤務の準備'],
   home:['홈','Home','首页','ホーム'],
   terminal:['공항현황','Terminals','航站楼','ターミナル'],
   routes:['국가별 흐름','Routes','航线','路線'],
