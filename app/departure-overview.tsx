@@ -22,6 +22,7 @@ const labels = {
 };
 
 type Props = {
+  checkpointDetails?:ReactNode;
   scopeNote?:string;
   comparisons?:ReactNode;
   comparisonContext?:GlanceOverviewContext;
@@ -202,6 +203,7 @@ export function DepartureOverview(props:Props) {
           <div className="k-between"><a href={waitHref} className="k-heading">{minuteLabel}<Icon name="right" size={17}/></a><a href={waitHref} className="k-link">{allLink}</a></div>
           <CheckpointRanking rows={queues} now={now} scope={scope} lang={lang} day={day}
             empty={pending||isToday?missing:t('오늘 관측한 대기 시간만 제공합니다.','Wait times are only available today.','仅提供今日观测的等候时间。','待ち時間は本日のみです。')}/>
+          {props.checkpointDetails}
         </section>
         <section className="k-panel k-trend" aria-label={titles.hours}>
           <div className="k-between"><span className="k-heading">{titles.hours}</span><button className="k-link" onClick={()=>setSheet('hours')}>{t('표로 보기','View table','查看表格','表で見る')}</button></div>

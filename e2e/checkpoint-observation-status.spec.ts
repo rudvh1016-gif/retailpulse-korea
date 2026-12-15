@@ -9,7 +9,7 @@ for(const lang of ['ko','en','zh','ja'])for(const width of [390,1440])test(`fail
   {...base,terminal:'T2',zone:'DG1_A',observedAt:future,waitTimeMinutes:40,waitTimeRaw:'40',freshness:'LIVE'}] as typeof summary.airport.congestion;
  await page.clock.setFixedTime(new Date(now));await page.setViewportSize({width,height:1000});
  await page.route('**/api/**',r=>r.fulfill({status:503,json:{}}));await page.route('**/api/live/summary*',r=>r.fulfill({json:summary}));await page.goto(`/${lang}`);
- const section=page.locator('.home-checkpoint-waits');await section.scrollIntoViewIfNeeded();if(lang==='ko')await section.locator('.kt-diagrams>summary').click();
+ const section=page.locator('.glance-stage .k-waits .home-checkpoint-details');await section.scrollIntoViewIfNeeded();await section.locator('.kt-diagrams>summary').click();
  await expect(section).toContainText(checkpointMethodCopy(lang));await expect(section).toContainText(checkpointTimingCopy(lang));
  const t1=section.locator('figure[data-terminal=T1]'),t2=section.locator('figure[data-terminal=T2]');
  await expect(t1.locator('[data-checkpoint="2E"]')).toHaveAttribute('data-state','failed');
@@ -28,7 +28,7 @@ test('an already-open checkpoint view ages out even when its bounded recovery re
  summary.airport.congestion=[{...base,terminal:'T1',zone:'DG2_E',observedAt:new Date(now-19*60_000-30_000).toISOString(),waitTimeMinutes:15,waitTimeRaw:'15',freshness:'LIVE'}];
  await page.clock.install({time:new Date(now)});let requests=0;
  await page.route('**/api/**',r=>r.fulfill({status:503,json:{}}));await page.route('**/api/live/summary*',r=>{requests++;return requests===1?r.fulfill({json:summary}):r.fulfill({status:503,json:{}});});
- await page.goto('/en');const section=page.locator('.home-checkpoint-waits');await section.scrollIntoViewIfNeeded();const figure=section.locator('figure[data-terminal=T1]');await figure.scrollIntoViewIfNeeded();
+ await page.goto('/en');const section=page.locator('.glance-stage .k-waits .home-checkpoint-details');await section.locator('.kt-diagrams>summary').click();const figure=section.locator('figure[data-terminal=T1]');await figure.scrollIntoViewIfNeeded();
  await expect(figure.locator('[data-checkpoint="2E"]')).toHaveAttribute('data-state','current');
  // Keep the rendering clock running so the deferred schematic can mount.
  // The pure-policy test verifies the exact 60-second floor; here a half-window

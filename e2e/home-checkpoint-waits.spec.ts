@@ -11,12 +11,12 @@ for(const width of [320,390,1440])for(const reduced of [false,true])test(`home c
  await page.route('**/api/**',route=>route.fulfill({status:503,json:{status:'UNAVAILABLE'}}));
  await page.route('**/api/live/summary*',route=>route.fulfill({json:summary}));
  await page.goto('/ko',{waitUntil:'domcontentloaded'});
- const section=page.locator('.home-checkpoint-waits');await section.scrollIntoViewIfNeeded();
- await expect(section.locator('.kt-terminal')).toHaveCount(2);
- await expect(section.locator('.kt-terminal').last().locator('summary')).toContainText('1A 60+분만 확인');
+ const section=page.locator('.glance-stage .k-waits .home-checkpoint-details');await section.scrollIntoViewIfNeeded();
+ await expect(page.locator('.kt-terminal,.kt-wait-list,.home-checkpoint-waits')).toHaveCount(0);
+ await expect(page.locator('.k-waits .checkpoint-ranking [data-wait-alert] b')).toHaveText(['60+분','60+분']);
  await expect(section.locator('.kt-diagrams')).not.toHaveAttribute('open','');
  await section.locator('.kt-diagrams>summary').click();
- await expect(section.getByRole('heading',{name:'현재 출국장',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'현재 출국장',exact:true})).toHaveCount(0);
  await expect(section.locator('figure[data-testid=checkpoint-schematic]')).toHaveCount(2);
  await expect(page.locator('#focus-country-trends')).toHaveCount(0);
  const t2=section.locator('figure[data-terminal=T2]');
@@ -40,7 +40,7 @@ for(const width of [390,1440])test(`home checkpoint waits follow the selected te
  await page.goto('/ko?insight=briefing&terminal=T2',{waitUntil:'domcontentloaded'});
  await expect(page.locator(".app")).toHaveAttribute("data-hydrated","true");
  await page.locator('#airport-insight-tab-overview').click();
- const section=page.locator('.home-checkpoint-waits');
+ const section=page.locator('.glance-stage .k-waits .home-checkpoint-details');
  const showChart=async()=>{
   await section.locator('.kt-diagrams>summary').waitFor();
   if(!await section.locator('.kt-diagrams').evaluate(el=>el.hasAttribute('open')))await section.locator('.kt-diagrams>summary').click();

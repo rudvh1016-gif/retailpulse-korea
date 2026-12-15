@@ -27,7 +27,7 @@ test('airport home wrapper renders English copy and keeps Korean copy and links'
     FocusLiveData:({children})=>children,
     AirportGlanceInsights:({children})=>children,
     AirportGlance:({artworkNote,overviewExtras})=>React.createElement('div',null,React.createElement('p',null,artworkNote),overviewExtras),
-    HolidayList:()=>null,CountryTrends:()=>null,OverviewHeadline:()=>null,HomeCheckpointWaits:()=>null,ShiftBriefing:()=>null,go:()=>{},
+    HolidayList:()=>null,CountryTrends:()=>null,OverviewHeadline:()=>null,ShiftBriefing:()=>null,go:()=>{},
   });
   vm.runInContext(compiled,context);
   const render=lang=>renderToStaticMarkup(React.createElement(context.Wrapper,{lang,selectedDate:'2026-10-23',onIndustryChange:()=>{}}));

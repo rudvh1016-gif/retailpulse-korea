@@ -275,21 +275,21 @@
 /* The forecast illustration has a separate scale from brand and app icons. */
 .app .k-home .k-mascot {transform:scale(.64);transform-origin:center}
 .app .topbar .brand::before {transform:scale(.90);transform-origin:center}
-.app.lang-ko :is(.kt-compact,.kt-picker,.kt-gates) {
+.app.lang-ko :is(.kt-picker,.kt-gates) {
   --kt-ink:#121e35;--kt-muted:#53657e;--kt-line:#e5eaf1;--kt-blue:#075de4;--kt-tint:#edf4ff;
   font-family:"Pretendard Variable",Pretendard,sans-serif;
   min-width:0;color:var(--kt-ink);font-variant-numeric:tabular-nums;
 }
 .app.lang-ko .kt-gates {border-block:1px solid var(--kt-line);margin-block:12px;padding:0}
-.app.lang-ko :is(.kt-terminal,.kt-gates,.kt-diagrams)>summary {
+.app.lang-ko .kt-gates>summary {
   color:var(--kt-ink);background:none;list-style:none;min-height:46px;cursor:pointer;
   display:flex;align-items:center;justify-content:space-between;padding:0;gap:6px;font-weight:620;
   font-size:16px;letter-spacing:-.025em;touch-action:manipulation;
 }
-.app.lang-ko :is(.kt-terminal,.kt-gates,.kt-diagrams)>summary::-webkit-details-marker {display:none}
-.app.lang-ko :is(.kt-terminal,.kt-gates,.kt-diagrams)>summary::after {content:none}
-.app.lang-ko :is(.kt-terminal,.kt-gates)>summary svg {color:var(--kt-muted);flex:none}
-.app.lang-ko :is(.kt-terminal,.kt-gates)[open]>summary svg {transform:rotate(180deg)}
+.app.lang-ko .kt-gates>summary::-webkit-details-marker {display:none}
+.app.lang-ko .kt-gates>summary::after {content:none}
+.app.lang-ko .kt-gates>summary svg {color:var(--kt-muted);flex:none}
+.app.lang-ko .kt-gates[open]>summary svg {transform:rotate(180deg)}
 .app.lang-ko .kt-picker {margin:10px auto 18px;max-width:590px;text-align:left;container-type:inline-size}
 .app.lang-ko .kt-picker button {
   display:flex;align-items:center;justify-content:center;
@@ -332,31 +332,6 @@
 @container(max-width:259px) {
   .app.lang-ko .kt-sides button strong {font-size:12px;letter-spacing:-.055em}
 }
-.app.lang-ko .kt-compact {max-width:780px;margin:6px auto 0;container-type:inline-size}
-.app.lang-ko .kt-compact .kt-columns,.app.lang-ko .kt-compact details.kt-terminal>summary {
-  display:grid;grid-template-columns: .8fr 1.35fr 1.35fr 16px;align-items:center;gap:4px;text-align:center;
-}
-.app.lang-ko .kt-compact .kt-columns {min-height:34px;font-size:13px;color:var(--kt-muted)}
-.app.lang-ko .kt-compact .kt-terminal {border:0;border-top:1px solid var(--kt-line);margin:0;padding:0}
-.app.lang-ko .kt-compact details.kt-terminal>summary {min-height:63px;font-size:18px;font-weight:720}
-.kt-compact .kt-terminal>summary span:first-child,.kt-columns span:first-child {text-align:left}
-.kt-compact .kt-terminal>summary time {display:block;font-size:12px;color:var(--kt-muted);font-weight:450}
-.kt-compact .kt-terminal>summary b {color:var(--kt-muted);font-size:14px;font-weight:560;margin-right:4px}
-.kt-compact .kt-terminal>summary span:nth-child(2) {color:#0757c9}
-.kt-compact .kt-terminal>summary .kt-single {grid-column:2/4;font-size:14px}
-.kt-wait-list {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:6px 11px;background:#f5f7fb;border-radius:14px;column-gap:16px}
-.kt-wait-list>div {display:flex;justify-content:space-between;gap:3px;align-items:center;min-height:38px;font-size:14px}
-.kt-wait-list small {font-size:12px;color:var(--kt-muted)}
-.app.lang-ko .kt-terminal p,.app.lang-ko .kt-compact .home-checkpoint-note {font-size:13px;line-height:1.5;color:var(--kt-muted);padding-block:10px}
-.app.lang-ko .kt-diagrams>summary {border-top:1px solid var(--kt-line);justify-content:center;color:var(--kt-blue);font-size:14px}
-@container(max-width:319px){
-  .app.lang-ko .kt-compact details.kt-terminal>summary {font-size:16px}
-  .kt-compact .kt-terminal>summary b {font-size:13px;margin-right:1px}
-  .kt-wait-list {padding:5px;column-gap:10px}
-  .kt-wait-list>div {font-size:13px}
-}
-
-
 /* Continue the overview through the existing live comparison and briefing. */
 .app.lang-ko :is(.k-home .glance-brief-data,.kt-prep) {
   --font-ui:"Pretendard Variable",Pretendard,sans-serif;
@@ -402,7 +377,7 @@
 .app.lang-ko #airport-insight-overview .focus-brief-emblem {color:#075de4;background:#edf5ff}
 .app.lang-ko #airport-insight-overview .focus-report {border-color:#e6ebf2;box-shadow:none}
 .app.lang-ko #airport-insight-overview .focus-report .focus-core-metric .focus-metric-total {color:#0b2d53;letter-spacing:-.04em}
-.app.lang-ko #airport-insight-overview :is(.glance-preview,.glance-future,.home-checkpoint-waits) {max-width:none;min-width:0}
+.app.lang-ko #airport-insight-overview :is(.glance-preview,.glance-future) {max-width:none;min-width:0}
 .app.lang-ko #airport-insight-overview .glance-future .glance-future-heading [role=group] {
   display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;
   border:none;border-radius:15px;padding:4px;background:#f1f4f8;max-width:560px;
@@ -423,12 +398,10 @@
 .app.lang-ko #airport-insight-overview .glance-future .glance-future-cards details>summary {min-height:44px;display:flex;gap:8px;align-items:center;color:#075de4;font-size:14px}
 .app.lang-ko #airport-insight-overview .glance-insights>a[data-testid=glance-key-wait] {border-radius:18px}
 .app.lang-ko #airport-insight-overview .focus-staff-links a {display:flex;align-items:center;min-height:44px;border-block-end:1px solid var(--k-line);font-size:15px}
-.app.lang-ko #airport-insight-overview .home-checkpoint-waits {margin-top:18px;padding-top:18px;border-top:1px solid var(--k-line)}
-.app.lang-ko #airport-insight-overview .home-checkpoint-waits h2 {max-width:780px;margin-inline:auto}
 .app.lang-ko #airport-insight-overview .kt-map {margin-block:12px;border-block:1px solid #e6ecf4}
 @media(min-width:961px){
   .app.lang-ko #airport-insight-overview .glance-preview {background:white}
-  .app.lang-ko #airport-insight-overview :is(.glance-future,.home-checkpoint-waits,.kt-map) {background:white;padding:24px 26px;border-radius:22px;border:0}
+  .app.lang-ko #airport-insight-overview :is(.glance-future,.kt-map) {background:white;padding:24px 26px;border-radius:22px;border:0}
   .app.lang-ko #airport-insight-overview .kt-map {padding-block:3px}
   .app.lang-ko .k-home .glance-ranking-list.glance-ranking-decline table {margin-top:55px}
 }

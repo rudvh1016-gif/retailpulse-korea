@@ -111,8 +111,10 @@ for(const width of [360,390,430,1440])test(`airport focus approval rendering ${w
  expect(await page.locator('#focus-holidays li').count()).toBeGreaterThan(0);
  expect(await page.locator('#focus-holidays li').count()).toBeLessThanOrEqual(3);
  await expect(page.locator('#focus-country-trends')).toHaveCount(0);
- await page.locator('.home-checkpoint-waits').scrollIntoViewIfNeeded();
- await expect(page.locator('.home-checkpoint-waits [data-testid=checkpoint-schematic]')).toHaveCount(2);
+ const diagrams=page.locator('.glance-preview > .home-checkpoint-details .kt-diagrams');
+ await diagrams.locator(':scope > summary').click();
+ await expect(diagrams.locator('figure[data-terminal]')).toHaveCount(2);
+ await diagrams.locator(':scope > summary').click();
  await expect(page.locator('.glance-art-frame > img')).toBeVisible();
  await expect.poll(()=>page.locator('.glance-art-frame > img').evaluate((img:HTMLImageElement)=>img.currentSrc)).toContain('approval-v2-');
  expect(await page.locator('.glance-art-frame > img').evaluate((img:HTMLImageElement)=>img.naturalWidth)).toBeGreaterThan(0);

@@ -11,7 +11,7 @@ for(const lang of ['ko','en','zh','ja'])for(const width of [390,1440])test(`home
  await page.route('**/api/**',route=>route.fulfill({status:503,json:{status:'UNAVAILABLE'}}));
  for(const [path,json] of [['summary',summary],['flights',flights],['airport-months',months],['airport-passenger-stats',fixture]] as const)await page.route(`**/api/live/${path}*`,route=>route.fulfill({json}));
  await page.goto(`/${lang}?date=2026-10-19`);await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
- await expect(page.locator('.home-checkpoint-waits')).toHaveCount(1);await expect(page.locator('#focus-country-trends')).toHaveCount(0);
+ await expect(page.locator('.glance-stage .k-waits .home-checkpoint-details')).toHaveCount(1);await expect(page.locator('#focus-country-trends')).toHaveCount(0);
  await page.goto(`/${lang}/airport-countries?mode=passengers&date=2026-10-19`);
  const section=page.locator('#focus-country-trends');await expect(section).toBeVisible();
  const cards=section.locator('.focus-trend-grid > article');await expect(cards).toHaveCount(12);

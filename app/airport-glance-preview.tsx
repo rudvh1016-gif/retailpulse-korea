@@ -11,6 +11,7 @@ import {useChoiceMotion} from './use-choice-motion';
 import type {Lang} from './retailpulse-data';
 import {useLiveSummary} from './live-summary';
 import {DepartureOverview} from './departure-overview';
+import {HomeCheckpointDetails} from './home-checkpoint-waits';
 import {createPortal} from 'react-dom';
 import {GlanceStage} from './glance-slots';
 import {loadFlights,useFlights} from './flights-client';
@@ -91,7 +92,7 @@ const flightFallbackCopy={
  ja:{title:'出国場のリアルタイム待ち時間',action:'空港の公式案内を見る',source:'仁川国際空港',partial:'収集済みの出発便に基づく',destinations:'出発便の目的地',seeDestinations:'目的地別の出発便を見る'},
 } as const;
 export interface GlanceOverviewContext {placement?:'hero'|'planning';exactFlightScan?:boolean;interruptedFlights?:{retrievedAt:string|null;referenceMean:number|null;referenceBasis?:string};comparisonPending?:boolean;weekPending?:boolean;weekReference?:GlanceWeekReference|null;eventFlights?:EventFlightContext;passengerBaseline?:PassengerReferenceMonth|null;selectedCountryChanges?:Array<{country:string;label:string;count:number;mean:number;delta:number;percent:number|null;month:string;days:number;basis?:string}>;day:string;scope:GlanceScope;flights:number|null;passengers:number|null;transferPassengers:number|null;tomorrowTransferStatus?:ReturnType<typeof tomorrowTransferStatus>;referenceSum:number|null;flightComparison:{mean:number;delta:number;percent:number}|null;flightBaseline:{mean:number;delta:number;percent:number|null;days:number;start:string;end:string;previous:boolean;basis?:string;evidence?:ComparisonBasis}|null}
-export default function AirportGlancePreview({lang,artworkSrc=null,published=false,selectedDate=null,onDateChange,overviewHeading,overviewExtras,trailingContent,hideTitle=false,hideRepeatedFlightSummary=false,hideRepeatedPassengerSummary=false,artworkSrcSet,artworkSizes,artworkNote,onScopeChange,sharedWeekReference}:{lang:Lang;hideTitle?:boolean;artworkSrc?:string|null;published?:boolean;selectedDate?:string|null;onDateChange?:(date:string|null)=>void;overviewHeading?:(context:GlanceOverviewContext)=>ReactNode;overviewExtras?:ReactNode;trailingContent?:ReactNode|((context:{summary:ReturnType<typeof useLiveSummary>;now:number;scope:GlanceScope})=>ReactNode);hideRepeatedFlightSummary?:boolean;hideRepeatedPassengerSummary?:boolean;artworkSrcSet?:string;artworkSizes?:string;artworkNote?:string;industry?:IndustryId|null;onIndustryChange?:(id:IndustryId|null)=>void;onScopeChange?:(scope:GlanceScope)=>void;sharedWeekReference?:{reply?:{data:GlanceWeekReference|null}|null;pending:boolean}}){
+export default function AirportGlancePreview({lang,artworkSrc=null,published=false,selectedDate=null,onDateChange,overviewHeading,overviewExtras,hideTitle=false,hideRepeatedFlightSummary=false,hideRepeatedPassengerSummary=false,artworkSrcSet,artworkSizes,artworkNote,onScopeChange,sharedWeekReference}:{lang:Lang;hideTitle?:boolean;artworkSrc?:string|null;published?:boolean;selectedDate?:string|null;onDateChange?:(date:string|null)=>void;overviewHeading?:(context:GlanceOverviewContext)=>ReactNode;overviewExtras?:ReactNode;hideRepeatedFlightSummary?:boolean;hideRepeatedPassengerSummary?:boolean;artworkSrcSet?:string;artworkSizes?:string;artworkNote?:string;industry?:IndustryId|null;onIndustryChange?:(id:IndustryId|null)=>void;onScopeChange?:(scope:GlanceScope)=>void;sharedWeekReference?:{reply?:{data:GlanceWeekReference|null}|null;pending:boolean}}){
  const c=copy[lang],ui=interfaceCopy[lang],dc=destinationCopy[lang],ic=insightCopy[lang];
  const stage=useContext(GlanceStage);
  const [futureHours,setFutureHours]=useState<1|3|6>(1);
@@ -258,8 +259,10 @@ export default function AirportGlancePreview({lang,artworkSrc=null,published=fal
    {artworkSrc?<img src={artworkSrc} srcSet={artworkSrcSet??"/images/airport-glance/approved-v1-480.webp 480w, /images/airport-glance/approved-v1-960.webp 960w, /images/airport-glance/approved-v1-1100.webp 1100w, /images/airport-glance/approved-v1-1200.webp 1200w, /images/airport-glance/approved-v1-1448.webp 1448w"} sizes={artworkSizes??(published?'(max-width:365px) calc(100vw - 52px), (max-width:700px) calc(100vw - 60px), (max-width:820px) calc(100vw - 84px), (max-width:895px) calc(100vw - 96px), 800px':'(max-width:700px) calc(100vw - 24px), (max-width:848px) calc(100vw - 48px), 800px')} width="1448" height="1086" alt="" decoding="async" fetchPriority="high"/>:<div className="glance-art-pending">{c.art}</div>}
    {(['T1','CONCOURSE','T2'] as const).map(building=>{const counts=data?.buildings[building],shares=counts?selectedZoneShares(counts):null,queue=building==='CONCOURSE'?null:glanceLongestWait(queues.filter(row=>row.terminal===building),clock);return <section key={building} className={`glance-building glance-building-${building}`} aria-label={buildingNames[building]} data-selected={scope==='all'||scope===building}><h2><span className="glance-building-label">{buildingNames[building]}</span> <span>{counts?`${counts.total} ${c.unit}`:pendingText?hold(`000 ${c.unit}`):'—'}</span></h2><dl>{(['WEST','CENTER','EAST'] as const).map(side=><div key={side}><dt>{({WEST:c.west,CENTER:c.center,EAST:c.east})[side]}</dt><dd>{shares?.[side]!==null&&shares?.[side]!==undefined?`${integer.format(shares[side]!)}%`:pendingText?hold('00%'):'—'}</dd></div>)}</dl>{queue?<small className="glance-map-queue" data-wait-alert={isLongWait(queue.minutes)||undefined} data-queue-terminal={building}>{ic.waitShort} {waitValue(queue)} · {queue.row.zone.replace(/^DG(\d+)_/,'$1')} · {shortTime(queue.row.observedAt)}</small>:building!=='CONCOURSE'&&liveHold&&<small className="glance-map-queue glance-hold" data-shape={`${ic.waitShort} 00 ${ic.minute} · 0A · 00:00`}/>}{counts&&counts.UNVERIFIED>0&&<small className="glance-location-note">{c.unknown} {counts.UNVERIFIED} {c.unit}</small>}</section>;})}
   </div><details className="glance-context"><summary>{artworkNote??c.concept}</summary><p>{c.scope}</p><p>{c.scheduled}</p></details>{data&&data.unverifiedBuilding>0&&<p>{ui.building} {data.unverifiedBuilding} {c.unit}</p>}</section>;
+ const checkpointDetails=published&&overviewHeading?<HomeCheckpointDetails summary={summary} now={clock} lang={lang} scope={scope}/>:null;
  // Render the same dashboard before the stage ref attaches, including server HTML.
  const overview=published&&overviewHeading?<DepartureOverview
+   checkpointDetails={checkpointDetails}
    comparisonContext={compactHome?overviewContext:undefined}
    evidence={compactHome?overviewHeading?.({...overviewContext,placement:'hero'}):undefined}
    comparisons={compactHome?briefData:null} scopeNote={compactHome?sharedNote:undefined}
@@ -279,6 +282,7 @@ export default function AirportGlancePreview({lang,artworkSrc=null,published=fal
   </>}
   {overview&&(stage?createPortal(overview,stage):compactHome&&overview)}
   {overviewHeading?.(compactHome?{...overviewContext,placement:'planning'}:overviewContext)}
+  {!hideTitle&&!stage&&checkpointDetails}
   <section className="glance-insights" aria-label={overviewHeading?undefined:ui.summary} aria-labelledby={overviewHeading?'airport-staff-briefing-title':undefined}>
    {!hideRepeatedPassengerSummary&&<div className="glance-passenger-pair">
    <a className="glance-passengers" href={targets.forecast} data-testid="glance-key-passengers"><span>{todayLabel?pc.today:pc.selected}</span><strong>{forecastPassengers!==null?`${integer.format(forecastPassengers)}${pc.people}`:forecastCoverage==='PARTIAL'?pc.partial:summary===undefined?c.loading:ic.unavailable}</strong><small>{dayText} · {forecastScope} · {pc.basis} · {pc.collected} {summary===undefined?stampHold:stamp(forecastAt)}</small></a>
@@ -319,7 +323,6 @@ export default function AirportGlancePreview({lang,artworkSrc=null,published=fal
    {future?.clipped&&<small>{fc.midnight}</small>}
    <details className="glance-context"><summary>{compactCopy.rules}</summary><p>{fc.basis}</p><p>{gc.records}</p><p>{fc.zoneBasis}</p></details>
   </section>
-  {typeof trailingContent==='function'?trailingContent({summary,now:clock,scope}):trailingContent}
   <footer><span>{c.collected} · {settling?stampHold:stamp(payload?.retrievedAt)}</span><span>{c.monthTime} · {monthPending?stampHold:stamp(monthRequest.reply?.calculatedAt)}</span><a href="https://www.airport.kr/geomap/ap_ko/view.do" target="_blank" rel="noreferrer">{ui.map} ↗</a></footer>
  </Container>;
 }

@@ -71,9 +71,6 @@
 .app .checkpoint-ranking>p>.wait-alert-count {font-size:14px;white-space:nowrap;font-weight:720;color:#b91f38}
 .app [data-wait-alert] {--wait-alert:#b91f38}
 .app .checkpoint-ranking li[data-wait-alert] a :is(.checkpoint-code,b,b small),
-.app .kt-compact .kt-terminal>summary [data-wait-alert],
-.app .kt-compact .kt-terminal>summary [data-wait-alert] b,
-.app .kt-wait-list [data-wait-alert]>:is(b,span),
 .app .checkpoint-schematic .checkpoint-schematic-reading[data-wait-alert]>:is(span,strong),
 .app .checkpoint-schematic .checkpoint-schematic-reading[data-wait-alert]>strong :is(span,small),
 .app .checkpoint-schematic [data-observation] [data-wait-alert]>:is(strong,span),

@@ -6,7 +6,7 @@ for(const width of [320,1440])for(const reduced of [false,true])test(`checkpoint
  await page.clock.setFixedTime(new Date(summary.generatedAt));await page.setViewportSize({width,height:1000});await page.emulateMedia({reducedMotion:reduced?'reduce':'no-preference'});
  const calls:string[]=[];page.on('request',r=>{if(r.url().includes('/api/'))calls.push(new URL(r.url()).pathname);});
  await page.route('**/api/**',r=>r.fulfill({status:503,json:{}}));await page.route('**/api/live/summary*',r=>r.fulfill({json:summary}));await page.goto('/ko');
- const section=page.locator('.home-checkpoint-waits');await section.scrollIntoViewIfNeeded();await section.locator('.kt-diagrams>summary').click();
+ const section=page.locator('.glance-stage .k-waits .home-checkpoint-details');await section.scrollIntoViewIfNeeded();await section.locator('.kt-diagrams>summary').click();
  const t2=section.locator('figure[data-terminal=T2]');await t2.scrollIntoViewIfNeeded();await expect(t2.locator('.checkpoint-longest')).toContainText('60+');
  await expect(t2.locator('figcaption strong')).toHaveCSS('color','rgb(36, 91, 146)');await expect(section.locator('figure[data-terminal=T1] figcaption strong')).toHaveCSS('color','rgb(161, 45, 63)');
  await expect(t2.locator('.checkpoint-schematic-reading[data-longest]')).toHaveCount(1);await expect(t2.locator('[data-checkpoint="1A"]')).toHaveAttribute('data-longest','true');
@@ -23,6 +23,6 @@ for(const width of [320,1440])for(const reduced of [false,true])test(`checkpoint
 test('old observations never animate or supply a longest wait',async({page})=>{
  const summary=structuredClone(SUMMARY_FIXTURE);summary.airport.congestion=summary.airport.congestion.map(row=>({...row,freshness:'STALE'}));
  await page.clock.setFixedTime(new Date(summary.generatedAt));await page.route('**/api/**',r=>r.fulfill({status:503,json:{}}));await page.route('**/api/live/summary*',r=>r.fulfill({json:summary}));await page.goto('/ko');
- const section=page.locator('.home-checkpoint-waits');await section.scrollIntoViewIfNeeded();await section.locator('.kt-diagrams>summary').click();await expect(section.locator('figure[data-enhanced]')).toHaveCount(2);
+ const section=page.locator('.glance-stage .k-waits .home-checkpoint-details');await section.scrollIntoViewIfNeeded();await section.locator('.kt-diagrams>summary').click();await expect(section.locator('figure[data-enhanced]')).toHaveCount(2);
  await expect(section.locator('.checkpoint-schematic-reading[data-longest]')).toHaveCount(0);for(const figure of await section.locator('figure').all()){await figure.scrollIntoViewIfNeeded();await expect(figure).toHaveAttribute('data-motion','paused');expect(await figure.evaluate(el=>el.getAnimations({subtree:true}).filter(a=>a.playState==='running').length)).toBe(0);}
 });

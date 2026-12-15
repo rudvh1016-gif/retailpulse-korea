@@ -88,7 +88,7 @@ for(const lang of ['ko','en','zh','ja'] as const)for(const width of [320,1440])t
  await toggle.focus();await page.keyboard.press('Space');await expect(toggle).toHaveAttribute('aria-expanded','false');await expect(strip.locator('.duty-free-monthly-chart')).toHaveCount(0);await expect(toggle).toBeFocused();
  await page.keyboard.press('Enter');await expect(strip.locator('.duty-free-monthly-chart')).toBeVisible();expect(monthlyReads).toBe(2);
  expect(await strip.locator('.duty-free-rate-detail').evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
- await expect(page.locator('.home-checkpoint-waits')).toHaveCount(1);await expect(page.locator('#focus-country-trends')).toHaveCount(0);
+ await expect(page.locator('.glance-stage .k-waits .home-checkpoint-details')).toHaveCount(1);await expect(page.locator('#focus-country-trends')).toHaveCount(0);
  await page.goto(`/${lang}/airport-countries?mode=passengers&date=${date}`);await expect(page.getByTestId('monthly-airport-scope')).toHaveCount(1);
  const countryTitle=page.locator((lang!=='ja')?'.airport-country-insights>h1':'.focus-detail>h1');await expect(countryTitle).toHaveText(({ko:'국가별 흐름',en:'Route-country trends',zh:'国家趋势',ja:'T1 + T2 路線国別の推移'} as const)[lang]);
  const countryScope=page.getByTestId('monthly-airport-scope');await expect(countryScope.locator('small')).toBeVisible();if(lang!=='ja')await expect(page.locator('.airport-country-insights>.country-tabs')).toBeVisible();else expect(await countryScope.evaluate(node=>node.previousElementSibling?.tagName)).toBe('H1');
