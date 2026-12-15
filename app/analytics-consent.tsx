@@ -49,5 +49,6 @@ export default function AnalyticsConsent({ lang }: { lang: keyof typeof copy }) 
     <label id="analytics-consent-title"><input name="usage-analytics" aria-describedby="analytics-consent-description" type="checkbox" checked={enabled} disabled={!ready} onChange={event => save(event.target.checked)} /> {text[0]}</label>
     <p id="analytics-consent-description" className="truth-note">{text[1]}</p>
     {failed && <p role="status" className="truth-note">{text[2]}</p>}
+    {lang === 'ko' && <p><a href="/privacy">개인정보 처리 안내</a> · <a href="/support">도움말 및 문의</a></p>}
   </section>;
 }

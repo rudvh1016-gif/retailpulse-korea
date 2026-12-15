@@ -1,0 +1,126 @@
+/** Anonymous documents for the website and iPhone app. No client runtime, GA or D1. */
+type Page = 'privacy' | 'support';
+const fields = ['version', 'effectiveDate', 'operator', 'email', 'processing', 'rights',
+  'retention', 'providers', 'overseas', 'logs'] as const;
+type Policy = Record<(typeof fields)[number], string>;
+
+// Reuse the public fields from #619. An account-only or unapproved record must
+// never publish a personal contact on these separate web + app routes.
+function approvedPolicy(raw: unknown): Policy | null {
+  if (typeof raw !== 'string' || raw.length > 20_000) return null;
+  try {
+    const data = JSON.parse(raw);
+    if (data?.publish !== true || data?.scope !== 'web-iphone') return null;
+    if (fields.some(key => typeof data[key] !== 'string' || !data[key].trim())) return null;
+    if (data.operator.length > 100 || !/^[A-Za-z0-9._-]{1,80}$/.test(data.version)
+      || data.email.length > 254 || !/^[A-Za-z0-9._+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/.test(data.email)
+      || !/^\d{4}-\d{2}-\d{2}$/.test(data.effectiveDate)
+      || new Date(data.effectiveDate + 'T00:00:00Z').toISOString().slice(0, 10) !== data.effectiveDate
+      || Date.parse(data.effectiveDate + 'T00:00:00+09:00') > Date.now()) return null;
+    return Object.fromEntries(fields.map(key => [key, escapeText(data[key])])) as Policy;
+  } catch {
+    return null;
+  }
+}
+
+function escapeText(value: string) {
+  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+}
+
+async function publicationRecord() {
+  try {
+    const { env } = await import('cloudflare:workers');
+    return 'KORETAIL_PUBLIC_PRIVACY_POLICY' in env ? env.KORETAIL_PUBLIC_PRIVACY_POLICY : undefined;
+  } catch {
+    // A local build has no production settings.
+    return undefined;
+  }
+}
+
+function contact(policy: Policy | null) {
+  return policy
+    ? `<h2>문의 및 개인정보 요청</h2>
+<p>운영자 ${policy.operator} · <a href="mailto:${policy.email}">${policy.email}</a></p>
+<p>열람·정정·삭제 및 처리 정지는 위 메일로 요청하세요. 개인 자료를 공개 게시판에 남기지 마세요.</p>`
+    : `<h2>개인정보 문의</h2>
+<p>개인정보 문의를 받을 비공개 연락처는 아직 이 페이지에 표시되지 않습니다. 공개 오류 게시판에 개인정보나 권리 행사에 필요한 자료를 올리지 마세요.</p>`;
+}
+
+function privacy(policy: Policy | null) {
+  return `${policy ? `<p>시행일 ${policy.effectiveDate} · 버전 ${policy.version}</p>
+<h2>처리 항목과 목적</h2><p>${policy.processing}</p>
+<h2>보관 기간과 파기</h2><p>${policy.retention}</p>
+<h2>제공과 위탁</h2><p>${policy.providers}</p>
+<h2>국외 이전</h2><p>${policy.overseas}</p>
+<h2>접속 기록과 통계</h2><p>${policy.logs}</p>
+<h2>이용자의 권리와 행사 방법</h2><p>${policy.rights}</p>`
+    : '<p>웹과 iPhone에서 정보가 처리되는 방식과 설정 방법을 안내합니다. 보관 기간, 처리 위탁과 국외 이전을 포함한 최종 방침은 아직 이 페이지에 게시되지 않았습니다.</p>'}
+<h2>웹에서 저장하는 정보</h2>
+<p>근무지와 근무시간, 업종, 언어, 최근 확인 내역과 통계 선택은 사용 중인 브라우저에 저장됩니다. 여행 기록을 사용하면 메모와 사진도 이 브라우저에 저장됩니다. 브라우저나 기기를 바꾸면 이전 기록이 보이지 않을 수 있습니다.</p>
+<p><a href="/ko/travel-records">여행 기록</a>에서 개별 기록과 사진을 삭제할 수 있습니다. 모든 설정을 지우려면 먼저 필요한 기록을 백업한 뒤 브라우저에서 이 사이트의 쿠키와 저장 데이터를 삭제하세요. 내려받은 백업 파일은 따로 삭제해야 합니다.</p>
+<h2>웹의 선택적 이용 통계</h2>
+<p>통계를 사용하면 Google Analytics로 서비스 이용 현황을 확인합니다. 쿠키와 브라우저 식별자가 사용될 수 있습니다. 방문·공개 페이지 조회·기능 사용·재방문과 유입 경로, 직접 선택한 이용 목적 등 정해진 분류를 이용해 화면을 개선합니다. 검색어나 근무시간, 고객 정보는 통계 항목으로 보내지 않습니다.</p>
+<p>통계는 기본으로 사용합니다. 유럽 등 일부 시간대를 사용하거나 시간대를 확인할 수 없을 때, 브라우저에서 GPC 또는 DNT 신호가 확인될 때는 직접 선택해야 사용합니다. 직접 선택한 설정이 우선합니다.</p>
+<p><a href="/ko/more#analytics-consent-title">더보기에서 선택적 이용 통계 변경</a></p>
+<p>끄면 이 브라우저에서 새로운 Google Analytics 기록 전송을 중단합니다. 이미 전송한 자료는 그대로 남습니다. 사이트 저장 데이터를 삭제하면 통계 선택도 초기화됩니다.</p>
+<h2>iPhone 근무 앱</h2>
+<p>근무 설정과 준비 항목, 저장한 예보는 iPhone에 보관합니다. 근무지는 직접 선택합니다. 근무 설정에서 ‘기기 데이터 초기화’를 누르면 이 자료를 지울 수 있습니다. 웹의 Google Analytics 설정은 앱과 별개입니다.</p>
+<h2>자료 요청과 외부 서비스</h2>
+<p>자료를 읽을 때 조회 날짜와 같은 요청 조건, IP 주소 등 통신 정보가 처리될 수 있습니다. 서비스 제공과 오류 확인에 Cloudflare를 이용합니다. 웹에서는 Cloudflare의 방문 통계가 별도로 처리될 수 있습니다.</p>
+<p>웹의 브리핑 공유 문구에는 근무시간과 구역 등이 들어갈 수 있습니다. 보내기 전에 내용을 확인하세요. 공유한 자료는 받는 사람과 선택한 서비스에 남을 수 있습니다. 외부 링크를 열면 해당 사이트의 방침이 적용됩니다.</p>
+${contact(policy)}`;
+}
+
+function support(policy: Policy | null) {
+  return `<h2>근무시간으로 조회하기</h2>
+<p>웹의 <a href="/ko?insight=briefing">내 근무 브리핑</a>에서 터미널과 근무시간을 선택하세요. iPhone 앱에서는 근무 설정을 저장한 뒤 ‘근무 브리핑’을 확인하세요.</p>
+<h2>예보와 자료 시각 확인하기</h2>
+<p>‘공항현황’에서 출국장 관측 시각과 단위를 확인하세요. 시간대별 예상 출국객은 실제 출국 인원 및 출국장 대기시간과 다를 수 있습니다. 탑승동은 T1과 같은 출국장 예보를 사용합니다.</p>
+<p>‘국가별 흐름’의 목적지는 승객의 국적과 다릅니다. 출발 예정편 수는 매장 방문객 수나 매출을 뜻하지 않습니다. 면세환율은 실제 결제 전에 해당 면세점의 적용 기준을 확인하세요.</p>
+<p>자료가 비어 있으면 선택한 날짜와 인터넷 연결을 확인하고 새로고침하세요. 연결이 끊긴 경우 앱에서 저장된 예보가 보일 수 있습니다. 표시된 수집 시각을 확인하세요.</p>
+<h2>공공자료 출처</h2>
+<p>코리테일은 인천국제공항공사와 별도로 운영됩니다. 공사에서 제공하는 자료를 시간과 구역에 따라 정리합니다. 최종 운항 정보는 항공사와 공항 안내를 확인하세요.</p>
+<ul><li><a href="https://www.data.go.kr/data/15095066/openapi.do">인천국제공항공사 승객예고</a></li>
+<li><a href="https://www.data.go.kr/data/15140153/openapi.do">항공편 운항 정보</a></li>
+<li><a href="https://www.data.go.kr/data/15161098/openapi.do">T2 출국장 혼잡도</a></li></ul>
+${contact(policy)}
+<h2>일반 오류 제보</h2>
+<p>GitHub 계정이 있으면 화면 이름과 오류가 발생한 순서를 공개로 제보할 수 있습니다. 누구나 글을 볼 수 있습니다. 이름, 연락처, 근무표, 여권·항공권, 고객 정보, 화면 사진이나 백업 파일은 올리지 마세요.</p>
+<a href="https://github.com/rudvh1016-gif/retailpulse-korea/issues" rel="noreferrer">공개 오류 게시판 열기</a>`;
+}
+
+export async function serviceDocument(page: Page, raw?: unknown): Promise<Response> {
+  const policy = approvedPolicy(raw === undefined ? await publicationRecord() : raw);
+  const privacyTitle = policy ? '개인정보처리방침' : '개인정보 처리 안내';
+  const title = page === 'support' ? '도움말 및 문의' : privacyTitle;
+  const html = `<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>${title} · KORETAIL</title>
+<style>
+@font-face{font-family:Koretail;src:url("/fonts/koretail-sans-variable.woff2?v=8a8517c9e1a9") format("woff2");font-weight:45 920;font-display:swap}
+body{margin:auto;max-width:42rem;padding:max(1rem,env(safe-area-inset-top)) max(1rem,env(safe-area-inset-right)) max(2rem,env(safe-area-inset-bottom)) max(1rem,env(safe-area-inset-left));background:white;color:#111;font:1rem/1.65 Koretail,system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+header,footer{display:flex;flex-wrap:wrap;gap:1rem;align-items:center}
+header{border-bottom:1px solid #e5e5e5}footer{border-top:1px solid #e5e5e5;margin-top:2rem}
+a{display:inline-block;min-height:44px;line-height:1.6;box-sizing:border-box;padding:.6rem 0;color:#334d78;text-underline-offset:.2em;max-width:100%}
+a:focus-visible{outline:2px solid #334d78;outline-offset:2px}
+h1{font-size:1.75rem;line-height:1.3}h2{font-size:1.15rem;margin:1.6rem 0 .35rem}
+p{margin:.4rem 0;white-space:pre-line}ul{padding-left:1.2rem}
+</style></head>
+<body data-policy="${policy ? 'published' : 'information'}">
+<header><a href="/ko"><strong>KORETAIL</strong></a><a href="#content">본문으로</a></header>
+<main id="content"><h1>${title}</h1>${page === 'privacy' ? privacy(policy) : support(policy)}</main>
+<footer><a href="/ko">한눈에</a>${page === 'privacy' ? '<a href="/support">도움말 및 문의</a>' : `<a href="/privacy">${privacyTitle}</a>`}</footer>
+</body></html>`;
+  return new Response(html, { headers: {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Content-Language': 'ko',
+    'Cache-Control': 'no-store',
+    'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    'Referrer-Policy': 'no-referrer',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+  }});
+}
