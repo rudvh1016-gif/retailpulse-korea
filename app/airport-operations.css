@@ -74,15 +74,15 @@
 .app.lang-ko .airport-view .airport-time-control {padding:8px 0;margin:0}
 .app.lang-ko .airport-view .airport-time-control>span {font:620 15px var(--kr-type);color:#2d4564}
 .app.lang-ko .airport-view .airport-time-presets {display:flex;width:100%;max-width:none;background:#eef3fa;padding:5px;gap:4px;border-radius:15px}
-.app.lang-ko .airport-view .airport-time-presets>button {min-height:46px;min-width:0;flex:1;padding:0 2px;border-radius:11px;font:640 16px var(--kr-type);letter-spacing:-.02em;color:#405778;white-space:nowrap}
+.app.lang-ko .airport-view .airport-time-presets>button {min-height:48px;min-width:0;flex:1;padding:0 2px;border-radius:11px;font:640 16px var(--kr-type);letter-spacing:-.02em;color:#405778;white-space:nowrap}
 .app.lang-ko .airport-view .airport-time-presets>button[aria-pressed=true] {background:white;color:#075cca;box-shadow:0 1px 4px #334f7419}
 .app.lang-ko .airport-view .airport-window-summary {margin:14px 0 10px;font-size:16px;line-height:1.6}
 .app.lang-ko .airport-view .airport-window-summary .prep-note {font:520 14px/1.55 var(--kr-type);color:#405879}
 .app.lang-ko .airport-view .airport-concept-model {margin:12px auto 14px;background:#f4f8fd;border-radius:20px;border:1px solid #e0eaf8;padding:18px}
 .app.lang-ko .airport-concept-model .airport-model-band {font:660 16px/1.45 var(--kr-type);color:#182e4a}
-.app.lang-ko .airport-concept-model .airport-concept-counts:not(.airport-concept-building-counts) {gap:8px;top:53%;inset-inline:3%}
+.app.lang-ko .airport-concept-model .airport-concept-counts:not(.airport-concept-building-counts) {gap:8px;inset-inline:3%}
 .app.lang-ko .airport-concept-model .airport-concept-counts:not(.airport-concept-building-counts)>[data-side] {border:0;border-radius:13px;min-width:0;width:100%;background:#fff;padding:12px 0;box-shadow:0 2px 6px #233d6610}
-.app.lang-ko .airport-concept-model .airport-concept-counts>[data-side] .airport-concept-zone-name {font:670 15px/1.4 var(--kr-type);color:#284563}
+.app.lang-ko .airport-concept-model .airport-concept-counts>[data-side] .airport-concept-zone-name {font:670 15px/1.4 var(--kr-type)}
 .app.lang-ko .airport-concept-model .airport-concept-counts:not(.airport-concept-building-counts) strong {font:720 clamp(16px,1.8vw,23px)/1.35 var(--kr-type);color:#102949}
 .app.lang-ko .airport-concept-model .airport-concept-counts:not(.airport-concept-building-counts) small {font:590 14px/1.4 var(--kr-type);color:#125bbd}
 .app.lang-ko .airport-view .airport-month-flights {border:0;margin-top:28px;padding:22px 0}
@@ -100,6 +100,7 @@
 .app.lang-ko .airport-view [data-testid=departure-map]>p:has(a[href*="mode=zones"]) {text-align:right;margin:12px 0 24px}
 .app.lang-ko .airport-view [data-testid=departure-map]>p>a[href*="mode=zones"] {color:#0859c7;font-weight:650;display:inline-flex;align-items:center;min-height:44px}
 .app.lang-ko #departure-breakdown>.airport-composition {margin:26px 0 12px;padding:20px 0 0;border-top:1px solid #dfebf8}
+@media(max-width:600px){.app.lang-ko #departure-breakdown>.airport-composition{border-top:0}}
 .app.lang-ko #departure-breakdown .airport-composition-tabs {width:100%;max-width:none;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;border:0;border-radius:14px;background:#f0f4f9;padding:4px}
 .app.lang-ko #departure-breakdown .airport-composition-tabs button {border:0;border-radius:11px;min-height:44px;background:none;font:630 15px var(--kr-type);color:#40597a}
 .app.lang-ko #departure-breakdown .airport-composition-tabs button[aria-selected=true]{color:#085bcc;background:#fff;box-shadow:0 1px 3px #2a486612}
@@ -111,7 +112,7 @@
  .app.lang-ko .airport-view .airport-time-presets>button {font-size:clamp(12px,3.6vw,15px);padding:0 1px}
  .app.lang-ko .airport-view .airport-concept-model {padding:14px 8px}
  .app.lang-ko .airport-concept-model .airport-concept-picture[data-scene=static]:not([data-building=all]) {margin-bottom:0}
- .app.lang-ko .airport-concept-model .airport-concept-counts:not(.airport-concept-building-counts){inset-inline:1%;gap:5px;top:65%}
+ .app.lang-ko .airport-concept-model .airport-concept-counts:not(.airport-concept-building-counts){inset-inline:1%;gap:5px}
  .app.lang-ko .airport-concept-model .airport-concept-counts:not(.airport-concept-building-counts)>[data-side] {padding:5px 0}
  .app.lang-ko .airport-concept-model .airport-concept-counts:not(.airport-concept-building-counts) .airport-concept-zone-values {display:flex;flex-direction:column;gap:0}
  .app.lang-ko .airport-month-flights [data-testid=airport-month-zones] {padding:14px 8px;border-radius:14px}

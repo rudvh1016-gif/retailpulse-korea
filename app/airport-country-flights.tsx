@@ -19,7 +19,7 @@ type CountryRow=ReturnType<typeof destinationDailyChanges>[number];
 const scopes:[MonthScope,string][]=[['ALL','전체'],['T1','T1 본관'],['CONCOURSE','탑승동'],['T2','T2']];
 const sideLabels={EAST:'동편',CENTER:'중앙',WEST:'서편',UNVERIFIED:'위치 미확인'};
 const sculptedFlags=new Set(['CN','JP','US','VN']);
-const svgFlags=new Set('AE AT AU BN CA CH CZ DE DK ES ET FI FR GB GE GU HK HU ID IN IT KG KH KR KZ LA LK MM MN MO MP MX MY NL NP NZ PH PL PT QA SG TH TM TR TW UZ'.split(' '));
+const svgFlags=new Set('AE AM AT AU BN CA CH CZ DE DK ES ET FI FR GB GE GU HK HU ID IN IT KG KH KR KZ LA LK MM MN MO MP MX MY NL NP NZ PH PL PT QA SG SS TH TM TR TW UZ'.split(' '));
 function Flag({country}:{country:string}){const src=sculptedFlags.has(country)?`/images/airport-flags/${country}.webp`:svgFlags.has(country)?`/images/airport-flags/fallback/${country.toLowerCase()}.svg`:null;return src?<img src={src} width="22" height="22" alt=""/>:<span className="cfp-flag-code" aria-hidden="true">{country}</span>;}
 const wholeNumber=new Intl.NumberFormat('ko-KR',{maximumFractionDigits:0});
 const fmt=(value:number|null|undefined)=>value===null||value===undefined||!Number.isFinite(value)?'—':wholeNumber.format(Math.sign(value)*Math.round(Math.abs(value)));
