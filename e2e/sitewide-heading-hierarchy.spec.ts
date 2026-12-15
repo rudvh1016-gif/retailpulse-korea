@@ -218,8 +218,8 @@ for(const width of [320,390,430,768,1440])test(`current checkpoint heading remai
  test.setTimeout(120000);await page.setViewportSize({width,height:1000});await fixtures(page);
  await page.goto('/ko?date=2026-10-19',{waitUntil:'domcontentloaded'});
  await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
- const section=page.locator('.home-checkpoint-waits'),title=section.locator('h2');await section.scrollIntoViewIfNeeded();
- await expect(page.locator('#focus-country-trends')).toHaveCount(0);await expect(title).toHaveText('현재 출국장');
+ const section=page.locator('.glance-stage .k-waits'),title=section.locator('.k-heading');await section.scrollIntoViewIfNeeded();
+ await expect(page.locator('#focus-country-trends')).toHaveCount(0);await expect(title).toHaveText('출국장 대기 시간');
  await page.evaluate(()=>document.fonts.ready);
  const original=await title.evaluate(node=>parseFloat(getComputedStyle(node).fontSize));
  for(const scale of [1,2]){
