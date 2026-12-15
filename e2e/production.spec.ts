@@ -179,7 +179,9 @@ test("airport summary keeps forecast, flights, gate and checkpoints truthful on 
   await expect(topGateRow.locator('..')).toContainText('T1');
   await expect(page.getByText(/출국장 체크포인트 관측 · 탑승 게이트 아님/)).toBeVisible();
   const checkpointModel = page.locator('[data-testid="checkpoint-schematic"][data-terminal="T2"]');
-  await checkpointModel.scrollIntoViewIfNeeded();
+  // The live panel can replace the initial node. Let the summary click below
+  // resolve and scroll the current control together.
+  await expect(checkpointModel).toBeVisible();
   await expect(checkpointModel.locator('figcaption')).toContainText('T2');
   await checkpointModel.locator('summary').click();
   const busiestCheckpoint = checkpointModel.locator('[data-observation="DG1_B"]');
