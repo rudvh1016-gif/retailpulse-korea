@@ -22,7 +22,10 @@ test('both public paths work without scripts, accounts or runtime bindings', asy
 
 test('web settings, app controls, public data and public issue limits remain separate', async () => {
   const info = await (await privacy()).text();
-  for (const item of ['Google Analytics', '선택적 이용 통계', 'Cloudflare', '기기 데이터 초기화', '백업', '유입', '이용 목적']) {
+  for (const item of ['Google Analytics', '선택적 이용 통계', 'Cloudflare', '기기 데이터 초기화', '백업', '유입', '이용 목적',
+    '2026년 12월 15일', '도시 수준', '세부 기기 정보를 수집합니다', '향상된 측정과 Google 신호 데이터 수집은 사용하지',
+    '이벤트 데이터 보관 기간은 2개월', '사용자 데이터 보관 기간은 14개월', '사용자 식별자의 보관 기간을 다시 계산',
+    '표준 집계 보고서에는 적용되지', '현재 탭에서만']) {
     assert.ok(info.includes(item), item);
   }
   const help = await (await support()).text();
