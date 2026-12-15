@@ -21,7 +21,7 @@
 .app.lang-ko .k-home .k-hero .k-mascot {transform:none;right:7%;top:7px;height:151px;width:32%}
 @media(max-width:660px){.app.lang-ko .k-home .k-hero .k-mascot{top:8px;right:4%;width:34%;height:111px}}
 @media(max-width:375px){.app.lang-ko .k-home .k-hero .k-mascot{top:12px;width:30%;height:94px}}
-.app.lang-ko .airport-insight-shell .kt-hub {position:relative;isolation:isolate;margin-bottom:18px;block-size:auto;overflow:visible}
+.app.lang-ko .airport-insight-shell .kt-hub {position:relative;margin-bottom:18px;block-size:auto;overflow:visible}
 .app.lang-ko .airport-insight-shell .kt-hub #airport-glance-tabs {height:auto;max-height:none;min-height:70px;padding-block:5px;align-items:stretch;box-sizing:border-box;overflow:visible}
 .app.lang-ko .airport-insight-shell .kt-hub #airport-glance-tabs>button {height:auto;min-height:60px;padding-block:6px;line-height:1.35}
 .app.lang-ko .kt-gates,.app.lang-ko .glance-future .kt-gates {border-block-start:0;margin-block-start:5px}

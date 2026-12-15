@@ -372,9 +372,7 @@ test("the airport summary keeps observations above composition without a second 
     if (!box) throw new Error(`${selector} is not rendered`);
     return box.y;
   };
-  // 요약 -> 다음 -> 구성 -> 관측 표. 검색대 상세 표는 2026-09-04에 맨 아래로
-  // 내렸다(소유자: "잘 안 봐"). 맨 위 요약이 이미 지금 가장 긴 대기를 관측으로
-  // 말하므로, 표는 일부러 펼쳐 보는 참고 자료다.
+  // 대기 시간 요약은 상단에, 출국장 배치도는 한눈에에서만 보여 준다.
   const brief = await top(".airport-current-brief");
   await expect(page.locator(".airport-today-grid")).not.toBeVisible();
   await expect(page.locator(".airport-summary-details")).not.toBeVisible();
