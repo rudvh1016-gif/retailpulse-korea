@@ -15,6 +15,7 @@ import java.util.Collections;
 public final class BriefingActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String START = "https://" + HOST + "/worker-preview/live.html";
+    private static final String GUIDE = "https://" + HOST + "/worker-preview/service-guide.html";
     private WebView web;
 
     @Override public void onCreate(Bundle saved) {
@@ -33,7 +34,8 @@ public final class BriefingActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
-                if (uri.toString().split("#",2)[0].equals(START)) return false;
+                String page = uri.toString().split("#",2)[0];
+                if (page.equals(START) || page.equals(GUIDE)) return false;
                 if ("https".equals(uri.getScheme()) && !HOST.equals(uri.getHost()) && request.isForMainFrame()) {
                     try { startActivity(new Intent(Intent.ACTION_VIEW,uri)); } catch (ActivityNotFoundException ignored) {}
                 }

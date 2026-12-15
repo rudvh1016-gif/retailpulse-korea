@@ -357,7 +357,7 @@
   touch(window,'hashchange',navigate);
   touch(window,'online',()=>{if(tab!=='guide') refresh();});
   touch(document,'visibilitychange',()=>{if(!document.hidden){byId('fx-open').textContent='면세환율';if(activeDay!==dateOf(dayOffset)||tab==='work'||tab==='airport') refresh();else render();}});
-  if ('serviceWorker' in navigator && window.isSecureContext) {
+  if (!document.querySelector('meta[name="koretail-native"]') && 'serviceWorker' in navigator && window.isSecureContext) {
     navigator.serviceWorker.register('./worker-preview-sw.js', {scope:'./'}).catch(() => {});
   }
   if(document.querySelector('meta[name="koretail-native"]')){

@@ -71,6 +71,9 @@
       }}});
     });
     await page.goto('http://127.0.0.1:4183/worker-preview/live.html');
+    await page.waitForURL('**/worker-preview/service-guide.html');
+    assert.equal(await page.locator('.brand img').getAttribute('src'), './kori-welcome.webp');
+    await page.getByRole('link', {name:'페이지로 이동'}).click();
     await page.locator('#peak.time').waitFor();
     assert.match(await page.locator('#peak').textContent(), /06–07/);
     assert.equal(await page.locator('#day-summary dd').nth(1).innerText(), '6편');

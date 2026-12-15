@@ -16,6 +16,16 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
     }
 }
 
+// The bundled introduction is navigable but is never an entry page for the
+// reader's data or share bridge. Allow fragment jumps within this one file.
+private extension BridgePolicy {
+    static func isServiceGuide(_ url: URL, root: URL) -> Bool {
+        guard url.isFileURL, (url.host ?? "").isEmpty, url.query == nil else { return false }
+        let guide = root.appendingPathComponent("worker-preview/service-guide.html")
+        return url.standardizedFileURL.path == guide.standardizedFileURL.path
+    }
+}
+
 struct BriefingView: UIViewRepresentable {
     @Environment(\.sizeCategory) var sizeCategory
 
@@ -80,7 +90,8 @@ struct BriefingView: UIViewRepresentable {
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
             guard let url = action.request.url, let webRoot else { decisionHandler(.cancel); return }
-            if action.targetFrame?.isMainFrame == true, BridgePolicy.isLocalPage(url, root: webRoot) {
+            if action.targetFrame?.isMainFrame == true,
+               BridgePolicy.isLocalPage(url, root: webRoot) || BridgePolicy.isServiceGuide(url, root: webRoot) {
                 decisionHandler(.allow)
                 return
             }

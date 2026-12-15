@@ -71,7 +71,8 @@
   }).format(new Date(iso));
   const checked = read(taskKey);
   let checks = checked && typeof checked === 'object' && !Array.isArray(checked) ? checked : {};
-  let tab = 'work', activeDay, request, loaded, shareText;
+  let tab = Object.hasOwn(tabs, location.hash.slice(1)) ? location.hash.slice(1) : 'work';
+  let activeDay, request, loaded, shareText;
   let summaryRequestedAt = 0, firstWaitExpiry = Infinity;
   let routeMonths = null, routeState = 'idle', expanded = false;
   let exchange = null, exchangeRequest = 0, exchangeDay, exchangeLoading = false, exchangeFailed = false;
