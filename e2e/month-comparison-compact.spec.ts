@@ -97,6 +97,12 @@ for(const {lang,width} of cases)test(`compact monthly country cards and airline 
  if(width===1280)expect(await zones.locator('table').evaluate(el=>el.getBoundingClientRect().width<=el.parentElement!.clientWidth+1)).toBe(true);
 
  const countries=section.getByTestId('destination-daily-changes');
+ const period=countries.getByTestId('ranking-period');
+ await expect(period).toBeVisible();
+ const closed={ko:'9월 마감',en:'Sep full month',zh:'9月 全月',ja:'9月 全月'}[lang];
+ await expect(period).toContainText(closed);
+ await expect(period).toContainText('10/10 MTD');
+ if(lang==='ko')await expect(period).toContainText('9월 마감 (30일)→10/10 MTD (10일)');
  const cards=countries.locator('li[data-country]');
  await expect(cards).toHaveCount(3);
  await expect(countries.locator('svg.airport-country-bars')).toHaveCount(0);
@@ -104,7 +110,7 @@ for(const {lang,width} of cases)test(`compact monthly country cards and airline 
  // 46/30 and 22/10 are different denominators, not an equal-length month comparison.
  await expect(japan.locator('.airport-country-bar-row strong')).toHaveText(['1.5','2.2']);
  for(const card of await cards.all()){
-  await expect(card.locator('.airport-country-bar-month')).toHaveText(monthLabels);
+  await expect(card.locator('.airport-country-bar-month')).toHaveText([closed,'10/10 MTD']);
   await expect(card.locator('.airport-country-heading h5')).not.toBeEmpty();
   const flag=card.locator('.airport-country-heading img');
   await expect(flag).toHaveAttribute('alt','');

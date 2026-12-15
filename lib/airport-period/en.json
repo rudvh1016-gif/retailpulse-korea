@@ -1,4 +1,8 @@
 {
+  "<p class=\"country-gap\">하루 전체 출발편의 목적지와 터미널이 확인된 날만 집계합니다. 아래에서 기간별 포함 날짜를 확인하세요.</p>": "<p class=\"country-gap\">Only days with a destination and terminal for every departure are included. Check the dates below.</p>",
+  "국가별 출발편 집계 기준": "Country coverage",
+  "최근 집계일 · ": "Last complete day · ",
+  "선택한 두 기간을 비교할 수 없습니다": "No comparison is available for these periods",
   "기간 내 ": "In range ",
   "선택 기간에 해당 요일 없음": "Weekday outside selected range",
   "완료 수집 자료 없음": "No complete collected records",
@@ -268,5 +272,10 @@
   "저장된 출발 예정편 기준": "Based on stored scheduled departures",
   "아시아나 · 2026/01/14": "Asiana · 2026/01/14",
   "에어서울 · 2025/09/09": "Air Seoul · 2025/09/09",
-  "에어부산 · 2025/07/29": "Air Busan · 2025/07/29"
+  "에어부산 · 2025/07/29": "Air Busan · 2025/07/29",
+  "기준 기간과 비교 기간의 시간대별 출발편 비중입니다.": "Departure shares by hour for the reference and comparison periods.",
+  "시간대별 출발편": "Departures by hour",
+  "요일별 출발편": "Departures by weekday",
+  "터미널별 출발편": "Departures by terminal",
+  "연휴 전후 출발편": "Departures around holidays"
 }

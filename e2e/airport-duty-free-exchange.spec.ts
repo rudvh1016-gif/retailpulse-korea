@@ -38,7 +38,7 @@ for(const lang of ['ko','en','zh','ja'] as const)for(const width of[360,390,430,
       expect(rateBox.y).toBeGreaterThanOrEqual(gear.y+gear.height-1);
       expect(rateBox.x+rateBox.width).toBeLessThanOrEqual(width);
       expect(rateBox.y+rateBox.height).toBeLessThanOrEqual((await page.locator('.airport-view .view-intro h1').boundingBox())!.y+1);
-    }else expect(rateBox.x+rateBox.width).toBeLessThanOrEqual(gear.x+1);
+    }else expect(gear.x+gear.width).toBeLessThanOrEqual(rateBox.x+1);
     expect(gear.height).toBeGreaterThanOrEqual(44);
     expect(installBox.y+installBox.height).toBeLessThanOrEqual(languageBox.y);
     expect(languageBox.x+languageBox.width).toBeLessThanOrEqual(width);
@@ -61,7 +61,7 @@ for(const lang of ['ko','en','zh','ja'] as const)for(const width of[360,390,430,
  await strip.locator('summary').focus();await page.keyboard.press('Enter');await expect(strip.locator('details')).toHaveAttribute('open');
   const detailBox=await strip.locator('.duty-free-rate-detail').boundingBox();expect(detailBox).not.toBeNull();expect(detailBox!.x).toBeGreaterThanOrEqual(0);expect(detailBox!.x+detailBox!.width).toBeLessThanOrEqual(width+1);
  await expect(strip.locator('a[href="https://www.shilladfs.com/estore/kr/ko/"]')).toHaveCount(1);await expect(strip.locator('a[href="https://www.ssgdfs.com/kr/main/initMain/"]')).toHaveCount(0);
- await expect(strip.locator('time')).toHaveCount(2);expect(await tofuCharacters(strip)).toEqual([]);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);expect(errors).toEqual([]);expect(vendorRequests).toEqual([]);
+ await expect(strip.locator('.duty-free-rate-detail time')).toHaveCount(2);expect(await tofuCharacters(strip)).toEqual([]);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);expect(errors).toEqual([]);expect(vendorRequests).toEqual([]);
   if(lang==='ko')await strip.locator('.duty-free-rate-detail').screenshot({path:info.outputPath(`duty-free-sources-${width}.png`)});
   await page.keyboard.press('Escape');await expect(strip.locator('details')).not.toHaveAttribute('open');await expect(strip.locator('summary')).toBeFocused();
   // Native summary supports repeated keyboard and pointer opening; close returns focus.
@@ -135,7 +135,7 @@ for(const failure of ['network','storage'] as const)test(`API ${failure} failure
  await page.route('**/api/live/duty-free-exchange',r=>{reads++;return reads===1?r.fulfill({json:autoSnapshot}):failure==='network'?r.abort():r.fulfill({json:{...autoSnapshot,sources:autoSnapshot.sources.map(source=>({...source,observation:null,lastAttemptStatus:'NEVER',errorCode:'STORAGE_UNAVAILABLE'}))}});});
  await page.goto('/ko/airport');const strip=page.getByTestId('airport-duty-free-exchange');await expect(strip).toHaveAttribute('data-state','VERIFIED_TODAY');
  await page.clock.runFor(15*60_000+100);await expect.poll(()=>reads).toBe(2);await expect(strip).toHaveAttribute('data-state','VERIFIED_TODAY');await strip.locator('summary').click();
- await expect(strip.locator('[role=status]')).toContainText('새 환율을 불러오지 못해');await expect(strip.locator('time[datetime="2026-10-08T02:49:39.401Z"]')).toHaveCount(1);
+ await expect(strip.locator('[role=status]')).toContainText('새 환율을 불러오지 못해');await expect(strip.locator('.duty-free-rate-detail time[datetime="2026-10-08T02:49:39.401Z"]')).toHaveCount(1);
 });
 
 test('legacy two-source cached payload keeps Shilla current and omits retired vendor evidence',async({page})=>{

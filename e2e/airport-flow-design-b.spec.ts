@@ -12,7 +12,7 @@ async function data(page:Page,raw='17',fresh=true){
  await page.route('**/api/live/flights*',r=>r.fulfill({json:flights}));
  await page.route('**/api/live/airport-months*',r=>r.fulfill({json:months}));
 }
-for(const width of [320,390,430,600,601,700,701,1440])test(`B phone and approved desktop wait keep real values and links ${width}`,async({page},info)=>{
+for(const width of [320,390,430,600,601,700,701,1440])test(`Mobile and desktop checkpoint lines keep real values and links ${width}`,async({page},info)=>{
  await page.setViewportSize({width,height:1000});await page.emulateMedia({reducedMotion:'reduce'});await data(page);
  await page.goto('/ko?date='+date);
  const flow=page.getByRole('region',{name:'주목할 공항 흐름',exact:true}),wait=page.locator('.k-waits .checkpoint-ranking a[title="10:00 관측"]').first();
@@ -22,7 +22,7 @@ for(const width of [320,390,430,600,601,700,701,1440])test(`B phone and approved
  await expect(wait).toHaveAccessibleName(/T2 .*1A · 17분 · 10:00 관측/);
  await expect(flow.getByTestId('glance-key-wait')).toHaveCount(0);
  await expect(flow.getByTestId('glance-key-upcoming')).toHaveAttribute('href',/#airport-departure-model-slot$/);
- await expect(flow.locator('.staff-brief-grid>section')).toHaveCount(2);
+ await expect(flow.locator('.staff-brief-grid>section')).toHaveCount(1);
  const waitNumber=wait.locator('b');
  for(const card of await flow.locator(':scope>a').all()){
   const bounds=(await card.boundingBox())!,title=(await card.locator('.airport-flow-item-title').boundingBox())!;
@@ -35,7 +35,7 @@ for(const width of [320,390,430,600,601,700,701,1440])test(`B phone and approved
   expect(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
  }
  const number=(await waitNumber.boundingBox())!,location=(await wait.locator('.checkpoint-code').boundingBox())!;
- if(width<=820){
+ {
   expect(number.y).toBeGreaterThan(location.y);
   expect(number.x+number.width/2).toBeCloseTo(location.x+location.width/2,0);
   const line=page.locator('.k-waits .checkpoint-line[data-layout=T2]');
@@ -46,9 +46,6 @@ for(const width of [320,390,430,600,601,700,701,1440])test(`B phone and approved
   await expect(line.locator('i')).toHaveCount(0);
   const codes=await line.locator('.checkpoint-code').evaluateAll(ns=>ns.map(n=>n.getBoundingClientRect().toJSON()));
   expect(codes.every((c,i)=>!i||Math.abs(c.right-codes[i-1].left)<1)).toBe(true);
- }else{
-  expect(Math.abs((number.y+number.height/2)-(location.y+location.height/2))).toBeLessThan(3);
-  expect(number.x).toBeGreaterThan(location.x+location.width);
  }
  {
   const cards=flow.locator('.staff-brief-grid>section');
@@ -58,9 +55,8 @@ for(const width of [320,390,430,600,601,700,701,1440])test(`B phone and approved
   }
   await expect(flow.locator('.staff-brief-heading')).toContainText('출발편');await expect(flow.locator('.staff-brief-heading')).toContainText('수집');
   await expect(cards.first().getByRole('link')).toHaveAttribute('href',new RegExp(`/ko/airport\\?date=${date}`));
-  await expect(cards.nth(1).getByRole('link',{name:'국가별 흐름·휴일 맥락 ↗'})).toHaveAttribute('href',new RegExp(`/ko/airport-countries\\?date=${date}`));
-  if(width>960){const first=(await cards.first().boundingBox())!,second=(await cards.nth(1).boundingBox())!;expect(first.width).toBeCloseTo(second.width,1);expect(first.y).toBeCloseTo(second.y,1);}
-  else {const first=(await cards.first().boundingBox())!,second=(await cards.nth(1).boundingBox())!;expect(second.y).toBeGreaterThan(first.y+first.height);}
+  await expect(flow.locator('.staff-holiday-event')).toHaveCount(0);
+  expect((await cards.first().boundingBox())!.width).toBeCloseTo((await flow.locator('.staff-brief-grid').boundingBox())!.width,0);
  }
  await wait.focus();await expect(wait).toBeFocused();await expect(wait).toHaveCSS('outline-style','solid');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);

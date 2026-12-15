@@ -60,10 +60,12 @@ export async function renderShareImage(doc: ShareDocument, fontFamily: string): 
   return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('image_encode_failed'))), 'image/png'));
 }
 
-export function PrepShare({ lang, doc, fileName, analytics = {}, compact = false, shift = false }: { shift?: boolean; lang: Lang; doc: ShareDocument; fileName: string; analytics?: Record<string, string>; compact?: boolean }) {
+export function PrepShare({ lang, doc, handoff, fileName, analytics = {}, compact = false, shift = false }: { handoff?:ShareDocument; shift?: boolean; lang: Lang; doc: ShareDocument; fileName: string; analytics?: Record<string, string>; compact?: boolean }) {
   const id = useId();
   const section = useRef<HTMLDivElement>(null);
-  const text = shareText(doc);
+  const [detailed,setDetailed]=useState(false);
+  const selected=handoff&&!detailed?handoff:doc;
+  const text = shareText(selected);
   const [documentText,setDocumentText]=useState(text);
   const [status, setStatus] = useState<ShareStatus>('idle');
   const [fallback, setFallback] = useState(false);
@@ -92,7 +94,7 @@ export function PrepShare({ lang, doc, fileName, analytics = {}, compact = false
   const image = async () => {
     try {
       const family = getComputedStyle(section.current ?? document.body).fontFamily || 'sans-serif';
-      const blob = await renderShareImage(doc, family);
+      const blob = await renderShareImage(selected, family);
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
@@ -111,7 +113,7 @@ export function PrepShare({ lang, doc, fileName, analytics = {}, compact = false
   };
   const share = async () => {
     try {
-      await navigator.share({ title: doc.title, text });
+      await navigator.share({ title: selected.title, text });
       setStatus('shareChosen');
       trackPersonalEvent('business_prep_share_target_chosen', analytics);
       if (shift) trackPersonalEvent('shift_share_target_chosen', {language:lang});
@@ -122,6 +124,10 @@ export function PrepShare({ lang, doc, fileName, analytics = {}, compact = false
 
   return <div className="prep-block prep-share" ref={section} data-testid="prep-share" aria-labelledby={`${id}-title`}>
     <h3 data-heading={compact ? undefined : 'subsection'} id={`${id}-title`}><span className="heading-marker" aria-hidden="true"/>{shareCopy.title[lang]}</h3>
+    {handoff&&<div className="shift-handoff">
+      <label><input type="checkbox" checked={detailed} onChange={event=>setDetailed(event.target.checked)}/>근무시간과 업종을 포함한 상세 문구로 공유</label>
+      {detailed?<p role="status">아래 상세 문구에 내 근무 조건이 포함됩니다.</p>:<pre data-testid="handoff-preview" className="prep-share-preview">{text}</pre>}
+    </div>}
     <div className="prep-share-actions">
       <button type="button" className={styles.button} onClick={copy}>{shareCopy.copy[lang]}<svg ref={confirmation} className={styles.check} data-copied={status==='copied'} viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="m3 8 3 3 7-7" fill="none" stroke="currentColor" strokeWidth="1.5"/></svg></button>
       <button type="button" onClick={image}>{shareCopy.image[lang]}</button>
@@ -131,6 +137,6 @@ export function PrepShare({ lang, doc, fileName, analytics = {}, compact = false
     {fallback && <label className="prep-share-fallback">{shareCopy.selectable[lang]}
       <textarea readOnly value={text} rows={12} onFocus={(event) => event.currentTarget.select()} data-testid="share-fallback"/>
     </label>}
-    <details className="prep-evidence"><summary>{shareCopy.preview[lang]}</summary><pre className="prep-share-preview" data-testid="share-preview">{text}</pre></details>
+    <details className="prep-evidence" key={String(detailed)} open={detailed||undefined}><summary>{handoff?'상세 문구 미리보기':shareCopy.preview[lang]}</summary><pre className="prep-share-preview" data-testid="share-preview">{shareText(doc)}</pre></details>
   </div>;
 }

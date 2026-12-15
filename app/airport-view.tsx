@@ -38,6 +38,7 @@ export function AirportView({
 }) {
   useAirportHashReveal();
   const [direction, setDirection] = useState<AirportDirection>("departure");
+  const [showTotals,setShowTotals]=useState(false);
   const [historyPeriod, setHistoryPeriod] = useState<"6m" | "12m" | "all" | "custom">("6m");
   const [historyRangeOpen, setHistoryRangeOpen] = useState(false);
   const [historyStart, setHistoryStart] = useState(airportMonthly.at(-6)!.month);
@@ -55,6 +56,9 @@ export function AirportView({
   const rangeEndRow = historyRows.at(-1);
   const periodLabel = rangeStartRow && rangeEndRow ? (rangeStartRow.month === rangeEndRow.month ? rangeStartRow.month : `${rangeStartRow.month} — ${rangeEndRow.month}`) : "—";
   const rangeTotal = historyRows.reduce((sum, item) => sum + airportValue(item, terminal, direction), 0);
+  const monthlyMean=historyValues.length?rangeTotal/historyValues.length:0;
+  const spread=Math.max(0,...historyValues.map(value=>Math.abs(value-monthlyMean)));
+  const deviations=lang==='ko'&&!showTotals&&spread>0;
   const rangeDays = historyRows.reduce((sum, item) => sum + monthDays(item.month), 0);
   const rangeDailyAverage = rangeDays ? Math.round(rangeTotal / rangeDays) : 0;
   const firstValue = rangeStartRow ? airportValue(rangeStartRow, terminal, direction) : 0;
@@ -156,14 +160,23 @@ export function AirportView({
           <div><span>{localText(lang, { ko: "일평균 최고 월", en: "PEAK MONTH BY DAILY AVG.", zh: "日均峰值月", ja: "日平均ピーク月" })}</span><strong>{peakRow?.month ?? "—"}</strong><small>{peakRow ? formatCount(lang, Math.round(airportValue(peakRow, terminal, direction) / monthDays(peakRow.month))) : "—"}</small></div>
         </div>
 
-        <ol className="history-bars" aria-label={localText(lang, { ko: "월별 여객 추이", en: "Monthly passenger trend", zh: "月度旅客趋势", ja: "月次旅客推移" })}>
+        {lang==='ko'&&spread>0&&<div className="history-scale">
+          <div role="group" aria-label="차트 기준">
+            <button type="button" aria-pressed={!showTotals} onClick={()=>setShowTotals(false)}>평균 대비</button>
+            <button type="button" aria-pressed={showTotals} onClick={()=>setShowTotals(true)}>월별 총인원</button>
+          </div>
+          <span>{deviations?<>가운데 선은 월평균 <b>{formatCount(lang,Math.round(monthlyMean))}</b></>:'0명부터 월별 총인원을 표시합니다.'}</span>
+        </div>}
+        <ol className="history-bars" data-deviation={deviations||undefined} aria-label={localText(lang, { ko: "월별 여객 추이", en: "Monthly passenger trend", zh: "月度旅客趋势", ja: "月次旅客推移" })}>
           {historyRows.map((row) => {
             const value = airportValue(row, terminal, direction);
             const isPeak = peakRow?.month === row.month;
             return <li key={row.month} className={isPeak ? "peak" : ""}>
               <span>{row.month}</span>
-              <i style={{ width: `${Math.max(2, value / historyMax * 100)}%` }} />
-              <b>{formatCount(lang, value)}</b>
+              {deviations?<div className="history-offset" data-delta={Math.round(value-monthlyMean)} data-side={value<monthlyMean?'lower':'higher'}>
+                <i style={{width:Math.abs(value-monthlyMean)/spread*50+'%'}}/>
+              </div>:<i style={{width:value/historyMax*100+'%'}}/>}
+              <b>{formatCount(lang, value)}{deviations&&<small>{value===monthlyMean?'동일':(value>monthlyMean?'+':'△ ')+formatCount(lang,Math.round(Math.abs(value-monthlyMean)))}</small>}</b>
             </li>;
           })}
         </ol>

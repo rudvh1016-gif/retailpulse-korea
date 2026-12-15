@@ -1,6 +1,6 @@
 {
  "version": "airport-destinations.v1",
- "checkedOn": "2026-09-30",
+ "checkedOn": "2026-12-15",
  "notes": [
   "Only destinations the airport itself lists: the names are the airport's own Korean destination names, exactly as the flight feed stores them in airport_flights.airport_code. All 164 names seen in the stored departures of 2026-09-23..30 are in this list (168 entries).",
   "name <-> IATA code: the destination list of the airport's own flight-status page (option value = code, label = name). code <-> city and airport: IATA airport code search, one query per code. Both read 2026-09-30 by the read-only evidence runs of e2e-production/destination-evidence.spec.ts (Production Visual Check runs 36714424696, 36716515897 and the IATA run on branch work/airport-evidence).",
@@ -18,6 +18,16 @@
    "title": "Incheon Airport flight-status destination list (name, code) + IATA airport code search (city, airport); country reviewed by KORETAIL",
    "url": "https://www.airport.kr/ap_ko/869/subview.do ; https://www.iata.org/en/publications/directories/code-search/",
    "checkedOn": "2026-09-30"
+  },
+  "airportkr+ourairports": {
+   "title": "Incheon Airport departure options (Korean label and IATA) reviewed against OurAirports (IATA, airport and ISO country)",
+   "url": "https://www.airport.kr/ap_ko/869/subview.do ; https://ourairports.com/data/airports.csv",
+   "checkedOn": "2026-12-15"
+  },
+  "stored+ourairports": {
+   "title": "Incheon Airport collected departures (Korean labels on 2026-11-04 and 2026-12-04) matched to OurAirports (airport, IATA and ISO country)",
+   "url": "https://koretaildata.com/api/live/flights?date=2026-11-04 ; https://koretaildata.com/api/live/flights?date=2026-12-04 ; https://ourairports.com/data/airports.csv",
+   "checkedOn": "2026-12-15"
   }
  },
  "groupOf": {
@@ -71,7 +81,8 @@
   "NZ": "OCEANIA",
   "GU": "OCEANIA",
   "MP": "OCEANIA",
-  "ET": "AFRICA"
+  "ET": "AFRICA",
+  "SS": "AFRICA"
  },
  "destinations": [
   {
@@ -1256,6 +1267,62 @@
    "en": "Yerevan (Zvartnots International Airport)",
    "country": "AM",
    "source": "zvartnots-official"
+  },
+  {
+   "name": "구이양",
+   "iata": "KWE",
+   "en": "Guiyang Longdongbao International Airport",
+   "country": "CN",
+   "source": "airportkr+ourairports"
+  },
+  {
+   "name": "멜버른",
+   "iata": "MEL",
+   "en": "Melbourne Airport",
+   "country": "AU",
+   "source": "airportkr+ourairports"
+  },
+  {
+   "name": "우이산",
+   "iata": "WUS",
+   "en": "Nanping Wuyishan Airport",
+   "country": "CN",
+   "source": "airportkr+ourairports"
+  },
+  {
+   "name": "주바 국제공항",
+   "iata": "JUB",
+   "en": "Juba International Airport",
+   "country": "SS",
+   "source": "airportkr+ourairports"
+  },
+  {
+   "name": "하코다테",
+   "iata": "HKD",
+   "en": "Hakodate Airport",
+   "country": "JP",
+   "source": "airportkr+ourairports"
+  },
+  {
+   "name": "쓰옌 무당산",
+   "iata": "WDS",
+   "en": "Shiyan Wudangshan Airport",
+   "country": "CN",
+   "source": "stored+ourairports"
+  },
+  {
+   "name": "청주",
+   "iata": "CJJ",
+   "en": "Cheongju International Airport",
+   "country": "KR",
+   "source": "stored+ourairports"
+  },
+  {
+   "name": "황산",
+   "iata": "TXN",
+   "en": "Huangshan Tunxi International Airport",
+   "country": "CN",
+   "source": "stored+ourairports"
   }
  ]
 }

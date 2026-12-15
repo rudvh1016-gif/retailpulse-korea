@@ -943,6 +943,8 @@ for (const width of [360, 390, 430] as const) {
         height: li.getBoundingClientRect().height,
         columns: getComputedStyle(li).gridTemplateColumns.split(" ").length,
         // Same row means the value's vertical centre sits inside the month's box.
+        monthFits: !!month && month.scrollWidth<=month.clientWidth+1 && month.clientHeight<26,
+        withChange: !!value?.querySelector('small'),
         sameRow: !!(m && v && v.top < m.bottom && v.bottom > m.top),
         barBetween: !!(m && v && b && b.left >= m.right - 1 && b.right <= v.left + 1),
         valueLines: value?.getClientRects().length ?? 0,
@@ -956,8 +958,9 @@ for (const width of [360, 390, 430] as const) {
       expect(row.sameRow, `"${row.text}" put its value on a separate row from its month`).toBe(true);
       expect(row.barBetween, `"${row.text}" no longer reads month → bar → value left to right`).toBe(true);
       expect(row.valueLines, `"${row.text}" wrapped its value`).toBe(1);
-      // 62px was the broken two-row height; a single row is roughly half that.
-      expect(row.height, `"${row.text}" is ${Math.round(row.height)}px tall — that is the two-row layout again`).toBeLessThan(40);
+      expect(row.monthFits).toBe(true);
+      // The deviation view adds an explicit numeric change under the value.
+      expect(row.height, `"${row.text}" is ${Math.round(row.height)}px tall — that is the two-row layout again`).toBeLessThan(row.withChange ? 52 : 40);
     }
   });
 }

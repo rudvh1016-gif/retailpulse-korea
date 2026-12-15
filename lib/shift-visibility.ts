@@ -28,6 +28,9 @@ export function watchShiftNumber(node: Element, report: () => void): () => void 
     if (timer !== undefined) clearTimeout(timer);
     timer = undefined;
   }
+  function belowThreshold(entry: IntersectionObserverEntry) {
+    return !entry.isIntersecting || entry.intersectionRatio < 0.5;
+  }
   function observe() {
     cancel();
     observer?.disconnect();
@@ -36,14 +39,20 @@ export function watchShiftNumber(node: Element, report: () => void): () => void 
     const active = new IntersectionObserver(entries => {
       if (observer !== active || stopped) return;
       for (const e of entries) {
-        if (!e.isIntersecting || e.intersectionRatio < 0.5 || !shiftUncovered()) {
+        if (belowThreshold(e) || !shiftUncovered()) {
           cancel();
         } else if (timer === undefined) {
-          timer = setTimeout(() => {
-            if (stopped || observer !== active || !shiftUncovered() || !node.isConnected) return;
+          const handle = setTimeout(() => {
+            if (stopped || timer !== handle || observer !== active || !shiftUncovered() || !node.isConnected) return;
+            // A scroll exit may already be queued before the timeout runs.
+            if (active.takeRecords?.().some(belowThreshold)) {
+              observe();
+              return;
+            }
             stop();
             report();
           }, 3000);
+          timer = handle;
         }
       }
     }, {threshold: [0, 0.5]});

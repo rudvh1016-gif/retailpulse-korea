@@ -1,4 +1,5 @@
 'use client';
+import {consumeAirportEntry} from '../lib/shift-traffic';
 import {onShiftVisibility,shiftUncovered} from '../lib/shift-visibility';
 
 import {useEffect, useRef, useState} from 'react';
@@ -34,7 +35,7 @@ export function ShiftOpening({lang,missing}: {lang:string;missing:boolean}) {
       if (!opened.current) {
         opened.current=true;
         trackPersonalEvent('shift_open',{language:lang});
-        if (new URLSearchParams(window.location.search).get('from') === 'airport') {
+        if (consumeAirportEntry()) {
           trackPersonalEvent('shift_from_airport',{language:lang});
         }
       }

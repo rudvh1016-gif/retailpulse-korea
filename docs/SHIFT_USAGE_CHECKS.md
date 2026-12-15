@@ -6,9 +6,9 @@
 
 - 웹 통계 기본값과 처리근거, 국외 이전 고지, 실제 저장·보유 기간, 처리방침을 운영 환경과 대조하고 GA4 향상된 측정과 광고 기능의 상태를 확인한다. 자동 페이지뷰와 URL 수집이 섞이면 중단한다. 테스트에서는 Google 요청을 가로채고 실제 속성에 가짜 방문을 보내지 않는다.
 - 개인정보가 들어간 임의 주소, 검색어, URL 조각, 원문 추천 경로, 매장명, 근무시간을 수집하지 않는다. 새 태그 값은 아래 허용 목록만 사용한다. 판매사원 참여는 해당 패널에서만 직접 선택한다. 사용자 속성과 직원 식별자를 만들지 않는다.
-- 카카오용 `/ko?insight=briefing&via=kakao`, 매장 인쇄용 `/ko?insight=briefing&via=qr`, 동료 공유용 `/ko?insight=briefing&via=team`을 사용한다. 일반 사이트 공유는 그대로 둔다. 공유 문안에는 기존 근무 조건이 포함될 수 있어 전송 전 확인한다. 링크에 개인 조건은 없다.
-- 유입은 entry_kakao_link, entry_qr_link, entry_team_link와 검색 출처별 entry_naver_search, entry_google_search, entry_daum_search, entry_bing_search, entry_unknown으로 구분한다. 알려진 출처만 campaign_source와 campaign_medium을 설정한다. 태그가 없는 내부 이동은 유입에 추가하지 않는다. 링크의 배포 구분과 추천 호스트는 단서다. 전달된 링크의 실제 메신저와 검색 의도는 확인할 수 없다. 전체 새로고침으로 재발행될 수 있으며 세션 합계와 같지 않다.
-- 공항현황에서 진입한 주소는 `from=airport`로 표시한다. shift_from_airport는 그 표지가 있는 브리핑 열기다. 이 링크를 재전달하거나 새로 고칠 때도 잡힐 수 있다. 외부 캠페인으로 바꾸지 않는다.
+- 카카오용 `/ko?insight=briefing&via=kakao`, 매장 인쇄용 `/ko?insight=briefing&via=qr`, 동료 공유용 `/ko?insight=briefing&via=team`을 사용한다. 일반 사이트 공유는 그대로 둔다. 한국어 브리핑은 기본으로 개인 근무시간·업종을 뺀 인계 문구를 쓴다. 상세 문구를 선택하거나 다른 언어에서 공유할 때는 근무 조건이 포함되므로 전송 전에 미리보기를 확인한다. 링크에 개인 조건은 없다.
+- 유입은 entry_kakao_link, entry_qr_link, entry_team_link와 검색 출처별 entry_naver_search, entry_google_search, entry_daum_search, entry_bing_search, entry_unknown으로 구분한다. 알려진 출처만 campaign_source와 campaign_medium을 설정한다. 태그가 없는 내부 이동은 유입에 추가하지 않는다. 링크의 배포 구분과 추천 호스트는 단서다. 전달된 링크의 실제 메신저와 검색 의도는 확인할 수 없다. 브라우저가 새로고침이나 기록 탐색으로 알려준 방문에는 새 유입 이벤트를 보내지 않는다. 브라우저에 해당 정보가 없거나 다른 사람이 링크를 다시 열면 다시 잡힐 수 있다. 이벤트 수는 세션 합계와 다르다.
+- 공항현황에서 진입한 주소는 `from=airport`로 표시한다. shift_from_airport는 이 표지가 있는 문서에서 브리핑을 처음 연 횟수다. 같은 문서에서 다른 탭을 거쳐 브리핑을 다시 열면 shift_open만 다시 집계한다. 공항 표지와 via가 섞이거나 같은 표지가 여럿이면 해당 링크로 분류하지 않는다. 공항 표지를 외부 캠페인으로 바꾸지 않는다.
 
 ## 보고서
 
@@ -16,13 +16,13 @@ GA4의 이벤트 이름별 총 사용자 수와 이벤트 수를 나눠 본다. 
 
 | 이벤트 | 읽는 법 |
 |---|---|
-| seller_visit_opt_in, seller_visit_airport, seller_visit_home | 한국어 홈 직원 링크 및 공항현황 대기시간 아래에서 브리핑을 열지 않고도 선택 가능한 판매사원 표본이다. 전체 응답과 화면별 응답을 합산하지 않는다. |
+| seller_visit_opt_in, seller_visit_airport, seller_visit_home | 한국어 홈 연휴 정보 다음과 공항현황 대기시간 아래에서 브리핑을 열지 않고도 선택 가능한 판매사원 표본이다. 전체 응답과 화면별 응답을 합산하지 않는다. |
 | shift_airport_click, shift_date_missing | 공항현황에서 바로가기 누름, 브리핑이 열렸지만 날짜 불명. 이동 전 전송이 끊기면 클릭이 덜 집계될 수 있다. |
 | shift_open, shift_setup_shown | 브리핑 패널이 열림, 최초 설정이 필요함 |
 | shift_saved, shift_save_failed | 기기에 조건 저장 성공, 실패. 하루 전체도 포함한다. 기존 business_hours_saved는 성공할 때만 보낸다. |
 | shift_result, shift_partial, shift_unavailable | 숫자가 렌더링됨, 일부 자료, 확인 불가. 일부 자료와 결과는 겹칠 수 있다. |
-| shift_visible_3s | 결과 숫자의 절반 이상이 보이는 상태로 연속 3초. 탭을 숨기거나 숫자가 사라지면 다시 센다. 읽음이나 업무 활용을 확정하지 않는다. |
-| shift_seller_opt_in, shift_seller_visible_3s | 같은 화면에서 선택한 판매사원 응답, 응답과 결과 노출이 모두 성립. 응답·노출 선후 무관. 결과 아래 응답 버튼이 있어 표본 편향이 있다. |
+| shift_visible_3s | 저장한 근무 조건에 따른 전체 결과 숫자의 절반 이상이 보이는 상태로 연속 3초. 탭을 숨기거나 숫자가 사라지거나 통계를 끄면 이어서 세지 않는다. 같은 패널에서 통계를 다시 켜도 이미 보낸 결과·노출 이벤트를 반복하지 않는다. 설정 전 60분 요약은 이 지표에서 제외한다. 읽음이나 업무 활용을 확정하지 않는다. |
+| shift_seller_opt_in, shift_seller_visible_3s | 같은 화면에서 선택한 판매사원 응답, 통계 사용을 유지한 동안 응답과 결과 노출이 모두 성립. 응답·노출 선후 무관. 결과 아래 응답 버튼이 있어 표본 편향이 있다. |
 | shift_copied, shift_image_created, shift_share_target_chosen | 복사·이미지 생성·기기 공유 동작의 성공. 수신·저장 완료 확인 불가. 기존 사업 화면 통계와 합산하지 않는다. |
 
 판매사원 표본은 같은 세션의 seller_visit_opt_in → shift_open → shift_visible_3s 순서로 비교한다. 패널 내부의 응답은 별개 표본이다. 두 표본은 겹칠 수 있어 합산하지 않는다. 개인의 소속이나 신원을 증명하지 않는다.

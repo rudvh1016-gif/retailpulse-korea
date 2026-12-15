@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {buildAirportFlightMonth,type MonthFlightRow} from '../lib/airport-monthly-flights';
-import {airportMonthComparisonBasis,airportMonthLabel,airportMonthPeriodLabel} from '../lib/airport-month-labels';
+import {airportMonthComparisonBasis,airportMonthLabel,airportMonthPeriodLabel,airportRankingPeriod} from '../lib/airport-month-labels';
 
 function month(month:string,today:string,days:number[]){
  const dates=days.map(day=>`${month}-${String(day).padStart(2,'0')}`);
@@ -50,4 +50,19 @@ test('year boundaries and leap month completion use the real calendar',()=>{
  assert.equal(airportMonthComparisonBasis(current,previous,'2025-12','ko'),'2025-12월 전체 수집분 일평균 / 2026-01월-02일 MTD 일평균');
  assert.equal(airportMonthPeriodLabel(month('2024-02','2024-03-01',days(29)),'2024-02','ko'),'2024-02월 전체 수집분 일평균');
  assert.equal(airportMonthPeriodLabel(month('2024-02','2024-03-01',days(28)),'2024-02','ko'),'2024-02월 수집분 일평균 (28/29일)');
+});
+
+test('ranking periods use the last included day and full-month coverage, not the system clock',()=>{
+ const closed=month('2026-11','2026-12-15',days(30));
+ const current=month('2026-12','2026-12-15',days(14));
+ assert.deepEqual(airportRankingPeriod(closed,closed.month,'ko'),{label:'11월 마감',coverage:'30일'});
+ assert.deepEqual(airportRankingPeriod(current,current.month,'ko'),{label:'12/14 MTD',coverage:'14일'});
+ assert.equal(airportRankingPeriod(month('2024-02','2024-03-01',days(29)),'2024-02','ko').label,'2월 마감');
+ const gap=month('2026-12','2026-12-15',days(14).filter(day=>day!==3));
+ assert.deepEqual(airportRankingPeriod(gap,gap.month,'ko'),{label:'12월 일부',coverage:'13/14일'});
+ for(const row of [closed,current]){
+  row.includedDays[0]=row.includedDays[1];
+  assert.doesNotMatch(airportRankingPeriod(row,row.month,'ko').label,/마감|MTD/);
+ }
+ assert.deepEqual(airportRankingPeriod(undefined,'2025-12','ko'),{label:'12월 자료 없음',coverage:''});
 });

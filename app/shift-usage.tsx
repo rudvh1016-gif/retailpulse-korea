@@ -1,7 +1,7 @@
 'use client';
 
-import {useEffect, useRef, useState, type RefObject} from 'react';
-import {analyticsAvailable, trackPersonalEvent} from '../lib/personal-analytics';
+import {useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject} from 'react';
+import {analyticsAvailable, trackPersonalEvent, type AnalyticsEventName} from '../lib/personal-analytics';
 import {watchShiftNumber,onShiftVisibility,shiftUncovered} from '../lib/shift-visibility';
 import type {ShiftAvailability} from '../lib/shift-briefing';
 import type {Lang} from './retailpulse-data';
@@ -24,18 +24,24 @@ const label = {
 
 export function ShiftUsage(props: Props) {
   const {ready, enabled} = useAnalyticsConsent();
-  return ready && enabled && analyticsAvailable() ? <ActiveUsage {...props}/> : null;
+  // Keep panel-level deduplication across consent changes, but forget the
+  // current participation and cancel any pending timer on withdrawal.
+  const sent = useRef(new Set<AnalyticsEventName>());
+  const once = useCallback((event: AnalyticsEventName) => {
+    if (sent.current.has(event)) return;
+    sent.current.add(event);
+    trackPersonalEvent(event, {language:props.lang});
+  },[props.lang]);
+  return ready && enabled && analyticsAvailable() ? <ActiveUsage {...props} sent={sent} once={once}/> : null;
 }
-function ActiveUsage({lang,configured,state,numeric,resultRef,scope}: Props) {
-  const sent = useRef(new Set<string>());
+function ActiveUsage({lang,configured,state,numeric,resultRef,scope,sent,once}: Props & {
+  sent: RefObject<Set<AnalyticsEventName>>;
+  once: (event: AnalyticsEventName) => void;
+}) {
   const [seller, setSeller] = useState(false);
+  const joined = useRef(false), exposed = useRef(false);
   const result = numeric && (state === 'READY' || state === 'PARTIAL');
   useEffect(() => {
-    const once = (event: Parameters<typeof trackPersonalEvent>[0]) => {
-      if (sent.current.has(event)) return;
-      sent.current.add(event);
-      trackPersonalEvent(event, {language:lang});
-    };
     const countOpening = () => {
       if (!shiftUncovered()) return;
       if (!configured) once('shift_setup_shown');
@@ -47,21 +53,22 @@ function ActiveUsage({lang,configured,state,numeric,resultRef,scope}: Props) {
     };
     countOpening();
     return onShiftVisibility(countOpening);
-  },[lang,configured,state,result]);
-  useEffect(() => {
-    if (!configured || !result || !resultRef.current || sent.current.has('shift_visible_3s')) return;
-    return watchShiftNumber(resultRef.current, () => {
-      sent.current.add('shift_visible_3s');
-      trackPersonalEvent('shift_visible_3s',{language:lang});
-      if (sent.current.has('shift_seller_opt_in')) trackPersonalEvent('shift_seller_visible_3s',{language:lang});
+  },[once,configured,state,result]);
+  useLayoutEffect(() => {
+    const number = resultRef.current?.querySelector('strong');
+    if (!configured || !result || !number || sent.current.has('shift_visible_3s')) return;
+    return watchShiftNumber(number, () => {
+      exposed.current = true;
+      once('shift_visible_3s');
+      if (joined.current) once('shift_seller_visible_3s');
     });
-  },[configured,result,state,resultRef,scope,lang]);
+  },[configured,result,state,resultRef,scope,once,sent]);
   function join() {
-    if (sent.current.has('shift_seller_opt_in')) return;
-    sent.current.add('shift_seller_opt_in');
+    if (joined.current) return;
+    joined.current = true;
     setSeller(true);
-    trackPersonalEvent('shift_seller_opt_in',{language:lang});
-    if (sent.current.has('shift_visible_3s')) trackPersonalEvent('shift_seller_visible_3s',{language:lang});
+    once('shift_seller_opt_in');
+    if (exposed.current) once('shift_seller_visible_3s');
   }
   const [action,done,notice] = label[lang];
   return <div className="shift-data-note">

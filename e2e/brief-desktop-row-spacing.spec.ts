@@ -21,7 +21,7 @@ for(const {lang,width} of cases)test(`${lang} briefing hierarchy and compact row
   const stories=page.locator('.kt-home-stories');
   await expect(stories.locator('.kt-route-change').first()).toBeVisible();
   await expect(stories.locator('.focus-preparation-brief')).toBeVisible();
-  await expect(page.locator('.airport-insight-tabs:not(.country-tabs) [role=tab]')).toHaveCount(6);
+  await expect(page.locator('.airport-insight-tabs:not(.country-tabs) [role=tab]')).toHaveCount(3);
   const topics=stories.locator('.focus-selected-country-changes');
   await expect(topics).toHaveCount(2);
   const event=stories.locator('.focus-preparation-brief .focus-event-details').first();

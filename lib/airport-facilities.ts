@@ -30,7 +30,7 @@ export const FACILITY_ENDPOINT = "https://apis.data.go.kr/B551177/FacilitiesInfo
 export const FACILITY_SCHEMA_VERSION = "airport-facility-v1";
 export const FACILITY_PAGE_SIZE = 100;
 export const FACILITY_MAX_PAGES = 30;
-export const FACILITY_REFRESH_DAYS = 6;
+export const FACILITY_REFRESH_DAYS = 1;
 /** Official `lang` values. Korean first because it is the structural pass. */
 export const FACILITY_LANGS = ["K", "E", "J", "C"] as const;
 export type FacilityLang = typeof FACILITY_LANGS[number];
@@ -319,7 +319,10 @@ export async function fetchFacilityLanguage(serviceKey: string, lang: FacilityLa
 /** True when a SUCCESS run within the refresh window already exists — the run is then free. */
 export async function hasFreshFacilityRun(db: D1Database | undefined, now: Date): Promise<boolean> {
   if (!db) return false;
-  const since = new Date(now.getTime() - FACILITY_REFRESH_DAYS * 86_400_000).toISOString();
+  // The existing daily workflow may drift by several minutes. Only a
+  // successful run in this KST calendar day suppresses the next check.
+  const day = new Date(now.getTime() + 9 * 3_600_000).toISOString().slice(0, 10);
+  const since = new Date(day + 'T00:00:00+09:00').toISOString();
   const result = await db.prepare(`SELECT started_at FROM collector_runs WHERE source_id = ? AND status = 'SUCCESS' AND started_at >= ? ORDER BY started_at DESC LIMIT 1`)
     .bind(FACILITY_SOURCE_ID, since).all<{ started_at: string }>();
   return (result.results ?? []).length > 0;

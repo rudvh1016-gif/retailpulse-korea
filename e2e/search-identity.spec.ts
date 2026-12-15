@@ -41,7 +41,7 @@ for (const width of [390, 1440]) {
     await page.goto('/ko/about');
     await expect(page.locator('.site-usage-guide')).toBeVisible();
     await expect(page).toHaveTitle('코리테일 소개 | 인천공항 중심 데이터 서비스 KORETAIL');
-    await expect(page.locator('.site-usage-guide')).toContainText('인천공항에서 일하며');
+    await expect(page.locator('.site-usage-guide')).toContainText('근무할 터미널과 시간을 선택하면');
     await expect(page.locator('.about-view .view-intro')).toContainText('KORETAIL은 Korea와 Retail을 합친 이름');
     await expect(page.locator('.about-view h1')).toBeVisible();
     await expect(page.locator('.site-footer')).toContainText('코리테일 KORETAIL');

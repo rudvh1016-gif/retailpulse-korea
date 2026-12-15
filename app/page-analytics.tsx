@@ -1,5 +1,5 @@
 "use client";
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import { useChartFillRefresh } from './use-chart-fill-refresh';
 import { useAnalyticsConsent } from './analytics-consent';
@@ -9,11 +9,16 @@ import { setAnalyticsConsent, trackPageView } from '../lib/personal-analytics';
 export default function PageAnalytics() {
   useChartFillRefresh();
   const pathname = usePathname();
+  const viewed = useRef<string | null>(null);
   const { ready, enabled } = useAnalyticsConsent();
   useEffect(() => {
     if (!ready) return;
     setAnalyticsConsent(enabled);
-    if (pathname) trackPageView(pathname);
+    // Re-enabling statistics on the same screen is not another navigation.
+    if (pathname !== viewed.current) {
+      viewed.current = enabled ? pathname : null;
+      if (enabled && pathname) trackPageView(pathname);
+    }
   }, [ready, enabled, pathname]);
   return null;
 }

@@ -90,3 +90,58 @@ test('skip automatic product news only for an explicit briefing shortcut',()=>{
  }
  assert.equal(isShiftShortcut('/ko/airport','?insight=briefing&via=qr'),false);
 });
+
+test('a valid airport entry is consumed once without losing terminal or changing URL',()=>run(`
+  import assert from 'node:assert/strict';
+  const href='https://koretaildata.com/ko?insight=briefing&from=airport&terminal=T2#keep';
+  globalThis.window={location:new URL(href),performance:{getEntriesByType:()=>[{type:'navigate'}]}};
+  const {consumeAirportEntry,classifyEntry}=await import('./lib/shift-traffic.ts');
+  assert.equal(classifyEntry(href,''),'internal');
+  assert.equal(consumeAirportEntry(),true);
+  assert.equal(consumeAirportEntry(),false);
+  assert.equal(window.location.href,href);
+`));
+
+test('links with conflicting, repeated or misplaced tags cannot start a shift campaign',()=>{
+  for(const href of [base+'&via=qr&from=airport',base+'&via=team&insight=overview',
+    'https://koretaildata.com/ko?via=kakao','https://koretaildata.com/ko/airport?insight=briefing&via=qr']) {
+    assert.equal(classifyEntry(href,''),'unknown');
+  }
+  for(const query of ['from=airport&via=qr','from=airport&from=airport','from=airport&insight=overview']) run(`
+    import assert from 'node:assert/strict';
+    globalThis.window={location:new URL('${base}&${query}')};
+    const {consumeAirportEntry}=await import('./lib/shift-traffic.ts');
+    assert.equal(consumeAirportEntry(),false);
+  `);
+});
+
+for(const type of ['reload','back_forward']) test(type+' counts no fresh link entry',()=>run(`
+  import assert from 'node:assert/strict';
+  const href='${base}&from=airport';
+  globalThis.window={location:new URL(href),performance:{getEntriesByType:()=>[{type:'${type}'}]}};
+  const {consumeAirportEntry,classifyEntry}=await import('./lib/shift-traffic.ts');
+  assert.equal(consumeAirportEntry(),false);
+  for(const tag of ['qr','team','kakao']) assert.equal(classifyEntry('${base}&via='+tag,''),'internal');
+`));
+
+test('discard a late timeout or a queued exit before counting a continuous exposure',()=>run(`
+  import assert from 'node:assert/strict';
+  const {watchShiftNumber}=await import('./lib/shift-visibility.ts');
+  globalThis.document={visibilityState:'visible',querySelector:()=>null,addEventListener(){},removeEventListener(){}};
+  const node={isConnected:true};
+  let active, timer, n=0;
+  const entry=q=>({isIntersecting:q>0,intersectionRatio:q});
+  watchShiftNumber(node,()=>n++)();
+  assert.equal(n,0);
+  globalThis.IntersectionObserver=class {
+    constructor(cb){active=this;this.send=q=>cb([entry(q)]);this.next=[]}
+    observe(){} disconnect(){} takeRecords(){return this.next.splice(0)}
+  };
+  globalThis.setTimeout=(fn,ms)=>{assert.equal(ms,3000);timer=fn;return fn};
+  globalThis.clearTimeout=()=>timer=undefined;
+  const stop=watchShiftNumber(node,()=>n++);
+  active.send(1);const stale=timer;active.send(.49);active.send(.5);
+  stale();assert.equal(n,0);
+  active.next=[entry(.2),entry(1)];timer();assert.equal(n,0);
+  active.send(1);timer();assert.equal(n,1);stop();
+`));

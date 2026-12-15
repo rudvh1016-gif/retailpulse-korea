@@ -436,65 +436,9 @@ export function AirportTodaySummary({ lang, terminal = "all", date = null }: { l
   const distinctSectionFreshness = [...new Set([passengerRetrievedAt, flightsRetrievedAt, gateRetrievedAt].map(plainText).filter((value): value is string => Boolean(value)))];
   const perMetric = (value: string | null) => (sharesOneFreshness ? null : value);
 
-  return <section className="airport-today airport-approved" aria-label={airportTodayText.title[lang]}>
-    {lang==='ko' && summary.dayRelation==="TODAY" && <AirportWaitSnapshot rows={airport.congestion??[]} terminal={terminal} now={presentationNow}/>}
-    {/* LOCK 4. The day's official size and the hour-by-hour shape of that same
-        size are one question, so they are one block — and the chart has to sit
-        INSIDE the brief to land between the limitation note and the at-a-glance
-        grid. Passing it as a slot keeps a single component and a single DOM
-        order; the personal home renders the same brief with no chart. */}
-    <AirportAtAGlance summary={summary} lang={lang} terminal={terminal} showCrowding={false} flow={
-    <section className="airport-detail-section airport-forecast" aria-labelledby="airport-forecast-title">
-      <div className="airport-detail-head"><div><p className="eyebrow">OFFICIAL FORECAST · {scopeLabel}</p><h3 data-heading="subsection" id="airport-forecast-title"><span className="heading-marker" aria-hidden="true"/>{airportTodayText.forecastTitle[lang]}</h3></div><p>{airportTodayText.forecastOnly[lang]}</p></div>
-      <p className="flow-note">{flowCoverageSentence(lang, summary.serviceDateKst, scopeLabel, timeline)}{isForecastPartial ? ` ${airportTodayText.partialBody[lang]}` : ''}</p>
-      {timeline.length > 0
-        ? <AirportFlowFigure
-          timeline={timeline}
-          layers={isAll ? airport.passengerForecastTimelineByTerminal ?? null : null}
-          terminal={terminal}
-          lang={lang}
-          peakStartAt={peak?.targetStartAt ?? null}
-          nowBandStart={nowBandStart}
-          nowBandProgress={nowBandProgress}
-          nowLabel={nowLabel}
-          numberLocale={numberLocale}
-          label={`${airportTodayText.forecastTitle[lang]}. ${airportTodayText.forecastOnly[lang]}${nowBandStart ? `. ${nowLabel}` : ""}`}
-          showModel={false}
-          chartId="airport-hourly-comparison"
-          reference={isAll ? timeBandReference : null}
-        />
-        : <div className={`airport-forecast-state ${isForecastPartial ? "partial" : "unavailable"}`}>
-          <strong>{isForecastPartial ? airportTodayText.forecastPartial[lang] : airportTodayText.unavailable[lang]}</strong>
-          <p>{isForecastPartial ? airportTodayText.partialBody[lang] : airportTodayText.unavailableBody[lang]}</p>
-          {passengerCollected && <small>{passengerCollected}</small>}
-        </div>}
-      <div id="airport-departure-model-slot" data-testid="airport-departure-model-slot"/>
-    </section>
-    }/>
-
-    <details className="airport-summary-details"><summary>{contextText(lang,"터미널별 상세·집계 기준 보기","Terminal details and counting basis","航站楼详情与统计标准","ターミナル詳細・集計基準を見る")}</summary>
-    {isAll && <TerminalBriefingCards lang={lang} airport={airport} nowIso={nowIso} dayRelation={summary?.dayRelation ?? "TODAY"} />}
-    <div className="section-head">
-      <div><p className="eyebrow">OFFICIAL · {scopeLabel} · KST</p><h2 data-heading="section" id="airport-today-title"><span className="heading-marker" aria-hidden="true"/>{airportTodayText.title[lang]}</h2></div>
-      <span className="airport-period-label">{airport.serviceDateKst ? formatKstServicePeriod(airport.serviceDateKst, lang) : airportTodayText.unavailable[lang]}</span>
-    </div>
-
-    <div className="airport-today-grid">
-      <article><span>{airportTodayText.expected[lang]}</span><strong data-kind={expectedTotal === null ? "status" : "value"}>{expectedTotal === null ? (isForecastPartial ? airportTodayText.forecastPartial[lang] : airportTodayText.unavailable[lang]) : `${Math.round(expectedTotal).toLocaleString(numberLocale)}${peopleUnit}`}</strong><small>{isForecastPartial ? airportTodayText.forecastPartialNote[lang] : airportTodayText.expectedNote[lang]}</small>{perMetric(passengerCollected) && <small className="metric-freshness">{passengerCollected}</small>}</article>
-      <article><span>{airportTodayText.peak[lang]}</span><strong data-kind={peak ? "value" : "status"}>{peak ? formatKstBand(peak.targetStartAt, peak.targetEndAt) : airportTodayText.unavailable[lang]}</strong><small>{peak ? `${airportTodayText.peakNote[lang]} · ${Math.round(peak.expectedPassengers).toLocaleString(numberLocale)}${peopleUnit}` : (isForecastPartial ? airportTodayText.forecastPartialNote[lang] : airportTodayText.peakNote[lang])}</small>{perMetric(passengerCollected) && <small className="metric-freshness">{passengerCollected}</small>}</article>
-      <article><span>{airportTodayText.flights[lang]}</span><strong data-kind={flightsCount === null ? "status" : "value"}>{flightsCount === null ? airportTodayText.unavailable[lang] : `${flightsCount.toLocaleString(numberLocale)}${flightUnit}`}</strong><small>{airportTodayText.flightsNote[lang]}</small>{perMetric(flightsCollected) && <small className="metric-freshness">{flightsCollected}</small>}</article>
-      {remaining && <article className="airport-remaining"><span>{airportTodayText.remaining[lang]}</span><strong data-kind="value">{Math.round(remaining.expectedPassengers).toLocaleString(numberLocale)}{peopleUnit}</strong><small>{airportTodayText.remainingNote[lang](formatRemainingWindow(remaining))}</small>{perMetric(passengerCollected) && <small className="metric-freshness">{passengerCollected}</small>}</article>}
-    </div>
-    {sharesOneFreshness && distinctSectionFreshness.length > 0 && <p className="airport-section-freshness">{airportTodayText.retrieved[lang]} · {distinctSectionFreshness[0]}</p>}
-
-    </details>
-
-    {/*
-      * 구성/이유. 게이트와 항공사는 "지금 어떤가"도 "다음에 무엇이 오는가"도
-      * 아니고, 앞의 두 숫자가 왜 그런지를 설명하는 자료다. 그래서 각각 최상위
-      * 섹션으로 흩어져 있지 않고 하나의 제목 아래 묶여 마지막에 온다.
-      */}
-    <section className="airport-composition" aria-labelledby="airport-composition-title">
+  // Keep the daily gate and carrier breakdown with the departure map.
+  // A missing map still leaves this one accessible copy available.
+  const composition=<section className="airport-composition" aria-labelledby="airport-composition-title">
       <div className="airport-composition-head">
         <div>
           <h3 data-heading="subsection" id="airport-composition-title"><span className="heading-marker" aria-hidden="true"/>{airportCompositionCopy(lang, summary.dayRelation, summary.serviceDateKst, scopeLabel).title}</h3>
@@ -583,7 +527,66 @@ export function AirportTodaySummary({ lang, terminal = "all", date = null }: { l
           ? airportTodayText.airlineCountryBasis[lang](airport.airlineRanking.countrySource.retrievedOn)
           : airportTodayText.airlineCountryShortBasis[lang]}</p>
       </section>}
+    </section>;
+
+  return <section className="airport-today airport-approved" aria-label={airportTodayText.title[lang]}>
+    {lang==='ko' && summary.dayRelation==="TODAY" && <AirportWaitSnapshot rows={airport.congestion??[]} terminal={terminal} now={presentationNow}/>}
+    {/* LOCK 4. The day's official size and the hour-by-hour shape of that same
+        size are one question, so they are one block — and the chart has to sit
+        INSIDE the brief to land between the limitation note and the at-a-glance
+        grid. Passing it as a slot keeps a single component and a single DOM
+        order; the personal home renders the same brief with no chart. */}
+    <AirportAtAGlance summary={summary} lang={lang} terminal={terminal} showCrowding={false} flow={
+    <section className="airport-detail-section airport-forecast" aria-labelledby="airport-forecast-title">
+      <div className="airport-detail-head"><div><p className="eyebrow">OFFICIAL FORECAST · {scopeLabel}</p><h3 data-heading="subsection" id="airport-forecast-title"><span className="heading-marker" aria-hidden="true"/>{airportTodayText.forecastTitle[lang]}</h3></div><p>{airportTodayText.forecastOnly[lang]}</p></div>
+      <p className="flow-note">{flowCoverageSentence(lang, summary.serviceDateKst, scopeLabel, timeline)}{isForecastPartial ? ` ${airportTodayText.partialBody[lang]}` : ''}</p>
+      {timeline.length > 0
+        ? <AirportFlowFigure
+          timeline={timeline}
+          layers={isAll ? airport.passengerForecastTimelineByTerminal ?? null : null}
+          terminal={terminal}
+          lang={lang}
+          peakStartAt={peak?.targetStartAt ?? null}
+          nowBandStart={nowBandStart}
+          nowBandProgress={nowBandProgress}
+          nowLabel={nowLabel}
+          numberLocale={numberLocale}
+          label={`${airportTodayText.forecastTitle[lang]}. ${airportTodayText.forecastOnly[lang]}${nowBandStart ? `. ${nowLabel}` : ""}`}
+          showModel={false}
+          chartId="airport-hourly-comparison"
+          reference={isAll ? timeBandReference : null}
+        />
+        : <div className={`airport-forecast-state ${isForecastPartial ? "partial" : "unavailable"}`}>
+          <strong>{isForecastPartial ? airportTodayText.forecastPartial[lang] : airportTodayText.unavailable[lang]}</strong>
+          <p>{isForecastPartial ? airportTodayText.partialBody[lang] : airportTodayText.unavailableBody[lang]}</p>
+          {passengerCollected && <small>{passengerCollected}</small>}
+        </div>}
+      <div id="airport-departure-model-slot" data-testid="airport-departure-model-slot"/>
+      {lang==='ko'&&<>
+        <div id="departure-breakdown">{composition}</div>
+        <div id="airport-departure-month-slot"/>
+      </>}
     </section>
+    }/>
+
+    <details className="airport-summary-details"><summary>{contextText(lang,"터미널별 상세·집계 기준 보기","Terminal details and counting basis","航站楼详情与统计标准","ターミナル詳細・集計基準を見る")}</summary>
+    {isAll && <TerminalBriefingCards lang={lang} airport={airport} nowIso={nowIso} dayRelation={summary?.dayRelation ?? "TODAY"} />}
+    <div className="section-head">
+      <div><p className="eyebrow">OFFICIAL · {scopeLabel} · KST</p><h2 data-heading="section" id="airport-today-title"><span className="heading-marker" aria-hidden="true"/>{airportTodayText.title[lang]}</h2></div>
+      <span className="airport-period-label">{airport.serviceDateKst ? formatKstServicePeriod(airport.serviceDateKst, lang) : airportTodayText.unavailable[lang]}</span>
+    </div>
+
+    <div className="airport-today-grid">
+      <article><span>{airportTodayText.expected[lang]}</span><strong data-kind={expectedTotal === null ? "status" : "value"}>{expectedTotal === null ? (isForecastPartial ? airportTodayText.forecastPartial[lang] : airportTodayText.unavailable[lang]) : `${Math.round(expectedTotal).toLocaleString(numberLocale)}${peopleUnit}`}</strong><small>{isForecastPartial ? airportTodayText.forecastPartialNote[lang] : airportTodayText.expectedNote[lang]}</small>{perMetric(passengerCollected) && <small className="metric-freshness">{passengerCollected}</small>}</article>
+      <article><span>{airportTodayText.peak[lang]}</span><strong data-kind={peak ? "value" : "status"}>{peak ? formatKstBand(peak.targetStartAt, peak.targetEndAt) : airportTodayText.unavailable[lang]}</strong><small>{peak ? `${airportTodayText.peakNote[lang]} · ${Math.round(peak.expectedPassengers).toLocaleString(numberLocale)}${peopleUnit}` : (isForecastPartial ? airportTodayText.forecastPartialNote[lang] : airportTodayText.peakNote[lang])}</small>{perMetric(passengerCollected) && <small className="metric-freshness">{passengerCollected}</small>}</article>
+      <article><span>{airportTodayText.flights[lang]}</span><strong data-kind={flightsCount === null ? "status" : "value"}>{flightsCount === null ? airportTodayText.unavailable[lang] : `${flightsCount.toLocaleString(numberLocale)}${flightUnit}`}</strong><small>{airportTodayText.flightsNote[lang]}</small>{perMetric(flightsCollected) && <small className="metric-freshness">{flightsCollected}</small>}</article>
+      {remaining && <article className="airport-remaining"><span>{airportTodayText.remaining[lang]}</span><strong data-kind="value">{Math.round(remaining.expectedPassengers).toLocaleString(numberLocale)}{peopleUnit}</strong><small>{airportTodayText.remainingNote[lang](formatRemainingWindow(remaining))}</small>{perMetric(passengerCollected) && <small className="metric-freshness">{passengerCollected}</small>}</article>}
+    </div>
+    {sharesOneFreshness && distinctSectionFreshness.length > 0 && <p className="airport-section-freshness">{airportTodayText.retrieved[lang]} · {distinctSectionFreshness[0]}</p>}
+
+    </details>
+
+    {lang!=='ko'&&composition}
 
     <section className="airport-detail-section airport-checkpoints" aria-labelledby="airport-checkpoints-title">
       <div className="airport-detail-head"><div><p className="eyebrow">CURRENT OBSERVATION · {scopeLabel}</p><h3 data-heading="subsection" id="airport-checkpoints-title"><span className="heading-marker" aria-hidden="true"/>{airportTodayText.current[lang]}</h3></div><p>{airportTodayText.currentNote[lang]}</p></div>
@@ -921,6 +924,9 @@ export function FacilityDirectory({ lang, terminal }: { lang: Lang; terminal: "a
 
   const state = loaded && loaded.key === requestKey ? loaded : null;
   const rows = state?.rows ?? [];
+  // Each row retains its own source date when a refresh finds no change.
+  const recordTimes = rows.flatMap(row => row.retrievedAt && Number.isFinite(Date.parse(row.retrievedAt)) ? [Date.parse(row.retrievedAt)] : []);
+  const latestRecord = recordTimes.length ? new Date(Math.max(...recordTimes)) : null;
   return <section className="airport-facilities" aria-labelledby="airport-facilities-title">
     <div className="section-head">
       <div><p className="eyebrow">OFFICIAL FACILITY DIRECTORY</p><h2 data-heading="section" id="airport-facilities-title"><span className="heading-marker" aria-hidden="true"/>{facilityText.title[lang]}</h2></div>
@@ -933,6 +939,7 @@ export function FacilityDirectory({ lang, terminal }: { lang: Lang; terminal: "a
       */}
     <div className="facility-basis">
       <p className="facility-basis-head">{facilityText.basis[lang]}</p>
+      {lang==='ko'&&<div className="facility-updates"><span>매일 등록 정보 확인</span>{latestRecord&&<time dateTime={latestRecord.toISOString()}>표시 목록 중 최근 수집 {new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'long',day:'numeric'}).format(latestRecord)}</time>}</div>}
       <p>{facilityText.staleness[lang]}</p>
       <p>{facilityText.noProviderChangeDate[lang]}</p>
     </div>
@@ -1319,7 +1326,7 @@ function MyStoreSnapshot({ lang, operations }: { lang: Lang; operations: Operati
 
 const flightBoardText = {
   search: { ko: "항공편·도시 검색", en: "Search flight or city", zh: "搜索航班或城市", ja: "便名・都市を検索" },
-  hint: { ko: "편명 또는 도착지 코드", en: "Flight number or destination code", zh: "航班号或目的地代码", ja: "便名または到着地コード" },
+  hint: { ko: "편명 또는 목적지 코드", en: "Flight number or destination code", zh: "航班号或目的地代码", ja: "便名または到着地コード" },
   departures: { ko: "출발", en: "Departures", zh: "出发", ja: "出発" },
   arrivals: { ko: "도착", en: "Arrivals", zh: "到达", ja: "到着" },
   none: { ko: "조건에 맞는 항공편이 없습니다.", en: "No flights match this search.", zh: "没有符合条件的航班。", ja: "条件に合う便がありません。" },
@@ -1338,7 +1345,7 @@ export function FlightBoard({ lang, terminal, date = null }: { lang: Lang; termi
   const summary = useLiveSummary(date);
   const requestDate = date ?? summary?.serviceDateKst ?? null;
   const [visibleCount, setVisibleCount] = useState(10);
-  const [direction, setDirection] = useState<"departure" | "arrival">("departure");
+
   const [query, setQuery] = useState("");
   const [zone, setZone] = useState<"ALL" | GateSide>("ALL");
   const [loaded, setLoaded] = useState<{ date: string; rows: LiveFlightRow[]; failed: boolean; truncated: boolean; basis?: string; retrievedAt?: string | null; terminalFallbacks?:Record<string,TerminalFlightFallback<LiveFlightRow>> } | null>(null);
@@ -1369,13 +1376,13 @@ export function FlightBoard({ lang, terminal, date = null }: { lang: Lang; termi
   const scoped = useMemo(() => {
     const needle = query.trim().toUpperCase();
     return (flights ?? []).filter((flight) => {
-      if (flight.direction !== direction) return false;
+      if (flight.direction !== "departure") return false;
       if (terminal !== "all" && flight.terminal !== terminal) return false;
       if (zone !== "ALL" && gateSideOf(boardingAreaOf(flight), flight.gate) !== zone) return false;
       if (!needle) return true;
       return `${flight.flightNumber} ${flight.airlineCode ?? ""} ${flight.airportCode ?? ""}`.toUpperCase().includes(needle);
     });
-  }, [flights, direction, terminal, query, zone]);
+  }, [flights, terminal, query, zone]);
   if (flights === null || loaded?.failed) return <section className="flight-board" aria-labelledby="flight-board-title"><div className="section-head"><h2 data-heading="section" id="flight-board-title"><span className="heading-marker" aria-hidden="true"/>{flightBoardText.search[lang]}</h2></div><LiveLoadMessage loading={flights === null} lang={lang} /></section>;
   const visible = scoped.slice(0, visibleCount);
   const planned = selected?.basis === 'OFFICIAL_DEPARTURE_SCHEDULE';
@@ -1415,15 +1422,6 @@ export function FlightBoard({ lang, terminal, date = null }: { lang: Lang; termi
     </div>
     </div>
     <div className="flight-board-controls">
-      <div className="flight-direction" role="group">
-        {(["departure", "arrival"] as const).map((value) => <button
-          key={value}
-          type="button"
-          className={direction === value ? "active" : ""}
-          onClick={() => { setDirection(value); setVisibleCount(10); }}
-          aria-pressed={direction === value}
-        >{value === "departure" ? flightBoardText.departures[lang] : flightBoardText.arrivals[lang]}</button>)}
-      </div>
       <label className="flight-search-field">
         <span>{flightBoardText.search[lang]}</span>
         <input type="search" value={query} placeholder={flightBoardText.hint[lang]} onChange={(event) => { setQuery(event.target.value); setVisibleCount(10); }} />

@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 
-const insightLabels=['공항한눈에','내 근무 브리핑','언제 몰렸나요?','항공편 주말이 더 많나요?','어느 터미널이 달라졌나요?','연휴에는 늘었나요?'];
+const insightLabels=['공항한눈에','내 근무 브리핑','출발편 비교'];
 
 for(const width of [390,1440]){
  test(`new airport store defaults live ${width}`,async({page},testInfo)=>{
@@ -42,7 +42,8 @@ for(const width of [390,1440]){
   await expect(nav.locator('a').first()).toHaveAttribute('aria-current','page');
 
   const insightTabs=page.locator('#airport-glance-tabs'),briefingTab=insightTabs.getByRole('tab',{name:'내 근무 브리핑',exact:true});
-  await expect(insightTabs.getByRole('tab')).toHaveText(insightLabels);
+  await expect(insightTabs.getByRole('tab')).toHaveCount(insightLabels.length);
+  for(const [i,label] of insightLabels.entries())await expect(insightTabs.getByRole('tab').nth(i)).toHaveAccessibleName(label);
   await briefingTab.click();
   await expect(page).toHaveURL(url=>url.pathname==='/ko/airport-glance'&&url.searchParams.get('insight')==='briefing');
   await expect(briefingTab).toHaveAttribute('aria-selected','true');

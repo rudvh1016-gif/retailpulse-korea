@@ -113,8 +113,8 @@ jobs:
             const main = content.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i)?.[1] ?? "";
             const text = value => value.replace(/<[^>]*>/g, " ").replace(/&nbsp;|&#160;|&#x0*a0;/gi, " ").replace(/\s+/g, " ").trim();
             const heading = text(main.match(/<h2\b[^>]*id="site-usage-title"[^>]*>([\s\S]*?)<\/h2>/i)?.[1] ?? "");
-            return heading === "누가, 어떻게 쓰면 좋을까요?" && [
-              "인천공항에서 일하며", "국가별 흐름", "숫자는 이렇게 읽어주세요", "언제 새 자료가 보이나요?",
+            return heading === "이용 안내" && [
+              "근무할 터미널과 시간을 선택하면", "국가별 흐름", "자료 해석 기준", "자료 갱신 시점",
               "목적지 국가는 승객 국적이 아닙니다.", "매출·적정 인원·재고 수량을 예측하지 않습니다.",
             ].every(value=>text(main).includes(value)) && /data-testid="airport-usage-guide"/.test(main)
               && !/href="\/ko\/(myeongdong|hongdae|seongsu|itaewon|tourism-desk)/.test(main);
