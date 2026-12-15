@@ -72,7 +72,7 @@ const interfaceCopy={
 } as const;
 // Reuse the reviewed assets already used by AirportZoneCountries; never guess a fallback flag.
 const sculptedFlags=new Set(['CN','JP','US','VN']);
-const flatFlags=new Set('AE AT AU BN CA CH CZ DE DK ES ET FI FR GB GE GU HK HU ID IN IT KG KH KZ LA LK MM MN MO MP MX MY NL NP NZ PH PL PT QA SG TH TM TR TW UZ'.split(' '));
+const flatFlags=new Set('AE AT AU BN CA CH CZ DE DK ES ET FI FR GB GE GU HK HU ID IN IT KG KH KZ LA LK MM MN MO MP MX MY NL NP NZ PH PL PT QA SG SS TH TM TR TW UZ'.split(' '));
 const countryFlag=(country:string)=>sculptedFlags.has(country)?`/images/airport-flags/${country}.webp`:flatFlags.has(country)?`/images/airport-flags/fallback/${country.toLowerCase()}.svg`:null;
 const insightCopy={
  ko:{wait:'지금 가장 긴 출국장 대기',waitBasis:'확인된 최신 관측 중',upcoming:'앞으로 출발편 집중 시간',upcomingBasis:'출발 예정 편수 · 승객 혼잡 아님',growth:'전월비 일평균 가장 늘어난 목적지',noGrowth:'비교 가능한 증가 없음',noUpcoming:'현재 이후 예정편 없음',unavailable:'확인 가능한 자료 없음',minute:'분',observed:'관측',waitShort:'대기',tie:'동률',shared:'T1 출국장 이용',growthTitle:'전월비 일평균 증가 Top 5',declineTitle:'전월비 일평균 감소 Top 5',noDecline:'비교 가능한 감소 없음'},

@@ -15,7 +15,7 @@ import './airport-route-country-passengers.css';
 const t=(lang:Lang,ko:string,en:string,zh:string,ja:string)=>({ko,en,zh,ja})[lang];
 const VISIBLE=8;
 const sculptedFlags=new Set(['CN','JP','US','VN']);
-const flatFlags=new Set('AE AT AU BN CA CH CZ DE DK ES ET FI FR GB GE GU HK HU ID IN IT KG KH KZ LA LK MM MN MO MP MX MY NL NP NZ PH PL PT QA SG TH TM TR TW UZ'.split(' '));
+const flatFlags=new Set('AE AT AU BN CA CH CZ DE DK ES ET FI FR GB GE GU HK HU ID IN IT KG KH KZ LA LK MM MN MO MP MX MY NL NP NZ PH PL PT QA SG SS TH TM TR TW UZ'.split(' '));
 /** Provider country names (as published) to ISO region codes, so other languages can name them.
  * A name no locale reads back stays exactly as the provider wrote it. */
 export function regionCodes():Map<string,string>{

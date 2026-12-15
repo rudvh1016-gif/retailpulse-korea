@@ -53,8 +53,8 @@ for (const [locale, primaryFamily] of localeFonts) {
         .map((element) => getComputedStyle(element).fontWeight))]
         .sort(),
     );
-    // The desktop Korean navigation uses two additional variable-font weights.
-    expect(weights).toEqual(locale === "ko" ? ["400", "600", "610", "720"] : ["400", "600"]);
+    // The Korean header uses two navigation weights and a stronger wordmark.
+    expect(weights).toEqual(locale === "ko" ? ["400", "600", "610", "720", "820"] : ["400", "600"]);
   });
 }
 
