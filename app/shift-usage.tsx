@@ -2,7 +2,7 @@
 
 import {useEffect, useRef, useState, type RefObject} from 'react';
 import {analyticsAvailable, trackPersonalEvent} from '../lib/personal-analytics';
-import {watchShiftNumber} from '../lib/shift-visibility';
+import {watchShiftNumber,onShiftVisibility,shiftUncovered} from '../lib/shift-visibility';
 import type {ShiftAvailability} from '../lib/shift-briefing';
 import type {Lang} from './retailpulse-data';
 import {useAnalyticsConsent} from './analytics-consent';
@@ -37,7 +37,7 @@ function ActiveUsage({lang,configured,state,numeric,resultRef,scope}: Props) {
       trackPersonalEvent(event, {language:lang});
     };
     const countOpening = () => {
-      if (document.visibilityState !== 'visible') return;
+      if (!shiftUncovered()) return;
       if (!configured) once('shift_setup_shown');
       else {
         if (result) once('shift_result');
@@ -46,8 +46,7 @@ function ActiveUsage({lang,configured,state,numeric,resultRef,scope}: Props) {
       }
     };
     countOpening();
-    document.addEventListener('visibilitychange',countOpening);
-    return () => document.removeEventListener('visibilitychange',countOpening);
+    return onShiftVisibility(countOpening);
   },[lang,configured,state,result]);
   useEffect(() => {
     if (!configured || !result || !resultRef.current || sent.current.has('shift_visible_3s')) return;

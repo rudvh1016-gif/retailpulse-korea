@@ -1,4 +1,5 @@
 'use client';
+import {onShiftVisibility,shiftUncovered} from '../lib/shift-visibility';
 
 import {useEffect, useRef, useState} from 'react';
 import {analyticsAvailable, trackPersonalEvent} from '../lib/personal-analytics';
@@ -29,7 +30,7 @@ export function ShiftOpening({lang,missing}: {lang:string;missing:boolean}) {
   useEffect(()=>{
     if (!ready || !enabled || !analyticsAvailable()) return;
     const record=()=>{
-      if (document.visibilityState !== 'visible') return;
+      if (!shiftUncovered()) return;
       if (!opened.current) {
         opened.current=true;
         trackPersonalEvent('shift_open',{language:lang});
@@ -43,8 +44,7 @@ export function ShiftOpening({lang,missing}: {lang:string;missing:boolean}) {
       }
     };
     record();
-    document.addEventListener('visibilitychange',record);
-    return ()=>document.removeEventListener('visibilitychange',record);
+    return onShiftVisibility(record);
   },[ready,enabled,lang,missing]);
   return null;
 }

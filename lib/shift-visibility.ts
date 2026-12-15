@@ -1,3 +1,23 @@
+// IntersectionObserver alone also sees numbers behind a modal.
+export function shiftUncovered() {
+  return document.visibilityState === 'visible' && !document.querySelector('dialog[open],[role="dialog"][aria-modal="true"]:not([hidden])');
+}
+export function onShiftVisibility(check: () => void) {
+  const toggle = (event:Event) => {
+    if ((event.target as Element | null)?.tagName === 'DIALOG') check();
+  };
+  document.addEventListener('visibilitychange',check);
+  document.addEventListener('toggle',toggle,true);
+  // Older engines do not fire toggle on a native dialog. Watch just these nodes.
+  const observer = typeof MutationObserver === 'undefined' ? null : new MutationObserver(check);
+  if (observer) document.querySelectorAll('dialog').forEach(dialog=>observer.observe(dialog,{attributes:true,attributeFilter:['open']}));
+  return ()=>{
+    document.removeEventListener('visibilitychange',check);
+    document.removeEventListener('toggle',toggle,true);
+    observer?.disconnect();
+  };
+}
+
 /** A proxy for exposure, never a claim that someone read or understood a result. */
 export function watchShiftNumber(node: Element, report: () => void): () => void {
   if (typeof IntersectionObserver === 'undefined') return () => {};
@@ -12,15 +32,15 @@ export function watchShiftNumber(node: Element, report: () => void): () => void 
     cancel();
     observer?.disconnect();
     observer = undefined;
-    if (stopped || document.visibilityState !== 'visible') return;
+    if (stopped || !shiftUncovered()) return;
     const active = new IntersectionObserver(entries => {
       if (observer !== active || stopped) return;
       for (const e of entries) {
-        if (!e.isIntersecting || e.intersectionRatio < 0.5 || document.visibilityState !== 'visible') {
+        if (!e.isIntersecting || e.intersectionRatio < 0.5 || !shiftUncovered()) {
           cancel();
         } else if (timer === undefined) {
           timer = setTimeout(() => {
-            if (stopped || observer !== active || document.visibilityState !== 'visible' || !node.isConnected) return;
+            if (stopped || observer !== active || !shiftUncovered() || !node.isConnected) return;
             stop();
             report();
           }, 3000);
@@ -34,9 +54,9 @@ export function watchShiftNumber(node: Element, report: () => void): () => void 
     stopped = true;
     observer?.disconnect();
     cancel();
-    document.removeEventListener('visibilitychange', observe);
+    unsubscribe();
   }
-  document.addEventListener('visibilitychange', observe);
+  const unsubscribe = onShiftVisibility(observe);
   observe();
   return stop;
 }

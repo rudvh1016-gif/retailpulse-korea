@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
+import {isShiftShortcut} from '../lib/update-notice-preference';
 import {classifyEntry,campaignFields} from '../lib/shift-traffic';
 
 const base = 'https://koretaildata.com/ko?insight=briefing';
@@ -47,8 +48,10 @@ test('one attribution on a safe page, independent shift events, no private text 
 test('only a continuous half-visible result counts, hidden time and stale callbacks never count',()=>run(`
   import assert from 'node:assert/strict';
   const {watchShiftNumber}=await import('./lib/shift-visibility.ts');
-  let active, timer, changed, n=0;
-  globalThis.document={visibilityState:'visible',addEventListener:(_,cb)=>changed=cb,removeEventListener:()=>changed=undefined};
+  let active, timer, changed, toggled, overlay=false, n=0;
+  globalThis.document={visibilityState:'visible',querySelector:()=>overlay?{}:null,
+    addEventListener:(name,cb)=>{if(name==='visibilitychange')changed=cb;else toggled=cb},
+    removeEventListener:(name)=>{if(name==='visibilitychange')changed=undefined;else toggled=undefined}};
   globalThis.IntersectionObserver=class {constructor(cb){active=q=>cb([{isIntersecting:q>0,intersectionRatio:q}]);}observe(){}disconnect(){}};
   globalThis.setTimeout=(fn,ms)=>{assert.equal(ms,3000);timer=fn;return 7};
   globalThis.clearTimeout=()=>timer=undefined;
@@ -56,6 +59,8 @@ test('only a continuous half-visible result counts, hidden time and stale callba
   const stop=watchShiftNumber(node,()=>n++);
   active(.49);assert.equal(timer,undefined);active(.5);assert.ok(timer);
   active(.1);assert.equal(timer,undefined);active(1);
+  overlay=true;toggled({target:{tagName:'DIALOG'}});assert.equal(timer,undefined);
+  overlay=false;toggled({target:{tagName:'DIALOG'}});active(1);assert.ok(timer);
   const old=active;
   document.visibilityState='hidden';changed();assert.equal(timer,undefined);
   document.visibilityState='visible';changed();old(1);assert.equal(timer,undefined);
@@ -73,3 +78,15 @@ test('device storage failures cannot be reported as a durable save',()=>run(`
   window.localStorage.setItem=()=>{writes++};
   assert.equal(saveBusinessPreferences(value),true);assert.equal(writes,1);
 `));
+
+test('skip automatic product news only for an explicit briefing shortcut',()=>{
+ for(const lang of ['ko','en','ja','zh']) {
+   for(const tag of ['via=qr','via=kakao','via=team','from=airport']) {
+     assert.equal(isShiftShortcut('/'+lang,'?insight=briefing&'+tag),true);
+   }
+ }
+ for(const tag of ['','?via=qr','?insight=briefing','?insight=briefing&via=unknown','?insight=briefing&via=qr&via=team','?insight=briefing&insight=overview&via=qr']) {
+   assert.equal(isShiftShortcut('/ko',tag),false);
+ }
+ assert.equal(isShiftShortcut('/ko/airport','?insight=briefing&via=qr'),false);
+});
