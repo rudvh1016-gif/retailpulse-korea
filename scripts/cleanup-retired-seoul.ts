@@ -5,15 +5,16 @@ import { SEOUL_ENABLED } from '../lib/product-scope';
 import { reportProductionD1StorageHeadroom } from './report-d1-storage-headroom';
 import { seoulCleanupSummary } from './retired-seoul-cleanup-summary';
 import { resolveProductionDatabaseConfig } from './production-database';
-import { fetchOnce, accountUsage, recoveryBookmark } from './d1-maintenance';
+import { dailyMaintenance, fetchOnce, accountUsage, recoveryBookmark } from './d1-maintenance';
 
 const utcDay = new Date().toISOString().slice(0, 10);
 const evidence: Parameters<typeof seoulCleanupSummary>[0] = { utcDay, reason: 'SEOUL_CLEANUP_UNVERIFIED' };
 try {
+  const automatic = dailyMaintenance(process.env);
   const config = resolveProductionDatabaseConfig('production');
   const db = new CloudflareD1RestDatabase(config.accountId, config.databaseId, config.apiToken, fetchOnce);
   const usage = evidence.usage = await accountUsage(utcDay, config);
-  const requested = process.env.GITHUB_EVENT_NAME === 'schedule' ||
+  const requested = automatic ||
     (process.env.GITHUB_EVENT_NAME === 'workflow_dispatch' && process.env.SEOUL_MAINTENANCE === 'apply');
   const gates = { retired: !SEOUL_ENABLED, enabled: process.env.RPK_RETIRED_SEOUL_CLEANUP === 'true',
     scheduled: requested && process.env.GITHUB_REF === 'refs/heads/main', usage };
@@ -30,7 +31,7 @@ try {
     if (!now.startsWith(utcDay) || now.slice(11, 16) >= '23:59') throw Error('SEOUL_BILLING_DAY_CHANGED');
     return bookmark;
   };
-  const scheduled = process.env.GITHUB_EVENT_NAME === 'schedule'
+  const scheduled = automatic
     ? { usage: () => accountUsage(utcDay, config), bookmark: checkpoint } : undefined;
   // Reserve the full primary slot against the same usage sample even if a
   // previous job claimed it. Re-plan on current rowids after each commit.

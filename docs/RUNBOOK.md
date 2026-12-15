@@ -201,9 +201,15 @@ before calling the provider. Only complete, current coverage or a recovery
 plan that verified both days as already healthy can finish a retry successfully.
 Partial data, throttling, deferred requests and storage failures do not delegate.
 
-### 종료한 서울 데이터의 무료 한도 내 정리
+### 무료 D1 일일 정리와 이력 검증
 
-기존 Collect Production Data 일일 예약이 유일한 자동 실행 경로다. 수동 점검은 main의 Retired Seoul storage에서 기본 inventory로 실행한다. apply는 같은 production-collector 잠금과 UTC 장부를 사용한다. RPK_RETIRED_SEOUL_CLEANUP을 false로 바꾸면 쓰기를 중지한다.
+매일 한국 시각 09시 37분에 기존 Collect Realtime Signals 요청 한 건이 `daily_storage`를 함께 시작한다. 무료 사용량이 초기화되는 UTC 00시 이후의 첫 00시 37분 신호다. 공항 수집은 이 작업을 기다리지 않는다. Collect Production Data의 별도 정리 단계는 제거했다.
+
+- Worker는 예약 시각만 전달한다. 기존 Cron 5개와 하루 168회 호출을 유지한다. GitHub Actions에서 main의 첫 실행, 날짜와 시각, 90분 유효기간, 운영 수집 스위치를 확인한다. 수동 실시간 수집은 시각 입력란을 비워 둔다.
+- 기존 `production-collector` 잠금 안에서 이력을 먼저 검증하고 서울 데이터를 정리한다. 원본을 지울 수 있는 날씨는 15일 이상 지난 발표일 중 하루분으로 제한한다. 복구 지점, 압축 해제 후 전체 값 대조, 최신 예보 보호와 당일 처리 기록을 유지한다. 항공·여객 원본과 조회 경로는 변경하지 않는다.
+- 해당 신호가 빠지거나 계정 사용량을 알 수 없으면 정리 성공으로 기록하지 않는다. Actions의 `daily_storage`와 두 단계의 처리 내역, 전후 여유 공간을 확인한다. 실시간 전체 수집 재실행으로 정리를 반복하지 않는다.
+
+수동 점검은 main의 Retired Seoul storage에서 기본 inventory로 실행한다. apply는 같은 production-collector 잠금과 UTC 장부를 사용한다. RPK_RETIRED_SEOUL_CLEANUP을 false로 바꾸면 쓰기를 중지한다.
 
 - 계정 당일 집계가 없거나 읽기 350만 행 초과 또는 쓰기 7만 행 이상이면 삭제하지 않는다. 남은 쓰기에서 3만 행을 유보하고 일 최대 4만 행을 인덱스와 장부를 포함한 보수적 상한으로 사용한다.
 - 기존 일자 키에 최대 8천, 같은 일자 /additional 키에 최대 3만 2천을 배정한다. 각 묶음은 별도의 Time Travel 북마크와 원자적 장부 기록이 필요하다. 재실행은 이미 잡은 몫을 다시 쓰지 않는다. 이전 버전으로 처리한 날에도 추가 몫만 사용할 수 있다.

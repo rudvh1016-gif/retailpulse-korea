@@ -13,14 +13,15 @@ export const placement = {
 } as const;
 export type Partition = keyof typeof placement;
 
-export function historyMode(event: string | undefined, operation: string | undefined) {
+export function historyMode(event: string | undefined, operation: string | undefined, dailyWindow = false) {
   if (event !== 'schedule' && event !== 'workflow_dispatch') throw Error('HISTORY_MAIN_ONLY');
+  if (dailyWindow && (event !== 'workflow_dispatch' || operation !== 'distribute')) throw Error('HISTORY_INVALID_OPERATION');
   if (event === 'workflow_dispatch' && operation === 'retire-weather') {
     return { copy:false, retireWeather:true };
   }
   if (operation !== 'distribute' && operation !== 'inspect') throw Error('HISTORY_INVALID_OPERATION');
   const copy = operation === 'distribute';
-  return { copy, retireWeather:copy && event === 'schedule' };
+  return { copy, retireWeather:copy && (dailyWindow || event === 'schedule') };
 }
 
 export async function checkHistoryStore(target: Db, store: typeof placement[Partition]) {
