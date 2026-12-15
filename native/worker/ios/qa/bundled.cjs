@@ -36,6 +36,7 @@
       sources:[{vendor:'shilla',observation:{...fx, verified:false, krwPerUnit:1500},observations}]
     }}));
     const calls = [];
+    let firstLoad = true;
     await page.route('**/api/live/flights?*', route => {
       const date = new URL(route.request().url()).searchParams.get('date');
       calls.push(route.request().url());
@@ -52,6 +53,7 @@
       const day = new URL(route.request().url()).searchParams.get('date');
       calls.push(route.request().url());
       if (!online) return route.abort();
+      if (firstLoad) { firstLoad = false; return route.abort(); }
       if (pendingSummary) await pendingSummary;
       const start = Date.parse(day+'T00:00:00+09:00');
       const rows = Array.from({length:24},(_,h)=>({targetStartAt:new Date(start+h*3600000).toISOString(),targetEndAt:new Date(start+(h+1)*3600000).toISOString(),expectedPassengers:day===tomorrow ? 200+h : hourly[h]}));
@@ -73,6 +75,7 @@
     await page.goto('http://127.0.0.1:4183/worker-preview/live.html');
     await page.locator('#peak.time').waitFor();
     assert.match(await page.locator('#peak').textContent(), /06–07/);
+    assert.equal(calls.filter(url=>url.includes('/summary?')).length, 2, 'one recovery after a cold-start transport failure');
     assert.equal(await page.locator('#day-summary dd').nth(1).innerText(), '6편');
     assert.equal(await page.locator('.brand img').evaluate(img => img.complete && img.naturalWidth > 0), true);
     assert.equal(await page.locator('.welcome').evaluate(img => img.complete && img.naturalWidth > 0), true);
@@ -188,12 +191,16 @@
     assert.equal(await line.locator('[data-wait-alert] b').evaluate(el=>getComputedStyle(el).color),'rgb(255, 151, 162)');
     assert.equal(await line.locator('[data-longest] > span').innerText(),'1B');
     assert.equal(await line.locator('div.wait-card').count(),6);
+    assert.equal(await line.locator('[data-zero-wait] b').innerText(), '0분');
+    assert.match(await page.locator('#wait-basis').textContent(), /운영 여부 확인 필요/);
+    assert.equal(await line.locator('li').nth(3).locator('b').innerText().then(s=>s.trim().startsWith('—')),true);
     const slots = await line.locator('li').evaluateAll(items=>items.map(i=>i.getBoundingClientRect().toJSON()));
     assert.ok(slots.every((slot,i)=>slot.y===slots[0].y&&(!i||slot.x<slots[i-1].x)));
     assert.equal(await line.locator('.wait-card').first().evaluate(n=>getComputedStyle(n,'::after').content),'none');
     assert.ok(await line.evaluate(el=>el.querySelector('li').getBoundingClientRect().right<=el.getBoundingClientRect().right+1));
     await page.locator('#wait-line .wait-card').first().click();
     assert.equal(await page.locator('#wait-sheet #gates > p').count(), 2);
+    assert.match(await page.locator('#gates > small').innerText(), /1C.*0분 관측/);
     assert.deepEqual(await page.locator('#gates [data-wait-alert] b').allTextContents(), ['45분']);
     await page.locator('#wait-sheet .dismiss').click();
     await page.locator('[data-tab="work"]').click();
@@ -388,6 +395,7 @@
     await page.waitForFunction(() => document.querySelector('#wait-line').innerText.includes('44분') &&
       !document.querySelector('#wait-line').innerText.includes('45분'));
     assert.equal(summaryCalls(), startCalls + 1);
+    assert.equal(await page.locator('[data-zero-wait]').count(), 0);
     // Expired readings can be removed by a redraw before the foreground event.
     const expired = new Date(afterBreak.getTime() + 2 * 60_000);
     await page.clock.setFixedTime(expired);

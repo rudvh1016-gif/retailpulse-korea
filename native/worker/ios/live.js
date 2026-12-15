@@ -4,6 +4,7 @@
   const $ = id => document.getElementById(id);
   const all = selector => Array.from(document.querySelectorAll(selector));
   const root = document.documentElement;
+  const externalRate = root.hasAttribute('data-external-rate');
   const worker = window.KoretailWorkerData;
   const tabs = {work:'forecast', airport:'airport', countries:'countries-panel', guide:'guide'};
   const languages = ['ko', 'en', 'zh', 'ja'];
@@ -357,24 +358,29 @@
     }
     const observations = Array.from(groups.values()).map(congestion =>
       worker.readCheckpoint({...summary, airport:{...airport, congestion}}, activeDay, congestion[0].terminal)
-    ).filter(wait => wait.status === 'current' && wait.minutes > 0)
+    ).filter(wait => wait.status === 'current' && wait.minutes != null)
       .sort((a,b) => b.minutes - a.minutes || Number(b.lowerBound) - Number(a.lowerBound) || (a.scope + a.zone).localeCompare(b.scope + b.zone));
     observationExpiry = Math.min(...observations.map(wait => Date.parse(wait.observedAt) + 20 * 60_000));
     // Redrawing a wait card removes expired observations. Retain their
     // deadline for the next foreground refresh without polling the API.
     firstWaitExpiry = Math.min(firstWaitExpiry, observationExpiry);
     function details(scope) {
-      const rows = observations.filter(wait => !scope || wait.scope === scope).map(wait => {
+      const rows = observations.filter(wait => wait.minutes > 0 && (!scope || wait.scope === scope)).map(wait => {
         const row = node('p');
         if (isLongWait(wait)) row.dataset.waitAlert = 'true';
         row.append(node('span', wait.scope + ' · ' + wait.zone), node('small', formatTime(wait.observedAt) + ' ' + t('observed')),
           node('b',number(wait.minutes) + t('minutes') + (wait.lowerBound ? t('atLeast') : '')));
         return row;
       });
+      for (const wait of observations) {
+        if (wait.minutes === 0 && (!scope || wait.scope === scope)) {
+          rows.push(node('small', [wait.scope, wait.zone, formatTime(wait.observedAt), t('zeroWait')].join(' · ')));
+        }
+      }
       $('gates').replaceChildren(...(rows.length ? rows : [node('p',t('noWait'))]));
     }
     details();
-    $('wait-basis').textContent = (observations.length ? t('byPosition') : t('noWait')) + (place === 'CONCOURSE' ? ' · ' + t('t1Scope') : '');
+    $('wait-basis').textContent = (observations.length ? t('byPosition') : t('noWait')) + (observations.some(wait => wait.minutes === 0) ? ' · ' + t('zeroWait') : '') + (place === 'CONCOURSE' ? ' · ' + t('t1Scope') : '');
     const terminals = [];
     for (const scope of scopes) {
       const rows = observations.filter(wait => wait.scope === scope);
@@ -389,16 +395,22 @@
       line.setAttribute('aria-label', scope + ' ' + t('checkpoint'));
       line.dataset.scope = scope;
       const longest = rows[0].minutes;
-      const varying = rows.some(wait => wait.minutes !== longest);
+      const varying = rows.some(wait => wait.minutes > 0 && wait.minutes !== longest);
       // Keep the same physical slot for each checkpoint as observations expire.
       const zones = scope === 'T2' ? ['1A','1B','1C','1D','2A','2B','2C','2D']
         : ['1E','1W','2E','2W','3E','3W','4E','4W','5E','5W','6E','6W'];
       for (const zone of zones) {
         const wait = rows.find(item => item.zone === zone);
-        const slot = node('li'), card = node(wait ? 'button' : 'div'), value = node('b');
+        const slot = node('li'), card = node(wait && wait.minutes > 0 ? 'button' : 'div'), value = node('b');
         card.className = 'wait-card';
         card.append(node('span',zone),value);
-        if (wait) {
+        if (wait?.minutes === 0) {
+          // A reported zero does not establish that the lane is operating.
+          slot.dataset.zeroWait = 'true';
+          withUnit(value, '0', 'minutes');
+          card.append(node('small', formatTime(wait.observedAt) + ' · ' + t('zeroWait')));
+          card.lastElementChild.className = 'sr';
+        } else if (wait) {
           withUnit(value, number(wait.minutes) + (wait.lowerBound ? '+' : ''), 'minutes');
           if (isLongWait(wait)) card.dataset.waitAlert = 'true';
           if (varying && wait.minutes === longest) card.dataset.longest = 'true';
@@ -655,6 +667,18 @@
     }
   }
 
+  // One foreground recovery when the first load has no cached forecast.
+  // A stale controller, navigation, backgrounding or reset cancels the retry.
+  async function readSummary(date, controller) {
+    const options = {signal:controller.signal, fetcher:readApi, storage};
+    const first = await worker.loadDay(date, options);
+    if (first.status !== 'error' || controller.signal.aborted || document.hidden || !navigator.onLine) return first;
+    await new Promise(resolve => setTimeout(resolve, 1500));
+    if (controller !== request || controller.signal.aborted || document.hidden ||
+        !navigator.onLine || tab === 'countries' || date !== day()) return first;
+    return worker.loadDay(date, options);
+  }
+
   function refresh(force = false) {
     renderHeader();
     if (exchangeDay && exchangeDay !== dateOf(0)) loadExchange();
@@ -682,7 +706,7 @@
       activeDay = next;
       loaded = null;
       chosenHour = null;
-      worker.loadDay(next, {signal:controller.signal, fetcher:readApi, storage}).then(result => {
+      readSummary(next, controller).then(result => {
         if (controller !== request) return;
         loaded = result;
         if (tab !== 'countries') renderData();
@@ -795,6 +819,15 @@
       (item.dateEvidence === 'EXPLICIT_SOURCE_DATE' && item.serviceDateKst <= isoDay(Date.parse(checkedDay) + dayMs));
   }
   function renderExchange() {
+    if (externalRate) {
+      $('fx-label').textContent = t('currency');
+      $('fx-short').textContent = t('rateLink');
+      $('fx-head').dataset.state = 'external';
+      $('fx-head').setAttribute('aria-label', t('currency') + ' · ' + t('rateLink'));
+      $('fx').querySelector('.rate-card').hidden = true;
+      $('fx-detail').textContent = t('rateExternal');
+      return;
+    }
     if (exchange && !verifiedRate(exchange)) exchange = null;
     const date = exchange?.serviceDateKst;
     const historic = date && date !== dateOf(0);
@@ -818,7 +851,7 @@
     ].filter(Boolean).join('\n');
   }
   async function loadExchange() {
-    if (exchangeLoading) return;
+    if (externalRate || exchangeLoading) return;
     const seq = ++exchangeRequest;
     exchangeDay = dateOf(0);
     exchangeLoading = true;
@@ -1013,8 +1046,15 @@
     $('title').focus({preventScroll:true});
     window.scrollTo(0, 0);
   });
-  window.addEventListener('online', () => { refresh(true); loadExchange(); });
-  window.addEventListener('offline', () => refresh(true));
+  let wasOffline = false;
+  window.addEventListener('online', () => {
+    // A real reconnect can supersede a failed offline read. Coalesce bursts.
+    if (request && !loaded && Date.now() - summaryRequestedAt < 1000 && !wasOffline) return;
+    wasOffline = false;
+    refresh(true);
+    loadExchange();
+  });
+  window.addEventListener('offline', () => { wasOffline = true; refresh(true); });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
       if (!$('fx').open) renderExchange();
