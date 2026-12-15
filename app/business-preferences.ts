@@ -62,4 +62,5 @@ export function saveBusinessPreferences(value: BusinessPreferences | null) {
   // Only an explicit choice/save dismisses a visiting link. Opening it never writes storage.
   clearSavedVisitScope();
   window.dispatchEvent(new Event(CHANGE));
+  return !failed;
 }

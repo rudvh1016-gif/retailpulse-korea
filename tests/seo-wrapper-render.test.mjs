@@ -6,6 +6,7 @@ import test from 'node:test';
 import ts from 'typescript';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
+import {SellerVisitChoice,ShiftOpening} from '../app/shift-entry.tsx';
 import {airportFocusCopy} from '../app/airport-focus-copy.ts';
 
 // Render the real wrapper while isolating unrelated API readers and nested widgets.
@@ -17,7 +18,7 @@ test('airport home wrapper renders English copy and keeps Korean copy and links'
   assert.ok(start>=0&&end>start);
   const jsx=source.slice(start,end).replace('export function','function')+'\nglobalThis.Wrapper=AirportFocusGlance;';
   const compiled=ts.transpileModule(jsx,{compilerOptions:{jsx:ts.JsxEmit.React,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-  const context=vm.createContext({React,require:createRequire(import.meta.url),airportFocusCopy,
+  const context=vm.createContext({React,SellerVisitChoice,ShiftOpening,require:createRequire(import.meta.url),airportFocusCopy,
     // Keep the real server-rendered hook lifecycle: effects do not run, while
     // shared data readers start pending rather than inventing airport records.
     useState:React.useState,useEffect:React.useEffect,useAirportHashReveal:()=>{},
@@ -42,4 +43,8 @@ test('airport home wrapper renders English copy and keeps Korean copy and links'
   assert.match(ko,/근무 중 확인/);
   assert.match(ko,/href="\/ko\/airport\?date=2026-10-23"/);
   assert.match(ko,/class="shift-resources"/);
+  assert.doesNotMatch(ko,/class="focus-staff-links"/);
+  // No opt-in control, Google script or analytics markup before client preferences load.
+  assert.doesNotMatch(ko,/판매사원 이용 조사|googletagmanager|seller_visit_opt_in/);
+  assert.equal(renderToStaticMarkup(React.createElement(ShiftOpening,{lang:'ko',missing:true})), '');
 });

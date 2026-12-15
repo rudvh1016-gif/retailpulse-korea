@@ -224,3 +224,54 @@ for(const width of [390,1024,1440])test(`shared Korean header holds its typograp
   expect(metrics,path).toEqual(reference);
  }
 });
+
+test('a first airport visit shows verified rolling departures before saving, with the selected terminal',async({page})=>{
+ await page.setViewportSize({width:320,height:930});
+ await fixtures(page);
+ await page.goto('/ko?insight=briefing&from=airport&terminal=T2&date='+day);
+ const card=page.getByTestId('shift-upcoming');
+ await expect(card).toContainText('T2 전체');
+ await expect(card).toContainText('13:00–14:00');
+ await expect(card).toContainText('0편 → 0편');
+ await expect(page.getByTestId('shift-settings').getByRole('combobox',{name:'터미널',exact:true})).toHaveValue('T2');
+ expect(await page.evaluate(key=>localStorage.getItem(key),BUSINESS_KEY)).toBeNull();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ await page.goto('/ko?insight=briefing&terminal=all&date='+day);
+ await expect(card).toContainText('T1 + T2');
+ await page.goto('/ko?insight=briefing&terminal=T2&date=2026-10-31');
+ await expect(page.getByTestId('shift-settings')).toBeVisible();
+ await expect(card).toHaveCount(0);
+});
+
+test('a temporary building change preserves the saved store and sharing starts with the short handoff',async({page})=>{
+ await fixtures(page);
+ await page.addInitScript(({key,value})=>{
+  localStorage.setItem(key,JSON.stringify(value));
+  Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async(text:string)=>{
+    document.body.dataset.testCopy=text;
+  }}});
+ },{key:BUSINESS_KEY,value:shift});
+ await page.goto('/ko?insight=briefing&from=airport&terminal=T1&date='+day);
+ const scope=page.getByTestId('shift-scope'),card=page.getByTestId('shift-briefing');
+ await expect(scope).toContainText('T2');
+ await card.getByRole('button',{name:'T1로만 보기',exact:true}).click();
+ await expect(scope).toContainText('T1');
+ await expect(scope).not.toContainText('서편 근무');
+ await expect(card.getByTestId('shift-count').locator('strong')).toHaveText('1');
+ expect(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)??'null'),BUSINESS_KEY)).toEqual(shift);
+ await card.getByRole('button',{name:'내 설정 T2로 돌아가기'}).click();
+ await expect(scope).toContainText('서편 근무');
+ const message=card.getByTestId('handoff-preview');
+ await expect(message).toContainText('via=team');
+ await expect(message).not.toContainText(/07:00|15:00–|terminal=|side=|매장명/);
+ const copy=card.getByRole('button',{name:'문구 복사',exact:true});
+ await copy.click();
+ await expect.poll(()=>page.evaluate(()=>document.body.dataset.testCopy)).toEqual(await message.innerText());
+ await card.getByRole('checkbox',{name:/상세 문구로 공유/}).check();
+ await copy.click();
+ await expect.poll(()=>page.evaluate(()=>document.body.dataset.testCopy)).toContain('07:00–15:00');
+ await page.reload();
+ await expect(scope).toContainText('T2');
+ await expect(message).toBeVisible();
+ await expect(card.getByRole('checkbox',{name:/상세 문구로 공유/})).not.toBeChecked();
+});
