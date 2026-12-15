@@ -15,7 +15,15 @@ test('the two iPhone listing URLs resolve anonymously on a small screen without 
       // HTTP 200 for an informational page is not proof of policy publication.
       const marker = await page.locator('body').getAttribute('data-policy');
       expect(['information', 'published']).toContain(marker);
-      await expect(page.locator('a[href^="mailto:"]')).toHaveCount(marker === 'published' ? 1 : 0);
+      const contact = await page.locator('body').getAttribute('data-contact');
+      expect(['available', 'unavailable']).toContain(contact);
+      if (marker === 'published') expect(contact).toBe('available');
+      const mail = page.locator('a[href^="mailto:"]');
+      await expect(mail).toHaveCount(contact === 'available' ? 1 : 0);
+      if (contact === 'available') {
+        await expect(mail).toBeVisible();
+        expect(await mail.getAttribute('href')).toBe('mailto:' + (await mail.innerText()));
+      }
     }
   } finally {
     await context.close();

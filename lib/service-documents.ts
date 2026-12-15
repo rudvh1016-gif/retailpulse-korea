@@ -4,6 +4,17 @@ const fields = ['version', 'effectiveDate', 'operator', 'email', 'processing', '
   'retention', 'providers', 'overseas', 'logs'] as const;
 type Policy = Record<(typeof fields)[number], string>;
 
+// Both publication paths accept a single plain mailbox. Reject query strings,
+// multiple recipients and line breaks rather than normalizing them.
+function isMailbox(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length > 254 || /[\r\n]/.test(value)) return false;
+  const [local, domain, ...extra] = value.split('@');
+  return extra.length === 0 && local.length <= 64 && !local.includes('..')
+    && !local.startsWith('.') && !local.endsWith('.') && /^[A-Za-z0-9._+-]+$/.test(local)
+    && !!domain && domain.includes('.') && domain.split('.').every(label =>
+      /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/.test(label));
+}
+
 // Reuse the public fields from #619. An account-only or unapproved record must
 // never publish a personal contact on these separate web + app routes.
 function approvedPolicy(raw: unknown): Policy | null {
@@ -13,7 +24,7 @@ function approvedPolicy(raw: unknown): Policy | null {
     if (data?.publish !== true || data?.scope !== 'web-iphone') return null;
     if (fields.some(key => typeof data[key] !== 'string' || !data[key].trim())) return null;
     if (data.operator.length > 100 || !/^[A-Za-z0-9._-]{1,80}$/.test(data.version)
-      || data.email.length > 254 || !/^[A-Za-z0-9._+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/.test(data.email)
+      || !isMailbox(data.email)
       || !/^\d{4}-\d{2}-\d{2}$/.test(data.effectiveDate)
       || new Date(data.effectiveDate + 'T00:00:00Z').toISOString().slice(0, 10) !== data.effectiveDate
       || Date.parse(data.effectiveDate + 'T00:00:00+09:00') > Date.now()) return null;
@@ -31,23 +42,27 @@ function escapeText(value: string) {
 async function publicationRecord() {
   try {
     const { env } = await import('cloudflare:workers');
-    return 'KORETAIL_PUBLIC_PRIVACY_POLICY' in env ? env.KORETAIL_PUBLIC_PRIVACY_POLICY : undefined;
+    return {
+      policy: 'KORETAIL_PUBLIC_PRIVACY_POLICY' in env ? env.KORETAIL_PUBLIC_PRIVACY_POLICY : undefined,
+      support: 'KORETAIL_PUBLIC_SUPPORT_EMAIL' in env ? env.KORETAIL_PUBLIC_SUPPORT_EMAIL : undefined,
+    };
   } catch {
     // A local build has no production settings.
-    return undefined;
+    return { policy: undefined, support: undefined };
   }
 }
 
-function contact(policy: Policy | null) {
-  return policy
+function contact(policy: Policy | null, email: string | null) {
+  return email
     ? `<h2>문의 및 개인정보 요청</h2>
-<p>운영자 ${policy.operator} · <a href="mailto:${policy.email}">${policy.email}</a></p>
+<p>${policy ? '운영자 ' + policy.operator + ' · ' : '코리테일 문의 · '}<a href="mailto:${email}">${email}</a></p>
+<p>오류가 난 화면 이름과 발생한 순서만 적어 주세요. 고객 정보, 여권, 항공권, 근무표나 백업 파일은 보내지 마세요.</p>
 <p>열람·정정·삭제 및 처리 정지는 위 메일로 요청하세요. 개인 자료를 공개 게시판에 남기지 마세요.</p>`
     : `<h2>개인정보 문의</h2>
 <p>개인정보 문의를 받을 비공개 연락처는 아직 이 페이지에 표시되지 않습니다. 공개 오류 게시판에 개인정보나 권리 행사에 필요한 자료를 올리지 마세요.</p>`;
 }
 
-function privacy(policy: Policy | null) {
+function privacy(policy: Policy | null, email: string | null) {
   return `${policy ? `<p>시행일 ${policy.effectiveDate} · 버전 ${policy.version}</p>
 <h2>처리 항목과 목적</h2><p>${policy.processing}</p>
 <h2>보관 기간과 파기</h2><p>${policy.retention}</p>
@@ -73,10 +88,10 @@ function privacy(policy: Policy | null) {
 <h2>자료 요청과 외부 서비스</h2>
 <p>자료를 읽을 때 조회 날짜와 같은 요청 조건, IP 주소 등 통신 정보가 처리될 수 있습니다. 서비스 제공과 오류 확인에 Cloudflare를 이용합니다. 웹에서는 Cloudflare의 방문 통계가 별도로 처리될 수 있습니다.</p>
 <p>웹의 브리핑 공유 문구에는 근무시간과 구역 등이 들어갈 수 있습니다. 보내기 전에 내용을 확인하세요. 공유한 자료는 받는 사람과 선택한 서비스에 남을 수 있습니다. 외부 링크를 열면 해당 사이트의 방침이 적용됩니다.</p>
-${contact(policy)}`;
+${contact(policy, email)}`;
 }
 
-function support(policy: Policy | null) {
+function support(policy: Policy | null, email: string | null) {
   return `<h2>근무시간으로 조회하기</h2>
 <p>웹의 <a href="/ko?insight=briefing">내 근무 브리핑</a>에서 터미널과 근무시간을 선택하세요. iPhone 앱에서는 근무 설정을 저장한 뒤 ‘근무 브리핑’을 확인하세요.</p>
 <h2>예보와 자료 시각 확인하기</h2>
@@ -88,14 +103,19 @@ function support(policy: Policy | null) {
 <ul><li><a href="https://www.data.go.kr/data/15095066/openapi.do">인천국제공항공사 승객예고</a></li>
 <li><a href="https://www.data.go.kr/data/15140153/openapi.do">항공편 운항 정보</a></li>
 <li><a href="https://www.data.go.kr/data/15161098/openapi.do">T2 출국장 혼잡도</a></li></ul>
-${contact(policy)}
+${contact(policy, email)}
 <h2>일반 오류 제보</h2>
 <p>GitHub 계정이 있으면 화면 이름과 오류가 발생한 순서를 공개로 제보할 수 있습니다. 누구나 글을 볼 수 있습니다. 이름, 연락처, 근무표, 여권·항공권, 고객 정보, 화면 사진이나 백업 파일은 올리지 마세요.</p>
 <a href="https://github.com/rudvh1016-gif/retailpulse-korea/issues" rel="noreferrer">공개 오류 게시판 열기</a>`;
 }
 
-export async function serviceDocument(page: Page, raw?: unknown): Promise<Response> {
-  const policy = approvedPolicy(raw === undefined ? await publicationRecord() : raw);
+export async function serviceDocument(page: Page, raw?: unknown, mailbox?: unknown): Promise<Response> {
+  const record = raw === undefined && mailbox === undefined
+    ? await publicationRecord()
+    : { policy: raw, support: mailbox };
+  const policy = approvedPolicy(record.policy);
+  // A standalone mailbox can never enable the policy, operator name, or draft fields.
+  const email = policy?.email ?? (isMailbox(record.support) ? record.support : null);
   const privacyTitle = policy ? '개인정보처리방침' : '개인정보 처리 안내';
   const title = page === 'support' ? '도움말 및 문의' : privacyTitle;
   const html = `<!doctype html>
@@ -113,9 +133,9 @@ a:focus-visible{outline:2px solid #334d78;outline-offset:2px}
 h1{font-size:1.75rem;line-height:1.3}h2{font-size:1.15rem;margin:1.6rem 0 .35rem}
 p{margin:.4rem 0;white-space:pre-line}ul{padding-left:1.2rem}
 </style></head>
-<body data-policy="${policy ? 'published' : 'information'}">
+<body data-policy="${policy ? 'published' : 'information'}" data-contact="${email ? 'available' : 'unavailable'}">
 <header><a href="/ko"><strong>KORETAIL</strong></a><a href="#content">본문으로</a></header>
-<main id="content"><h1>${title}</h1>${page === 'privacy' ? privacy(policy) : support(policy)}</main>
+<main id="content"><h1>${title}</h1>${page === 'privacy' ? privacy(policy, email) : support(policy, email)}</main>
 <footer><a href="/ko">한눈에</a>${page === 'privacy' ? '<a href="/support">도움말 및 문의</a>' : `<a href="/privacy">${privacyTitle}</a>`}</footer>
 </body></html>`;
   return new Response(html, { headers: {
