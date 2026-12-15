@@ -6,7 +6,7 @@ import { scheduledWeatherDay, historyBudget, storeDay, readHistory, historyDate 
 import { shiftKstDay } from '../lib/kst';
 import { rehearseReaders } from './rehearse-history-readers';
 import { CloudflareD1RestDatabase } from '../lib/d1-rest';
-import { accountUsage, fetchOnce, recoveryBookmark } from './d1-maintenance';
+import { dailyMaintenance, accountUsage, fetchOnce, recoveryBookmark } from './d1-maintenance';
 import { resolveProductionDatabaseConfig } from './production-database';
 import { reportProductionD1StorageHeadroom } from './report-d1-storage-headroom';
 
@@ -20,7 +20,8 @@ async function distribute() {
   const startedAt = Date.now();
   const day = new Date().toISOString().slice(0, 10);
   if (process.env.GITHUB_REF !== 'refs/heads/main') throw Error('HISTORY_MAIN_ONLY');
-  const { copy, retireWeather } = historyMode(process.env.GITHUB_EVENT_NAME,process.env.HISTORY_OPERATION);
+  const automatic = dailyMaintenance(process.env, startedAt);
+  const { copy, retireWeather } = historyMode(process.env.GITHUB_EVENT_NAME, process.env.HISTORY_OPERATION, automatic);
   const apply = copy || retireWeather;
   const weatherOnly = retireWeather && !copy;
   const config = resolveProductionDatabaseConfig('production');

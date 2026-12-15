@@ -46,6 +46,12 @@ name: Collect Realtime Signals
 # path, taken together with removing the Worker Cron.
 on:
   workflow_dispatch:
+    inputs:
+      maintenance_utc:
+        description: Optional UTC alarm time supplied by the existing production Worker
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -151,3 +157,41 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           RPK_CENTRAL_RECOVERY_OWNER_APPROVED: ${{ vars.RPK_CENTRAL_RECOVERY_OWNER_APPROVED }}
           RPK_CENTRAL_RECOVERY_RUNTIME_ENABLED: ${{ vars.RPK_CENTRAL_RECOVERY_RUNTIME_ENABLED }}
+
+  # Once on the existing 00:37 UTC alarm. No provider calls. The collection
+  # job has its own lock and never waits for maintenance. Run history before
+  # Seoul so the daily 40k reservation cannot crowd out archive verification.
+  daily_storage:
+    if: ${{ vars.ENABLE_PRODUCTION_COLLECTOR == 'true' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && inputs.maintenance_utc != '' }}
+    concurrency:
+      group: production-collector
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 12
+    env:
+      RPK_MAINTENANCE_UTC: ${{ inputs.maintenance_utc }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.13.1
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Verify compressed history on separate free D1 stores
+        timeout-minutes: 4
+        run: node --import tsx scripts/distribute-history.ts
+        env:
+          HISTORY_OPERATION: distribute
+          CLOUDFLARE_D1_WRITE_TOKEN: ${{ secrets.CLOUDFLARE_D1_WRITE_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Measure and retire historical Seoul records within the shared D1 allowance
+        if: ${{ !cancelled() }}
+        timeout-minutes: 4
+        run: node --import tsx scripts/cleanup-retired-seoul.ts
+        env:
+          RPK_RETIRED_SEOUL_CLEANUP: ${{ vars.RPK_RETIRED_SEOUL_CLEANUP }}
+          CLOUDFLARE_D1_WRITE_TOKEN: ${{ secrets.CLOUDFLARE_D1_WRITE_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

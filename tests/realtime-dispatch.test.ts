@@ -207,7 +207,7 @@ test("the trigger can never dispatch a workflow outside the allowlist", async ()
 test("the Worker scheduled handler stays trigger-only", () => {
   const worker = readFileSync(new URL("../worker/index.ts", import.meta.url), "utf8");
   assert.match(worker, /async scheduled\(/);
-  assert.match(worker, /dispatchScheduledCollection\(event\.cron, env\)/);
+  assert.match(worker, /dispatchScheduledCollection\(event\.cron, env, fetch, undefined, event\.scheduledTime\)/);
   for (const forbidden of ["collectAirport", "collectSeoul", "sha256", "env.DB", "runD1Batches", "apis.data.go.kr"]) {
     assert.equal(worker.includes(forbidden), false, `scheduled handler must not contain ${forbidden}`);
   }

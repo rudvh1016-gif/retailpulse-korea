@@ -1,5 +1,19 @@
 import type { ProductionDatabaseConfig } from './production-database';
 
+// The two manual maintenance workflows have no automatic allowance.
+// Reject stale tickets, reruns, and any other scheduled owner before D1 access.
+export function dailyMaintenance(env: NodeJS.ProcessEnv, now = Date.now()) {
+  const owner = 'rudvh1016-gif/retailpulse-korea/.github/workflows/collect-realtime.yml@refs/heads/main';
+  const ticket = env.RPK_MAINTENANCE_UTC;
+  if (!ticket && env.GITHUB_WORKFLOW_REF !== owner && env.GITHUB_EVENT_NAME === 'workflow_dispatch') return false;
+  if (!Number.isFinite(now) || env.GITHUB_EVENT_NAME !== 'workflow_dispatch' || env.GITHUB_WORKFLOW_REF !== owner ||
+      env.GITHUB_REF !== 'refs/heads/main' || env.GITHUB_RUN_ATTEMPT !== '1' ||
+      ticket !== new Date(now).toISOString().slice(0, 10) + 'T00:37Z') throw Error('D1_MAINTENANCE_WINDOW');
+  const age = now - Date.parse(ticket);
+  if (age < 0 || age >= 90 * 60_000) throw Error('D1_MAINTENANCE_WINDOW');
+  return true;
+}
+
 const responseTimeout = 10_000;
 export const fetchOnce: typeof fetch = async (input, init) => {
   const response = await fetch(input, { ...init, signal: AbortSignal.timeout(responseTimeout), redirect: 'manual' });

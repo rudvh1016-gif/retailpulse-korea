@@ -81,22 +81,8 @@ jobs:
           RPK_CUSTOMS_NEWS_COLLECTION_ENABLED: "true"
           RPK_CUSTOMS_RSS_LINKS_ENABLED: "true"
           CLOUDFLARE_D1_WRITE_TOKEN: ${{ secrets.CLOUDFLARE_D1_WRITE_TOKEN }}
-      - name: Measure and retire historical Seoul records within the shared D1 allowance
-        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name == 'schedule' }}
-        timeout-minutes: 4
-        run: node --import tsx scripts/cleanup-retired-seoul.ts
-        env:
-          RPK_RETIRED_SEOUL_CLEANUP: ${{ vars.RPK_RETIRED_SEOUL_CLEANUP }}
-          CLOUDFLARE_D1_WRITE_TOKEN: ${{ secrets.CLOUDFLARE_D1_WRITE_TOKEN }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      - name: Verify compressed history on separate free D1 stores
-        if: ${{ success() && github.ref == 'refs/heads/main' && github.event_name == 'schedule' }}
-        timeout-minutes: 4
-        run: node --import tsx scripts/distribute-history.ts
-        env:
-          HISTORY_OPERATION: distribute
-          CLOUDFLARE_D1_WRITE_TOKEN: ${{ secrets.CLOUDFLARE_D1_WRITE_TOKEN }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      # Storage maintenance has one owner in collect-realtime.yml. A delayed
+      # daily collector must never trigger a second weather or Seoul cleanup.
 
   customs-allowance-check:
     # Shares the existing daily event, but another collector's failure cannot skip it.

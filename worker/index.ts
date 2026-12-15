@@ -43,6 +43,7 @@ interface ExecutionContext {
 
 interface ScheduledEvent {
   cron: string;
+  scheduledTime: number;
 }
 
 // Image security config. SVG sources with .svg extension auto-skip the
@@ -104,7 +105,7 @@ const worker = {
    * See docs/REALTIME_SCHEDULER_AUDIT.md.
    */
   async scheduled(event: ScheduledEvent, env: Env, ctx: ExecutionContext): Promise<void> {
-    ctx.waitUntil(dispatchScheduledCollection(event.cron, env).then((log) => {
+    ctx.waitUntil(dispatchScheduledCollection(event.cron, env, fetch, undefined, event.scheduledTime).then((log) => {
       // The log record carries no header, token or authenticated URL.
       console.log(JSON.stringify(log));
     }));
