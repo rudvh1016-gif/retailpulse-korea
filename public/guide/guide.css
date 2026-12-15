@@ -504,6 +504,8 @@ h2 {
 }
 .type {
   display: block;
+  width: max-content;
+  margin-inline: auto;
   position: relative;
   color: #dde4ed;
 }
