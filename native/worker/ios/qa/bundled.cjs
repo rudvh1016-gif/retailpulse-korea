@@ -11,6 +11,7 @@
     const now = new Date('2026-12-12T04:00:00Z');
     await page.clock.setFixedTime(now);
     const stamp = new Date(now.getTime() - 60000).toISOString();
+    let waitStamp = stamp;
     let online = true, capped = false, partial = false;
     const hourly = [0,1,3,5,28,74,158,109,94,89,110,111,79,82,114,88,70,78,96,73,33,21,10,123];
     const today = '2026-12-12', tomorrow = '2026-12-13';
@@ -61,7 +62,7 @@
         passengerForecastTimelineByTerminal:{T1:rows,T2:rows},
         scheduledBriefing:{serviceDateKst:day,basis:'OFFICIAL_DEPARTURE_SCHEDULE',scheduled,capped},
         congestion:[
-          {terminal:'T2',zone:'DG1_A',observedAt:stamp,waitTimeMinutes:44,waitingCount:120,freshness:'LIVE'},
+          {terminal:'T2',zone:'DG1_A',observedAt:waitStamp,waitTimeMinutes:44,waitingCount:120,freshness:'LIVE'},
           {terminal:'T2',zone:'DG1_B',observedAt:stamp,waitTimeMinutes:45,freshness:'LIVE'},
           {terminal:'T2',zone:'DG1_C',observedAt:stamp,waitTimeMinutes:0,freshness:'LIVE'},
           {terminal:'T2',zone:'DG2_B',observedAt:stamp,waitTimeMinutes:56,freshness:'STALE'}
@@ -70,6 +71,7 @@
     });
     await page.goto('http://127.0.0.1:4183/worker-preview/live.html');
     await page.locator('#peak.time').waitFor();
+    assert.match(await page.locator('#peak').textContent(), /06–07/);
     assert.equal(await page.locator('#day-summary dd').nth(1).innerText(), '6편');
     assert.equal(await page.locator('.brand img').evaluate(img => img.complete && img.naturalWidth > 0), true);
     assert.equal(await page.locator('.welcome').evaluate(img => img.complete && img.naturalWidth > 0), true);
@@ -151,6 +153,9 @@
       await page.locator('#close').selectOption('15:00');
       await page.locator('#settings [type=submit]').click();
       assert.equal(await page.locator('#shift-hours').innerText(),'07:00–15:00');
+      assert.equal(await page.locator('#peak-label').innerText(), '근무 중 피크');
+      assert.match(await page.locator('#peak').textContent(), /14–15/);
+      assert.match(await page.locator('#summary').innerText(), /하루 피크.*06:00–07:00/s);
       assert.equal(await page.locator('html').getAttribute('data-place'),zone);
       assert.equal(await page.locator('#day-summary dd').nth(1).innerText(), {T1:'1편',CONCOURSE:'2편',T2:'3편'}[zone]);
       assert.match(await page.locator('#hours tbody tr.peak').textContent(), /114명/);
@@ -256,6 +261,25 @@
     // Each tab owns its temporary scope. The saved work location survives browsing.
     await page.locator('button[data-place="CONCOURSE"]').click();
     assert.match(await page.locator('#source').innerText(), /T1/);
+    await page.locator('#calendar-open').click();
+    await page.locator('[data-offset="1"]').click();
+    await page.locator('#peak.time').waitFor();
+    await page.locator('.quick [data-go="guide"]').click();
+    await page.locator('#guide-place').waitFor();
+    assert.equal(await page.locator('#guide-place').inputValue(), 'CONCOURSE');
+    assert.match(await page.locator('#briefing-title').innerText(), /2026-12-13/);
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('koretail-worker-preview-preferences-v1')).place), 'T2');
+    await selectTab('work');
+    await page.locator('button[data-place="T2"]').click();
+    await page.locator('#calendar-open').click();
+    await page.locator('[data-offset="0"]').click();
+    await page.locator('#peak.time').waitFor();
+    await page.locator('#peak').click();
+    await page.locator('#guide-place').waitFor();
+    assert.match(await page.locator('#briefing-title').innerText(), /2026-12-12/);
+    assert.match(await page.locator('#briefing').innerText(), /114명/);
+    await selectTab('work');
+    await page.locator('button[data-place="CONCOURSE"]').click();
     await selectTab('guide');
     assert.equal(await page.locator('html').getAttribute('data-place'), 'T2');
     await page.locator('#calendar-open').click();
@@ -325,6 +349,28 @@
     }
     await page.evaluate(() => { document.documentElement.style.fontSize = '16px'; });
     await selectTab('work');
+    // Returning on the same KST date should request fresh checkpoint data just once.
+    await page.locator('#peak.time').waitFor();
+    const summaryCalls = () => calls.filter(url => url.includes('/summary?')).length;
+    const resume = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    const startCalls = summaryCalls();
+    await resume();
+    assert.equal(summaryCalls(), startCalls);
+    const afterBreak = new Date(now.getTime() + 20 * 60_000);
+    waitStamp = afterBreak.toISOString();
+    await page.clock.setFixedTime(afterBreak);
+    await resume();
+    await resume();
+    await page.waitForFunction(() => document.querySelector('#wait-line').innerText.includes('44분') &&
+      !document.querySelector('#wait-line').innerText.includes('45분'));
+    assert.equal(summaryCalls(), startCalls + 1);
+    online = false;
+    await page.clock.setFixedTime(new Date(afterBreak.getTime() + 21 * 60_000));
+    await resume();
+    await page.locator('#state').filter({hasText:/연결 실패.*저장본/}).waitFor();
+    assert.match(await page.locator('#peak').textContent(), /14–15/);
+    assert.doesNotMatch(await page.locator('#wait-line').innerText(), /44분/);
+    online = true;
     capped = partial = true;
     await page.locator('#refresh').click();
     await page.locator('#source').filter({hasText:/일부 시간대/}).waitFor();

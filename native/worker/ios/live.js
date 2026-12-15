@@ -72,6 +72,7 @@
   const checked = read(taskKey);
   let checks = checked && typeof checked === 'object' && !Array.isArray(checked) ? checked : {};
   let tab = 'work', activeDay, request, loaded, shareText;
+  let summaryRequestedAt = 0;
   let routeMonths = null, routeState = 'idle', expanded = false;
   let exchange = null, exchangeRequest = 0, exchangeDay, exchangeLoading = false, exchangeFailed = false;
   // A temporary lookup never changes the saved shift. Relative day choices
@@ -142,6 +143,7 @@
     const formatted = formatDay(day(), true);
     $('day-label').textContent = day().slice(0, 4) === dateOf(0).slice(0, 4) ? formatted : day();
     $('calendar-open').setAttribute('aria-label', t('date') + ' ' + day());
+    $('quick-guide').setAttribute('aria-label', [t('prep'), day(), t(current.place)].join(' · '));
     all('[data-offset]').forEach(el => el.setAttribute('aria-pressed', String(day() === dateOf(Number(el.dataset.offset)))));
     all('button[data-place]').forEach(el => el.setAttribute('aria-pressed', String(el.dataset.place === current.place)));
     $('shift-label').textContent = settings.configured ? t('setup') + ' · ' + t(settings.place) : t('setup');
@@ -483,7 +485,7 @@
         button.tabIndex = active ? 0 : -1;
       }
       // The selected column may move. Keep the actual forecast peak visible.
-      $('summary').replaceChildren(peaks.length ? readout('peak',peaks.map(band).join(', '),high) : node('p',t('flat')));
+      $('summary').replaceChildren(peaks.length ? readout('dayPeak',peaks.map(band).join(', '),high) : node('p',t('flat')));
       if (!peaks.includes(hour)) $('summary').append(readout('chosen',band(hour),row.people));
     };
     for (const {hour, people:amount} of bands) {
@@ -550,7 +552,7 @@
     $('state').textContent = saved || (loaded?.status === 'error' ? t('retry') : loaded?.status === 'cleared' ? t('cleared') : '');
     const relative = [-1,0,1].find(offset => dateOf(offset) === activeDay);
     const dateLabel = relative == null ? activeDay : t(['yesterday','today','tomorrow'][relative+1]);
-    $('metric').textContent = (scope === 'T1' ? 'T1 ' : '') + t('daily');
+    $('metric').textContent = (scope === 'T1' ? 'T1 ' : '') + t(settings.shift ? 'total' : 'daily');
     const total = whole.bands.length ? number(whole.bands.reduce((sum,row) => sum + row.people,0)) : null;
     withUnit($('daily'), total, 'people');
     $('daily').classList.toggle('unavailable', !total);
@@ -558,7 +560,11 @@
     $('basis').textContent = [activeDay, scopeLine, source, scheduled && (t('flightTotal') + ' · ' + stamp(scheduled.asOf) + ' KST')].filter(Boolean).join(' · ');
     primaryFlightCount();
     withUnit($('transfers'), transferTotal(scope), 'people');
-    const hour = whole.peaks[0];
+    // The home total and chart cover the day. A configured shift uses the
+    // same complete intervals as the briefing, never a fallback daily peak.
+    const hour = settings.shift ? forecast.peaks[0] : whole.peaks[0];
+    $('peak-label').textContent = t(settings.shift ? 'shiftPeak' : 'dayPeak');
+    $('peak-link').dataset.go = settings.shift ? 'guide' : 'airport';
     withUnit($('peak'), hour != null ? pad(hour) + '–' + pad(hour+1) : null, 'hours');
     $('peak').classList.toggle('time', hour != null);
     if (!loaded) $('peak').textContent = t('loading');
@@ -579,11 +585,11 @@
     );
     $('comparisons').replaceChildren(stat(t('total'), daily), ...comparisons.map(el => el.cloneNode(true)));
     $('briefing-title').textContent = [activeDay, scopeLine].join(' · ');
-    const peak = node('span',t('peak')), amount = node('strong');
+    const peak = node('span',t(briefingShift() ? 'shiftPeak' : 'dayPeak')), amount = node('strong');
     peak.className = 'pill';
     withUnit(amount,highest,'people');
     const sum = bands.reduce((sum,b) => sum+b.people,0);
-    $('briefing').replaceChildren(peak,node('b',headline),node('p',t(place) + ' ' + t('daily')),amount,
+    $('briefing').replaceChildren(peak,node('b',headline),node('p',t(place) + ' ' + t('hourlyPeople')),amount,
       node('small',bands.length ? shiftText() + ' ' + t('subtotal') + ' ' + people(sum) : source));
     shareText = bands.length ? ['KORETAIL', activeDay + ' · ' + scopeLine, t('metric') + ' · ' + headline, highest + t('people'), source, saved].filter(Boolean).join('\n') : '';
     $('share').disabled = !shareText;
@@ -638,10 +644,17 @@
       return;
     }
     const next = day();
-    if (next !== activeDay || force) {
+    // User navigation or foreground return can outlive the 20-minute wait
+    // window. Reload only the summary, with no polling or duplicate request.
+    const elapsed = Date.now() - summaryRequestedAt;
+    const recheck = loaded && loaded.status !== 'cleared' && !document.hidden &&
+      (elapsed >= 20 * 60_000 || (elapsed >= 60_000 &&
+        (Date.now() > observationExpiry || loaded.status === 'saved' || loaded.status === 'error')));
+    if (next !== activeDay || force || recheck) {
       request?.abort();
       const controller = new AbortController();
       request = controller;
+      summaryRequestedAt = Date.now();
       activeDay = next;
       loaded = null;
       chosenHour = null;
@@ -965,7 +978,9 @@
   for (const link of all('[data-tab], [data-go]')) link.addEventListener('click', event => {
     event.preventDefault();
     const next = link.dataset.tab || link.dataset.go;
-    if (link.dataset.go === 'airport') filters.airport = {...selected()};
+    // Explicit shortcuts carry the current scope. Bottom tabs retain their
+    // own temporary filters, and navigating never writes shift preferences.
+    if (link.dataset.go === 'airport' || link.dataset.go === 'guide') filters[next] = {...selected()};
     expandedFlights = false;
     tab = next;
     refresh();
