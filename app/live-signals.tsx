@@ -1352,9 +1352,10 @@ function AirportMonthChart({ days, lang, numberLocale, unit }: {
           {day.total === null ? '—' : Math.round(day.total).toLocaleString(numberLocale)}
         </span>)}
       </div>}
+      {/* A keyboard scroll can move a bar under a stationary pointer. Only actual mouse movement should change that selection. */}
       <div className="airport-month-picks" role="group" aria-label={mtdCopy.daily[lang]}>
         {days.map((day) => <button key={day.date} type="button" aria-pressed={day.date === shownDay.date} style={{ flex: `0 0 ${100 / slots}%` }}
-          onClick={() => setActive(day.date)} onPointerDown={()=>setActive(day.date)} onPointerEnter={e=>{if(e.pointerType==='mouse')setActive(day.date);}} onPointerMove={e=>{if(e.pointerType==='mouse')setActive(day.date);}} onFocus={() => setActive(day.date)}
+          onClick={() => setActive(day.date)} onPointerDown={()=>setActive(day.date)} onPointerMove={e=>{if(e.pointerType==='mouse')setActive(day.date);}} onFocus={() => setActive(day.date)}
           onKeyDown={e=>{
             if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
             e.preventDefault();

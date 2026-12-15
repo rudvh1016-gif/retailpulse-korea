@@ -111,7 +111,7 @@
  &>button:last-child{margin-left:auto}
  &>span{font-size:14px}
  &>small{font-size:15px;color:#194f94}
- &>b{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
+ &>b{position:absolute;clip-path:inset(50%);width:max-content;white-space:nowrap}
 }
 @media(max-width:370px){
  .app.lang-ko .airport-mtd .airport-month-chart:has(.month-chart-tip) .airport-month-readout{

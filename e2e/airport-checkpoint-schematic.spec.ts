@@ -24,7 +24,11 @@ for(const [lang,width] of [['ko',360],['ko',390],['ko',430],['ko',1280],['en',32
   expect(loadedDrawings.every(path=>path.includes('/assets/airport-checkpoint-schematic-'))).toBe(true);
   await expect(page.locator('.home-checkpoint-note').first()).toHaveText('보안검색·출국심사 포함 · 일부 추정');
   await expect(model).not.toContainText('막대는 대기시간');
- }else expect(loadedDrawings).toEqual([]);
+ }else{
+  expect(loadedDrawings).toEqual([]);
+  // The detail view loads its diagram as it approaches the viewport.
+  await model.scrollIntoViewIfNeeded();
+ }
  await expect(model).toBeVisible();
  await expect(model.locator('[data-checkpoint]')).toHaveCount(8);
  expect(await model.locator('[data-checkpoint]').evaluateAll(rows=>rows.map(row=>row.getAttribute('data-checkpoint')))).toEqual(['2D','2C','2B','2A','1D','1C','1B','1A']);
