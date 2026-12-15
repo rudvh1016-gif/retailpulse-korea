@@ -101,16 +101,19 @@ export function datesBetween(start: string, end: string): string[] {
 export type MtdScope = "all" | "T1" | "T2";
 
 /**
- * Per-day totals for one scope, using the daily screen's own completeness rule.
+ * Per-day totals for the three scopes, using the daily screen's own completeness rule.
  *
  * `all` requires BOTH terminals complete on that date with matching band grids,
  * exactly as the day view does, so a month total can never be a T1-only figure
  * wearing an all-airport label.
  */
-function dayTotal(rows: AirportForecastAggregateRow[], date: string, scope: MtdScope): number | null {
+export function dayTotals(rows: AirportForecastAggregateRow[], date: string): Record<MtdScope, number | null> {
   const summary = summarizePassengerForecast(rows, date, "departure");
-  if (scope === "all") return summary.coverage.all === "COMPLETE" ? summary.total : null;
-  return summary.coverage.byTerminal[scope] === "COMPLETE" ? summary.totalByTerminal[scope] ?? null : null;
+  return {
+    all: summary.coverage.all === "COMPLETE" ? summary.total : null,
+    T1: summary.coverage.byTerminal.T1 === "COMPLETE" ? summary.totalByTerminal.T1 ?? null : null,
+    T2: summary.coverage.byTerminal.T2 === "COMPLETE" ? summary.totalByTerminal.T2 ?? null : null,
+  };
 }
 
 export function summarizeRange(
@@ -118,9 +121,10 @@ export function summarizeRange(
   start: string,
   end: string,
   scope: MtdScope,
+  past?: Record<string, Record<MtdScope, number>>,
 ): MtdRange & { days: MtdDay[] } {
   const dates = datesBetween(start, end);
-  const days: MtdDay[] = dates.map((date) => ({ date, total: dayTotal(rowsByDate.get(date) ?? [], date, scope) }));
+  const days: MtdDay[] = dates.map((date) => ({ date, total: past?.[date]?.[scope] ?? dayTotals(rowsByDate.get(date) ?? [], date)[scope] }));
   const complete = days.filter((day) => day.total !== null);
   const missingDates = days.filter((day) => day.total === null).map((day) => day.date);
   const status: MtdStatus = dates.length === 0 || complete.length === 0
@@ -144,12 +148,13 @@ export function buildMonthToDate(
   rowsByDate: Map<string, AirportForecastAggregateRow[]>,
   serviceDate: string,
   scope: MtdScope,
+  past?: Record<string, Record<MtdScope, number>>,
 ): MonthToDate {
-  const current = summarizeRange(rowsByDate, monthStartOf(serviceDate), serviceDate, scope);
+  const current = summarizeRange(rowsByDate, monthStartOf(serviceDate), serviceDate, scope, past);
   const previousEnd = previousMonthSameDay(serviceDate);
   // The previous span needs no per-day series — only its total and whether it
   // is whole — so the days are dropped rather than shipped to every client.
-  const previousFull = previousEnd ? summarizeRange(rowsByDate, monthStartOf(previousEnd), previousEnd, scope) : null;
+  const previousFull = previousEnd ? summarizeRange(rowsByDate, monthStartOf(previousEnd), previousEnd, scope, past) : null;
   const previous: MtdRange | null = previousFull
     ? {
       start: previousFull.start, end: previousFull.end, total: previousFull.total,

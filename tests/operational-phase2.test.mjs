@@ -341,6 +341,11 @@ approvedCanonicalPatches["app/airport-live-signals.tsx"].unshift(
  ["</span></strong></summary>\n      {terminal === \"all\" && summary && <FlightScopeNote", "</span></strong>\n      {terminal === \"all\" && summary && <FlightScopeNote"],
  ["    </details>}\n    <div className=\"flight-zone-controls\"", "    </div>}\n    <div className=\"flight-zone-controls\""],
 );
+// Reverse only the exact history-read optimization. Keep every earlier UI
+// hash and schedule check intact, including the A4 and holiday patches.
+approvedCanonicalPatches["app/api/live/summary/route.ts"].unshift(
+ ...JSON.parse(readFileSync("tests/fixtures/d1-read-guard-20261215-patches.json","utf8")),
+);
 function protectedUiBytes(file){
  const bytes=readFileSync(file);if(!approvedCanonicalPatches[file])return bytes;
  let source=bytes.toString('utf8');

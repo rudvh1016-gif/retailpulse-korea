@@ -46,7 +46,8 @@ import {
   type AirportForecastAggregateRow,
   type AirportTodayFlightRow,
 } from "../../../../lib/airport-today-summary";
-import { buildMonthToDate, datesBetween, monthStartOf, previousMonthSameDay, type MonthToDate } from "../../../../lib/airport-mtd";
+import { historyCache, regionalCache, type SummaryCache } from "../../../../lib/summary-history-cache";
+import { buildMonthToDate, dayTotals, datesBetween, monthStartOf, previousMonthSameDay, type MonthToDate } from "../../../../lib/airport-mtd";
 import { prepareEventsForPresentation } from "../../../../lib/event-presentation";
 import { summarizeAirlineRanking, type AirlineRankingFlightRow } from "../../../../lib/airline-ranking";
 import { AIRLINE_COUNTRY_SOURCE, lookupAirline } from "../../../../lib/airline-country";
@@ -240,7 +241,7 @@ export async function GET(request: Request) {
     const readA4Shard = dayRelation === "TODAY" ? await getPublicA4ShardReader(client) : undefined;
     return await summarizeLiveSummary(client, {
       generatedAt, now, kstNowIso, kstToday, kstHourStart, serviceDate, dayRelation, dayStartAt, availabilityMonth,
-    }, {includeSeoul:SEOUL_ENABLED,readA4Shard});
+    }, {includeSeoul:SEOUL_ENABLED,readA4Shard, cache:regionalCache(), origin:request.url});
   } catch {
     return degradedSummary({ generatedAt, kstToday, serviceDate, dayRelation, availabilityMonth });
   }
@@ -266,7 +267,12 @@ export type SummaryClient = ReadClient & { prepare(sql: string): D1PreparedState
  * Builds the summary from prepared D1 statements. Exported so a test can hand
  * in a counting double and assert the read path stays one round trip.
  */
-export async function summarizeLiveSummary(client: SummaryClient, clock: SummaryClock, scope: {includeSeoul:boolean;readA4Shard?:Awaited<ReturnType<typeof getPublicA4ShardReader>>}={includeSeoul:true}): Promise<Response> {
+export async function summarizeLiveSummary(client: SummaryClient, clock: SummaryClock, scope: {
+  includeSeoul: boolean;
+  cache?: SummaryCache;
+  origin?: string;
+  readA4Shard?: Awaited<ReturnType<typeof getPublicA4ShardReader>>;
+} = { includeSeoul: true }): Promise<Response> {
   const { generatedAt, now, kstNowIso, kstToday, kstHourStart, serviceDate, dayRelation, dayStartAt } = clock;
   const selectedDayEndAt = kstDayBounds(serviceDate).endAt;
   const observedStartAt = dayRelation === "PAST" ? dayStartAt
@@ -278,6 +284,10 @@ export async function summarizeLiveSummary(client: SummaryClient, clock: Summary
   const previousMonthEnd = previousMonthSameDay(serviceDate);
   const currentMonthDays = datesBetween(monthStartOf(serviceDate), serviceDate);
   const previousMonthDays = previousMonthEnd ? datesBetween(monthStartOf(previousMonthEnd), previousMonthEnd) : [];
+  const pastDays = [...currentMonthDays.slice(0, -1), ...previousMonthDays];
+  const history = scope.cache && scope.origin && dayRelation !== "FUTURE"
+    ? historyCache(scope.cache, scope.origin, kstToday, serviceDate, pastDays, now) : undefined;
+  const cached = await history?.read();
   const period = availabilityPeriod(clock.availabilityMonth, serviceDate);
   const statementGroups = {
     sources: [client.prepare(
@@ -501,7 +511,7 @@ export async function summarizeLiveSummary(client: SummaryClient, clock: Summary
     // departure aggregate rows (31 days x 2 terminals x 24 bands = 1,488).
     // Completeness is decided afterwards by the DAY view's own evaluator, so a
     // month total can never be built from a definition this file invented.
-    monthToDateRows: [
+    monthToDateRows: cached?.totals ? [client.prepare(monthRangeSql(1)).bind(serviceDate)] : [
       client.prepare(monthRangeSql(currentMonthDays.length)).bind(...currentMonthDays),
       ...(previousMonthDays.length ? [client.prepare(monthRangeSql(previousMonthDays.length)).bind(...previousMonthDays)] : []),
     ],
@@ -509,9 +519,11 @@ export async function summarizeLiveSummary(client: SummaryClient, clock: Summary
     // Future selections deliberately have no collected flightRows. Their
     // flightRecords comparison is therefore always null below: do not scan
     // two historical days for a value that cannot be published.
-    historicalFlightCounts: (dayRelation === 'FUTURE' ? [] : [7, 28]).map((days) => client.prepare(
+    // The unique physical-flight index (0005) makes DISTINCT redundant
+    // after excluding null IDs. Keep the 2001 overflow sentinel.
+    historicalFlightCounts: (cached?.flights || dayRelation === 'FUTURE' ? [] : [7, 28]).map((days) => client.prepare(
       `SELECT ? AS baselineDate, terminal, COUNT(*) AS flights FROM
-        (SELECT DISTINCT physical_flight_id, terminal FROM airport_flights
+        (SELECT terminal FROM airport_flights
          WHERE direction = 'departure' AND scheduled_at >= ? AND scheduled_at < ?
            AND physical_flight_id IS NOT NULL LIMIT 2001)
        GROUP BY terminal`,
@@ -592,6 +604,7 @@ export async function summarizeLiveSummary(client: SummaryClient, clock: Summary
     ? await readGroups(client, groups, { maxStatements: 46 })
     : await readGroups(client, groups, { maxStatements: 50 });
   const blocks = readResult.rows;
+  if (cached?.flights) blocks.historicalFlightCounts = cached.flights;
   // Optional overflow failures must not invalidate an otherwise refreshable main snapshot.
   const mainReadDegraded = readResult.failedGroups.length > 0 || readResult.skippedGroups.length > 0;
   const failedGroups = [...readResult.failedGroups];
@@ -812,10 +825,23 @@ export async function summarizeLiveSummary(client: SummaryClient, clock: Summary
     list.push(row);
     monthRowsByDate.set(row.targetDate, list);
   }
+  let pastTotals = cached?.totals;
+  // Do not refresh an existing half of a cache entry on every request:
+  // even a corrected historical comparison must age out after one hour.
+  if (history && !mainReadDegraded && !cached?.flights && !cached?.totals) {
+    const totals: Record<string, Record<"all" | "T1" | "T2", number>> = {};
+    for (const date of pastDays) {
+      const {all, T1, T2} = dayTotals(monthRowsByDate.get(date) ?? [], date);
+      if (all === null || T1 === null || T2 === null) break;
+      totals[date] = {all, T1, T2};
+    }
+    if (Object.keys(totals).length === pastDays.length) pastTotals = totals;
+    await history.write({flights: historicalFlightCounts, totals: pastTotals});
+  }
   const monthToDate: Record<"all" | "T1" | "T2", MonthToDate> = {
-    all: buildMonthToDate(monthRowsByDate, serviceDate, "all"),
-    T1: buildMonthToDate(monthRowsByDate, serviceDate, "T1"),
-    T2: buildMonthToDate(monthRowsByDate, serviceDate, "T2"),
+    all: buildMonthToDate(monthRowsByDate, serviceDate, "all", pastTotals),
+    T1: buildMonthToDate(monthRowsByDate, serviceDate, "T1", pastTotals),
+    T2: buildMonthToDate(monthRowsByDate, serviceDate, "T2", pastTotals),
   };
 
   const latestAirportRetrieval = [passengerToday.retrievedAt, arrivalToday.retrievedAt, flightsToday.retrievedAt, latestCongestionRetrieval]

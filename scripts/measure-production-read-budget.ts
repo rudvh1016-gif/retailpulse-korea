@@ -378,7 +378,7 @@ const HOT_QUERIES: HotQuery[] = [
   {
     name: "historicalFlightCounts",
     sql: `SELECT ? AS baselineDate, terminal, COUNT(*) AS flights FROM
-        (SELECT DISTINCT physical_flight_id, terminal FROM airport_flights
+        (SELECT terminal FROM airport_flights
          WHERE direction = 'departure' AND scheduled_at >= ? AND scheduled_at < ?
            AND physical_flight_id IS NOT NULL LIMIT 2001)
        GROUP BY terminal`,

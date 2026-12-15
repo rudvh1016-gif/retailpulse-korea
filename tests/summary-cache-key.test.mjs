@@ -274,3 +274,20 @@ test("summary browser revalidation preserves the shared cache TTL without changi
     assert.equal(canonicalSummaryRequest(forwarded, url), forwarded);
   }
 });
+
+test("week reference shares the existing five-minute edge window for one exact KST day", async () => {
+  const {shouldRouteToSummaryCache} = await import("../worker/summary-cache-routing.ts");
+  const path = "/api/live/glance-week-reference";
+  const base = ORIGIN + path;
+  assert.equal(shouldRouteToSummaryCache("GET",path),true);
+  assert.equal(shouldRouteToSummaryCache("POST",path),false);
+  const at = new Date("2026-12-14T14:59:59Z");
+  assert.equal(canonicalSummaryUrl(new URL(base+"?ignored=1"),at),base+"?date=2026-12-14");
+  assert.equal(canonicalSummaryUrl(new URL(base),new Date(+at + 1000)),base+"?date=2026-12-15");
+  for (const date of ["", "invalid", "2026-12-03"]) {
+    const url = new URL(base+"?date="+date+"&date=2026-12-01&v=123");
+    const result = canonicalSummaryRequest(new Request(url,{headers:{"cache-control":"no-cache"}}),url);
+    assert.equal(result.url,base+"?date="+date);
+    assert.equal(result.headers.has("cache-control"),false);
+  }
+});

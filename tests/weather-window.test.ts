@@ -57,3 +57,21 @@ test('all 48 hourly targets and rotation commit together or roll back together',
   assert.equal((await run()).records, 48);
   assert.equal((await run()).records, 0);
 });
+
+test('weather rotation seeks managed IDs and rowids instead of scanning the entire area', async t => {
+  const db = new SqliteD1();
+  const original = globalThis.fetch;
+  t.after(() => { globalThis.fetch = original; db.raw.close(); });
+  const item = ['TMP','POP'].map(category=>({baseDate:'20261213',baseTime:'0800',
+    fcstDate:'20261213',fcstTime:'1200',category,fcstValue:'10'}));
+  globalThis.fetch = async () => Response.json({response:{header:{resultCode:'00'},body:{items:{item}}}});
+  await collectWeatherForecasts({DB:db as unknown as D1Database, DATA_GO_KR_SERVICE_KEY:'fixture'},
+    new Date('2026-12-13T08:45:00+09:00'), {grids:[{nx:60,ny:127,areas:['myeongdong']}]});
+  const sql = db.calls.find((s:string)=>s.startsWith('DELETE FROM weather_forecast'));
+  assert.ok(sql);
+  const steps = db.raw.prepare('EXPLAIN QUERY PLAN '+sql).all(...Array(10).fill('x'))
+    .map(row=>String(row.detail));
+  assert.match(steps[0], /INTEGER PRIMARY KEY .rowid=/);
+  assert.ok(steps.some(step=>step.includes('id>? AND id<?')));
+  assert.ok(steps.every(step=>!step.includes('SCAN weather_forecast')));
+});
