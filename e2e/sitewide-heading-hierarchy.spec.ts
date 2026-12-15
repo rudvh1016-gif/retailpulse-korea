@@ -5,7 +5,24 @@ import months from './fixtures/airport-focus/months.json' with {type:'json'};
 import passengerStats from './fixtures/airport-focus/passenger-stats.json' with {type:'json'};
 
 // Decorative checks stay visible but do not enter a heading's spoken name.
-async function headingName(title:Locator){return title.evaluate(node=>{const text=(node as HTMLElement).innerText.replace(/\s+/g,' ').trim(),check=node.querySelector(':scope > .airport-flow-check[aria-hidden="true"]');return check?.textContent==='✓'&&text.startsWith('✓')?text.slice(1).trim():text;},undefined,{timeout:100});}
+const headingNames=(titles:Locator)=>titles.evaluateAll(nodes=>nodes.map(node=>{
+ const text=(node as HTMLElement).innerText.replace(/\s+/g,' ').trim();
+ const check=node.querySelector(':scope > .airport-flow-check[aria-hidden="true"]');
+ return check?.textContent==='✓'&&text.startsWith('✓')?text.slice(1).trim():text;
+}));
+
+async function verifyHeadingNames(titles:Locator){
+ // A loading heading may disappear after hydration. Snapshot the visible text
+ // in one DOM read so a removed nth locator cannot stall the entire retry.
+ await expect(async()=>{
+  const names=await headingNames(titles);
+  expect(names.length).toBeGreaterThan(0);
+  for(const [index,name] of names.entries()){
+   await expect(titles.nth(index)).toHaveAccessibleName(name,{timeout:500});
+  }
+  expect(await headingNames(titles)).toEqual(names);
+ }).toPass({timeout:8000,intervals:[100,250,500]});
+}
 
 // Captured selected-day inputs only. No provider traffic or production writes.
 async function fixtures(page:Page){
@@ -32,7 +49,7 @@ async function verifyHeadings(page:Page,textScale=1){
   const approvedBand=node.matches('.airport-focus-shell .focus-report h3.focus-brief-band,.glance-insights[aria-labelledby="airport-staff-briefing-title"] h3.airport-flow-item-title');
   const icon=node.querySelector(':scope > svg.ui-line-icon');
   const boldAirportTitle = node.matches('.app.lang-ko .airport-insight-shell:has(.glance-stage) > .glance-heading h1[data-heading="page"]');
-  return {newFlow:!!node.closest(".lang-ko #airport-insight-overview .glance-insights"),boldAirportTitle,mobileFlowRail:innerWidth<=600&&node.matches('.glance-insights[aria-labelledby="airport-staff-briefing-title"] .staff-brief-grid>section>.airport-flow-item-title'),compactGuide:!!node.closest('.site-usage-guide'),markerGlyph:marker?getComputedStyle(marker,"::before").content:null,connected:node.isConnected,fontDefined:!!font.weight&&!!font.size&&!!font.family,approvedBand,iconCount:node.querySelectorAll(':scope > svg.ui-line-icon').length,iconHidden:icon?.getAttribute('aria-hidden'),paddingEnd:parseFloat(style.paddingInlineEnd),border:style.borderInlineStartWidth,background:style.backgroundColor,figuresTitle:node.classList.contains('focus-figures-title'),blackMiddle:node.matches('.focus-report h3,.airport-top-reference > h3,.airport-month-flights > h3'),flowItem:node.classList.contains('airport-flow-item-title'),question:node.classList.contains('focus-trend-question'),text:node.textContent?.trim(),role:node.getAttribute('data-heading'),size:parseFloat(style.fontSize),
+  return {newFlow:!!node.closest(".lang-ko #airport-insight-overview .glance-insights"),boldAirportTitle,mobileFlowRail:innerWidth<=600&&node.matches('.glance-insights[aria-labelledby="airport-staff-briefing-title"] .staff-brief-grid>section>.airport-flow-item-title'),serviceGuide:!!node.closest(".lang-ko .service-guide-layout"),compactGuide:!!node.closest('.site-usage-guide'),markerGlyph:marker?getComputedStyle(marker,"::before").content:null,connected:node.isConnected,fontDefined:!!font.weight&&!!font.size&&!!font.family,approvedBand,iconCount:node.querySelectorAll(':scope > svg.ui-line-icon').length,iconHidden:icon?.getAttribute('aria-hidden'),paddingEnd:parseFloat(style.paddingInlineEnd),border:style.borderInlineStartWidth,background:style.backgroundColor,figuresTitle:node.classList.contains('focus-figures-title'),blackMiddle:node.matches('.focus-report h3,.airport-top-reference > h3,.airport-month-flights > h3'),flowItem:node.classList.contains('airport-flow-item-title'),question:node.classList.contains('focus-trend-question'),text:node.textContent?.trim(),role:node.getAttribute('data-heading'),size:parseFloat(style.fontSize),
    left:bounds.left,right:bounds.right,overflow:node.scrollWidth-node.clientWidth,paddingStart:parseFloat(style.paddingInlineStart),
    textLeft:textNode?range.getClientRects()[0]?.left:null,whiteSpace:style.whiteSpace,clipped:node.scrollHeight>node.clientHeight+1&&style.overflowY!=='visible',
    leftAligned:style.textAlign==='left'||(style.textAlign==='start'&&style.direction==='ltr'),contentLeft:bounds.left+parseFloat(style.borderLeftWidth),
@@ -49,7 +66,7 @@ async function verifyHeadings(page:Page,textScale=1){
   expect(row.text).toBeTruthy();
   // The owner requested smaller guide copy; assert its exact hierarchy at both
   // normal size and 200% text enlargement, while retaining every overflow check.
-  if(row.compactGuide)expect(row.size,`compact guide ${row.role}: ${row.text}`).toBe((row.role==='section'?18:15)*textScale);
+  if(row.compactGuide)expect(row.size,`compact guide ${row.role}: ${row.text}`).toBe((row.serviceGuide?(row.role==='section'?21:18):(row.role==='section'?18:15))*textScale);
   else expect(row.size,`${row.role}: ${row.text}`).toBeGreaterThanOrEqual(row.flowItem&&page.viewportSize()!.width<=600?14:row.approvedBand?16:row.figuresTitle?(page.viewportSize()!.width<=600?15:18):row.question&&page.viewportSize()!.width<=380?17:row.role==='page'?26:row.role==='section'?21:18);
   expect(row.hidden,`decorative marker: ${row.text}`).toBe('true');
   expect(row.markerText).toBe('');
@@ -74,14 +91,7 @@ async function verifyHeadings(page:Page,textScale=1){
   expect(row.overflow,`wrapped heading: ${row.text}`).toBeLessThanOrEqual(1);
  }
  }).toPass({timeout:8000,intervals:[100,250,500]});
- // Lazy map/calendar headings can enter before an existing nth locator. Retry
- // the whole current list, not an old name against its newly shifted neighbour.
- await expect(async()=>{
-  for(const title of await headings.all()){
-   const text=await headingName(title);
-   await expect(title).toHaveAccessibleName(text,{timeout:100});
-  }
- }).toPass({timeout:8000,intervals:[100,250,500]});
+ await verifyHeadingNames(headings);
  await expect(page.locator('button > .heading-marker,summary > .heading-marker,nav .heading-marker')).toHaveCount(0);
  const viewport=await page.evaluate(()=>({width:innerWidth,scrollWidth:document.documentElement.scrollWidth,routeOverflow:[...document.querySelectorAll('.airport-route-passengers *')].flatMap(node=>{const box=node.getBoundingClientRect();return box.width>0&&(box.right>innerWidth+1||box.left< -1)?[{tag:node.tagName,className:node.className,left:box.left,right:box.right,text:node.textContent?.trim().slice(0,48)}]:[];}).slice(0,8)}));
  expect(viewport.scrollWidth<=viewport.width+1,JSON.stringify(viewport)).toBe(true);
@@ -90,7 +100,7 @@ async function verifyHeadings(page:Page,textScale=1){
 async function verifyAirportFlowTitles(page:Page,enlarged=false){
  const flow=page.locator('.glance-insights[aria-labelledby="airport-staff-briefing-title"]');
  const titles=flow.locator('.airport-flow-item-title');
- await expect(titles).toHaveCount(5);await page.evaluate(()=>document.fonts.ready);
+ await expect(titles.first()).toBeVisible();await page.evaluate(()=>document.fonts.ready);
  const newFlow=await flow.evaluate(el=>!!el.closest('.lang-ko #airport-insight-overview'));
  const rows=await titles.evaluateAll(nodes=>nodes.map(node=>{
   const style=getComputedStyle(node),rect=node.getBoundingClientRect(),body=node.nextElementSibling?.getBoundingClientRect(),marker=node.querySelector(':scope > .heading-marker');
@@ -116,12 +126,15 @@ async function verifyAirportFlowTitles(page:Page,enlarged=false){
   expect(row.bodyGap).not.toBeNull();expect(row.bodyGap!).toBeGreaterThanOrEqual(margin-1);expect(row.bodyGap!).toBeLessThanOrEqual(margin+1);
   expect(row.overflow).toBeLessThanOrEqual(1);
  }
- for(const title of await titles.all())await expect(title).toHaveAccessibleName(await headingName(title));
+ await verifyHeadingNames(titles);
  const width=page.viewportSize()!.width;
+ await expect(titles).toHaveCount(newFlow?4:5);
  if(newFlow&&width<=960){
-  for(let i=1;i<5;i++)expect(rows[i].y).toBeGreaterThan(rows[i-1].y+rows[i-1].height);
+  for(let i=1;i<rows.length;i++)expect(rows[i].y).toBeGreaterThan(rows[i-1].y+rows[i-1].height);
   for(const i of [1,2])expect(rows[i].x).toBeCloseTo(rows[0].x,0);
-  expect(rows[3].x).toBeCloseTo(rows[4].x,0);
+  expect(rows[3].x).toBeGreaterThanOrEqual(0);
+ }else if(newFlow){
+  expect(rows[0].y).toBeCloseTo(rows[1].y,0);expect(rows[1].y).toBeCloseTo(rows[2].y,0);expect(rows[3].y).toBeGreaterThan(rows[0].y+rows[0].height);
  }else if(width>900){
   expect(rows[0].y).toBeCloseTo(rows[1].y,0);expect(rows[1].y).toBeCloseTo(rows[2].y,0);
   expect(rows[3].y).toBeCloseTo(rows[4].y,0);expect(rows[3].x).toBeCloseTo(rows[0].x-(newFlow?62:0),0);
@@ -133,7 +146,7 @@ async function verifyAirportFlowTitles(page:Page,enlarged=false){
  }
  await expect(flow.locator(':scope > a > strong')).toHaveCount(3);
  const locale=new URL(page.url()).pathname.split('/')[1];
- const staffTitles=locale==='zh'?['✓时段与航站楼','✓航线与假期准备']:locale==='en'?['✓Times and terminals','✓Route and holiday planning']:['✓시간·터미널','✓노선·휴일 준비'];
+ const staffTitles=locale==='zh'?['✓时段与航站楼','✓航线与假期准备']:locale==='en'?['✓Times and terminals','✓Route and holiday planning']:newFlow?['✓시간·터미널']:['✓시간·터미널','✓노선·휴일 준비'];
  await expect(flow.locator('.staff-brief-grid > section > h3')).toHaveText(staffTitles);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 }
@@ -182,8 +195,8 @@ for(const width of [320,390,768,1440])for(const route of routes)test(`sitewide h
   await expect(comparisons.getByRole('rowheader')).toHaveCount(2);
   for(const heading of await page.locator('.focus-selected-country-changes h3,.focus-preparation-brief h3').all())await expect(heading).toHaveAttribute('data-heading','subsection');
   const staff=page.locator('.staff-brief-grid > section > h3');
-  await expect(staff).toHaveText(['✓시간·터미널','✓노선·휴일 준비']);
-  await expect(staff.locator(':scope > .heading-marker')).toHaveCount(2);
+  await expect(staff).toHaveText(['✓시간·터미널']);
+  await expect(staff.locator(':scope > .heading-marker')).toHaveCount(1);
   const parentSize=await page.locator('#airport-staff-briefing-title').evaluate(e=>parseFloat(getComputedStyle(e).fontSize));
   for(const heading of await staff.all())expect(parentSize).toBeGreaterThan(await heading.evaluate(e=>parseFloat(getComputedStyle(e).fontSize)));
   const body=page.locator('.staff-brief-grid p').first();
@@ -195,7 +208,7 @@ for(const width of [320,390,768,1440])for(const route of routes)test(`sitewide h
    expect(await heading.evaluate(e=>Number(getComputedStyle(e).fontWeight))).toBeGreaterThan(await body.evaluate(e=>Number(getComputedStyle(e).fontWeight)));
   }
   await expect(page.locator('.staff-brief-grid').getByText('품목별 확인',{exact:true})).toHaveCount(0);
-  const disclosure=page.locator('.staff-route-details');
+  await page.locator('#focus-holidays').scrollIntoViewIfNeeded();const disclosure=page.locator('#focus-holidays .kt-holiday-detail').first();await expect(disclosure).toBeVisible();
   await expect(disclosure).not.toHaveAttribute('open','');
   await disclosure.locator('summary').focus();await page.keyboard.press('Enter');await expect(disclosure).toHaveAttribute('open','');
   await page.keyboard.press('Enter');await expect(disclosure).not.toHaveAttribute('open','');

@@ -418,27 +418,31 @@ test("ordinary missing-data and stale states are neutral, not alarms", () => {
  * 지나쳐 내려가야 했다. 이제 차트는 요약 바로 아래에 붙고, 상세 격자는 참고
  * 자료로 그 아래에 남는다. 격자를 지운 것이 아니라 순서를 바꾼 것이다.
  */
-test("공항 페이지는 요약 → 예보 차트 → 상세 격자 → 구성 → 관측 표 순서로 읽힌다", () => {
+test("공항 페이지는 요약 → 예보 차트 → 구역과 구성 → 월별 자료 → 상세 격자 → 관측 표 순서로 읽힌다", () => {
   const summary = airportSignals.match(/export function AirportTodaySummary[\s\S]*?\n\}/)?.[0] ?? "";
   assert.ok(summary.length > 0);
   const at = (needle) => summary.indexOf(needle);
   const brief = at('<AirportAtAGlance summary={summary} lang={lang} terminal={terminal}');
   const grid = at('className="airport-today-grid"');
   const forecast = at('airport-detail-section airport-forecast');
-  const composition = at('className="airport-composition"');
+  const composition = at('id="departure-breakdown">{composition}');
+  const mapSlot = at('id="airport-departure-model-slot"');
+  const monthSlot = at('id="airport-departure-month-slot"');
   const checkpoints = at('airport-detail-section airport-checkpoints');
   for (const [name, index] of [["brief", brief], ["grid", grid], ["forecast", forecast], ["composition", composition], ["checkpoints", checkpoints]]) {
     assert.ok(index > -1, `${name} 섹션이 있어야 한다`);
   }
   assert.ok(brief < forecast, "지금 요약이 가장 먼저");
   assert.ok(forecast < grid, "하루 합계를 시간대로 갈라 보여주는 차트가 접힌 상세 격자보다 먼저");
-  assert.ok(grid < composition, "구성/이유는 상세 격자 다음");
+  assert.ok(forecast < mapSlot && mapSlot < composition && composition < monthSlot && monthSlot < grid,
+    "한국어 화면에서는 구역과 탑승구를 함께 보고 월별 자료를 이어서 확인한다");
+  assert.ok(grid < at("{lang!=='ko'&&composition}"), "다른 언어에서는 상세 격자 다음에 편성을 확인한다");
   assert.ok(composition < checkpoints, "검색대 상세 표는 참고 자료라 마지막");
   // 게이트·항공사·등록 국가는 최상위로 흩어지지 않고 한 탭 묶음 안에 있다.
-  assert.ok(at('className="airport-composition-tabs"') > composition);
-  assert.ok(at('className="airport-composition-panel airport-gates"') > composition);
-  assert.ok(at('className="airport-composition-panel airport-airlines"') > composition);
-  assert.ok(at('className="airport-composition-panel airport-countries"') > composition);
+  assert.ok(at('className="airport-composition-tabs"') > at('className="airport-composition"'));
+  assert.ok(at('className="airport-composition-panel airport-gates"') > at('className="airport-composition"'));
+  assert.ok(at('className="airport-composition-panel airport-airlines"') > at('className="airport-composition"'));
+  assert.ok(at('className="airport-composition-panel airport-countries"') > at('className="airport-composition"'));
   // 표를 내렸을 뿐, 내용은 그대로다.
   assert.ok(summary.includes('<AirportCheckpointSchematic'), 'observations stay integrated after composition');
   const schematic = readFileSync('app/airport-checkpoint-schematic.tsx', 'utf8');

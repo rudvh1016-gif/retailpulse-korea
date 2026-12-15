@@ -53,8 +53,8 @@ for (const [locale, primaryFamily] of localeFonts) {
         .map((element) => getComputedStyle(element).fontWeight))]
         .sort(),
     );
-    // The desktop Korean navigation uses two additional variable-font weights.
-    expect(weights).toEqual(locale === "ko" ? ["400", "600", "610", "720"] : ["400", "600"]);
+    // The Korean header uses two navigation weights and a stronger wordmark.
+    expect(weights).toEqual(locale === "ko" ? ["400", "600", "610", "720", "820"] : ["400", "600"]);
   });
 }
 
@@ -64,7 +64,7 @@ test("business checklist uses one regular and one strong weight", async ({ page 
   await page.getByTestId('industry-guide').getByRole('button', { name: industryLabels.beauty.ko, exact: true }).click();
   await expect(page.locator(".industry-tabs button").first()).toHaveCSS("font-weight", "600");
   await page.locator('.operating-checklist > summary').click();
-  await expect(page.locator(".checklist-rows p").first()).toHaveCSS("font-weight", "400");
+  await expect(page.locator(".checklist-rows :is(p,.checklist-action)").first()).toHaveCSS("font-weight", "400");
   await expect(page.locator(".checklist-rows strong").first()).toHaveCSS("font-weight", "600");
 });
 
@@ -641,11 +641,8 @@ test("the flight board lists official flight rows and filters by search and term
   await expect(page.getByText("KE703")).toBeVisible();
   await expect(page.getByText("게이트 252")).toBeVisible();
 
-  await page.getByRole("button", { name: "도착" }).click();
-  await expect(page.locator(".flight-rows li")).toHaveCount(1);
-  await expect(page.getByText("KE704")).toBeVisible();
-
-  await page.getByRole("button", { name: "출발" }).click();
+  await expect(page.getByRole("button", { name: "도착", exact:true })).toHaveCount(0);
+  await expect(page.getByText("KE704")).toHaveCount(0);
   await page.getByRole("searchbox").fill("OZ");
   await expect(page.locator(".flight-rows li")).toHaveCount(1);
   await expect(page.getByText("OZ102")).toBeVisible();
@@ -672,10 +669,10 @@ test("retired Seoul archive: insights explains every metric instead of leading w
 test("the About page answers a first-time visitor's questions", async ({ page }) => {
   await page.goto("/ko/about");
   const guide=page.locator('.site-usage-guide');
-  await expect(guide.getByRole('heading',{name:'누가, 어떻게 쓰면 좋을까요?'})).toBeVisible();
-  await expect(guide.getByRole('heading',{name:'숫자는 이렇게 읽어주세요'})).toBeVisible();
+  await expect(guide.getByRole('heading',{name:'이용 안내'})).toBeVisible();
+  await expect(guide.getByRole('heading',{name:'자료 해석 기준'})).toBeVisible();
   for (const detail of await guide.locator(':scope > details').all()) await detail.locator('summary').click();
-  await expect(guide).toContainText('인천공항에서 일하며');
+  await expect(guide).toContainText('근무할 터미널과 시간을 선택하면');
   await expect(guide).toContainText('+는 신장, △는 역신장');
   await expect(page.locator("body")).toContainText("목적지 국가는 승객 국적이 아닙니다");
   await expect(page.locator("body")).not.toContainText(/modelVersion|predictionHash|recordOrigin|dataCutoff/);
@@ -744,10 +741,10 @@ test("the business-type checklist is readable, filled in and switches with the t
   await expect(page.locator(".checklist-rows li")).toHaveCount(6);
   await expect(page.locator(".operating-focus p")).not.toBeEmpty();
 
-  const beauty = await page.locator(".checklist-rows p").first().textContent();
+  const beauty = await page.locator(".checklist-rows :is(p,.checklist-action)").first().textContent();
   await page.getByRole("button", { name: "관광·숙박", exact: true }).click();
   await page.locator('.operating-checklist > summary').click();
-  await expect(page.locator(".checklist-rows p").first()).not.toHaveText(beauty ?? "");
+  await expect(page.locator(".checklist-rows :is(p,.checklist-action)").first()).not.toHaveText(beauty ?? "");
   await expect(page.locator(".checklist-rows li")).toHaveCount(6);
 
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
@@ -764,7 +761,7 @@ test("the checklist stacks without overflow on a narrow phone", async ({ page })
   await expect(page.locator(".checklist-phase")).toHaveCount(3);
   // Every row has to fit inside its own box: a label that paints wider than the
   // element it sits in is the readability defect this layout replaced.
-  const overflowing = await page.evaluate(() => [...document.querySelectorAll(".industry-tabs button, .checklist-rows p, .checklist-rows strong")]
+  const overflowing = await page.evaluate(() => [...document.querySelectorAll(".industry-tabs button, .checklist-rows :is(p,.checklist-action), .checklist-rows strong")]
     .filter((el) => el.scrollWidth > Math.ceil(el.getBoundingClientRect().width) + 1).length);
   expect(overflowing).toBe(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);

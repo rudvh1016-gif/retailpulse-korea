@@ -20,8 +20,9 @@ for(const width of [390,1440])test(`briefing label removal and peer typography l
  const typography=await flow.evaluate(root=>{
   const peer=root.querySelector('.staff-brief-grid>section:first-child>p')!;
   const read=(el:Element)=>{const s=getComputedStyle(el);return {fontFamily:s.fontFamily,fontSize:s.fontSize,lineHeight:s.lineHeight,fontWeight:s.fontWeight};};
-  return {reference:read(peer),bodies:[...root.querySelectorAll('.staff-brief-grid>section:nth-child(2) p,.staff-brief-grid>section:nth-child(2) h4')].map(read)};
+  return {reference:read(peer),bodies:[...root.querySelectorAll('.staff-brief-grid>section:first-child>p')].map(read)};
  });
+ await expect(flow.locator('.staff-brief-grid>section')).toHaveCount(1);
  expect(typography.bodies.length).toBeGreaterThan(0);
  for(const body of typography.bodies)expect(body).toEqual(typography.reference);
  await page.screenshot({path:info.outputPath(`briefing-polish-${width}.png`),fullPage:true});

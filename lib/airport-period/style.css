@@ -83,3 +83,35 @@ html:lang(zh) :is(.section-heading h2,.finding h3){word-break:normal;overflow-wr
 }
 
 .weekday-coverage .data-table{table-layout:fixed;width:100%}.weekday-coverage .data-table th:first-child{width:12%}.weekday-coverage .data-table td{white-space:normal;text-align:left;font-size:12px;line-height:1.7;vertical-align:top}.weekday-coverage small{display:inline-block;font-size:11px;color:var(--muted,#526170)}
+
+/* The embedded Korean comparison uses the same controls as the shift view. */
+html:lang(ko) {
+ --ink:#152744;--heading:#12233e;--muted:#455e7d;--accent:#075bd6;--rule:#dce6f1;
+ & body {font-size:15px;line-height:1.55;letter-spacing:-.02em}
+ & :is(.scope,.measure){gap:3px;background:#f2f5fa;border-radius:13px;padding:4px;max-width:100%}
+ & :is(.scope,.measure) button {min-height:44px;border:0;border-radius:10px;font-size:14px;font-weight:590;box-shadow:none;padding-inline:12px;color:var(--muted);background:transparent}
+ & :is(.scope,.measure) button[aria-pressed=true]{background:white;color:var(--accent);box-shadow:0 1px 4px #142a521c}
+ & :is(.presets,.holiday-suggestions) button {min-height:44px;border-radius:12px;background:#fff;font-size:14px;border-color:#d9e4f0}
+ & :is(.scope,.presets,.measure) button:focus-visible {outline-offset:-2px;outline:2px solid var(--accent)}
+ & .range-form {border:0;background:#f3f7fc;border-radius:18px;padding:16px}
+ & .range-form :is(input,button){border-radius:10px;min-height:44px;min-width:0;font-size:15px}
+ & .range-form input {background:#fff;border:1px solid #d8e1f0}
+ & .range-form .apply{background:var(--accent);color:white;border:0}
+ & :is(.range-form legend,.toolbar label,.finding-metrics span,.comparison-caption,.legend,#finding-subtitle,.boundary,.chart-help){font-size:14px}
+ & .finding {border:0;border-radius:18px;background:#ebf4ff;padding:20px}
+ & .finding-metrics strong {color:#123765;font-variant-numeric:tabular-nums}
+ & .band-grid>div {border:0;border-radius:14px;padding:14px;background:#f5f8fc}
+ & .figure-heading h4 {font-size:18px}
+ & .series.current {stroke-width:3;stroke-linejoin:round}
+ & :is(.column-bar.current,.bar-fill.current) {fill:#2867ba;background-color:#2867ba}
+ & .swatch:not(.before){background-color:#2867ba}
+ & .evidence>summary {min-height:48px;font-size:15px}
+ @media(max-width:600px){
+  & :is(.finding,.range-form){padding:14px;border-radius:14px}
+  & .range-form .apply{width:100%;justify-self:stretch}
+  & :is(.scope,.measure) button {padding-inline:9px}
+  & .band-grid {gap:12px}
+  & .band-grid>div {padding:10px}
+ }
+}
+html:lang(ko) .country-gap {padding:18px 20px;margin:0;border-radius:14px;background:#f1f6fc;color:#314b68;line-height:1.65;word-break:keep-all}

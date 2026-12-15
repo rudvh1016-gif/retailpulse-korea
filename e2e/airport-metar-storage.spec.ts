@@ -65,3 +65,17 @@ for(const [area,lang,width]of [['myeongdong','ko',390],['hongdae','en',360],['se
  const airport=page.getByTestId('airport-glance-preview');await expect(airport).toBeVisible();
  expect(await tofuCharacters(airport)).toEqual([]);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
+
+test('only a current RKSI observation appears on the Korean overview with its location and time',async({page})=>{
+ await page.clock.install({time:new Date(clock)});
+ const day=clock.slice(0,10);
+ await page.route('**/api/live/summary*',routeSummary({...weatherSummary,todayKst:day,serviceDateKst:day,airport:{...weatherSummary.airport,serviceDateKst:day}}));
+ await page.route('**/api/airport/weather',r=>r.fulfill({json:snapshot}));
+ await page.goto('/ko?date='+day);
+ const weather=page.getByTestId('glance-weather');
+ await expect(weather.locator('summary')).toContainText('인천공항 기준');
+ await expect(weather.locator('time')).toHaveAttribute('datetime',good.observation!.observedAt);
+ await expect(weather.locator('summary')).toContainText('°C');
+ await page.clock.fastForward(91*60_000);
+ await expect(weather).toHaveCount(0);
+});

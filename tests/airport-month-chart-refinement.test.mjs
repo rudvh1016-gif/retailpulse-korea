@@ -37,8 +37,9 @@ test('refinement preserves the zero baseline, missing-day ticks and exact select
 });
 
 // Geometry is verified in airport-month-daily-trend.spec.ts at phone/desktop widths.
-test('long daily strips cap horizontal pitch with aligned ticks and no date truncation',()=>{
- assert.ok(chart.includes("`min(100%, calc(${slots} * clamp(12px, 1.6vw, 22px)))`"));
+test('long daily strips preserve touch targets with aligned ticks and no date truncation',()=>{
+ assert.ok(chart.includes("slots * 44"));
+ assert.match(chart,/className="airport-month-scroll"/);
  assert.match(chart,/<div className="airport-month-plot" style=\{plotStyle\}>/);
  assert.match(chart,/<div className="airport-month-ticks" style=\{plotStyle\}/);
  assert.match(chart,/const slots = Math\.max\(5, days\.length\)/);
@@ -47,13 +48,13 @@ test('long daily strips cap horizontal pitch with aligned ticks and no date trun
 
 
 test('daily readouts are reachable by hover, focus, tap and keyboard without changed values',()=>{
- assert.match(chart,/onPointerEnter=\{\(\) => setActive\(day\.date\)\}/);
+ assert.ok(chart.includes("onPointerMove={e=>{if(e.pointerType==='mouse')setActive(day.date);}}"));
  assert.match(chart,/onFocus=\{\(\) => setActive\(day\.date\)\}/);
  assert.match(chart,/data-value=\{day\.total\}/);
  for(const count of [10,22,28,29,30,31])for(const [viewport,available] of [[320,292],[390,354],[430,394],[1024,420],[1280,500],[1920,700]]){
-  const pitchLimit=Math.max(12,Math.min(viewport*.016,22));
-  const plot=Math.min(available,count*pitchLimit),pitch=plot/count,width=Math.min(8,100/count*.66)*plot/100;
-  assert.ok(width>6&&width<=14.52+.001);assert.ok(pitch-width>0);assert.ok(pitch<=22);
+  const pitchLimit=44;assert.ok(available<=viewport);
+  const plot=Math.max(available,count*pitchLimit),pitch=plot/count,width=Math.min(8,100/count*.66)*plot/100;
+  assert.ok(width>0);assert.ok(pitch-width>0);assert.ok(pitch>=44);
   assert.ok(Math.abs(width/pitch-.66)<.001);
  }
 });

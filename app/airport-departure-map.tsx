@@ -110,6 +110,7 @@ export default function DepartureMapBlock({ lang, date, todayKst, dayRelation, t
   referenceSummary?:LiveSummary;
 }) {
   const modelTarget=useAirportModelTarget(modelPlacement);
+  const monthTarget=useAirportModelTarget(lang==='ko'&&modelPlacement?'airport-departure-month-slot':undefined);
   // One monthly read for this map, whichever of its layouts shows the block.
   const monthly=useAirportMonthRequest(modelTarget?date:null);
   const nowDateKst = new Date(Date.parse(nowIso) + 9 * 3_600_000).toISOString().slice(0, 10);
@@ -142,7 +143,8 @@ export default function DepartureMapBlock({ lang, date, todayKst, dayRelation, t
   // The architectural illustration is data-free. Keep it available while counts
   // are withheld; do not show zone counts, shares or official coordinates here.
   const routePassengers=referenceSummary&&<AirportRouteCountryPassengers lang={lang} month={referenceSummary.serviceDateKst.slice(0,7)} terminal={terminal}/>;
-  const unavailableModel=modelTarget?createPortal(<><AirportSceneModel scope={buildingScope??terminal} lang={lang} className="airport-concept-picture"/>{routePassengers}<AirportMonthlyFlights lang={lang} terminal={buildingScope??terminal} date={date} monthly={monthly} showSummary={lang!=='ko'} showCountryRanking={lang!=='ko'&&lang!=='zh'&&lang!=='en'}/></>,modelTarget):null;
+  const topReference = routePassengers;
+  const unavailableModel=modelTarget?createPortal(<><AirportSceneModel scope={buildingScope??terminal} lang={lang} className="airport-concept-picture"/>{topReference}<AirportMonthlyFlights lang={lang} terminal={buildingScope??terminal} date={date} monthly={monthly} showSummary={lang!=='ko'} showCountryRanking={lang!=='ko'&&lang!=='zh'&&lang!=='en'}/></>,modelTarget):null;
   if (current === undefined) return <>{unavailableModel}<p className="prep-note" data-testid="map-loading">{copy.loading[lang]}</p></>;
   if (current.status === 'FAILED' || !map) return <>{unavailableModel}<p className="prep-note" data-testid="map-failed">{copy.failed[lang]}</p></>;
   if (current.payload.truncated || (span.endMin > 1440 && next?.status === 'OK' && next.payload.truncated)) return <>{unavailableModel}
@@ -172,7 +174,6 @@ export default function DepartureMapBlock({ lang, date, todayKst, dayRelation, t
   const hours = Array.from({ length: 25 }, (_, hour) => hour);
   const presets: WindowPreset[] = today ? ['DAY', 'NEXT1', 'NEXT3', 'NEXT6', 'CUSTOM'] : ['DAY', 'CUSTOM'];
   // The removed zone-passenger estimate chart never replaces real gate/flight data.
-  const topReference = routePassengers;
 
   // One visible owner of the model's time window. The old lower section no
   // longer contains another terminal selector or a hidden copy of these controls.
@@ -184,13 +185,18 @@ export default function DepartureMapBlock({ lang, date, todayKst, dayRelation, t
     const sourceCheck=referenceSummary?.sources?.find(source=>source.sourceId==='INCHEON_FLIGHT_DETAIL')?.retrievedAt;
     const successCheck=today&&current.payload.basis==='COLLECTED_FLIGHT_RECORDS'&&sourceCheck&&Number.isFinite(Date.parse(sourceCheck))?sourceCheck:null;
     const validQueryAt=current.payload.generatedAt&&Number.isFinite(Date.parse(current.payload.generatedAt))?current.payload.generatedAt:null;
+    const monthReference=<>
+      {topReference}
+      <AirportMonthlyFlights lang={lang} terminal={buildingScope??terminal} date={date} monthly={monthly} showSummary={lang!=='ko'} showCountryRanking={lang!=='ko'&&lang!=='zh'&&lang!=='en'}/>
+      {(lang==='ko'||lang==='zh'||lang==='en')&&<p><a href={`/${lang}/airport-countries?mode=zones&date=${encodeURIComponent(date)}&building=${encodeURIComponent(buildingScope??terminal)}`}>{lang==='zh'?'查看各国出发区域 ↗':lang==='en'?'Departures by country and zone ↗':'국가별 출발 구역 보기 ↗'}</a></p>}
+    </>;
     return modelTarget&&createPortal(<div data-testid="departure-map" data-window={`${span.startMin}-${span.endMin}`} data-filter="ALL">
       <p data-testid="model-whole-day" className="airport-day-reference"><strong>{today?contextText(lang,'오늘 전체 항공편','Today’s whole-day flights','今天全天航班','本日の全便'):contextText(lang,'선택일 전체 항공편','Selected day’s whole-day flights','所选日期全天航班','選択日の全便')} · {wholeDayMap.sides.total}{unit}</strong><small>{airportModelScope(buildingScope??terminal,lang)} · {counts(wholeDayMap)}</small></p>
       <div className="airport-time-control">
         <span>{contextText(lang,'시간 기준','Time basis','时间基准','時間の基準')}</span>
         <div className="airport-time-presets" role="group" aria-label={copy.time[lang]}>{presets.map(value=><button key={value} type="button" aria-pressed={preset===value} data-preset={value} onClick={()=>{setPreset(value);setSelected(null);}}>{value==='NEXT1'?contextText(lang,'1시간','1 hour','1小时','1時間'):copy.presets[value][lang]}</button>)}</div>
       </div>
-      {preset==='CUSTOM'&&<p style={{display:'flex',gap:12,flexWrap:'wrap',alignItems:'center'}}><label>{copy.from[lang]} <select value={custom[0]} data-testid="map-from" onChange={event=>{const start=Number(event.target.value);setCustom([start,Math.max(start+1,custom[1])]);}}>{hours.slice(0,24).map(hour=><option key={hour} value={hour}>{String(hour).padStart(2,'0')}:00</option>)}</select></label><label>{copy.to[lang]} <select value={custom[1]} data-testid="map-to" onChange={event=>setCustom([custom[0],Number(event.target.value)])}>{hours.slice(custom[0]+1).map(hour=><option key={hour} value={hour}>{String(hour).padStart(2,'0')}:00</option>)}</select></label></p>}
+      {preset==='CUSTOM'&&<p className="airport-window-custom" style={{display:'flex',gap:12,flexWrap:'wrap',alignItems:'center'}}><label>{copy.from[lang]} <select value={custom[0]} data-testid="map-from" onChange={event=>{const start=Number(event.target.value);setCustom([start,Math.max(start+1,custom[1])]);}}>{hours.slice(0,24).map(hour=><option key={hour} value={hour}>{String(hour).padStart(2,'0')}:00</option>)}</select></label><label>{copy.to[lang]} <select value={custom[1]} data-testid="map-to" onChange={event=>setCustom([custom[0],Number(event.target.value)])}>{hours.slice(custom[0]+1).map(hour=><option key={hour} value={hour}>{String(hour).padStart(2,'0')}:00</option>)}</select></label></p>}
       <p className="airport-window-summary" data-testid="model-selected-window"><strong className="airport-model-band">{selectedLabel} · {map.nextDay==='MISSING'?contextText(lang,'확인된','Confirmed','已确认','確認済み'):contextText(lang,'총','Total','共','計')} {map.sides.total}{unit}</strong><br/><span className="prep-note">{date} KST · {windowText(map.window,lang)}{span.endMin>1440?` · ${nextDate}`:''} · {copy.scheduled[lang]}</span></p>
       {map.nextDay==='MISSING'&&<p className="prep-note" role="status" data-testid="map-next-missing">{copy.nextDayMissing[lang]}</p>}
       {map.nextDay!=='MISSING'?<AirportConceptModel map={map} lang={lang} evidence={evidence} compactEvidence/>:<AirportSceneModel scope={buildingScope??terminal} lang={lang} className="airport-concept-picture"/>}
@@ -200,9 +206,7 @@ export default function DepartureMapBlock({ lang, date, todayKst, dayRelation, t
         <OpenableList testId="map-official-coordinates" summary={contextText(lang,'공식 지도 탑승구 좌표','Gate coordinates on official maps','官方地图登机口坐标','公式地図の搭乗口座標')}>{()=> <>{(buildingScope==='all'?['T1','T2','CONCOURSE'] as const:buildingScope?[buildingScope]:buildingsOf(terminal)).map(building=><BuildingMap key={building} lang={lang} building={building} map={map} flights={map.flights} selected={selected} onSelect={setSelected}/>)}<p>{copy.schematic[lang]}</p>{selected&&<FlightRows lang={lang} flights={map.flights.filter(flight=>`${flight.building}:${flight.gate}`===selected)} testId="map-gate-list"/>}</>}</OpenableList>
         <button type="button" className="install-app-button" onClick={copyText} data-testid="map-copy">{copy.copy[lang]}</button>{copied==='OK'&&<p role="status">{copy.copied[lang]}</p>}{copied==='FAILED'&&<><p role="status">{copy.copyFailed[lang]}</p><pre data-testid="map-share-text" style={{whiteSpace:'pre-wrap'}}>{share}</pre></>}
       </details>
-      {topReference}
-      <AirportMonthlyFlights lang={lang} terminal={buildingScope??terminal} date={date} monthly={monthly} showSummary={lang!=='ko'} showCountryRanking={lang!=='ko'&&lang!=='zh'&&lang!=='en'}/>
-      {(lang==='ko'||lang==='zh'||lang==='en')&&<p><a href={`/${lang}/airport-countries?mode=zones&date=${encodeURIComponent(date)}&building=${encodeURIComponent(buildingScope??terminal)}`}>{lang==='zh'?'查看各国出发区域 ↗':lang==='en'?'Departures by country and zone ↗':'국가별 출발 구역 보기 ↗'}</a></p>}
+      {monthTarget?createPortal(monthReference,monthTarget):monthReference}
       {lang!=='ko'&&lang!=='zh'&&lang!=='en'&&map.nextDay!=='MISSING'&&<AirportZoneCountries map={map} lang={lang} date={date} isToday={today}/>}
     </div>,modelTarget);
   }

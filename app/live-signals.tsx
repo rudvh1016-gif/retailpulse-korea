@@ -1268,6 +1268,12 @@ function AirportMonthChart({ days, lang, numberLocale, unit }: {
   days: readonly MtdDay[]; lang: Lang; numberLocale: string; unit: string;
 }) {
   const [active, setActive] = useState<string | null>(null);
+  const scroller=useRef<HTMLDivElement>(null);
+  const lastDate=days.at(-1)?.date;
+  useEffect(()=>{
+    const track=scroller.current;
+    if(track)track.scrollLeft=track.scrollWidth;
+  },[lastDate]);
   if (!days.length) return null;
   const width = 100, height = 100;
   // Keep early-month dates in the first columns. Empty drawing space adds no dates or values; missing observations remain gaps.
@@ -1277,9 +1283,9 @@ function AirportMonthChart({ days, lang, numberLocale, unit }: {
   const barWidth = Math.min(8, slot * 0.66);
   const maxDay = days.reduce((best, day) => Math.max(best, day.total ?? 0), 0);
   const showEachValue = days.length <= 5;
-  // Long strips grow from 12px/date on phones to 22px/date on desktop,
-  // bounded by the card. Plot, ticks and full-date controls share this width.
-  const plotStyle = { width: days.length > 9 ? `min(100%, calc(${slots} * clamp(12px, 1.6vw, 22px)))` : undefined, maxWidth: "100%" };
+  // The plot, tick labels and touch targets move together. The readout
+  // stays outside the scroll region so it always fits the phone.
+  const plotStyle = { minWidth: days.length > 5 ? slots * 44 : undefined };
 
   // The running total is still COMPUTED — the readout below prints the selected
   // day's cumulative figure — it is simply no longer DRAWN. The owner removed
@@ -1309,6 +1315,7 @@ function AirportMonthChart({ days, lang, numberLocale, unit }: {
     <figcaption>
       <span>{mtdCopy.daily[lang]} ({unit.trim()})</span>
     </figcaption>
+    <div className="airport-month-scroll" ref={scroller}>
     <div className="airport-month-plot" style={plotStyle}>
       <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden="true">
         <line className="airport-month-baseline" x1="0" x2={width} y1={height - 0.5} y2={height - 0.5}/>
@@ -1327,17 +1334,26 @@ function AirportMonthChart({ days, lang, numberLocale, unit }: {
       </div>}
       <div className="airport-month-picks" role="group" aria-label={mtdCopy.daily[lang]}>
         {days.map((day) => <button key={day.date} type="button" aria-pressed={day.date === shownDay.date} style={{ flex: `0 0 ${100 / slots}%` }}
-          onClick={() => setActive(day.date)} onPointerEnter={() => setActive(day.date)} onFocus={() => setActive(day.date)}
+          onClick={() => setActive(day.date)} onPointerMove={e=>{if(e.pointerType==='mouse')setActive(day.date);}} onFocus={() => setActive(day.date)}
+          onKeyDown={e=>{
+            if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
+            e.preventDefault();
+            const sibling=e.key==='ArrowLeft'?e.currentTarget.previousElementSibling:e.currentTarget.nextElementSibling;
+            if(sibling instanceof HTMLButtonElement)sibling.focus();
+          }}
           aria-label={`${shortDay(day.date)} · ${day.total === null ? airportTodayText.unavailable[lang] : `${Math.round(day.total).toLocaleString(numberLocale)}${unit}`}`} />)}
       </div>
     </div>
     <div className="airport-month-ticks" style={plotStyle} aria-hidden="true">
       {ticks.map((index) => <span key={index} style={{ left: `${Math.min(97.5, Math.max(2.5, (x(index) / width) * 100))}%`, transform: 'translateX(-50%)' }}>{showEachValue ? shortDay(days[index].date) : Number(days[index].date.slice(8, 10))}</span>)}
     </div>
+    </div>
     <p className="airport-month-readout" aria-live="polite">
+      <button type="button" aria-label={{ko:'이전 날짜',en:'Previous day',zh:'前一天',ja:'前日'}[lang]} disabled={shown===0} onClick={()=>{setActive(days[shown-1].date);scroller.current?.querySelectorAll('button')[shown-1]?.scrollIntoView({block:'nearest',inline:'nearest'});}}>‹</button>
       <span>{shortDay(shownDay.date)}</span>
       <b>{mtdCopy.perDay[lang]} {shownDay.total === null ? airportTodayText.unavailable[lang] : `${Math.round(shownDay.total).toLocaleString(numberLocale)}${unit}`}</b>
       <small>{mtdCopy.cumulative[lang]} {cumulative[shown] === null ? airportTodayText.unavailable[lang] : `${Math.round(cumulative[shown]!).toLocaleString(numberLocale)}${unit}`}</small>
+      <button type="button" aria-label={{ko:'다음 날짜',en:'Next day',zh:'后一天',ja:'翌日'}[lang]} disabled={shown===days.length-1} onClick={()=>{setActive(days[shown+1].date);scroller.current?.querySelectorAll('button')[shown+1]?.scrollIntoView({block:'nearest',inline:'nearest'});}}>›</button>
     </p>
   </figure>;
 }

@@ -586,7 +586,6 @@
   .app:has(.glance-stage) .topbar .brand::before { width:29px; height:29px; }
   .app .k-header-actions button.k-search,.app .k-header-actions button.k-round { display:inline-flex; width:44px; min-width:44px; min-height:44px; justify-content:center; padding:0; border:0; background:none; color:var(--k-ink); }
   .app .k-header-actions button.k-search svg { width:23px; height:23px; }
-  .k-header-actions > button.k-round { margin-right:-5px; }
   .app .k-header-actions button.k-search span,.app .k-tools button.k-search { display:none; }
   .app:has(.glance-stage) .page-shell { padding-inline:18px; }
   .app .airport-insight-shell:has(.glance-stage) { padding:7px 2px 0; }
@@ -604,6 +603,8 @@
   .k-tabs label { font-size:15px; padding-inline:1px; text-align:center; }
   .k-tabs input:checked + span::after { inset:auto 16% -1px; }
   .k-grid { display:flex; flex-direction:column; gap:0; }
+  .k-grid>.k-side {display:contents}
+  .k-grid .k-countries {order:1}
   .k-panel { border-radius:0; padding:23px 1px 21px; border:0; border-bottom:1px solid var(--k-line); box-shadow:none; min-height:0; }
   .k-hero { min-height:196px; gap:16px; padding:19px 13px 13px; border-radius:22px; }
   .k-mascot { right:6%; top:0; width:42%; height:64%; }

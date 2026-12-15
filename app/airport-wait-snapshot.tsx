@@ -1,4 +1,3 @@
-import {useSyncExternalStore} from 'react';
 import {activeCheckpointWaits,isLongWait,LONG_WAIT_MINUTES,queueKey} from '../lib/airport-queue-representatives';
 import {friendlyCheckpointName} from '../lib/airport-today-summary';
 import {kstNowIsoOf} from '../lib/kst';
@@ -7,13 +6,6 @@ import type {GlanceScope} from '../lib/airport-glance';
 import type {Lang} from './retailpulse-data';
 import {GlanceIcon} from './glance-icons';
 
-const phoneQuery='(max-width:820px)';
-function watchPhone(onChange:()=>void){
- const screen=window.matchMedia(phoneQuery);
- screen.addEventListener('change',onChange);
- return ()=>screen.removeEventListener('change',onChange);
-}
-const isPhone=()=>window.matchMedia(phoneQuery).matches;
 const lines={
  T1:['1E','1W','2E','2W','3E','3W','4E','4W','5E','5W','6E','6W'],
  T2:['1A','1B','1C','1D','2A','2B','2C','2D'],
@@ -27,7 +19,6 @@ const labels={
 export function CheckpointRanking({rows,now,scope,lang,day,empty}:{
  rows:QueueHeatReading[]; now:number; scope:GlanceScope; lang:Lang; day?:string; empty:string;
 }){
- const phone=useSyncExternalStore(watchPhone,isPhone,()=>false);
  const readings=activeCheckpointWaits(rows,now,scope);
  if(!readings.length)return <p className="k-note">{empty}</p>;
  const [order,unit,observed]=labels[lang];
@@ -38,8 +29,7 @@ export function CheckpointRanking({rows,now,scope,lang,day,empty}:{
  const alerts=readings.filter(({minutes})=>isLongWait(minutes)).length;
  const notice=alerts>0&&lang==='ko'?<strong className="wait-alert-count">{LONG_WAIT_MINUTES}분 이상 {alerts}곳</strong>:null;
  // Terminal view follows the physical order, even when a reading disappears.
- // The dashboard still ranks every confirmed wait by duration.
- if((!day||phone)&&lang==='ko')return <div className="checkpoint-ranking checkpoint-map">
+ if(lang==='ko')return <div className="checkpoint-ranking checkpoint-map">
    <p><span>{observedTime} 관측{readings.length===1?'':' · '+readings.length+'곳'}</span>{notice}</p>
    {(['T1','T2'] as const).map(terminal=>{
      const current=readings.filter(item=>item.row.terminal===terminal);

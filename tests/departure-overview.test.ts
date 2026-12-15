@@ -45,7 +45,7 @@ test('observations keep lower bounds and link to the right hall, including the s
   const html = render();
   assert.match(html, /19분/);
   assert.match(html, /60\+분/);
-  assert.ok(html.indexOf('60+분') < html.indexOf('19분'));
+  assert.ok(html.indexOf('19분') < html.indexOf('60+분')); // T1, then T2 in terminal order
   assert.match(html, /20:36 관측/);
   assert.match(html, /terminal=T2&amp;date=2026-12-12#airport-checkpoints-title/);
   const concourse = render({ scope: 'CONCOURSE' });

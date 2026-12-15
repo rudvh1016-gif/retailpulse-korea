@@ -29,6 +29,6 @@ for(const width of [390,1440])test(`English preserves airport menus, analysis an
   expect(await frame.locator('body').innerText()).not.toMatch(/[가-힣]/);
  }
  await page.locator('.language-control select').selectOption('ko');await expect.poll(()=>new URL(page.url()).pathname).toBe('/ko');
- await expect(page.getByRole('tab',{name:'연휴에는 늘었나요?',exact:true})).toBeVisible();
+ await expect(page.getByRole('tab',{name:'출발편 비교',exact:true})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });

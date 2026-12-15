@@ -21,16 +21,16 @@ export function MonthRangePicker({
     }
     return months;
   }, [min, max]);
-  const invalid = end < start;
+  const invalid = end < start || !monthChoices.includes(start) || !monthChoices.includes(end);
   const monthLabel = (month: string) => {
     const [year, value] = month.split("-");
     return lang === "en" ? `${year}-${value}` : `${year}.${value}`;
   };
-  return <form className="month-range" onSubmit={(event) => { event.preventDefault(); if (!invalid) onApply(start, end); }}>
+  return <form className="month-range" onKeyDown={event=>{if(event.key==="Escape"){event.stopPropagation();onCancel();}}} onSubmit={(event) => { event.preventDefault(); if (!invalid) onApply(start, end); }}>
     <div className="month-range-head">
       <p className="eyebrow">{localText(lang, { ko: "기간 설정", en: "CUSTOM RANGE", zh: "自定义期间", ja: "期間指定" })}</p>
       <p>{localText(lang, {
-        ko: "이 사이트가 보유한 공식 월별 데이터 범위 안에서 시작월과 종료월을 선택하세요.",
+        ko: "조회할 시작월과 종료월을 선택하세요.",
         en: "Choose a start and end month within the official monthly data held in this site.",
         zh: "请在本站已收录的官方月度数据范围内选择开始月和结束月。",
         ja: "このサイトに収録された公式月次データの範囲内で開始月と終了月を選択してください。",

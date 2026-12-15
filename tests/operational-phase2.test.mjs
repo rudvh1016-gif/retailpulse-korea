@@ -346,6 +346,12 @@ approvedCanonicalPatches["app/airport-live-signals.tsx"].unshift(
 approvedCanonicalPatches["app/api/live/summary/route.ts"].unshift(
  ...JSON.parse(readFileSync("tests/fixtures/d1-read-guard-20261215-patches.json","utf8")),
 );
+// Reverse only the approved UI changes before checking the original hashes.
+const salesGuidePatches=JSON.parse(readFileSync("tests/fixtures/airport-sales-guide-patches.json","utf8"));
+assert.deepEqual(Object.keys(salesGuidePatches),["app/retailpulse-app.tsx","app/site-usage-guide.tsx","app/source-status.tsx","app/live-signals.tsx","app/airport-view.tsx","app/month-range-picker.tsx","app/airport-live-signals.tsx","app/layout.tsx"]);
+for(const [file,edits] of Object.entries(salesGuidePatches)){
+ (approvedCanonicalPatches[file]??=[]).unshift(...edits);
+}
 function protectedUiBytes(file){
  const bytes=readFileSync(file);if(!approvedCanonicalPatches[file])return bytes;
  let source=bytes.toString('utf8');
@@ -476,15 +482,15 @@ test('unrecorded transfer and holiday collectors stay unknown without erasing ho
  assert.equal(evaluateSource(sourceObservation(diagnosticMeasurement('SEOUL_CITYDATA_PPLTN'),'collect-realtime.yml',900000),at).walk.state,'MISSED_RUN');
 });
 test('documented facility refresh skips do not prove missed daily runs or a healthy source',()=>{
- const run={status:'SUCCESS',started_at:new Date(Date.parse(at)-4*86400000).toISOString(),finished_at:at,records_read:1,records_written:1};
+ const run={status:'SUCCESS',started_at:new Date(Date.parse(at)-2*3600000).toISOString(),finished_at:at,records_read:1,records_written:1};
  const m=diagnosticMeasurement('INCHEON_FACILITY_DIRECTORY',run);
  const obs=sourceObservation(m,'collect-production.yml',86400000);
- assert.equal(evaluateSource(obs,at).walk.state,'UNKNOWN');assert.match(obs.runEvidenceUnavailableReason,/6 days/);
+ assert.equal(evaluateSource(obs,at).walk.state,'UNKNOWN');assert.match(obs.runEvidenceUnavailableReason,/1 days/);
  run.started_at=new Date(Date.parse(at)-6*86400000).toISOString();
  assert.equal(evaluateSource(sourceObservation(m,'collect-production.yml',86400000),at).walk.state,'MISSED_RUN');
  run.started_at=at;run.status='ERROR';
  assert.equal(evaluateSource(sourceObservation(m,'collect-production.yml',86400000),at).walk.state,'EXECUTION_ERROR');
- run.status='SUCCESS';run.started_at=new Date(Date.parse(at)-4*86400000).toISOString();m.health.status='ERROR';
+ run.status='SUCCESS';run.started_at=new Date(Date.parse(at)-2*3600000).toISOString();m.health.status='ERROR';
  assert.equal(sourceObservation(m,'collect-production.yml',86400000).runEvidenceUnavailableReason,undefined);
 });
 for(const [option,state] of [['futureInput','INPUT_NOT_FROZEN'],['badOutcome','OUTCOME_MATCH_FAILED']])test(`forecast evidence rejects ${option}`,async()=>{

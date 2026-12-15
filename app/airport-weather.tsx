@@ -13,8 +13,8 @@ const copy={
 };
 const locales={ko:'ko-KR',en:'en-US',zh:'zh-CN',ja:'ja-JP'};
 function clock(value:string|null,lang:Lang){return value&&Number.isFinite(Date.parse(value))?new Intl.DateTimeFormat(locales[lang],{timeZone:'Asia/Seoul',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(value))+' KST':'—';}
-/** Existing placement below current halls. Browser reads stored data only. */
-export function AirportWeather({ lang }: { lang: Lang }) {
+/** Browser reads stored data only. */
+export function AirportWeather({ lang, compact=false }: { lang: Lang; compact?: boolean }) {
   const [snapshot,setSnapshot]=useState<AirportMetarSnapshot|null>(null);
   const [loading,setLoading]=useState(true),[now,setNow]=useState(0);
   const receipt=useRef<{at:number;monotonic:number}|null>(null);
@@ -51,6 +51,16 @@ export function AirportWeather({ lang }: { lang: Lang }) {
   const state=loading?'LOADING':observation?current?'CURRENT':'STALE':'UNAVAILABLE';
   const number=(value:number|undefined)=>typeof value==='number'&&Number.isFinite(value)?value.toLocaleString(locales[lang],{maximumFractionDigits:3}):'—';
   const wind=observation?.measurements.meanWindSpeed,temp=observation?.measurements.airTemperature;
+  if(compact){
+    if(!current||(!temp&&!wind))return null;
+    return <details className="glance-weather" data-testid="glance-weather">
+      <summary><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M3 8h10a3 3 0 1 0-3-3M2 12h17a3 3 0 1 0-3-3M5 16h8a3 3 0 1 1-3 3"/></svg>
+       <span>인천공항 기준</span>{temp&&<b>{number(temp.value)} {temp.unit==='Cel'?'°C':temp.unit}</b>}{wind&&<span>지상풍 {number(wind.value)} {wind.unit==='[kn_i]'?'kt':wind.unit}</span>}
+       <time dateTime={observation.observedAt}>{clock(observation.observedAt,lang)}</time>
+      </summary>
+      <p>{t.ground} · {t.observed} {clock(observation.observedAt,lang)} · <a href={snapshot.sourceUrl} rel="noreferrer" target="_blank">기상청 관측 자료 ↗</a></p>
+    </details>;
+  }
   const title = { ko: '공항 날씨', en: 'Airport weather', zh: '机场天气', ja: '空港の天気' }[lang];
   const unavailable = {
     ko: '현재 인천공항 관측 날씨를 확인할 수 없습니다.',

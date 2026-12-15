@@ -124,7 +124,7 @@
 .flow-meter {display:block;height:7px;overflow:hidden;background:#eef3fa;border-radius:7px}
 .flow-meter i {display:block;background:#4483ee;height:100%;border-radius:inherit}
 .flow-ranking details {border-top:1px solid var(--k-line);margin-top:10px}
-.flow-ranking summary {cursor:pointer;min-height:44px;font-size:14px;text-align:center;color:var(--k-blue);font-weight:600;padding:12px 2px 0}
+.flow-ranking summary {cursor:pointer;min-height:44px;font-size:14px;text-align:end;color:var(--k-blue);font-weight:600;padding:12px 2px 0}
 .app.lang-ko .airport-country-zones .airport-zone-country-grid>div {border-radius:17px;padding:15px;background:var(--k-bg);border:0;min-width:0}
 @media(min-width:960px) {
   .app.lang-ko .airport-country-insights .airport-country-zones {position:relative}
@@ -164,16 +164,6 @@
 }
 
 /* Shared controls for the airport and destination views. */
-.app.lang-ko:has(.airport-view,.airport-country-insights) .header-meta .airport-duty-free-exchange {
-  order:2;flex:0 0 auto;min-width:0;color:var(--k-ink);font-size:13px;font-weight:620;
-}
-.app.lang-ko:has(.airport-view,.airport-country-insights) .header-meta .duty-free-rate-line {
-  padding-right:12px;text-align:right;
-}
-.app.lang-ko:has(.airport-view,.airport-country-insights) .header-meta .duty-free-rate-line strong {
-  padding:0;color:var(--k-sub);font-size:11px;
-}
-.app.lang-ko:has(.airport-view,.airport-country-insights) .header-meta .duty-free-rate-sources>summary::after {top:45%}
 .app.lang-ko:has(.airport-view,.airport-country-insights) .header-meta .install-app-button :is(.install-app-label,.install-app-compact-label) {
   background:transparent;color:var(--k-sub);font-weight:550;
 }
@@ -241,10 +231,6 @@
   .app.lang-ko .airport-view .airport-date-reserved .date-nav {gap:4px}
 }
 @media(max-width:510px) {
-  .app.lang-ko:has(.airport-view,.airport-country-insights) .header-meta {gap:5px}
-  .app.lang-ko:has(.airport-view,.airport-country-insights) .header-meta .airport-duty-free-exchange {font-size:12px}
-  .app.lang-ko:has(.airport-view,.airport-country-insights) .header-meta .language-control {width:58px;min-width:0}
-  .app.lang-ko:has(.airport-view,.airport-country-insights) .header-meta .language-control select {width:100%;min-width:0;padding:0;font-size:11px}
   .app.lang-ko .airport-view .airport-date-reserved .date-scope-note {font-size:11px}
   .app.lang-ko .airport-view>.airport-context-nav {margin-bottom:4px}
   .app.lang-ko .airport-view .flow-waits {margin-block:0 18px}
@@ -262,18 +248,16 @@
 }
 .app.lang-ko .flow-ranking details[open] summary::after {transform:rotate(225deg)}
 .app.lang-ko .airport-view #airport-checkpoints-title {scroll-margin-top:100px}
-@media(min-width:1100px) {
-  .app.lang-ko:has(.airport-view,.airport-country-insights) .topbar .top-nav a {font-size:15px}
-  .app.lang-ko:has(.airport-view,.airport-country-insights) .header-meta .airport-duty-free-exchange {font-size:15px}
-}
 @media(max-width:365px) {
-  .app.lang-ko:has(.airport-view,.airport-country-insights) .header-meta .airport-duty-free-exchange {font-size:11px}
   .app.lang-ko .airport-country-zones>label input {font-size:13px}
   .app.lang-ko .airport-view .date-nav>.stored-date-picker summary {padding-inline:4px;font-size:12px}
 }
 
 /* The forecast illustration has a separate scale from brand and app icons. */
 .app .k-home .k-mascot {transform:scale(.64);transform-origin:center}
+@media(min-width:1024px){
+  .app .k-home .k-hero .k-mascot {transform:scale(.86)}
+}
 .app .topbar .brand::before {transform:scale(.90);transform-origin:center}
 .app.lang-ko :is(.kt-picker,.kt-gates) {
   --kt-ink:#121e35;--kt-muted:#53657e;--kt-line:#e5eaf1;--kt-blue:#075de4;--kt-tint:#edf4ff;
@@ -368,7 +352,8 @@
 .app.lang-ko .k-home .glance-ranking-list tbody tr:last-child>* {border:0}
 .app.lang-ko .k-home .kt-rank-name {display:flex;gap:8px;align-items:center;overflow-wrap:anywhere;word-break:keep-all;line-height:1.35}
 .kt-rank-name img {flex:none;border-radius:50%;box-shadow:0 0 0 1px #1b3e6812}
-.app.lang-ko .k-home .glance-ranking .glance-detail-link {margin:0;min-height:44px;font-weight:620;display:flex;align-items:center;font-size:14px;color:var(--k-blue)}
+.app .glance-detail-link,.app .k-home .glance-detail-link {grid-column:1/-1;justify-content:flex-end;justify-self:end;width:fit-content;max-width:100%;margin-inline-start:auto;text-align:end}
+.app.lang-ko .k-home .glance-ranking .glance-detail-link {margin:0 0 0 auto;grid-column:1/-1;justify-content:flex-end;min-height:44px;font-weight:620;display:flex;align-items:center;font-size:14px;color:var(--k-blue)}
 .app.lang-ko .k-settings-row .header-meta {padding:0;min-height:44px}
 .app.lang-ko .k-settings-row :is(.install-app-button,select) {border:1px solid #e5eaf1;background:white;border-radius:12px}
 .app.lang-ko .airport-insight-shell:has(.glance-stage) .glance-selection-rule,

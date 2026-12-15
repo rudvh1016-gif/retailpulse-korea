@@ -43,9 +43,9 @@ for(const width of [360,390,430,1440])test(`airport period comparison preserves 
  await expect(page.getByRole('heading',{name:'인천공항 한눈에',exact:true})).toBeVisible();
  await expect(page.locator('.k-home .kt-hero-comparison table')).toBeVisible();
  await expect(page.locator('.airport-period-frame')).toHaveCount(0);expect(historyRequests).toBe(0);
- await expect(async()=>{const tab=page.getByRole('tab',{name:'언제 몰렸나요?',exact:true});await tab.click();await expect(tab).toHaveAttribute('aria-selected','true',{timeout:500});}).toPass();
+ await expect(async()=>{const tab=page.getByRole('tab',{name:'출발편 비교',exact:true});await tab.click();await expect(tab).toHaveAttribute('aria-selected','true',{timeout:500});}).toPass();
  const frame=page.frameLocator('.airport-period-frame');
- await expect(frame.getByText('오전·오후의 변화를 쉽게 파악해보세요')).toBeVisible();
+ await expect(frame.getByText('기준 기간과 비교 기간의 시간대별 출발편 비중입니다.')).toBeVisible();
  await expect(frame.locator('#takeaway')).toContainText('기준 대비 하루 평균 출발편');
  await expect(frame.locator('#boundary')).toContainText('하루 출발편 중 비중 · 예정시각 기준');
  await frame.getByLabel('기준 기간 시작일').fill('2026-09-12');await frame.getByLabel('기준 기간 종료일').fill('2026-09-18');
@@ -55,10 +55,10 @@ for(const width of [360,390,430,1440])test(`airport period comparison preserves 
  await expect(page).toHaveURL(/aStart=2026-09-12/);
  await expect(frame.locator('.series.current')).toHaveCSS('stroke','rgb(36, 73, 103)');
  await expect(frame.locator('.series.before')).toHaveCount(1);
- for(const name of ['항공편 주말이 더 많나요?','어느 터미널이 달라졌나요?','연휴에는 늘었나요?']){
-  await page.getByRole('tab',{name,exact:true}).click();await expect(frame.locator('#section-title')).toHaveText(name);
+ for(const [key,name] of [['weekday','요일별 출발편'],['terminal','터미널별 출발편'],['holiday','연휴 전후 출발편']]){
+  await page.locator('.comparison-view select').selectOption(key);await expect(frame.locator('#section-title')).toHaveText(name);
   await expect(frame.getByLabel('기준 기간 시작일')).toHaveValue('2026-09-12');
-  if(name==='항공편 주말이 더 많나요?'){
+  if(name==='요일별 출발편'){
    await expect(frame.locator('#takeaway')).toContainText('출발편이 가장 많은 요일');
    await expect(frame.locator('#boundary')).toContainText(/요일 \d+일 평균 · 휴일·계절 영향 미분리/);
   }
@@ -146,8 +146,8 @@ test('failed calendar leaves flights visible and says unknown, never no holidays
 });
 test('More explains airport roles with compact type and notice links match the release',async({page})=>{
  await page.goto('/ko/more');await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');const guide=page.locator('.site-usage-guide');
- await expect(guide.locator('h2')).toHaveText('누가, 어떻게 쓰면 좋을까요?');
- await expect(guide.locator('p').first()).toHaveCSS('font-size','13px');
+ await expect(guide.locator('h2')).toHaveText('이용 안내');
+ await expect(guide.locator('p').first()).toHaveCSS('font-size','15px');
  const airportGuideButton=page.locator('.more-section-links').getByRole('button',{name:'인천공항 이용 방법'});
  await expect(airportGuideButton).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
  await expect(airportGuideButton).toHaveCSS('border-bottom-width','1px');
@@ -161,8 +161,8 @@ test('More explains airport roles with compact type and notice links match the r
 test('소개 prioritizes airport staff and explains change symbols',async({page})=>{
  await page.goto('/ko/about');
  const guide=page.locator('.site-usage-guide');
- await expect(guide.getByRole('heading',{name:'누가, 어떻게 쓰면 좋을까요?'})).toBeVisible();
- await expect(guide).toContainText('인천공항에서 일하며');
+ await expect(guide.getByRole('heading',{name:'이용 안내'})).toBeVisible();
+ await expect(guide).toContainText('근무할 터미널과 시간을 선택하면');
  await guide.getByText('집계 기준 보기',{exact:true}).click();
  await expect(guide).toContainText('+는 신장, △는 역신장');
  await expect(guide).toContainText('목적지 국가는 승객 국적이 아닙니다');
@@ -279,45 +279,19 @@ for(const width of [701,1024,1440])test(`desktop keeps deployed airport gutters 
  await page.screenshot({path:testInfo.outputPath(`desktop-country-unchanged-${width}.png`),fullPage:true});
 });
 
-for(const width of [320,390,430])test(`phone glance arrows reveal all menus without selecting tabs ${width}`,async({page},testInfo)=>{
- await page.setViewportSize({width,height:1000});await page.emulateMedia({reducedMotion:'reduce'});await records(page);
- await page.goto('/ko?date=2026-10-19');await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
- const strip=page.locator('#airport-glance-tabs'),next=page.getByRole('button',{name:'다음 메뉴 보기',exact:true}),previous=page.getByRole('button',{name:'이전 메뉴 보기',exact:true}),buttons=strip.getByRole('tab');
- await expect(next).toBeVisible();await expect(next).toBeEnabled();await expect(previous).toHaveCount(0);
- const url=page.url(),initial=await strip.evaluate(node=>node.scrollLeft),target=(await next.boundingBox())!;expect(target.width).toBeGreaterThanOrEqual(44);expect(target.height).toBeGreaterThanOrEqual(44);
- await next.focus();await page.keyboard.press('Enter');await expect.poll(()=>strip.evaluate(node=>node.scrollLeft)).toBeGreaterThan(initial);await expect(buttons.first()).toHaveAttribute('aria-selected','true');expect(page.url()).toBe(url);
- await expect(previous).toBeVisible();const forwardOffset=await strip.evaluate(node=>node.scrollLeft);await previous.focus();await page.keyboard.press('Space');await expect.poll(()=>strip.evaluate(node=>node.scrollLeft)).toBeLessThan(forwardOffset);
- for(let i=0;i<8;i++){const before=await strip.evaluate(node=>node.scrollLeft);if(before<=1)break;await previous.click();await expect.poll(()=>strip.evaluate(node=>node.scrollLeft)).toBeLessThan(before);}await expect.poll(()=>strip.evaluate(node=>node.scrollLeft)).toBe(0);await expect(next).toBeFocused();
- for(let i=0;i<8;i++){const before=await strip.evaluate(node=>node.scrollLeft),remaining=await strip.evaluate(node=>node.scrollWidth-node.clientWidth-node.scrollLeft);if(remaining<=1)break;await expect(next).toBeEnabled();await next.click();await expect.poll(()=>strip.evaluate(node=>node.scrollLeft)).toBeGreaterThan(before);}await expect(next).toBeDisabled();
- const last=(await buttons.last().boundingBox())!,box=(await strip.boundingBox())!;expect(last.x).toBeGreaterThanOrEqual(box.x-1);expect(last.x+last.width).toBeLessThanOrEqual(box.x+box.width+1);
- await page.screenshot({path:testInfo.outputPath(`phone-nav-arrow-end-${width}.png`),fullPage:true});
- for(let i=0;i<8;i++){const before=await strip.evaluate(node=>node.scrollLeft);if(before<=1)break;await previous.click();await expect.poll(()=>strip.evaluate(node=>node.scrollLeft)).toBeLessThan(before);}await expect.poll(()=>strip.evaluate(node=>node.scrollLeft)).toBe(0);await expect(next).toBeEnabled();await expect(previous).toHaveCount(0);await expect(next).toBeFocused();
- // Existing swipe/trackpad scroll, selected tabs and history remain independent of the arrow buttons.
- await buttons.first().focus();await page.keyboard.press('Home');await strip.hover();await page.mouse.wheel(160,0);await expect.poll(()=>strip.evaluate(node=>node.scrollLeft)).toBeGreaterThan(0);await expect(previous).toBeVisible();
- await page.keyboard.press('Home');await expect.poll(()=>strip.evaluate(node=>node.scrollLeft)).toBe(0);await page.keyboard.press('End');await expect(buttons.last()).toBeFocused();await expect(buttons.last()).toHaveAttribute('aria-selected','true');
- await expect.poll(()=>strip.evaluate(node=>{const selected=node.querySelector('[role=tab][aria-selected=true]')!.getBoundingClientRect(),box=node.getBoundingClientRect();return selected.left>=box.left-1&&selected.right<=box.right+1;})).toBe(true);
- await page.keyboard.press('Home');await expect(buttons.first()).toHaveAttribute('aria-selected','true');await expect(page.locator('.kt-hero-comparison table')).toBeVisible();
- await buttons.nth(1).click();await expect(buttons.nth(1)).toHaveAttribute('aria-selected','true');await page.goBack();await expect(buttons.first()).toHaveAttribute('aria-selected','true');
- expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
- await page.screenshot({path:testInfo.outputPath(`phone-nav-arrow-start-${width}.png`),fullPage:true});
-});
-test('phone glance arrows reflect the actual six-tab overflow at 700px',async({page},testInfo)=>{
- await page.setViewportSize({width:700,height:1000});await records(page);await page.goto('/ko?date=2026-10-19');await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
- const strip=page.locator('#airport-glance-tabs');await expect(strip).toHaveCSS('display','flex');await expect(strip.getByRole('tab')).toHaveCount(6);
- const overflows=await strip.evaluate(node=>node.scrollWidth-node.clientWidth>1);
- if(overflows){
-  const next=page.getByRole('button',{name:'다음 메뉴 보기',exact:true});await expect(next).toBeVisible();await expect(next).toBeEnabled();
-  await expect(page.getByRole('button',{name:'이전 메뉴 보기',exact:true})).toHaveCount(0);
-  await strip.getByRole('tab').first().focus();await page.keyboard.press('End');await expect(strip.getByRole('tab').last()).toBeFocused();
-  await expect.poll(()=>strip.evaluate(node=>{const selected=node.querySelector('[role=tab][aria-selected=true]')!.getBoundingClientRect(),box=node.getBoundingClientRect();return selected.left>=box.left-1&&selected.right<=box.right+1;})).toBe(true);
- }else await expect(page.locator('.airport-insight-scroll')).toHaveCount(0);
- const box=(await strip.boundingBox())!,last=(await strip.getByRole('tab').last().boundingBox())!;expect(last.x+last.width).toBeLessThanOrEqual(box.x+box.width+1);
- expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
- await page.screenshot({path:testInfo.outputPath('phone-nav-six-tabs-700.png'),fullPage:true});
-});
-for(const width of [701,1440])test(`desktop glance arrow controls stay hidden ${width}`,async({page})=>{
+for(const width of [320,390,430,700,701,1440])test(`glance shows all three menus with keyboard navigation ${width}`,async({page},testInfo)=>{
  await page.setViewportSize({width,height:1000});await records(page);await page.goto('/ko?date=2026-10-19');await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
- await expect(page.locator('#airport-glance-tabs')).toHaveCSS('display','grid');await expect(page.locator('.airport-insight-scroll:visible')).toHaveCount(0);
+ const strip=page.locator('#airport-glance-tabs'),tabs=strip.getByRole('tab');
+ await expect(tabs).toHaveCount(3);await expect(strip).toHaveCSS('display','grid');
+ await expect(page.locator('.airport-insight-scroll:visible')).toHaveCount(0);
+ expect(await strip.evaluate(n=>n.scrollWidth<=n.clientWidth+1&&[...n.querySelectorAll('button')].every(b=>b.scrollWidth<=b.clientWidth+1&&b.offsetHeight>=44&&b.offsetTop===(n.querySelector('button') as HTMLElement).offsetTop))).toBe(true);
+ await tabs.first().focus();
+ for(const [key,i] of [['ArrowRight',1],['End',2],['Home',0]] as const){
+  await page.keyboard.press(key);await expect(tabs.nth(i)).toBeFocused();await expect(tabs.nth(i)).toHaveAttribute('aria-selected','true');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ }
+ await page.goBack();await expect(tabs.last()).toHaveAttribute('aria-selected','true');
+ await page.screenshot({path:testInfo.outputPath(`glance-navigation-${width}.png`)});
 });
 for(const width of [390,1440])test(`empty comparison copy stays small without shrinking headings ${width}`,async({page},testInfo)=>{
  await page.setViewportSize({width,height:1000});await records(page);await page.route('**/api/live/airport-months*',r=>r.fulfill({json:{...months,months:[],data:{...months.data,months:[]}}}));
@@ -325,4 +299,17 @@ for(const width of [390,1440])test(`empty comparison copy stays small without sh
  const copy=page.locator('.focus-country-change-empty');await expect(copy).toHaveText('표시할 비교 항목이 없습니다.');await expect(copy).toHaveCSS('font-size','12px');
  expect(await copy.evaluate(node=>parseFloat(getComputedStyle(node.previousElementSibling!).fontSize))).toBeGreaterThan(12);
  await page.screenshot({path:testInfo.outputPath(`empty-comparison-copy-${width}.png`),fullPage:true});
+});
+
+test('missing country days explain the exclusion and show the last complete day',async({page})=>{
+ await records(page);
+ await page.route('**/api/live/airport-days*',r=>r.fulfill({json:{
+  mode:'airport-days',date:new URL(r.request().url()).searchParams.get('date'),history:[],
+  countryDays:dates.map(date=>({country:'JP',scope:'ALL',date,complete:date<'2026-10-01',value:date<'2026-10-01'?150:null})),
+ }}));
+ await page.goto('/ko/airport-countries?mode=flights&date=2026-10-19');
+ const frame=page.frameLocator('.airport-period-frame');
+ await expect(frame.locator('#chart-title')).toHaveText('최근 집계일 · 2026-09-30');
+ await expect(frame.locator('.country-gap')).toContainText('목적지와 터미널');
+ await expect(frame.locator('#finding-title')).toHaveText('선택한 두 기간을 비교할 수 없습니다');
 });
