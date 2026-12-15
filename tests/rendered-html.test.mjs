@@ -713,7 +713,13 @@ test("the airport page reads summary, then next, then composition, then the obse
   // <details>, so a reader who wanted the hourly shape had to scroll past a
   // closed disclosure to reach it. The grid is reference material below.
   assert.ok(forecast < grid, "the hourly chart splits the day total and follows it directly");
-  assert.ok(grid < composition, "the detail grid closes 'next' before the composition group opens");
+  const terminalMap = signals.indexOf('id="airport-departure-model-slot"');
+  const breakdown = signals.indexOf('id="departure-breakdown">{composition}');
+  const month = signals.indexOf('id="airport-departure-month-slot"');
+  assert.ok(forecast < terminalMap && terminalMap < breakdown && breakdown < month && month < grid,
+    "the Korean departure breakdown follows the map and precedes monthly comparisons");
+  const otherLanguages = signals.indexOf("{lang!=='ko'&&composition}");
+  assert.ok(grid < otherLanguages && otherLanguages < checkpoints, "other languages keep their breakdown after the detail grid");
   assert.ok(composition < tabs && tabs < gates && gates < airlines && airlines < countries,
     "three tab panels sit inside the composition group");
   assert.ok(countries < checkpoints, "the checkpoint table is reference material and comes last");
