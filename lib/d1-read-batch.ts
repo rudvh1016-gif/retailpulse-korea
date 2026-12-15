@@ -60,6 +60,17 @@ async function readGroupIsolated(client: ReadClient, statements: ReadStatement[]
   }
 }
 
+// A shared daily limit cannot be isolated to a single SQL statement.
+// D1 sometimes wraps the provider message in the cause of a batch error.
+function exhausted(error: unknown): boolean {
+  for (let depth = 0; error && depth < 4; depth++) {
+    const message = (error instanceof Error ? error.message : String(error)).replaceAll('_', ' ');
+    if (/exceeded D1.{0,30}daily row read|daily (?:row )?read limit (?:has been )?exceeded/i.test(message)) return true;
+    error = error instanceof Error ? error.cause : undefined;
+  }
+  return false;
+}
+
 export async function readGroups<K extends string>(
   client: ReadClient,
   groups: Record<K, ReadStatement[]>,
@@ -87,7 +98,15 @@ export async function readGroups<K extends string>(
         cursor += count;
       }
       return { rows, mode: "batch", roundTrips, statementsAttempted, failedGroups, skippedGroups };
-    } catch {
+    } catch (error) {
+      if (exhausted(error)) {
+        const rows = {} as Record<K, ReadRow[]>;
+        for (const name of names) {
+          rows[name] = [];
+          if (groups[name].length) failedGroups.push(name);
+        }
+        return { rows, mode: "batch", roundTrips, statementsAttempted, failedGroups, skippedGroups };
+      }
       // Fall through to the isolated read below.
     }
   }

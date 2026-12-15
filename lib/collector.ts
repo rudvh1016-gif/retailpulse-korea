@@ -1692,7 +1692,10 @@ export async function collectWeatherForecasts(
           // Only rotate this writer's own namespace. Historical hashes and recovery
           // receipts are outside the range. Keep the preceding issue as fallback.
           const prefix = `w1:${areaId}:`;
-          statements.push(env.DB.prepare(`DELETE FROM weather_forecast
+          // SQLite otherwise walks every historical row for source + area on
+          // the outer DELETE. Only the outer lookup needs the rowid strategy.
+          // Keep the ID range and both MAX probes on their covering indexes.
+          statements.push(env.DB.prepare(`DELETE FROM weather_forecast NOT INDEXED
             WHERE rowid IN (SELECT rowid FROM weather_forecast WHERE id >= ? AND id < ?)
               AND source_id=? AND area=?
               AND (target_at < ? OR issued_at < (SELECT MAX(issued_at) FROM weather_forecast

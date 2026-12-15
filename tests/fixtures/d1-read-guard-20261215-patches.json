@@ -1,0 +1,42 @@
+[
+  [
+    "import { historyCache, regionalCache, type SummaryCache } from \"../../../../lib/summary-history-cache\";\nimport { buildMonthToDate, dayTotals, datesBetween, monthStartOf, previousMonthSameDay, type MonthToDate } from \"../../../../lib/airport-mtd\";\n",
+    "import { buildMonthToDate, datesBetween, monthStartOf, previousMonthSameDay, type MonthToDate } from \"../../../../lib/airport-mtd\";\n"
+  ],
+  [
+    "    }, {includeSeoul:SEOUL_ENABLED,readA4Shard, cache:regionalCache(), origin:request.url});\n",
+    "    }, {includeSeoul:SEOUL_ENABLED,readA4Shard});\n"
+  ],
+  [
+    "export async function summarizeLiveSummary(client: SummaryClient, clock: SummaryClock, scope: {\n  includeSeoul: boolean;\n  cache?: SummaryCache;\n  origin?: string;\n  readA4Shard?: Awaited<ReturnType<typeof getPublicA4ShardReader>>;\n} = { includeSeoul: true }): Promise<Response> {\n",
+    "export async function summarizeLiveSummary(client: SummaryClient, clock: SummaryClock, scope: {includeSeoul:boolean;readA4Shard?:Awaited<ReturnType<typeof getPublicA4ShardReader>>}={includeSeoul:true}): Promise<Response> {\n"
+  ],
+  [
+    "  const pastDays = [...currentMonthDays.slice(0, -1), ...previousMonthDays];\n  const history = scope.cache && scope.origin && dayRelation !== \"FUTURE\"\n    ? historyCache(scope.cache, scope.origin, kstToday, serviceDate, pastDays, now) : undefined;\n  const cached = await history?.read();\n",
+    ""
+  ],
+  [
+    "    monthToDateRows: cached?.totals ? [client.prepare(monthRangeSql(1)).bind(serviceDate)] : [\n",
+    "    monthToDateRows: [\n"
+  ],
+  [
+    "    // The unique physical-flight index (0005) makes DISTINCT redundant\n    // after excluding null IDs. Keep the 2001 overflow sentinel.\n    historicalFlightCounts: (cached?.flights || dayRelation === 'FUTURE' ? [] : [7, 28]).map((days) => client.prepare(\n",
+    "    historicalFlightCounts: (dayRelation === 'FUTURE' ? [] : [7, 28]).map((days) => client.prepare(\n"
+  ],
+  [
+    "        (SELECT terminal FROM airport_flights\n",
+    "        (SELECT DISTINCT physical_flight_id, terminal FROM airport_flights\n"
+  ],
+  [
+    "  if (cached?.flights) blocks.historicalFlightCounts = cached.flights;\n",
+    ""
+  ],
+  [
+    "  let pastTotals = cached?.totals;\n  // Do not refresh an existing half of a cache entry on every request:\n  // even a corrected historical comparison must age out after one hour.\n  if (history && !mainReadDegraded && !cached?.flights && !cached?.totals) {\n    const totals: Record<string, Record<\"all\" | \"T1\" | \"T2\", number>> = {};\n    for (const date of pastDays) {\n      const {all, T1, T2} = dayTotals(monthRowsByDate.get(date) ?? [], date);\n      if (all === null || T1 === null || T2 === null) break;\n      totals[date] = {all, T1, T2};\n    }\n    if (Object.keys(totals).length === pastDays.length) pastTotals = totals;\n    await history.write({flights: historicalFlightCounts, totals: pastTotals});\n  }\n",
+    ""
+  ],
+  [
+    "    all: buildMonthToDate(monthRowsByDate, serviceDate, \"all\", pastTotals),\n    T1: buildMonthToDate(monthRowsByDate, serviceDate, \"T1\", pastTotals),\n    T2: buildMonthToDate(monthRowsByDate, serviceDate, \"T2\", pastTotals),\n",
+    "    all: buildMonthToDate(monthRowsByDate, serviceDate, \"all\"),\n    T1: buildMonthToDate(monthRowsByDate, serviceDate, \"T1\"),\n    T2: buildMonthToDate(monthRowsByDate, serviceDate, \"T2\"),\n"
+  ]
+]

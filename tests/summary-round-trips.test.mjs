@@ -519,3 +519,83 @@ test('default-off A4 shard reader keeps per-terminal isolation and unrelated sum
   assert.equal(critical.headers.get('cache-control'),SUMMARY_NO_STORE);
  }finally{database.close();unlinkSync(databasePath);}
 });
+
+test("regional history saves both baselines and past MTD, never the selected day's data", async () => {
+  const {database,databasePath} = openDatabase("regional-history");
+  try {
+    const clock = clockFor();
+    const indexes = database.prepare("PRAGMA index_list(airport_flights)").all();
+    assert.ok(indexes.some(i => i.name === "airport_flights_physical_unique" && i.unique === 1));
+    const flights = database.prepare(`INSERT INTO airport_flights
+      (id,source_id,record_origin,direction,flight_number,terminal,gate,status,scheduled_at,event_at,retrieved_at,freshness,schema_version,quality_status,source_hash,physical_flight_id)
+      VALUES (?,'INCHEON_FLIGHT_DETAIL','LIVE','departure',?,?,'250','on_time',?,?,?,'LIVE','v1','VALID',?,?)`);
+    const forecasts = database.prepare(`INSERT INTO airport_passenger_forecast
+      (id,source_id,record_origin,terminal,direction,zone,is_aggregate,target_date,time_band_raw,target_start_at,target_end_at,
+       expected_passengers,retrieved_at,schema_version,quality_status,source_hash)
+      VALUES (?,'INCHEON_PASSENGER_FORECAST','LIVE',?,'departure','ALL',1,?,'00-24',?,?,10,?,'v1','VALID',?)`);
+    for (const terminal of ["T1","T2","Concourse"]) {
+      for (const offset of [0,-7,-28]) {
+        const day = shiftKstDay(clock.serviceDate,offset), id = terminal + day;
+        const at = day+"T08:00:00+09:00";
+        flights.run(id,id,terminal,at,at,GENERATED_AT,id,id);
+      }
+      if (terminal === "Concourse") continue;
+      for (const month of ["08","09"]) for (const d of [1,2,3,4]) {
+        const day = "2026-"+month+"-0"+d, id = terminal+day;
+        forecasts.run(id,terminal,day,day+"T00:00:00+09:00",shiftKstDay(day,1)+"T00:00:00+09:00",GENERATED_AT,id);
+      }
+    }
+    const client = new LocalD1Database(database);
+    // D1 returns JSON objects. node:sqlite gives each row a null prototype.
+    const batch = client.batch.bind(client);
+    client.batch = async statements => JSON.parse(JSON.stringify(await batch(statements)));
+    const entries = new Map();
+    const cache = {
+      async match(key) {return entries.get(key.url)?.clone();},
+      async put(key,response) {entries.set(key.url,response);},
+    };
+    const scope = {includeSeoul:false,origin:"https://example.com/api/live/summary?ignored=1",cache};
+    const read = async (time=clock,options=scope) => (await summarizeLiveSummary(client,time,options)).json();
+    const ref = await read(clock,{includeSeoul:false});
+    const cold = await read();
+    assert.deepEqual(cold,ref);
+    assert.equal(entries.size,1);
+    const [key,value] = [...entries][0];
+    const stored = await value.clone().json();
+    assert.equal(stored.flights.length,6);
+    assert.equal(cold.airport.periodComparisons.all[7].flightRecords.baselineMin,3);
+    assert.equal(cold.airport.periodComparisons.T1[7].flightRecords.baselineMin,1);
+    assert.equal(stored.totals[clock.serviceDate],undefined);
+    assert.equal(Object.keys(stored.totals).length,7);
+    assert.equal(cold.airport.monthToDate.all.current.total,80);
+    const warm = await read();
+    assert.equal(warm.readStatus.statementsAttempted,cold.readStatus.statementsAttempted-3);
+    assert.deepEqual({...warm,readStatus:cold.readStatus},cold);
+    database.exec("UPDATE airport_passenger_forecast SET expected_passengers=25 WHERE target_date='2026-09-04'");
+    const updated = await read();
+    assert.equal(updated.airport.monthToDate.all.current.total,110);
+    assert.equal(updated.airport.monthToDate.all.previous.total,80);
+    assert.equal(updated.airport.todayExpectedPassengersTotal,50);
+    assert.equal((await read({...clock,now:clock.now+3600000})).readStatus.statementsAttempted,cold.readStatus.statementsAttempted);
+    const yesterday = {...clock,dayRelation:"PAST",serviceDate:"2026-09-03",dayStartAt:"2026-09-03T00:00:00+09:00"};
+    assert.deepEqual(await read(yesterday),await read(yesterday,{includeSeoul:false}));
+    entries.set(key,Response.json({...stored,day:"2026-09-03"}));
+    assert.equal((await read()).readStatus.statementsAttempted,cold.readStatus.statementsAttempted);
+    entries.set(key,Response.json({...stored,totals:{},flights:stored.flights.slice(0,3)}));
+    assert.equal((await read()).readStatus.statementsAttempted,cold.readStatus.statementsAttempted);
+    const brokenCache = {
+      async match(){throw new Error("regional miss");},
+      async put(){throw new Error("unavailable");},
+    };
+    assert.deepEqual(await read(clock,{...scope,cache:brokenCache}),await read(clock,{includeSeoul:false}));
+    entries.clear();
+    database.exec("DELETE FROM airport_passenger_forecast WHERE target_date='2026-08-01' AND terminal='T1'");
+    assert.equal((await read()).airport.monthToDate.all.previous.total,null);
+    assert.equal((await entries.get(key).clone().json()).totals,undefined);
+    assert.equal((await read()).airport.monthToDate.T1.previous.total,null);
+    entries.clear();
+    database.exec("DROP TABLE airport_flights");
+    assert.equal((await read()).readStatus.status,"DEGRADED");
+    assert.equal(entries.size,0);
+  } finally {database.close();unlinkSync(databasePath);}
+});
