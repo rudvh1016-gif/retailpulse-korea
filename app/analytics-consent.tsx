@@ -76,9 +76,9 @@ export default function AnalyticsConsent({ lang }: { lang: keyof typeof copy }) 
       <p>이용 통계는 서비스 개선에만 사용합니다. 검색어와 개인 입력 내용은 수집하지 않으며 광고 추적은 하지 않습니다.</p>
       <p>기본 설정은 사용입니다. 유럽에서는 동의 후에만 집계합니다. 언제든지 위 항목을 해제할 수 있습니다.</p>
     </details>}
-    {lang==='ko'&&<div className="truth-note">
-      <label style={{display:'flex',gap:8,alignItems:'center',minHeight:48}}>
-        <input type="checkbox" name="briefing-analytics" checked={briefing} disabled={!ready||!enabled||!permitted}
+    {lang==='ko'&&<div>
+      <label className="truth-note" style={{minHeight:48}}>
+        <input style={{width:21,height:21,flex:'none',margin:0}} type="checkbox" name="briefing-analytics" checked={briefing} disabled={!ready||!enabled||!permitted}
           aria-describedby="briefing-analytics-description" onChange={e=>save(true,e.target.checked)}/>
         유입 경로와 근무 브리핑 통계에 참여하기 (선택)
       </label>
