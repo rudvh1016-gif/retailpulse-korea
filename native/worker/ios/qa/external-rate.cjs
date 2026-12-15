@@ -1,19 +1,19 @@
 // No network. Build a separate candidate and exercise the actual bundle.
-const {execFileSync} = require('node:child_process');
-const assert = require('node:assert/strict');
-const {mkdtempSync, readFileSync, rmSync} = require('node:fs');
-const path = require('node:path');
-const {chromium} = require('playwright');
-
 (async () => {
-  const target = mkdtempSync(path.join(require('node:os').tmpdir(), 'koretail-iphone-'));
+  const {execFileSync} = await import('node:child_process');
+  const {default:assert} = await import('node:assert/strict');
+  const {mkdtempSync, readFileSync, rmSync} = await import('node:fs');
+  const path = await import('node:path');
+  const {tmpdir} = await import('node:os');
+  const {default: playwright} = await import(require.resolve('playwright'));
+  const target = mkdtempSync(path.join(tmpdir(), 'koretail-iphone-'));
   let browser;
   try {
     execFileSync('python3', [path.join(__dirname, '../bundle_iphone.py'), target],
       {env: {...process.env, KORETAIL_IPHONE_RATE:'external'}});
     const privacy = readFileSync(path.join(target, 'worker-iphone/privacy.html'), 'utf8');
     assert.match(privacy,/환율을 조회하거나 저장하지 않습니다/);
-    browser = await chromium.launch();
+    browser = await playwright.chromium.launch();
     const page = await browser.newPage({viewport:{width:320,height:640},hasTouch:true});
     page.setDefaultTimeout(8000);
     const failures = [];
