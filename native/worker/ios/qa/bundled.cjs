@@ -11,7 +11,7 @@
     const now = new Date('2026-12-12T04:00:00Z');
     await page.clock.setFixedTime(now);
     const stamp = new Date(now.getTime() - 60000).toISOString();
-    let waitStamp = stamp;
+    let waitStamp = stamp, pendingSummary;
     let online = true, capped = false, partial = false;
     const hourly = [0,1,3,5,28,74,158,109,94,89,110,111,79,82,114,88,70,78,96,73,33,21,10,123];
     const today = '2026-12-12', tomorrow = '2026-12-13';
@@ -52,6 +52,7 @@
       const day = new URL(route.request().url()).searchParams.get('date');
       calls.push(route.request().url());
       if (!online) return route.abort();
+      if (pendingSummary) await pendingSummary;
       const start = Date.parse(day+'T00:00:00+09:00');
       const rows = Array.from({length:24},(_,h)=>({targetStartAt:new Date(start+h*3600000).toISOString(),targetEndAt:new Date(start+(h+1)*3600000).toISOString(),expectedPassengers:day===tomorrow ? 200+h : hourly[h]}));
       const scheduled = ['T1','CONCOURSE','T2'].map((terminal, i) => ({terminal, flights:i+1, retrievedAt:stamp}));
@@ -75,7 +76,9 @@
     assert.equal(await page.locator('#day-summary dd').nth(1).innerText(), '6편');
     assert.equal(await page.locator('.brand img').evaluate(img => img.complete && img.naturalWidth > 0), true);
     assert.equal(await page.locator('.welcome').evaluate(img => img.complete && img.naturalWidth > 0), true);
-    assert.equal(await page.locator('.quick :is(button,a)').count(), 4);
+    assert.equal(await page.locator('.quick :is(button,a)').count(), 3);
+    assert.equal(await page.locator('.shift-launch [data-go=guide]').innerText(), '내 근무 브리핑');
+    assert.ok(await page.locator('.shift-launch').evaluate(el=>el.nextElementSibling.matches('.brief')));
     await page.locator('#fx-head[data-state="today"]').waitFor();
     assert.ok(await page.locator('#fx-head').evaluate(el => el.getBoundingClientRect().right >= document.querySelector('#edit').getBoundingClientRect().right));
     assert.equal(await page.locator('#fx-short').innerText(), '1 USD = 1,400.50원');
@@ -112,6 +115,10 @@
     await page.locator('#country-rows button').filter({hasText:'일본'}).click();
     assert.equal(await page.locator('#result-count').innerText(),'3편');
     await page.locator('#flight-sheet .dismiss').click();
+    await page.locator('#bars [data-hour="10"]').hover();
+    assert.match(await page.locator('#bars .count-tip:visible').innerText(), /10:00.*11:00.*220명/);
+    await page.mouse.move(0,0);
+    assert.equal(await page.locator('#bars .count-tip:visible').count(),0);
     await page.locator('#bars [data-hour="10"]').click();
     assert.match(await page.locator('#summary').innerText(), /220명/);
     assert.match(await page.locator('#bars .count-tip:visible').innerText(), /10:00.*11:00.*220명/);
@@ -264,7 +271,9 @@
     await page.locator('#calendar-open').click();
     await page.locator('[data-offset="1"]').click();
     await page.locator('#peak.time').waitFor();
-    await page.locator('.quick [data-go="guide"]').click();
+    const shortcut = page.locator('.shift-launch #quick-guide[data-go="guide"]');
+    assert.equal(await shortcut.getAttribute('aria-label'), '내 근무 브리핑 · 2026-12-13 · 탑승동');
+    await shortcut.click();
     await page.locator('#guide-place').waitFor();
     assert.equal(await page.locator('#guide-place').inputValue(), 'CONCOURSE');
     assert.match(await page.locator('#briefing-title').innerText(), /2026-12-13/);
@@ -315,7 +324,19 @@
     assert.equal(await page.locator('html').getAttribute('data-place'), 'T2');
     await selectTab('guide');
     await page.locator('#calendar-open').click();
+    // Keep the delayed invalid-edit case separate from the independent-tab check.
+    let releaseSummary;
+    pendingSummary = new Promise(resolve => { releaseSummary = resolve; });
     await page.locator('[data-offset="1"]').click();
+    await page.locator('#guide-open').selectOption('14:30');
+    assert.ok(await page.locator('#share').isDisabled());
+    releaseSummary();
+    pendingSummary = null;
+    await page.waitForFunction(() => document.querySelector('#peak.time'));
+    assert.match(await page.locator('#briefing').innerText(), /근무시간을 확인/);
+    assert.ok(await page.locator('#share').isDisabled());
+    await page.locator('#guide-open').selectOption('07:00');
+    await page.locator('#briefing').filter({hasText:'214명'}).waitFor();
     assert.equal(await page.locator('#progress').innerText(), '2 / 4');
 
     await selectTab('countries');
@@ -356,16 +377,30 @@
     const startCalls = summaryCalls();
     await resume();
     assert.equal(summaryCalls(), startCalls);
+    await page.clock.setFixedTime(new Date(now.getTime() + 19 * 60_000));
+    await resume();
+    assert.equal(summaryCalls(), startCalls);
     const afterBreak = new Date(now.getTime() + 20 * 60_000);
-    waitStamp = afterBreak.toISOString();
+    waitStamp = new Date(afterBreak.getTime() - 19 * 60_000).toISOString();
     await page.clock.setFixedTime(afterBreak);
     await resume();
     await resume();
     await page.waitForFunction(() => document.querySelector('#wait-line').innerText.includes('44분') &&
       !document.querySelector('#wait-line').innerText.includes('45분'));
     assert.equal(summaryCalls(), startCalls + 1);
+    // Expired readings can be removed by a redraw before the foreground event.
+    const expired = new Date(afterBreak.getTime() + 2 * 60_000);
+    await page.clock.setFixedTime(expired);
+    await page.locator('#waiting [data-dialog="wait-sheet"]').first().click();
+    assert.doesNotMatch(await page.locator('#wait-line').innerText(), /44분/);
+    await page.locator('#wait-sheet .dismiss').click();
+    assert.equal(summaryCalls(), startCalls + 1);
+    waitStamp = expired.toISOString();
+    await resume();
+    await page.waitForFunction(() => document.querySelector('#wait-line').innerText.includes('44분'));
+    assert.equal(summaryCalls(), startCalls + 2);
     online = false;
-    await page.clock.setFixedTime(new Date(afterBreak.getTime() + 21 * 60_000));
+    await page.clock.setFixedTime(new Date(expired.getTime() + 21 * 60_000));
     await resume();
     await page.locator('#state').filter({hasText:/연결 실패.*저장본/}).waitFor();
     assert.match(await page.locator('#peak').textContent(), /14–15/);

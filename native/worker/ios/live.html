@@ -40,6 +40,10 @@
     <p id="warning" role="alert" hidden></p>
     <p id="state" role="status"></p>
     <section id="forecast">
+      <div class="shift-launch">
+        <button id="quick-guide" data-go="guide"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5H6a2 2 0 00-2 2v13a2 2 0 002 2h12a2 2 0 002-2V7a2 2 0 00-2-2h-2M8 3h8v4H8zM8 14l3 3 5-6"/></svg></i><span data-t="guide"></span></button>
+        <button id="shift" class="line next" data-dialog="prefs" aria-haspopup="dialog"><span id="shift-label"></span><span id="shift-hours"></span></button>
+      </div>
       <div class="brief">
         <div class="skyline" aria-hidden="true"></div>
         <img class="welcome" src="./kori-welcome.webp" alt="">
@@ -57,11 +61,9 @@
         <button data-search aria-haspopup="dialog"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 0 0-4ZM15 5v2m0 4v2m0 4v2M7 10h4m-4 4h2"/></svg></i><span data-t="flightsLink"></span></button>
         <a id="quick-facilities"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18l-2-6H5ZM5 10v10h14V10m-9 10v-5h4v5"/></svg></i><span data-t="quickFacilities"></span></a>
         <button id="quick-hours" data-dialog="hours-sheet" aria-haspopup="dialog"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20v-7h3v7H4Zm6.5 0V4h3v16h-3Zm6.5 0V9h3v11h-3Z"/></svg></i><span data-t="hourlyLink"></span></button>
-        <button id="quick-guide" data-go="guide"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5H6a2 2 0 00-2 2v13a2 2 0 002 2h12a2 2 0 002-2V7a2 2 0 00-2-2h-2M8 3h8v4H8zM8 14l3 3 5-6"/></svg></i><span data-t="prep"></span></button>
       </div>
       <div id="home-sections"></div>
       <div class="details">
-        <button id="shift" class="line next" data-dialog="prefs" aria-haspopup="dialog"><span id="shift-label"></span><span id="shift-hours"></span></button>
         <dl id="day-summary" class="stats"></dl>
       </div>
     </section>

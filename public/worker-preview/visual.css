@@ -264,3 +264,36 @@ html {scrollbar-gutter:stable}
 .routes .route-meter:nth-of-type(2)::after,#route-five .route-meter:first-child::after,#route-full .route-meter:first-child::after {background:var(--action)}
 .guide-extra {margin:12px 0}
 .guide-extra summary {padding:14px 6px;color:var(--action);font-weight:620;cursor:pointer}
+
+/* Live shift overview. Each hour owns its full column, including zero values. */
+#shift-briefing {display:flex;justify-content:space-between;align-items:center;min-height:54px;margin:12px 0 16px;border-radius:14px;padding:10px 16px;background:#075dcc;color:#fff;text-decoration:none;gap:8px}
+#shift-briefing strong {font-size:17px;font-weight:700}
+#shift-briefing span {font-size:14px}
+.shell .brief #bars {height:clamp(124px,34vw,170px);gap:0;touch-action:pan-y pinch-zoom}
+.shell .brief #bars button {display:flex;align-items:flex-end;justify-content:center;flex:1;min-width:0;height:100%;margin:0;border:0;padding:0;border-radius:0;background:none}
+.shell .brief #bars button i {flex:none;width:68%;min-height:0;background:#4b86eb;border-radius:3px 3px 0 0}
+.shell .brief #bars button[aria-pressed=true] i,.shell .brief #bars button i.peak {background:#0857cb}
+.shell .brief #axis {margin-top:10px;text-align:center;font-size:15px;font-weight:660;font-variant-numeric:tabular-nums}
+#checkpoint #wait-halls [data-wait-alert] :is(b,span) {color:#b91f38;font-weight:720}
+@media(prefers-color-scheme:dark){
+ .shell .brief #bars button[aria-pressed=true] i,.shell .brief #bars button i.peak {background:#badeff}
+ #checkpoint #wait-halls [data-wait-alert] :is(b,span) {color:#ff929d}
+}
+
+.shell #checkpoint {margin:12px 0 18px;width:100%;min-width:0;padding:0;border:0}
+.shell #checkpoint h3 {margin:0;font-size:19px}
+#checkpoint #wait-official[hidden] {display:none}
+#checkpoint #wait-line {font-size:14px;margin:5px 0 12px}
+#wait-halls strong {font-size:14px}
+#wait-halls ol {display:grid;direction:rtl;grid-auto-flow:column;grid-auto-columns:minmax(36px,1fr);margin:6px 0 10px;overflow-x:auto;list-style:none;padding:0;font-variant-numeric:tabular-nums}
+#wait-halls li {direction:ltr;text-align:center;padding:0;white-space:nowrap}
+#wait-halls span,#wait-halls b {display:block;padding:8px 0;font-size:14px}
+#wait-halls span {background:#edf4ff;color:#264871;font-weight:600;border-bottom:1px solid #cadcf5}
+@media(prefers-color-scheme:dark){#wait-halls span {background:#142d44;color:#d5e6ff}}
+.shell .brief .ticket-face #peak.time span:not(.ticket-rule){color:inherit}
+.shell .brief #bars button:focus-visible {outline:2px solid #176bd9;outline-offset:-1px}
+@media(prefers-color-scheme:dark) {
+ .shell .brief .ticket-face #peak.time,.shell .brief .ticket-face #peak:not(.time) {color:#edf5ff}
+ .shell #wait-halls span {color:#daeafa}
+ .shell #wait-halls [data-wait-alert] :is(b,span) {color:#ff969f}
+}
