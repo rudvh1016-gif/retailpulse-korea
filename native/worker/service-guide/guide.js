@@ -52,6 +52,47 @@ function bars(el, n) {
     el.setAttribute("aria-label", r.map((v, i) => i + "시 " + fmt(v) + "명").join(", "));
 }
 all(".bars").forEach((e) => bars(e, 0));
+// Read the selected hour against the same 24 samples as the terminal board.
+const pick = $("#hour-pick"),
+  places = all(".place-tabs button"),
+  columns = all(".hour-chart i");
+let terminal = 0;
+function showHour(index) {
+  const values = times[terminal],
+    peak = values.indexOf(Math.max(...values));
+  const count = values[index],
+    diff = index ? count - values[index - 1] : 0;
+  const previous = String(index - 1).padStart(2, "0") + "시";
+  const change =
+    diff === 0
+      ? previous + "와 같아요"
+      : previous + "보다 " + fmt(Math.abs(diff)) + "명 " + (diff > 0 ? "많아요" : "적어요");
+  const note = index === 0 ? "자정부터 한 시간 동안의 예보" : change;
+  const span = time(index) + " – " + time(index + 1);
+  pick.value = String(index);
+  pick.setAttribute("aria-valuetext", span + ", " + fmt(count) + "명, " + note);
+  $("#when").textContent = span;
+  $("#people").textContent = fmt(count) + "명";
+  $("#hour-diff").textContent = note;
+  $("#busiest").textContent = index === peak ? "가장 붐비는 시간" : "가장 붐비는 " + peak + "시로 이동";
+  $("#busiest").disabled = index === peak;
+  $("#earlier").disabled = index === 0;
+  $("#later").disabled = index === 23;
+  columns.forEach((bar, i) => bar.classList.toggle("chosen", i === index));
+}
+function showPlace(index) {
+  terminal = index;
+  places.forEach((el, i) => el.setAttribute("aria-pressed", String(i === index)));
+  bars($(".hour-chart .bars"), index);
+  showHour(times[index].indexOf(Math.max(...times[index])));
+}
+places.forEach((el, i) => el.addEventListener("click", () => showPlace(i)));
+pick.addEventListener("input", () => showHour(pick.valueAsNumber));
+$("#earlier").onclick = () => showHour(Math.max(0, pick.valueAsNumber - 1));
+$("#later").onclick = () => showHour(Math.min(23, pick.valueAsNumber + 1));
+$("#busiest").onclick = () => showPlace(terminal);
+showPlace(0);
+
 function select(n) {
   sw.forEach((b, i) => b.setAttribute("aria-pressed", i === n));
   let r = times[n],

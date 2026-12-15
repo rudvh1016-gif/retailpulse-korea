@@ -3,10 +3,34 @@ set -euo pipefail
 adb install -r native/worker/android/app/build/outputs/apk/debug/app-debug.apk
 adb shell am start -W -n com.koretaildata.worker.candidate/com.koretaildata.worker.BriefingActivity
 mkdir -p device-screens
-for attempt in {1..12}; do
+opened=0
+for attempt in {1..16}; do
   sleep 3
   adb shell uiautomator dump /sdcard/koretail-ui.xml >/dev/null || continue
   adb pull /sdcard/koretail-ui.xml "$RUNNER_TEMP/koretail-ui.xml" >/dev/null
+  if [[ "$opened" == 0 ]]; then
+    if ! grep -q '페이지로 이동' "$RUNNER_TEMP/koretail-ui.xml"; then continue; fi
+    adb exec-out screencap -p > device-screens/android-intro.png
+    coords=$(python3 - "$RUNNER_TEMP/koretail-ui.xml" <<'PYTHON'
+import re, sys
+import xml.etree.ElementTree as ET
+for node in ET.parse(sys.argv[1]).iter("node"):
+    if any("페이지로 이동" in node.get(key, "") for key in ("text", "content-desc")):
+        bounds = re.findall(r"-?[0-9]+", node.get("bounds", ""))
+        if len(bounds) != 4: continue
+        left, top, right, bottom = map(int, bounds)
+        if right > left >= 0 and bottom > top >= 0:
+            print((left + right) // 2, (top + bottom) // 2)
+            break
+else:
+    raise SystemExit("Cannot locate the introduction's home link")
+PYTHON
+)
+    read -r x y <<< "$coords"
+    adb shell input tap "$x" "$y"
+    opened=1
+    continue
+  fi
   if grep -q '인천공항 한눈에' "$RUNNER_TEMP/koretail-ui.xml"; then
     adb exec-out screencap -p > device-screens/android.png
     coordinates=$(python3 - "$RUNNER_TEMP/koretail-ui.xml" <<'PY'
