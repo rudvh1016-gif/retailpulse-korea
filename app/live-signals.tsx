@@ -1274,13 +1274,30 @@ function AirportMonthChart({ days, lang, numberLocale, unit }: {
     const track=scroller.current;
     if(track)track.scrollLeft=track.scrollWidth;
   },[lastDate]);
+  const popup=useRef<HTMLSpanElement>(null);
+  useEffect(()=>{
+    const rail=scroller.current, label=popup.current;
+    const target=rail?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
+    if(!rail||!label||!target)return;
+    const position=()=>{
+      const x=target.offsetLeft+target.offsetWidth/2, left=rail.scrollLeft;
+      const inset=label.offsetWidth/2+4;
+      label.style.left=Math.min(left+rail.clientWidth-inset,Math.max(left+inset,x))+'px';
+      label.style.visibility=x<left||x>left+rail.clientWidth?'hidden':'visible';
+    };
+    position();
+    const observer=new ResizeObserver(position);
+    observer.observe(rail);
+    rail.addEventListener('scroll',position,{passive:true});
+    return ()=>{observer.disconnect();rail.removeEventListener('scroll',position);};
+  },[active,lastDate,days]);
   if (!days.length) return null;
   const width = 100, height = 100;
   // Keep early-month dates in the first columns. Empty drawing space adds no dates or values; missing observations remain gaps.
   const slots = Math.max(5, days.length);
   const slot = width / slots;
-  // Fill two thirds of each date slot; cap short series to avoid oversized bars.
-  const barWidth = Math.min(8, slot * 0.66);
+  // Keep full-width touch targets while drawing a slimmer mark.
+  const barWidth = Math.min(3, slot * 0.36);
   const maxDay = days.reduce((best, day) => Math.max(best, day.total ?? 0), 0);
   const showEachValue = days.length <= 5;
   // The plot, tick labels and touch targets move together. The readout
@@ -1317,6 +1334,9 @@ function AirportMonthChart({ days, lang, numberLocale, unit }: {
     </figcaption>
     <div className="airport-month-scroll" ref={scroller}>
     <div className="airport-month-plot" style={plotStyle}>
+      {activeIndex>=0&&<span ref={popup} className="month-chart-tip" aria-hidden="true">
+        {shortDay(shownDay.date)} <b>{shownDay.total===null?airportTodayText.unavailable[lang]:Math.round(shownDay.total).toLocaleString(numberLocale)+unit}</b>
+      </span>}
       <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden="true">
         <line className="airport-month-baseline" x1="0" x2={width} y1={height - 0.5} y2={height - 0.5}/>
         {days.map((day, index) => day.total === null
@@ -1332,9 +1352,10 @@ function AirportMonthChart({ days, lang, numberLocale, unit }: {
           {day.total === null ? '—' : Math.round(day.total).toLocaleString(numberLocale)}
         </span>)}
       </div>}
+      {/* A keyboard scroll can move a bar under a stationary pointer. Only actual mouse movement should change that selection. */}
       <div className="airport-month-picks" role="group" aria-label={mtdCopy.daily[lang]}>
         {days.map((day) => <button key={day.date} type="button" aria-pressed={day.date === shownDay.date} style={{ flex: `0 0 ${100 / slots}%` }}
-          onClick={() => setActive(day.date)} onPointerMove={e=>{if(e.pointerType==='mouse')setActive(day.date);}} onFocus={() => setActive(day.date)}
+          onClick={() => setActive(day.date)} onPointerDown={()=>setActive(day.date)} onPointerMove={e=>{if(e.pointerType==='mouse')setActive(day.date);}} onFocus={() => setActive(day.date)}
           onKeyDown={e=>{
             if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
             e.preventDefault();
@@ -1439,12 +1460,12 @@ export function AirportAtAGlance({summary,lang,terminal="all",showPassengers=tru
         </strong>
         <AirportSumFormula hall={referenceSum.hall} transfer={referenceSum.transfer} total={referenceSum.total}
           lang={lang} numberLocale={numberLocale} unit={peopleUnit} isToday={summary.dayRelation === "TODAY"} />
-        <small className="passenger-transfer-limitation">{passengerCopy.arithmeticNote[lang]}</small>
+        {lang!=='ko'&&<small className="passenger-transfer-limitation">{passengerCopy.arithmeticNote[lang]}</small>}
       </> : expectedTotal !== null && forecastStatus === "COMPLETE"
         ? <><strong className="airport-brief-total"><span className="airport-metric-label">{passengerCopy[summary.dayRelation === "TODAY" ? "today" : "selected"][lang]}</span>{" "}<span className={flow ? "airport-metric-value av-display" : "airport-metric-value"}><CountUpNumber value={Math.round(expectedTotal)} locale={numberLocale} animate={Boolean(flow)} /><small>{peopleUnit}</small></span></strong>
-          <small className="passenger-transfer-limitation">{passengerCopy.limitation[lang]}</small></>
+          {lang!=='ko'&&<small className="passenger-transfer-limitation">{passengerCopy.limitation[lang]}</small>}</>
         : <p className="airport-data-missing">{forecastStatus === "PARTIAL" ? airportTodayText.forecastPartial[lang] : airportTodayText.unavailable[lang]}</p>}
-      <small className="departure-hall-scope-note">{passengerCopy.scopeSentence[lang](summary.serviceDateKst, scopeLabel)}</small>
+      {lang!=='ko'&&<small className="departure-hall-scope-note">{passengerCopy.scopeSentence[lang](summary.serviceDateKst, scopeLabel)}</small>}
       {/* LOCK 4: the hour-by-hour shape of the day, directly under the day's
           size. Supplied by the airport page; the personal home passes none. */}
       {flow}
@@ -1484,21 +1505,23 @@ export function AirportAtAGlance({summary,lang,terminal="all",showPassengers=tru
       </section></>}
       <div className="transfer-forecast" data-testid="transfer-forecast">
         {(airport.transferForecast ?? []).filter(r => r.serviceDate === summary.serviceDateKst && (isAll || r.terminal === terminal)).map(r =>
-          <small key={r.terminal} style={{display:'block'}}>{r.terminal} · {passengerCopy.transfer[lang]} {r.expectedTransferPassengers.toLocaleString(numberLocale, {maximumFractionDigits:0})}{peopleUnit} · {formatHumanFreshness(r.retrievedAt,nowIso,lang,"collected")}</small>)}
+          <small key={r.terminal} style={{display:'block'}}>{r.terminal} · {lang==='ko'?'환승 검색 예상(도착 기준)':passengerCopy.transfer[lang]} {r.expectedTransferPassengers.toLocaleString(numberLocale, {maximumFractionDigits:0})}{peopleUnit} · {formatHumanFreshness(r.retrievedAt,nowIso,lang,"collected")}</small>)}
         {((isAll ? ['T1','T2'] : [terminal]) as string[]).filter(t => !(airport.transferForecast ?? []).some(r => r.serviceDate === summary.serviceDateKst && r.terminal === t)).map(t => <p key={t}>{t} · {passengerCopy[summary.sources?.some(s => s.sourceId === 'INCHEON_TRANSFER_FORECAST' && s.status === 'ERROR' && s.detail?.includes(`service_date=${summary.serviceDateKst}`)) ? 'failed' : summary.dayRelation === 'FUTURE' && new Date(new Date(nowIso).getTime()+9*3600000).getUTCHours()<17 ? 'pending' : 'unavailable'][lang]}</p>)}
       </div>
 
       </>}
       {showCrowding && checkpoint && <aside className="airport-wait-brief"><p>{queueIsStale ? contextText(lang,"이전 대기 관측","Previous queue observation","先前等候观测","以前の待ち状況の観測") : contextText(lang,"현재 대기 관측","Current queue observation","当前等候观测","現在の待ち状況の観測")} · {checkpoint.terminal} {friendlyCheckpointName(checkpoint.zone,lang)}</p><p><strong className="airport-wait-value">{queueValue ? `${queueValue}${/분|min|分钟|分/i.test(queueValue) ? '' : {ko:'분',en:' min',zh:'分钟',ja:'分'}[lang]}` : checkpoint.waitingCount !== null ? `${checkpoint.waitingCount.toLocaleString(numberLocale, {maximumFractionDigits:0})}${peopleUnit}` : airportTodayText.unavailable[lang]}</strong><small className="airport-wait-observed">{kstStamp(checkpoint.observedAt)} KST {demandCopy.observed[lang]}</small></p></aside>}
-      {showPassengers && expectedTotal !== null && passengerChanges.length > 0 && <p className="airport-comparison-desktop">{airportTodayText.expected[lang]} · <strong><RateText text={passengerChanges.join(" · ")} lang={lang}/></strong></p>}
-      {showFlights && flightsCount !== null && <p className="airport-comparison-desktop">{airportTodayText.flights[lang]} {flightsCount.toLocaleString(numberLocale)}{flightUnit}{flightChanges.map(({days,change})=>{
+      {showPassengers && expectedTotal !== null && passengerChanges.length > 0 && <p className="airport-comparison-desktop" hidden={lang==='ko'}>{airportTodayText.expected[lang]} · <strong><RateText text={passengerChanges.join(" · ")} lang={lang}/></strong></p>}
+      {showFlights && flightsCount !== null && <p className="airport-comparison-desktop" hidden={lang==='ko'}>{airportTodayText.flights[lang]} {flightsCount.toLocaleString(numberLocale)}{flightUnit}{flightChanges.map(({days,change})=>{
         const exact=change.baselineMin!==undefined&&change.baselineMin===change.baselineMax && (change.baselineMin ?? 0)>0&&Number.isSafeInteger(change.baselineMin);
         const prefix=days===7?contextText(lang,'전주 동요일','Same weekday last week','上周同星期','先週同曜日'):contextText(lang,'4주 전 같은 요일','Same weekday 4 weeks ago','4周前同星期','4週前同曜日');
         return <span key={days} style={days===28?{fontWeight:'var(--weight-strong)'}:undefined}> · {prefix}{exact?` ${change.baselineMin!.toLocaleString(numberLocale)}${flightUnit}${contextText(lang,'보다',' compared with','相比','比')}`:''} <strong className="airport-comparison-change"><RateText text={comparisonValue(change)} lang={lang}/></strong> {days===28?<strong>({change.baselineAt.slice(0,10)})</strong>:<>({change.baselineAt.slice(0,10)})</>}</span>;
       })}</p>}
       {lang==='ko'&&((showPassengers&&passengerChanges.length>0)||(showFlights&&flightChanges.length>0))&&<h3 className="kt-period-title" data-heading="subsection"><span className="heading-marker" aria-hidden="true"/>같은 요일과 비교</h3>}
       <div className="airport-comparison-mobile">
+       {lang==='ko'&&showPassengers&&expectedTotal!==null&&passengerChanges.length>0&&<h4>출국장 예상 승객</h4>}
        {showPassengers&&expectedTotal!==null&&([7,28] as const).map(days=>{const change=comparisons?.[days]?.passengers;return change?<AirportPeriodSentence key={`people-${days}`} current={expectedTotal} change={change} kind="people" days={days} lang={lang}/>:null;})}
+       {lang==='ko'&&showFlights&&flightsCount!==null&&flightChanges.length>0&&<h4>출발편</h4>}
        {showFlights&&flightsCount!==null&&flightChanges.map(({days,change})=><AirportPeriodSentence key={`flights-${days}`} current={flightsCount} change={change} kind="flights" days={days} lang={lang}/>)}
        {showFlights&&flightsCount!==null&&flightChanges.length===0&&<p>{airportTodayText.flights[lang]} {flightsCount.toLocaleString(numberLocale)}{flightUnit}</p>}
       </div>

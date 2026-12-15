@@ -6,7 +6,7 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {AirportFlowFigure} from '../app/airport-flow-figure';
 import {timeBandReference} from '../app/airport-passenger-stats-client';
 import type {AirportStatsMonth} from '../lib/airport-monthly-stats-read';
-const labels={ko:'회색선 기준 보기',en:'Grey-line reference',zh:'查看灰线依据',ja:'灰色線の基準を見る'};
+const labels={ko:'비교 기준',en:'Grey-line reference',zh:'查看灰线依据',ja:'灰色線の基準を見る'};
 for(const lang of ['ko','en','zh','ja'] as const)for(const [month,days] of [['2026-09',30],['2028-02',29],['2026-02',28],['2026-12',31]] as const)test(`${lang} ${month}: original reference and source stay inside closed details`,()=>{
  const stats={month,rows:[{aggregate:false,startHour:0,endHour:1,departures:days*100}]} as AirportStatsMonth;
  const reference=timeBandReference(stats,lang)!;

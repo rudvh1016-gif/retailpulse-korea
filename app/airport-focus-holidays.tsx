@@ -1,12 +1,13 @@
 'use client';
+import {groupHolidayDates,holidayScope} from '../lib/holiday-dates';
 import {chineseText} from '../lib/chinese-ui';
 import type {Lang} from './retailpulse-data';
 import {useContext,useState} from 'react';
-import {PreparationCalendar} from './preparation-calendar';
+import {HolidayCountries,PreparationCalendar} from './preparation-calendar';
 import {preparationEvents,preparationEventsInMonth,preparationFlagCode} from '../lib/preparation-calendar';
 import {CountryFlag} from './airport-country-flag';
-import {PreparationEventSource,PreparationSourceContent,preparationDescription} from './preparation-event-source';
-import {EventCountryFlights,EventCountryFlightBasis} from './event-country-flights';
+import {PreparationEventSource,preparationDescription} from './preparation-event-source';
+import {EventCountryFlights} from './event-country-flights';
 import {useBriefPlan} from './airport-brief-plan';
 import {planningHolidays} from '../lib/holiday-flight-brief';
 import {KoreanVacationContext} from './korean-vacation-context';
@@ -36,39 +37,43 @@ export default function HolidayList({full=false,onMore,lang='ko'}:{full?:boolean
  const selected=filtered.filter(event=>!shown.has(event.id)&&event.isRepresentative!==false
    && (event.kind==='public_holiday'||full&&event.kind==='major_event')
    && event.end>=asOf && Date.parse(event.start)<until
- ).slice(0,full?undefined:3);
+  );
+ const daysByHoliday=groupHolidayDates(selected,lang==='ko').slice(0,full?undefined:3);
  return <section className="focus-calendar" data-calendar-view={full?"agenda":"preview"} id="focus-holidays"><div className="focus-section-heading"><div><h2 data-heading="section"><span className="heading-marker" aria-hidden="true"/>{chineseText(lang,full?'국가별 공식 휴일·일정':'다가오는 국가별 휴일')}</h2><p>{chineseText(lang,full?'확인한 날짜와 적용 대상을 함께 봅니다.':'앞으로 30일, 먼저 확인할 일정')}</p></div>{onMore&&<button onClick={onMore}>{chineseText(lang,"30일 일정 보기 ↗")}</button>}</div>{full&&<label className="focus-country-filter">{chineseText(lang,"국가·지역 ")}<span className="preparation-country-glass"><select value={country} onChange={event=>setCountry(event.target.value)}><option value="all">{chineseText(lang,"전체")}</option>{[...new Set(events.map(event=>event.countryLabel))].sort((a,b)=>a.localeCompare(b,'ko')).map(label=><option key={label} value={label}>{chineseText(lang,label)}</option>)}</select></span></label>}{full&&<><PreparationCalendar lang={lang} key={country} events={monthEvents} month={month} today={asOf} onMonthChange={setSelectedMonth}/><h3 data-heading="subsection" className="preparation-list-title"><span className="heading-marker" aria-hidden="true"/>{chineseText(lang,"다가오는 30일 일정")}</h3>{selected.length===0&&<p className="preparation-empty">{chineseText(lang,"앞으로 30일 동안 확인한 일정이 없습니다. 휴일이 없다는 뜻은 아니며 공식 자료를 확인해 주세요.")}</p>}</>}
  <ol className="focus-holiday-list" data-window-days="30">
-  {selected.map(event=>{
+  {daysByHoliday.map(({title:name,events})=>{
+   const event=events[0];
+   const countries=[...new Set(events.map(e=>e.countryLabel))];
+   const scopes=new Set(events.map(item=>item.scope));
+   const scope=scopes.size===1?holidayScope(event.scope):scopes.size+'개 지역';
    const days=Math.round((Date.parse(event.start)-Date.parse(asOf))/86400000);
    const countdown=<span className="focus-day-count">{chineseText(lang,days<0?'진행 중':days===0?'오늘':`D−${days}`)}</span>;
    const flag=<CountryFlag code={preparationFlagCode(event)}/>;
-   const eventTitle=lang==='ko'&&event.name.startsWith(event.countryLabel+' ')?event.name.slice(event.countryLabel.length+1):event.name;
+   const eventTitle=name;
    const title=<strong>{chineseText(lang,event.countryLabel)} <span>{chineseText(lang,eventTitle)}</span></strong>;
    const id=`holiday-${event.id}`;
-   const meaning=preparationDescription(event,lang).meaning;
+
    if(lang==='ko')return <li key={id} id={id} data-country={preparationFlagCode(event)} data-calendar-start={event.start}>
     <details className="kt-holiday-detail">
      <summary>
-      {flag}
-      <span>{title}<time dateTime={event.start} className="kt-local-date">{event.dateLabel_ko}</time></span>
-      {countdown}<span className="sr-only">적용 대상·공식 출처</span>
+      {countries.length===1?flag:<span className="holiday-count">{countries.length}개국</span>}
+      <span>{countries.length===1?title:<strong>{name}</strong>}
+       <time dateTime={event.start} className="kt-local-date">{event.dateLabel_ko}</time>
+       {countries.length>1&&<span className="holiday-countries">{countries.slice(0,3).join(' · ')}{countries.length>3?' 외 '+(countries.length-3)+'개국':''}</span>}
+      </span>
+      {countdown}<span className="sr-only">해당 국가와 적용 대상</span>
      </summary>
      <div className="kt-holiday-explanation">
-      <p>{meaning}</p>
-      {!full&&event.cardSummary_ko&&<small>{event.cardSummary_ko}</small>}
-      {flights&&!full&&<div className="holiday-route">
-       <EventCountryFlights lang={lang} country={preparationFlagCode(event)} label={event.countryLabel} context={flights}/>
-       {preparationFlagCode(event)!=='KR'&&<EventCountryFlightBasis lang={lang} country={preparationFlagCode(event)} label={event.countryLabel} context={flights} eventForecastNote/>}
-       <a href={'/ko/airport-countries?date='+encodeURIComponent(flights.day)}>국가별 흐름 보기 ↗</a>
+      {countries.length>1?<HolidayCountries items={events} anchors/>:<div className="holiday-area">
+       <span>{scope}</span>
+       {flights&&!full&&<EventCountryFlights lang={lang} country={preparationFlagCode(event)} label={event.countryLabel} context={flights}/>}
       </div>}
-      <PreparationSourceContent event={event} lang={lang}/>
      </div>
     </details>
    </li>;
    return <li key={id} id={id} data-calendar-start={event.start}>{flag}<div>{title}
     <p>{chineseText(lang,event.dateLabel_ko)}{!full&&<> · {chineseText(lang,event.scope)}</>}</p>
-    <small className="focus-holiday-gloss">({meaning})</small>
+    <small className="focus-holiday-gloss">({preparationDescription(event,lang).meaning})</small>
     {!full&&event.cardSummary_ko&&<small>{chineseText(lang,event.cardSummary_ko)}</small>}
     {full?<PreparationEventSource event={event} lang={lang} className="focus-holiday-conditions"/>:<a href={event.sourceURL} target="_blank" rel="noreferrer">{chineseText(lang,"공식 날짜 확인 ↗")}</a>}
    </div>{countdown}</li>;

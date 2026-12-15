@@ -15,7 +15,7 @@ export async function expectCompactMetricGap(report:Locator){
 }
 
 export async function verifyHomeComparison(page:Page){
- const hero=page.locator('.k-hero'),table=hero.locator('.kt-hero-comparison table');
+ const hero=page.locator('.k-hero'),table=hero.locator('.kt-hero-comparison > table');
  await expect(table).toBeVisible();
  await expect(table.locator('thead')).toContainText('환승 포함 112,403명');
  await expect(hero.locator('.departure-reading')).toContainText('103,124');

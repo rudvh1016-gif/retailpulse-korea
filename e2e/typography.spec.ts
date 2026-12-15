@@ -151,7 +151,7 @@ for (const locale of ["ko", "en", "zh", "ja"] as const) {
     await composition.locator("#airport-composition-tab-countries").click();
     const countries = composition.locator(".airport-countries");
     await expect(countries.locator(".airport-country-row")).toHaveCount(registeredCountryRepresentatives.length);
-    await expect(countries.locator(".airport-country-row strong").first()).toHaveCSS("font-weight", "600");
+    await expect(countries.locator(".airport-country-row strong").first()).toHaveCSS("font-weight", locale==="ko"?"510":"600");
     expect(await countries.locator(".airport-country-row strong > i").allTextContents())
       .toEqual(registeredCountryRepresentatives.map((entry) => entry.country));
     expect(
@@ -242,10 +242,10 @@ test("the install guide keeps body weights separate from its semantic section ti
   expect(used.sizes).toEqual(["10px", "12px", "13px", "24px"]);
   // Body weights stay unchanged; the Korean section title uses a supported
   // variable-font bold, independently of body emphasis.
-  expect(used.weights).toEqual(["400", "600"]);
-  expect(used.headingWeights).toEqual(["700"]);
+  expect(used.weights).toEqual(["400","420","590","600"]);
+  expect(used.headingWeights).toEqual(["590"]);
   // Prose shares one rhythm; the title is the only exception.
-  expect(used.heights, `line-height ratios in use: ${used.heights.join(", ")}`).toEqual(["1.35", "1.70"]);
+  expect(used.heights, `line-height ratios in use: ${used.heights.join(", ")}`).toEqual(["1.38", "1.70"]);
 });
 
 /**
@@ -450,14 +450,11 @@ test("the approved gate comparison retains live counts and the public typography
   const model=page.getByTestId('gate-pillar-model');
   await expect(model.locator('[data-overall-leader="true"] .gate-pillar').first()).toHaveAttribute('data-flights','18');
   await expect(model.locator('[data-overall-leader="true"] .gate-pillar').first()).toHaveAttribute('data-gate','27');
-  const disclosure=model.getByTestId('gate-all-list');
-  await expect(disclosure).not.toHaveAttribute('open');
-  await expect(model.getByText('그림은 설명용입니다',{exact:false})).toHaveCount(0);
-  await disclosure.locator('summary').click();
-  await expect(disclosure).toContainText('그림은 설명용입니다');
+  await expect(model.getByTestId('gate-all-list')).toHaveCount(0);
+  await expect(model).not.toContainText('그림은 설명용입니다');
   const fonts=await model.locator('h4').evaluate(el=>{const s=getComputedStyle(el);return {size:s.fontSize,family:s.fontFamily};});
   expect(fonts.size).toBe('16px');
-  expect(fonts.family).toContain('KORETAIL Sans Variable');
+  expect(fonts.family).toContain('Pretendard Variable');
 });
 
 /** Gate art is static and the comparison adds no chart library or data request. */

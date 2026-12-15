@@ -162,8 +162,8 @@ for(const width of [390,1440])for(const count of [0,1,2])test(`return planning k
   const cards=group.locator('.focus-return-events>.focus-preparation-event');await expect(cards).toHaveCount(count);
  for(const card of await cards.all()){
   await expect(card.locator('h4')).toBeVisible();await expect(card.locator('time').first()).toHaveAttribute('datetime','2026-10-19');
-  const details=card.locator('.focus-event-details');await details.locator('summary').focus();await page.keyboard.press('Enter');await expect(details).toHaveAttribute('open','');await expect(details.getByRole('link')).toHaveAttribute('href','https://example.test/return-layout');
-  await details.locator('summary').focus();await page.keyboard.press('Space');await expect(details).not.toHaveAttribute('open','');
+  await expect(card.locator('.focus-event-details,a')).toHaveCount(0);
+  await expect(card.locator('.event-country-flights')).toBeVisible();
  }
  const boxes=await cards.evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().toJSON()));
  if(count===2)expect(boxes[1].y).toBeGreaterThanOrEqual(boxes[0].bottom);

@@ -19,7 +19,7 @@ for(const lang of ['ko','en','zh','ja'])for(const width of [320,390,430,768,1440
   await expect(stories.locator('.kt-route-change').first()).toBeVisible();
   await expect(stories.locator('.focus-preparation-brief')).toBeVisible();
   await expect(page.locator('.airport-insight-tabs:not(.country-tabs) [role=tab]')).toHaveCount(3);
-  const cell=page.locator('.kt-hero-comparison tbody tr').nth(1).locator('td').first();
+  const cell=page.locator('.kt-hero-comparison > table tbody tr').nth(1).locator('td').first();
   await expect(cell.locator('[data-direction]')).toHaveAttribute('data-direction',width===320?'down':width===390?'same':'up');
   if(width===320){referenceAvailable=false;await page.reload();await expect(cell).toHaveText('—');}
   await page.screenshot({path:info.outputPath('hero-comparison.png')});

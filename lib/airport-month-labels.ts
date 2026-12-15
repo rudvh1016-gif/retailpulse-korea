@@ -24,7 +24,7 @@ export function airportRankingPeriod(data:AirportFlightMonth|undefined,month:str
  if(kind==='full-collected')return {label:name+t(lang,' 마감',' full month',' 全月',' 全月'),coverage:days+unit};
  if(kind==='mtd'&&cutoff){
   const end=Number(month.slice(5))+'/'+Number(cutoff.slice(8));
-  return {label:end+' MTD',coverage:days+unit};
+  return {label:end+(lang==='ko'?'까지':' MTD'),coverage:days+unit};
  }
  const count=data?.eligibleDays&&data.eligibleDays>days?days+'/'+data.eligibleDays:String(days);
  return {label:name+t(lang,' 일부',' partial',' 部分',' 一部'),coverage:count+unit};
@@ -38,5 +38,17 @@ export function airportMonthPeriodLabel(data:AirportFlightMonth|undefined,month:
 }
 
 export function airportMonthComparisonBasis(current:AirportFlightMonth,previous:AirportFlightMonth|undefined,previousMonth:string,lang:RateLang){
+ if(lang==='ko'){
+  const range=(data:AirportFlightMonth|undefined,month:string)=>{
+   const {kind,cutoff}=classifyComparisonBasis(flightCoverage(data,month));
+   if(kind==='unavailable')return month+' 자료 없음';
+   if(!data||!cutoff||kind!=='full-collected'&&kind!=='mtd')return airportMonthPeriodLabel(data,month,lang);
+   const md=(day:string)=>Number(day.slice(5,7))+'/'+Number(day.slice(8));
+   const start=md(data.from),end=md(cutoff);
+   const year=month===previousMonth||current.month.slice(0,4)!==previousMonth.slice(0,4)?month.slice(0,4)+'년 ':'';
+   return year+start+(start===end?'':'~'+end);
+  };
+  return range(previous,previousMonth)+' → '+range(current,current.month);
+ }
  return `${airportMonthPeriodLabel(previous,previousMonth,lang)} / ${airportMonthPeriodLabel(current,current.month,lang)}`;
 }

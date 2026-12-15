@@ -17,7 +17,7 @@ export function HomeCheckpointDetails({summary,now,lang,scope='all'}:{summary:Li
  // Concourse passengers use T1 departure checkpoints; all retains both terminals.
  const terminals:readonly ('T1'|'T2')[]=scope==='all'?['T1','T2']:[scope==='T2'?'T2':'T1'];
  const text={
-  ko:{title:'출국장 배치도와 관측 기준',note:'출국장 대기 시간은 탑승구 대기 시간과 다릅니다.'},
+  ko:{title:'출국장 배치도와 관측 기준',note:'보안검색·출국심사 포함 · 일부 추정'},
   en:{title:'Checkpoint maps and readings',note:'These times apply to departure checkpoints, not boarding gates.'},
   zh:{title:'安检口分布图与观测说明',note:'以下为出境安检口等候时间，不含登机口排队时间。'},
   ja:{title:'出国場の配置図と観測基準',note:'出国場の待ち時間です。搭乗口の待ち時間は含みません。'},
@@ -47,7 +47,7 @@ export function HomeCheckpointDetails({summary,now,lang,scope='all'}:{summary:Li
  return <div className="home-checkpoint-details" ref={root}>
   {summary&&<details className="kt-diagrams">
     <summary>{text.title}</summary>
-    <p className="home-checkpoint-note">{text.note} {checkpointMethodCopy(lang)} {checkpointTimingCopy(lang)}</p>
+    <p className="home-checkpoint-note">{text.note}{lang!=='ko'&&<> {checkpointMethodCopy(lang)} {checkpointTimingCopy(lang)}</>}</p>
     {charts}
   </details>}
   {fallbacks.map(({terminal,observedAt})=><p key={terminal} className="home-checkpoint-note" data-testid="home-checkpoint-official-fallback"><strong>{terminal}</strong>{' · '}{observedAt?<>{fallbackCopy.prior} <time dateTime={observedAt}>{kstStamp(observedAt)} KST</time></>:fallbackCopy.missing}{' · '}<a href={CHECKPOINT_OFFICIAL_WAIT_URLS[terminal]} target="_blank" rel="noopener noreferrer">{terminal} {fallbackCopy.link} ↗</a></p>)}

@@ -10,7 +10,8 @@ for(const lang of ['ko','en','zh','ja'])for(const width of [390,1440])test(`fail
  await page.clock.setFixedTime(new Date(now));await page.setViewportSize({width,height:1000});
  await page.route('**/api/**',r=>r.fulfill({status:503,json:{}}));await page.route('**/api/live/summary*',r=>r.fulfill({json:summary}));await page.goto(`/${lang}`);
  const section=page.locator('.glance-stage .k-waits .home-checkpoint-details');await section.scrollIntoViewIfNeeded();await section.locator('.kt-diagrams>summary').click();
- await expect(section).toContainText(checkpointMethodCopy(lang));await expect(section).toContainText(checkpointTimingCopy(lang));
+ if(lang==='ko')await expect(section.locator('.home-checkpoint-note').first()).toHaveText('보안검색·출국심사 포함 · 일부 추정');
+ else {await expect(section).toContainText(checkpointMethodCopy(lang));await expect(section).toContainText(checkpointTimingCopy(lang));}
  const t1=section.locator('figure[data-terminal=T1]'),t2=section.locator('figure[data-terminal=T2]');
  await expect(t1.locator('[data-checkpoint="2E"]')).toHaveAttribute('data-state','failed');
  await expect(t1.locator('[data-checkpoint="2E"] strong')).toContainText('15');

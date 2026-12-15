@@ -33,18 +33,18 @@ for(const lang of ['ko','en','zh','ja'])for(const width of [360,390,1280]){
   const month=page.getByTestId('airport-month-flights');
   // The first monthly response replaces the loading section on Japanese routes.
   await expect(month.getByTestId('destination-daily-changes')).toBeVisible();
-  await boundary(month,12,12);
+  await boundary(month,lang==='ko'?18:12,12);
   const countries=month.getByTestId('destination-daily-changes');
-  await boundary(countries,12,12);
+  await boundary(countries,12,lang==='ko'?18:12);
   const table=month.locator(':scope > .airport-country-changes + .airport-month-table');
-  if(lang==='ko')await boundary(table,25,22,'rgb(222, 230, 240)');
+  if(lang==='ko')await boundary(table,25,width<=410?12:18,'rgb(222, 230, 240)');
   else await boundary(table,0,8);
   const count=await countries.locator(':scope > ul > li').count();expect(count).toBeGreaterThan(0);
   expect(await countries.evaluate(element=>getComputedStyle(element).marginBottom)).toBe('16px');
   const first=countries.locator(':scope > ul > li').first();
   if(lang==='ko'){
    await expect(first).toHaveCSS('border-top-width','0px');
-   await expect(first).toHaveCSS('background-color','rgb(246, 248, 251)');
+   await expect(first).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
   }else await expect(first).toHaveCSS('border-top-color','rgb(221, 221, 221)');
   await noOverflow(page);
  });

@@ -9,7 +9,7 @@ function heatFixture() {
 }
 async function open(page:Page,width=1280,lang='ko',reducedMotion:'reduce'|'no-preference'='reduce') {
  await page.setViewportSize({width,height:1000});await page.clock.setFixedTime(new Date('2026-08-31T14:10:00+09:00'));await page.emulateMedia({reducedMotion});
- await page.route('**/api/live/summary**',routeSummary(heatFixture()));await page.goto(`/${lang}/airport?terminal=T2`);
+ await page.route('**/api/live/summary**',routeSummary(heatFixture()));await page.goto(`/${lang}${lang==='ko'?'':'/airport'}?terminal=T2`);if(lang==='ko')await page.locator('.home-checkpoint-details .kt-diagrams>summary').click();
  const model=page.getByTestId('checkpoint-schematic');await model.scrollIntoViewIfNeeded();await expect(model.locator('[data-checkpoint]')).toHaveCount(8);await model.locator('summary').click();return model;
 }
 for(const width of [320,390,430,1280])test(`consolidated heat categories preserve source values at ${width}px`,async({page},info)=>{
@@ -20,22 +20,22 @@ for(const width of [320,390,430,1280])test(`consolidated heat categories preserv
  await expect(slot('2D')).toHaveAttribute('data-state','zero');await expect(row('2D')).toContainText('0명');await expect(row('2D')).toContainText('0분 표시 · 운영 여부 확인');
  expect(await model.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);expect(await model.evaluate(el=>el.getAnimations({subtree:true}).length)).toBe(0);
  await model.screenshot({path:info.outputPath(`checkpoint-state-${width}.png`)});
- await page.locator('#airport-data-flow').getByRole('tab',{name:'T1',exact:true}).click();await expect(model).toHaveAttribute('data-terminal','T1');await model.scrollIntoViewIfNeeded();await model.locator('summary').click();
+ await page.getByRole('button',{name:'T1',exact:true}).first().click();await expect(model).toHaveAttribute('data-terminal','T1');await model.scrollIntoViewIfNeeded();await model.locator('summary').click();
  await expect(model.locator('[data-observation]')).toHaveCount(2);await expect(model.locator('[data-observation]').first()).toHaveAttribute('data-state','unverified');await expect(model.locator('[data-observation]').first()).toContainText('24분');await expect(model.locator('[data-observation]').first()).toContainText('81명');
 });
 for(const [lang,label] of [['en','Very busy'],['zh','非常拥挤'],['ja','非常に混雑']])test(`checkpoint state text ${lang}`,async({page})=>{
  const model=await open(page,390,lang);await expect(model.locator('[data-observation="DG1_D"] small')).toHaveText(label);
 });
-test('decorative scene stays static with normal motion and runtime reduced-motion changes',async({page})=>{
+test('checkpoint motion is finite and stops when reduced motion is enabled',async({page})=>{
  const model=await open(page,1280,'ko','no-preference');
- // The decorative drawing stays static; owner-requested data gauges may reveal once.
- expect(await model.locator('.checkpoint-schematic-drawing').evaluate(el=>el.getAnimations({subtree:true}).length)).toBe(0);
+ // The home diagram can play a short entry sequence, including the walkers.
+ expect(await model.locator('.checkpoint-schematic-drawing').evaluate(el=>el.getAnimations({subtree:true}).every(a=>Number.isFinite(a.effect?.getComputedTiming().endTime)))).toBe(true);
  await page.emulateMedia({reducedMotion:'reduce'});expect(await model.evaluate(el=>el.getAnimations({subtree:true}).length)).toBe(0);
  await page.evaluate(()=>window.scrollTo(0,0));await model.scrollIntoViewIfNeeded();expect(await model.evaluate(el=>el.getAnimations({subtree:true}).length)).toBe(0);
 });
 test('aging keeps every source observation while changing colors to neutral',async({page})=>{
  await open(page);const aged=heatFixture();aged.generatedAt='2026-08-31T14:27:00+09:00';await page.clock.setFixedTime(new Date(aged.generatedAt));
- await page.unroute('**/api/live/summary**');await page.route('**/api/live/summary**',routeSummary(aged));await page.reload();
+ await page.unroute('**/api/live/summary**');await page.route('**/api/live/summary**',routeSummary(aged));await page.reload();await page.locator('.home-checkpoint-details .kt-diagrams>summary').click();
  const model=page.getByTestId('checkpoint-schematic');await model.scrollIntoViewIfNeeded();await expect(model.locator('[data-checkpoint][data-state="stale"]')).toHaveCount(8);await expect(model.locator('[data-checkpoint][data-wait-level="very-busy"]')).toHaveCount(0);
  await model.locator('summary').click();await expect(model.locator('[data-observation][data-state="stale"]')).toHaveCount(8);await expect(model.locator('[data-observation="DG2_C"]')).toContainText('운영 안 함');await expect(model).toContainText('14:06');await expect(model).toContainText('60+분');
 });

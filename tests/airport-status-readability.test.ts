@@ -50,7 +50,7 @@ test('Japanese planning summary strictly distinguishes present and absent flight
  const event={id:'jp',country:'JP',countryLabel:'일본',name:'문화의 날',start:'2026-11-03',end:'2026-11-03',type:'public_holiday',scope:'전국 공휴일',sourceURL:'https://example.test/jp'};
  for(const flights of [undefined,eventFlights()]){
   const html=renderToStaticMarkup(h(PreparationEvent,{event,lang:'ja',planning:true,flights}));
-  assert.ok(html.includes(`<summary>${flights?'日程の詳細・選択日の便数参考':'日程の詳細'}</summary>`));
+  if(flights)assert.match(html,/event-country-flights/);else assert.doesNotMatch(html,/<details/);
  }
 });
 

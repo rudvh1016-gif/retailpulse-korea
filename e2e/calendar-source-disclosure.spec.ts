@@ -15,6 +15,8 @@ for(const width of [320,390,1440])test(`calendar source disclosure keyboard and 
  await expect(body).toContainText('일정 기준 2026-10-21');
  await expect(body.getByRole('link',{name:'Singapore Open Data Licence 1.0'})).toHaveAttribute('href','https://data.gov.sg/open-data-licence');
  await page.keyboard.press('Space');await expect(body).toBeHidden();await expect(summary).toBeFocused();
+ // Keep the touch target clear of the sticky navigation when switching from keyboard input.
+ await summary.evaluate(node=>node.scrollIntoView({block:'center',behavior:'instant'}));
  for(let i=0;i<2;i++){await summary.tap();await expect(body).toBeVisible();await summary.tap();await expect(body).toBeHidden();}
  await summary.tap();await expect(body).toBeVisible();
  const box=await summary.boundingBox();expect(box!.height).toBeGreaterThanOrEqual(44);

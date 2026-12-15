@@ -104,8 +104,9 @@ for (const locale of locales) {
         await openRoute(page, `/${locale}${route}`);
         for (const selector of surfaces) {
           for (const colour of await paintedBackground(page, selector)) {
-            const segment = locale === 'ko' && selector === '.airport-context-nav';
-            expect(colour, `${locale}${route} @${width}px ${selector}`).toBe(segment ? 'rgb(241, 244, 248)' : WHITE);
+            const control = locale === 'ko' && selector === '.airport-context-nav' ? 'rgb(241, 244, 248)'
+              : locale === 'ko' && selector === '.airport-composition-tabs' ? 'rgb(240, 244, 249)' : WHITE;
+            expect(colour, `${locale}${route} @${width}px ${selector}`).toBe(control);
           }
         }
         // Pixel samples at safe empty positions: page gutter (left edge, mid
@@ -408,6 +409,7 @@ test("production airport composition is one compact tabbed module at every requi
 
     const composition = page.locator(".airport-composition");
     const tablist = composition.getByRole("tablist", { name: "선택일 출발편 구성 보기" });
+    await expect(tablist).toHaveCSS('background-color', 'rgb(240, 244, 249)');
     await expect(tablist.getByRole("tab")).toHaveCount(3);
     await expect(composition.locator(".airport-composition-scope")).toContainText("제2터미널");
     expect((await composition.innerText()).match(/제2터미널/g)?.length ?? 0).toBe(1);
@@ -447,7 +449,7 @@ test("production airport composition is one compact tabbed module at every requi
         await expect(dailyTotal).toContainText("금일 두 예고 수치 단순 합계");
         await expect(formula).toContainText("출국장 예상");
         await expect(formula).toContainText("환승 보안검색 예상");
-        await expect(page.locator(".passenger-transfer-limitation").first()).toContainText("전체 출발객 수 아님");
+        await expect(page.locator(".passenger-transfer-limitation,.departure-hall-scope-note")).toHaveCount(0);
       } else {
         await expect(dailyTotal).toContainText("금일 출국장 공식 예상 승객");
       }

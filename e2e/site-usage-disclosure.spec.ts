@@ -36,8 +36,8 @@ for(const lang of ['ko','en','zh','ja'])test(`${lang}: More optional explanation
   await expect(details.locator(id==='usage-examples'?'dl':'p').first()).toBeVisible();
   expect((await toggle.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await toggle.focus();await page.keyboard.press('Space');await expect(details).not.toHaveAttribute('open','');
-  await toggle.tap();await expect(details).toHaveAttribute('open','');
-  await toggle.tap();await expect(details).not.toHaveAttribute('open','');
+  await tapClearSummary(toggle);await expect(details).toHaveAttribute('open','');
+  await tapClearSummary(toggle);await expect(details).not.toHaveAttribute('open','');
  }
  await expect(guide.locator('.site-usage-limit')).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
