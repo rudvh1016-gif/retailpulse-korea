@@ -377,7 +377,7 @@
 .app.lang-ko #airport-insight-overview .focus-brief-emblem {color:#075de4;background:#edf5ff}
 .app.lang-ko #airport-insight-overview .focus-report {border-color:#e6ebf2;box-shadow:none}
 .app.lang-ko #airport-insight-overview .focus-report .focus-core-metric .focus-metric-total {color:#0b2d53;letter-spacing:-.04em}
-.app.lang-ko #airport-insight-overview :is(.glance-preview,.glance-future,.home-checkpoint-waits) {max-width:none;min-width:0}
+.app.lang-ko #airport-insight-overview :is(.glance-preview,.glance-future) {max-width:none;min-width:0}
 .app.lang-ko #airport-insight-overview .glance-future .glance-future-heading [role=group] {
   display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;
   border:none;border-radius:15px;padding:4px;background:#f1f4f8;max-width:560px;
@@ -398,12 +398,10 @@
 .app.lang-ko #airport-insight-overview .glance-future .glance-future-cards details>summary {min-height:44px;display:flex;gap:8px;align-items:center;color:#075de4;font-size:14px}
 .app.lang-ko #airport-insight-overview .glance-insights>a[data-testid=glance-key-wait] {border-radius:18px}
 .app.lang-ko #airport-insight-overview .focus-staff-links a {display:flex;align-items:center;min-height:44px;border-block-end:1px solid var(--k-line);font-size:15px}
-.app.lang-ko #airport-insight-overview .home-checkpoint-waits {margin-top:18px;padding-top:18px;border-top:1px solid var(--k-line)}
-.app.lang-ko #airport-insight-overview .home-checkpoint-waits h2 {max-width:780px;margin-inline:auto}
 .app.lang-ko #airport-insight-overview .kt-map {margin-block:12px;border-block:1px solid #e6ecf4}
 @media(min-width:961px){
   .app.lang-ko #airport-insight-overview .glance-preview {background:white}
-  .app.lang-ko #airport-insight-overview :is(.glance-future,.home-checkpoint-waits,.kt-map) {background:white;padding:24px 26px;border-radius:22px;border:0}
+  .app.lang-ko #airport-insight-overview :is(.glance-future,.kt-map) {background:white;padding:24px 26px;border-radius:22px;border:0}
   .app.lang-ko #airport-insight-overview .kt-map {padding-block:3px}
   .app.lang-ko .k-home .glance-ranking-list.glance-ranking-decline table {margin-top:55px}
 }
