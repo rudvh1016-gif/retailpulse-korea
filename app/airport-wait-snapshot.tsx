@@ -92,5 +92,6 @@ export function AirportWaitSnapshot({rows,terminal,now}:{
      <a href="#airport-checkpoints-title">전체 보기<GlanceIcon name="right" size={15}/></a>
    </div>
    <CheckpointRanking rows={rows} now={now} scope={terminal} lang="ko" empty="최근 대기 시간은 전체 보기에서 확인해 주세요"/>
+   <p className="truth-note"><a className="shift-entry-link" href={'/ko?insight=briefing&from=airport'+(terminal==='all'?'':'&terminal='+terminal)}>내 근무 브리핑 보기 <GlanceIcon name="right" size={15}/></a></p>
  </section>;
 }
