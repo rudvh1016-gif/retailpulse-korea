@@ -45,9 +45,9 @@
             언제 붐빌까요?
           </h1>
           <p>
-            출국장 대기 시간과 근무 시간대별
+            출국장 대기 시간과 시간대별 예상 승객을
             <br />
-            예상 승객 수를 출근 전에 확인하세요
+            출근 전에 확인하세요
           </p>
           <div class="actions">
             <a class="go" href="/ko?insight=briefing">
@@ -68,21 +68,55 @@
               alt="손잡이와 금속 결이 보이는 은색 여행 캐리어 두 개"
             />
           </div>
-          <div class="pass">
-            <div class="line">
+          <section class="pass" aria-label="시간대별 출국장 예보 예시">
+            <div class="line forecast-title">
               <span>
-                <img src="./kori-welcome.webp" alt="코리" />
-                출국장 예상 피크
+                <img src="./kori-welcome.webp" alt="" />
+                출국장 예상 승객
               </span>
-              <small>공항 전체</small>
-            </div>
-            <strong>07:00 – 08:00</strong>
-            <div class="bars" aria-hidden="true"></div>
-            <div class="line">
               <small>12월 16일 예시</small>
-              <b>9,163명</b>
             </div>
-          </div>
+            <div class="place-tabs" role="group" aria-label="예보를 볼 터미널">
+              <button aria-pressed="true">공항 전체</button>
+              <button aria-pressed="false" aria-label="T1과 탑승동 예보">T1 · 탑승동</button>
+              <button aria-pressed="false" aria-label="T2 예보">T2</button>
+            </div>
+            <div class="line readout" aria-live="polite" aria-atomic="true">
+              <strong id="when">07:00 – 08:00</strong>
+              <strong id="people">9,163명</strong>
+            </div>
+            <div class="hour-chart">
+              <div class="bars" aria-hidden="true"></div>
+              <input
+                type="range"
+                id="hour-pick"
+                min="0"
+                max="23"
+                value="7"
+                step="1"
+                aria-label="출국장 예보 시간"
+              />
+            </div>
+            <div class="line ticks" aria-hidden="true">
+              <span>00</span>
+              <span>06</span>
+              <span>12</span>
+              <span>18</span>
+              <span>24시</span>
+            </div>
+            <div class="line change-hour">
+              <button id="earlier" aria-label="한 시간 전">
+                <svg class="ic back"><use href="#arrow" /></svg>
+              </button>
+              <div>
+                <button id="busiest">가장 붐비는 시간</button>
+                <span id="hour-diff">06시보다 1,242명 많아요</span>
+              </div>
+              <button id="later" aria-label="한 시간 후">
+                <svg class="ic"><use href="#arrow" /></svg>
+              </button>
+            </div>
+          </section>
         </div>
         <a href="#story" aria-label="다음 장면" class="hint">
           <svg class="ic down"><use href="#arrow" /></svg>
@@ -186,25 +220,25 @@
               <button class="step active" aria-pressed="true">
                 <b>승객이 가장 많은 시간은?</b>
                 <span>
-                  공항 전체에서 오전 7시부터 한 시간 동안
+                  오전 7시부터 8시까지
                   <br />
-                  9,163명이 출국장을 이용할 것으로 예상돼요
+                  출국장 예상 승객은 9,163명이에요
                 </span>
               </button>
               <button class="step">
-                <b>어느 출국장이 가장 밀릴까요?</b>
+                <b>어느 출국장에서 오래 기다릴까요?</b>
                 <span>
-                  T1의 3W 출국장이 11분으로 가장 길었어요
+                  T1 3W 출국장에서는 11분 정도 걸렸어요
                   <br />
-                  대기 시간은 관측 시각과 함께 확인하세요
+                  3E 출국장은 10분이었어요
                 </span>
               </button>
               <button class="step">
                 <b>어디로 가는 편이 많을까요?</b>
                 <span>
-                  출발 528편 중 일본행이 163편으로 가장 많아요
+                  일본행이 163편으로 가장 많아요
                   <br />
-                  목적지별 편수는 승객 국적과 구분해서 보세요
+                  지난달 하루 평균보다 1% 늘었어요
                   <span class="sr">
                     전월 일평균 대비 일본 163편 증가 1%, 중국 119편 감소 2%, 베트남 50편 증가 3%
                   </span>
@@ -277,9 +311,9 @@
         <div class="pin">
           <div class="wrap line">
             <h2>
-              공항에서 일할 때
+              출국장 대기 시간부터
               <br />
-              필요한 정보만 골라 보세요
+              내 근무 브리핑까지
             </h2>
             <div class="tools">
               <button aria-label="이전 카드">
@@ -395,9 +429,7 @@
               </div>
             </a>
           </div>
-          <div class="wrap note">
-            2026년 12월 16일 기준 예시 · 카드를 누르면 코리테일에서 최신 정보를 확인할 수 있어요
-          </div>
+          <div class="wrap note">카드를 누르면 해당 화면으로 이동해요</div>
         </div>
       </section>
       <section class="track end" id="finish">
@@ -406,9 +438,9 @@
           <div class="wrap">
             <img src="./kori-welcome.webp" alt="코리" />
             <h2>
-              오늘 내 근무는
+              내 근무 시간엔
               <br />
-              언제 바쁠까요?
+              얼마나 붐빌까요?
             </h2>
             <a class="go" href="/ko?insight=briefing">
               내 근무 브리핑 열기
@@ -422,9 +454,9 @@
       <div class="wrap line">
         <div>
           <b>KORETAIL</b>
-          　서비스 소개
+          　2026년 12월 16일 자료 기준
           <br />
-          2026년 12월 16일 예시 · 승객 수와 매장 방문객 수는 다를 수 있어요
+          <a class="latest" href="/ko">오늘 예보는 ‘한눈에’에서 확인하세요 →</a>
         </div>
         <a href="#home">맨 위로 ↑</a>
       </div>

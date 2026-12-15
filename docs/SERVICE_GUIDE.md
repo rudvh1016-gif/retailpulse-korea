@@ -23,3 +23,9 @@
 - lounge.webp · [Priscilla Du Preez · 인천공항 대합실](https://unsplash.com/photos/a-black-and-white-photo-of-a-train-station-mbcmlXggOWY)
 - terminal.webp · [Hannah Park · 인천공항 H 표지](https://unsplash.com/photos/a-large-sign-in-a-building-u2g8dL6gBNE)
 - passage.webp · [Andrea De Santis · 인천공항으로 이어지는 통로](https://unsplash.com/photos/a-long-hallway-in-a-building-with-a-person-walking-down-it-FfgUYU7jeCk)
+
+## 글꼴과 조작
+
+한글은 [Pretendard Variable](https://github.com/orioncactus/pretendard)을 사용한다. 웹용 Koretail Guide는 소개에 표시되는 문자만 추린 OFL 부분 글꼴이다. 저작권과 이용 조건은 public/guide/OFL.txt에 보관한다. 큰 제목 590, 카드 구간 제목 550, 본문 410이다. 앱은 이미 번들에 포함된 Pretendard Variable 원본을 사용한다.
+
+첫 카드에서 터미널을 고르면 그 터미널의 예상 승객이 가장 많은 시간으로 이동한다. 시간 막대를 누르거나 좌우 화살표, 키보드 방향키로 시간대를 바꾼다. 0시에는 전날 자료를 추정하지 않는다. T1에는 탑승동을 포함한다.

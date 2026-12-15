@@ -1,6 +1,6 @@
 @font-face {
-  font-family: K;
-  src: url(../fonts/koretail-sans-variable.woff2) format("woff2");
+  font-family: "Koretail Guide";
+  src: url(./KoretailGuide.woff2) format("woff2");
   font-weight: 45 920;
   font-display: swap;
 }
@@ -16,11 +16,11 @@ html {
   --head: 76px;
   color: var(--ink);
   font:
-    500 17px/1.55 K,
+    410 17px/1.58 "Koretail Guide",
     Pretendard,
     "Apple SD Gothic Neo",
     sans-serif;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.018em;
   scroll-behavior: smooth;
   word-break: keep-all;
 }
@@ -83,9 +83,9 @@ nav,
 }
 .brand {
   font-size: 24px;
-  font-weight: 890;
+  font-weight: 710;
   gap: 8px;
-  letter-spacing: -0.056em;
+  letter-spacing: -0.029em;
 }
 .brand img {
   width: 48px;
@@ -93,7 +93,7 @@ nav,
 nav {
   height: 100%;
   font-size: 16px;
-  font-weight: 630;
+  font-weight: 480;
 }
 .links {
   display: flex;
@@ -108,7 +108,7 @@ nav {
 .more {
   width: fit-content;
   gap: 14px;
-  font-weight: 680;
+  font-weight: 550;
   border-radius: 100px;
   transition: 0.24s;
   white-space: nowrap;
@@ -175,10 +175,10 @@ nav .go {
 }
 .hero h1 {
   color: #1d1d1f;
-  font-size: clamp(54px, 5.36vw, 82px);
-  letter-spacing: -0.066em;
+  font-size: clamp(46px, 4.95vw, 74px);
+  letter-spacing: -0.034em;
   line-height: 1.16;
-  font-weight: 715;
+  font-weight: 590;
   margin: 0 0 26px;
 }
 .hero p,
@@ -186,8 +186,8 @@ nav .go {
   font-size: clamp(18px, 1.46vw, 22px);
   line-height: 1.63;
   color: var(--sub);
-  font-weight: 520;
-  letter-spacing: -0.04em;
+  font-weight: 410;
+  letter-spacing: -0.021em;
 }
 .actions {
   gap: 26px;
@@ -195,7 +195,7 @@ nav .go {
 }
 .actions > a + a {
   font-size: 16px;
-  font-weight: 650;
+  font-weight: 510;
 }
 .actions > a + a:hover {
   color: var(--sea);
@@ -218,52 +218,6 @@ nav .go {
   object-fit: cover;
   object-position: center 31%;
   transform-origin: 50% 50%;
-}
-.pass {
-  position: absolute;
-  bottom: 9%;
-  left: -7%;
-  width: clamp(290px, 24vw, 372px);
-  box-shadow:
-    0 16px 60px #101f3626,
-    0 1px 5px #101f360d;
-  border: 1px solid #ffffffb3;
-  background: #fffffff2;
-  backdrop-filter: blur(24px);
-  padding: 23px 26px 19px;
-  border-radius: 26px;
-  font-size: 15px;
-  font-weight: 650;
-}
-.pass .line:first-child {
-  color: #33475f;
-}
-.pass img {
-  width: 38px;
-  margin-right: 9px;
-  vertical-align: middle;
-}
-.pass strong {
-  display: block;
-  font-size: clamp(32px, 2.72vw, 42px);
-  font-weight: 760;
-  letter-spacing: -0.045em;
-  line-height: 1.15;
-  margin: 12px 0 11px;
-}
-.pass small {
-  color: #55657b;
-  font-weight: 530;
-  font-size: 13px;
-}
-.pass .line:last-child {
-  border-top: 1px dashed #c6cfd9;
-  margin-top: 17px;
-  padding-top: 14px;
-}
-.pass b {
-  color: var(--sea);
-  font-size: 17px;
 }
 .hint {
   position: absolute;
@@ -299,25 +253,14 @@ nav .go {
 .bars .peak {
   background: var(--sea);
 }
-.pass .bars {
-  gap: 1.55%;
-  height: 46px;
-  margin-top: 18px;
-}
-.pass .bars i {
-  background: #b2cad9;
-}
-.pass .bars .peak {
-  background: var(--sea);
-}
 h2 {
-  font-weight: 710;
-  font-size: clamp(40px, 3.7vw, 58px);
-  letter-spacing: -0.06em;
+  font-weight: 550;
+  font-size: clamp(38px, 3.48vw, 54px);
+  letter-spacing: -0.031em;
   line-height: 1.23;
 }
 .label {
-  font-weight: 730;
+  font-weight: 535;
   color: var(--sea);
   font-size: 19px;
   margin-bottom: 16px;
@@ -408,7 +351,7 @@ h2 {
   padding: 1.2em;
   border-radius: 1.36em;
   background: white;
-  font-weight: 660;
+  font-weight: 520;
   margin-bottom: 0.88em;
   font-size: 0.95em;
 }
@@ -419,14 +362,14 @@ h2 {
 .block strong {
   display: block;
   font-size: 2.4em;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.023em;
   line-height: 1.25;
   margin: 0.15em 0;
 }
 .block small {
   font-size: 0.84em;
   color: #425776;
-  font-weight: 540;
+  font-weight: 440;
 }
 .block .bars {
   margin: 1.3em 0 0.5em;
@@ -475,7 +418,7 @@ h2 {
 }
 .step b {
   font-size: clamp(20px, 1.9vw, 28px);
-  letter-spacing: -0.048em;
+  letter-spacing: -0.025em;
 }
 .step > span {
   display: none;
@@ -498,8 +441,8 @@ h2 {
   text-align: center;
   pointer-events: none;
   font-size: min(6.2vw, 10.6vh, 96px);
-  letter-spacing: -0.065em;
-  font-weight: 790;
+  letter-spacing: -0.034em;
+  font-weight: 585;
   line-height: 1.3;
 }
 .type {
@@ -560,7 +503,7 @@ h2 {
 }
 .board h3 {
   font-size: clamp(22px, 2vw, 30px);
-  letter-spacing: -0.045em;
+  letter-spacing: -0.023em;
 }
 .switch {
   background: #eff3f8;
@@ -570,7 +513,7 @@ h2 {
 }
 .switch button {
   color: #56667b;
-  font-weight: 670;
+  font-weight: 520;
   font-size: 16px;
   padding: 9px 23px;
   border-radius: 12px;
@@ -594,8 +537,8 @@ h2 {
 .chartbody strong {
   display: block;
   font-size: clamp(32px, 3.25vw, 52px);
-  font-weight: 760;
-  letter-spacing: -0.055em;
+  font-weight: 585;
+  letter-spacing: -0.029em;
   line-height: 1.2;
   margin: 7px 0;
 }
@@ -626,7 +569,7 @@ h2 {
   font-size: 15px;
 }
 .basis a {
-  font-weight: 680;
+  font-weight: 550;
   color: var(--ink);
 }
 .gallery {
@@ -707,8 +650,8 @@ h2 {
 .caption b {
   display: block;
   font-size: clamp(19px, 1.55vw, 24px);
-  font-weight: 720;
-  letter-spacing: -0.045em;
+  font-weight: 555;
+  letter-spacing: -0.023em;
   margin-top: 4px;
 }
 .glass {
@@ -724,7 +667,7 @@ h2 {
 }
 .glass strong {
   font-size: 23px;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.021em;
 }
 .glass img {
   width: 46px;
@@ -899,11 +842,6 @@ footer a {
   .visual {
     height: 53vw;
   }
-  .pass {
-    left: 0;
-    bottom: 4%;
-    padding: 18px;
-  }
   .go {
     font-size: 16px;
     padding: 14px 19px;
@@ -957,7 +895,7 @@ footer a {
   .hero h1 {
     font-size: clamp(37px, 10.1vw, 58px);
     margin-bottom: 17px;
-    letter-spacing: -0.055em;
+    letter-spacing: -0.029em;
   }
   .hero p {
     font-size: 17px;
@@ -975,35 +913,6 @@ footer a {
   .photo {
     inset: 0;
     border-radius: 28px;
-  }
-  .pass {
-    font-size: 14px;
-    left: 5%;
-    bottom: 5%;
-    border-radius: 19px;
-    padding: 12px 17px;
-    width: min(78%, 294px);
-  }
-  .pass strong {
-    font-size: 27px;
-    margin: 6px 0;
-  }
-  .pass small {
-    font-size: 12px;
-  }
-  .pass img {
-    width: 29px;
-  }
-  .pass .bars {
-    height: 32px;
-    margin-top: 10px;
-  }
-  .pass .line:last-child {
-    margin-top: 10px;
-    padding-top: 8px;
-  }
-  .pass b {
-    font-size: 15px;
   }
   .spread {
     flex-direction: column;
@@ -1140,9 +1049,6 @@ footer a {
   .actions > a + a {
     font-size: 14px;
   }
-  .pass {
-    width: 90%;
-  }
   .hero p {
     font-size: 16px;
   }
@@ -1171,8 +1077,8 @@ nav .go {
   min-height: 44px;
 }
 .brand {
-  letter-spacing: -0.043em;
-  font-weight: 785;
+  letter-spacing: -0.022em;
+  font-weight: 710;
 }
 .brand img,
 .pass img,
@@ -1208,7 +1114,7 @@ footer {
   text-align: left;
 }
 .destinations caption {
-  font-weight: 720;
+  font-weight: 555;
   padding-bottom: 0.28em;
 }
 .destinations thead {
@@ -1219,7 +1125,7 @@ footer {
 .destinations th,
 .destinations td {
   padding: 0.18em 0;
-  font-weight: 640;
+  font-weight: 530;
 }
 .destinations tbody tr:first-child > * {
   padding-top: 0.44em;
@@ -1230,7 +1136,7 @@ footer {
 .destinations small {
   display: block;
   margin-top: 0.44em;
-  letter-spacing: -0.038em;
+  letter-spacing: -0.02em;
   font-size: 0.77em;
 }
 .change-rate[data-direction="up"] {
@@ -1264,7 +1170,7 @@ footer {
     padding: 8px 14px;
   }
   .hero h1 {
-    font-weight: 720;
+    font-weight: 555;
   }
   .brand {
     font-size: clamp(16px, 5vw, 21px);
@@ -1376,5 +1282,340 @@ footer {
   }
   .hero p {
     font-size: 15px;
+  }
+}
+
+/* The introduction uses the same OFL variable family with lighter display weights. */
+html {
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+b,
+strong,
+h3 {
+  font-weight: 570;
+}
+.hero h1 {
+  font-size: clamp(46px, 4.95vw, 74px);
+  font-weight: 590;
+  letter-spacing: -0.034em;
+  line-height: 1.21;
+}
+h2,
+.gallery h2 {
+  font-weight: 550;
+  letter-spacing: -0.027em;
+  line-height: 1.32;
+}
+.gallery h2 {
+  font-size: clamp(32px, 2.9vw, 45px);
+}
+.step b {
+  font-weight: 530;
+}
+.step.active b {
+  font-weight: 590;
+}
+.type b {
+  font-weight: inherit;
+}
+.brand {
+  font-weight: 710;
+  letter-spacing: -0.031em;
+}
+.end h2 {
+  font-weight: 550;
+}
+.pass {
+  position: absolute;
+  left: -8%;
+  bottom: 7%;
+  width: clamp(340px, 30vw, 414px);
+  background: rgba(255, 255, 255, 0.965);
+  backdrop-filter: blur(22px);
+  box-shadow:
+    0 22px 52px -14px #0b22383b,
+    0 2px 5px #081f330a;
+  border: 1px solid #ffffffdb;
+  border-radius: 27px;
+  padding: 20px 24px 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  letter-spacing: -0.015em;
+}
+.forecast-title span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 17px;
+  font-weight: 550;
+}
+.forecast-title img {
+  width: 37px;
+  aspect-ratio: 1.12;
+  object-fit: contain;
+}
+.forecast-title small,
+.ticks {
+  font-size: 13px;
+  font-weight: 430;
+  color: var(--sub);
+}
+.place-tabs {
+  margin: 16px 0 18px;
+  display: grid;
+  grid-template-columns: 1.06fr 1.08fr 0.84fr;
+  background: #edf1f4;
+  border-radius: 13px;
+  padding: 3px;
+}
+.place-tabs button {
+  color: #506076;
+  border-radius: 10px;
+  min-height: 36px;
+  font-size: 15px;
+  font-weight: 470;
+}
+.place-tabs button[aria-pressed="true"] {
+  background: white;
+  color: #132139;
+  font-weight: 570;
+  box-shadow: 0 1px 5px #1029401a;
+}
+.readout {
+  gap: 5px;
+  white-space: nowrap;
+}
+.readout strong {
+  font-weight: 560;
+  font-size: clamp(23px, 1.98vw, 29px);
+  letter-spacing: -0.028em;
+  line-height: 1.25;
+}
+#people {
+  color: var(--sea);
+  font-weight: 600;
+}
+.hour-chart {
+  position: relative;
+  margin-top: 15px;
+}
+.hour-chart .bars {
+  gap: 0;
+  height: 73px;
+  background: repeating-linear-gradient(0deg, #e5ebef 0 1px, transparent 1px 49.9%);
+}
+.hour-chart i {
+  border-inline: 2px solid transparent;
+  background: #bdd0db;
+  background-clip: content-box;
+  border-radius: 7px 7px 2px 2px;
+}
+.hour-chart .peak {
+  background: #76b4b2;
+  background-clip: content-box;
+}
+.hour-chart .chosen {
+  background: var(--sea);
+  background-clip: content-box;
+}
+#hour-pick {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  appearance: none;
+  background: transparent;
+  margin: 0;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+#hour-pick:focus-visible {
+  outline: 2px solid var(--sea);
+  outline-offset: 3px;
+}
+#hour-pick::-webkit-slider-thumb {
+  appearance: none;
+  width: 4.16667%;
+  height: 65px;
+  background: transparent;
+}
+#hour-pick::-moz-range-thumb {
+  width: 4.16667%;
+  height: 65px;
+  background: transparent;
+  border: none;
+}
+.ticks {
+  margin: 6px 0 10px;
+  font-size: 12px;
+}
+.change-hour {
+  border-top: 1px solid #e2e9ef;
+  text-align: center;
+  padding-top: 8px;
+}
+.change-hour > button {
+  width: 44px;
+  height: 44px;
+  color: var(--ink);
+  background: #f0f4f6;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.change-hour > button:disabled {
+  opacity: 0.35;
+}
+.change-hour > button:enabled:hover {
+  background: #e2eeef;
+}
+#busiest {
+  color: #006b64;
+  font-size: 13px;
+  font-weight: 520;
+  display: block;
+  margin: auto;
+  line-height: 1.6;
+}
+#busiest:disabled {
+  cursor: default;
+  opacity: 1;
+}
+#busiest:enabled {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#hour-diff {
+  font-size: 15px;
+  font-weight: 470;
+  display: block;
+  white-space: nowrap;
+}
+footer b {
+  font-weight: 620;
+  letter-spacing: -0.015em;
+}
+footer .latest {
+  color: var(--sea);
+  text-decoration: none;
+  font-weight: 520;
+  display: inline-block;
+  margin: 6px 0 0;
+}
+@media (max-width: 1100px) and (min-width: 781px) {
+  .pass {
+    width: min(36vw, 365px);
+    min-width: 305px;
+    left: -3%;
+    padding: 15px 16px 12px;
+  }
+  .forecast-title span {
+    font-size: 15px;
+  }
+  .place-tabs button {
+    font-size: 14px;
+  }
+  .readout strong {
+    font-size: 22px;
+  }
+  .hero h1 {
+    font-size: 5.1vw;
+  }
+}
+@media (max-width: 780px) {
+  .hero h1 {
+    font-size: clamp(36px, 9.9vw, 54px);
+    font-weight: 580;
+  }
+  .hero p {
+    font-weight: 410;
+  }
+  h2,
+  .gallery h2 {
+    font-size: clamp(27px, 7vw, 38px);
+  }
+  .visual {
+    height: clamp(407px, 107vw, 540px);
+  }
+  .pass {
+    padding: 14px 17px 11px;
+    bottom: 4%;
+    left: 4%;
+    width: min(92%, 378px);
+    border-radius: 22px;
+  }
+  .forecast-title span {
+    gap: 5px;
+    font-size: 15px;
+  }
+  .forecast-title img {
+    width: 31px;
+  }
+  .forecast-title small {
+    font-size: 12px;
+  }
+  .place-tabs {
+    margin: 10px 0 13px;
+  }
+  .place-tabs button {
+    min-height: 39px;
+    font-size: 14px;
+  }
+  .readout strong {
+    font-size: clamp(20px, 5.6vw, 27px);
+  }
+  .hour-chart {
+    margin-top: 11px;
+  }
+  .hour-chart .bars {
+    height: 58px;
+  }
+  .hour-chart i {
+    border-inline-width: 1.5px;
+  }
+  .ticks {
+    margin: 4px 0 8px;
+  }
+  .change-hour {
+    padding-top: 7px;
+  }
+  #hour-diff {
+    font-size: 14px;
+  }
+  .gallery .wrap:first-child {
+    align-items: center;
+  }
+  .gallery .tools {
+    align-self: center;
+  }
+  footer .latest {
+    display: block;
+    margin: 6px 0 0;
+  }
+}
+@media (max-width: 355px) {
+  .pass {
+    left: 2.5%;
+    width: 95%;
+    padding-inline: 12px;
+  }
+  .forecast-title span {
+    font-size: 14px;
+  }
+  .forecast-title small {
+    font-size: 11px;
+  }
+  .place-tabs button,
+  #hour-diff {
+    font-size: 13px;
+  }
+  .change-hour > button {
+    width: 39px;
+    height: 39px;
+  }
+  .readout strong {
+    font-size: 19px;
   }
 }

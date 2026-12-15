@@ -58,3 +58,28 @@ test('reduced motion keeps every example available by button',async({page})=>{
   await expect(page.locator('.destinations')).toBeVisible();
   await expect(page.locator('.story .pin')).toHaveCSS('position','relative');
 });
+
+test('the first chart compares individual hours and changes the terminal peak', async ({page})=>{
+  await page.goto('/service-guide.html');
+  const chart=page.locator('.pass');
+  const count=chart.locator('#people');
+  await expect(count).toHaveText('9,163명');
+  await expect(chart.locator('#hour-diff')).toHaveText('06시보다 1,242명 많아요');
+  await chart.getByRole('button',{name:'한 시간 후'}).click();
+  await expect(count).toHaveText('8,421명');
+  await expect(chart.locator('#hour-diff')).toHaveText('07시보다 742명 적어요');
+  await chart.getByRole('button',{name:/가장 붐비는 7시/}).click();
+  await expect(count).toHaveText('9,163명');
+  await chart.getByRole('button',{name:'T1과 탑승동 예보'}).click();
+  await expect(count).toHaveText('5,223명');
+  await chart.getByRole('button',{name:'T2 예보'}).click();
+  await expect(count).toHaveText('4,584명');
+  const slider=chart.getByRole('slider');
+  await slider.press('Home');
+  await expect(count).toHaveText('0명');
+  await expect(chart.locator('#earlier')).toBeDisabled();
+  await slider.press('End');
+  await expect(chart.locator('#later')).toBeDisabled();
+  await slider.press('ArrowLeft');
+  await expect(count).toHaveText('79명');
+});
