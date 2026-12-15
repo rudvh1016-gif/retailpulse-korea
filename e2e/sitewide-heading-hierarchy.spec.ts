@@ -5,7 +5,24 @@ import months from './fixtures/airport-focus/months.json' with {type:'json'};
 import passengerStats from './fixtures/airport-focus/passenger-stats.json' with {type:'json'};
 
 // Decorative checks stay visible but do not enter a heading's spoken name.
-async function headingName(title:Locator){return title.evaluate(node=>{const text=(node as HTMLElement).innerText.replace(/\s+/g,' ').trim(),check=node.querySelector(':scope > .airport-flow-check[aria-hidden="true"]');return check?.textContent==='✓'&&text.startsWith('✓')?text.slice(1).trim():text;});}
+const headingNames=(titles:Locator)=>titles.evaluateAll(nodes=>nodes.map(node=>{
+ const text=(node as HTMLElement).innerText.replace(/\s+/g,' ').trim();
+ const check=node.querySelector(':scope > .airport-flow-check[aria-hidden="true"]');
+ return check?.textContent==='✓'&&text.startsWith('✓')?text.slice(1).trim():text;
+}));
+
+async function verifyHeadingNames(titles:Locator){
+ // A loading heading may disappear after hydration. Snapshot the visible text
+ // in one DOM read so a removed nth locator cannot stall the entire retry.
+ await expect(async()=>{
+  const names=await headingNames(titles);
+  expect(names.length).toBeGreaterThan(0);
+  for(const [index,name] of names.entries()){
+   await expect(titles.nth(index)).toHaveAccessibleName(name,{timeout:500});
+  }
+  expect(await headingNames(titles)).toEqual(names);
+ }).toPass({timeout:8000,intervals:[100,250,500]});
+}
 
 // Captured selected-day inputs only. No provider traffic or production writes.
 async function fixtures(page:Page){
@@ -74,14 +91,7 @@ async function verifyHeadings(page:Page,textScale=1){
   expect(row.overflow,`wrapped heading: ${row.text}`).toBeLessThanOrEqual(1);
  }
  }).toPass({timeout:8000,intervals:[100,250,500]});
- // Lazy map/calendar headings can enter before an existing nth locator. Retry
- // the whole current list, not an old name against its newly shifted neighbour.
- await expect(async()=>{
-  for(const title of await headings.all()){
-   const text=await headingName(title);
-   await expect(title).toHaveAccessibleName(text,{timeout:100});
-  }
- }).toPass({timeout:8000,intervals:[100,250,500]});
+ await verifyHeadingNames(headings);
  await expect(page.locator('button > .heading-marker,summary > .heading-marker,nav .heading-marker')).toHaveCount(0);
  const viewport=await page.evaluate(()=>({width:innerWidth,scrollWidth:document.documentElement.scrollWidth,routeOverflow:[...document.querySelectorAll('.airport-route-passengers *')].flatMap(node=>{const box=node.getBoundingClientRect();return box.width>0&&(box.right>innerWidth+1||box.left< -1)?[{tag:node.tagName,className:node.className,left:box.left,right:box.right,text:node.textContent?.trim().slice(0,48)}]:[];}).slice(0,8)}));
  expect(viewport.scrollWidth<=viewport.width+1,JSON.stringify(viewport)).toBe(true);
@@ -116,7 +126,7 @@ async function verifyAirportFlowTitles(page:Page,enlarged=false){
   expect(row.bodyGap).not.toBeNull();expect(row.bodyGap!).toBeGreaterThanOrEqual(margin-1);expect(row.bodyGap!).toBeLessThanOrEqual(margin+1);
   expect(row.overflow).toBeLessThanOrEqual(1);
  }
- for(const title of await titles.all())await expect(title).toHaveAccessibleName(await headingName(title));
+ await verifyHeadingNames(titles);
  const width=page.viewportSize()!.width;
  await expect(titles).toHaveCount(newFlow?4:5);
  if(newFlow&&width<=960){
