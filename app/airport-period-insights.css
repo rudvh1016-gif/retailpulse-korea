@@ -53,6 +53,6 @@
 
 .app.lang-ko .kt-hub .kt-tools-heading.kt-guide-link {
  display:inline-flex;align-items:center;min-height:44px;white-space:nowrap;gap:2px;
- color:var(--kori-sea,#007a72);text-decoration:none
+ color:var(--kori-link,#145adc);text-decoration:none
 }
 .kt-guide-link:hover,.kt-guide-link:focus-visible{text-decoration:underline;text-underline-offset:4px}

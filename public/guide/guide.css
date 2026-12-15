@@ -8,7 +8,8 @@
   box-sizing: border-box;
 }
 html {
-  --sea: #00766f;
+  --blue: #0a5bdc;
+  --action: #054abd;
   --ink: #132139;
   --sub: #52647a;
   --pale: #f4f7fb;
@@ -102,7 +103,7 @@ nav {
 }
 .links a:hover,
 .links a.now {
-  color: var(--sea);
+  color: var(--blue);
 }
 .go,
 .more {
@@ -114,13 +115,13 @@ nav {
   white-space: nowrap;
 }
 .go {
-  background: var(--sea);
+  background: var(--action);
   color: white;
   padding: 16px 25px;
   font-size: 18px;
 }
 .go:hover {
-  background: #005e58;
+  background: #043d9c;
   transform: translateY(-2px);
 }
 nav .go {
@@ -198,7 +199,7 @@ nav .go {
   font-weight: 510;
 }
 .actions > a + a:hover {
-  color: var(--sea);
+  color: var(--blue);
 }
 .visual {
   height: clamp(500px, min(73svh, 51vw), 780px);
@@ -251,7 +252,7 @@ nav .go {
     background 0.2s;
 }
 .bars .peak {
-  background: var(--sea);
+  background: var(--blue);
 }
 h2 {
   font-weight: 550;
@@ -261,7 +262,7 @@ h2 {
 }
 .label {
   font-weight: 535;
-  color: var(--sea);
+  color: var(--blue);
   font-size: 19px;
   margin-bottom: 16px;
   gap: 9px;
@@ -356,7 +357,7 @@ h2 {
   font-size: 0.95em;
 }
 .block.blue {
-  background: linear-gradient(130deg, #e0f1ff, #c5e4f2);
+  background: linear-gradient(130deg, #d8edff, #b3d7ff);
   padding-block: 1.5em;
 }
 .block strong {
@@ -381,7 +382,7 @@ h2 {
   font-size: 1.07em;
 }
 .block .line b {
-  color: var(--sea);
+  color: var(--blue);
 }
 .phone:after {
   position: absolute;
@@ -413,7 +414,7 @@ h2 {
   width: 100%;
 }
 .step.active {
-  border-left-color: var(--sea);
+  border-left-color: var(--blue);
   color: var(--ink);
 }
 .step b {
@@ -461,14 +462,14 @@ h2 {
 }
 .type em {
   font-style: normal;
-  color: var(--sea);
+  color: var(--blue);
 }
 .type i {
   position: absolute;
   top: 11%;
   height: 78%;
   width: 0.068em;
-  background: var(--sea);
+  background: var(--blue);
   left: var(--cut, 100%);
 }
 .float {
@@ -520,7 +521,7 @@ h2 {
 }
 .switch button[aria-pressed="true"] {
   background: white;
-  color: var(--sea);
+  color: var(--blue);
   box-shadow: 0 3px 10px #1c365219;
 }
 .chartbody {
@@ -543,7 +544,7 @@ h2 {
   margin: 7px 0;
 }
 .chartbody b {
-  color: var(--sea);
+  color: var(--blue);
   font-size: 23px;
 }
 .large {
@@ -552,10 +553,10 @@ h2 {
   background-size: 100% 50%;
 }
 .large i {
-  background: #a5bfd0;
+  background: #acc2e2;
 }
 .large i.peak {
-  background: var(--sea);
+  background: var(--blue);
 }
 .axis {
   font-size: 14px;
@@ -673,7 +674,7 @@ h2 {
   width: 46px;
 }
 .glass b {
-  color: var(--sea);
+  color: var(--blue);
 }
 .glass small {
   font-size: 13px;
@@ -1098,7 +1099,7 @@ footer {
   padding-bottom: calc(45px + env(safe-area-inset-bottom, 0px));
 }
 .step.active {
-  border-left-color: #007a72;
+  border-left-color: var(--blue);
 }
 .block.destinations {
   padding: 0.93em 1.1em;
@@ -1394,7 +1395,7 @@ h2,
   line-height: 1.25;
 }
 #people {
-  color: var(--sea);
+  color: var(--blue);
   font-weight: 600;
 }
 .hour-chart {
@@ -1408,16 +1409,16 @@ h2,
 }
 .hour-chart i {
   border-inline: 2px solid transparent;
-  background: #bdd0db;
+  background: #b6cdee;
   background-clip: content-box;
   border-radius: 7px 7px 2px 2px;
 }
 .hour-chart .peak {
-  background: #76b4b2;
+  background: #719ee1;
   background-clip: content-box;
 }
 .hour-chart .chosen {
-  background: var(--sea);
+  background: var(--blue);
   background-clip: content-box;
 }
 #hour-pick {
@@ -1432,7 +1433,7 @@ h2,
   touch-action: pan-y;
 }
 #hour-pick:focus-visible {
-  outline: 2px solid var(--sea);
+  outline: 2px solid var(--blue);
   outline-offset: 3px;
 }
 #hour-pick::-webkit-slider-thumb {
@@ -1469,10 +1470,10 @@ h2,
   opacity: 0.35;
 }
 .change-hour > button:enabled:hover {
-  background: #e2eeef;
+  background: #e0ebfc;
 }
 #busiest {
-  color: #006b64;
+  color: var(--action);
   font-size: 13px;
   font-weight: 520;
   display: block;
@@ -1498,7 +1499,7 @@ footer b {
   letter-spacing: -0.015em;
 }
 footer .latest {
-  color: var(--sea);
+  color: var(--blue);
   text-decoration: none;
   font-weight: 520;
   display: inline-block;
