@@ -56,7 +56,9 @@
 .app.lang-ko .kt-holiday-detail .holiday-count {color:var(--k-blue);font-size:14px;min-width:42px;text-align:center}
 .app.lang-ko .kt-holiday-detail .holiday-countries {display:block;font-size:13px;color:#405673;margin-top:2px}
 .app.lang-ko .kt-holiday-detail .holiday-area {display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 12px;padding:7px 0;font-size:14px}
-.app.lang-ko .kt-holiday-detail .holiday-area+.holiday-area{border-top:1px solid #e5eaf1}
+.app.lang-ko .kt-holiday-countries{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(112px,100%),1fr));gap:10px 8px;padding:8px 0 4px}
+.app.lang-ko .kt-holiday-countries>[role=listitem]{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:420;line-height:1.4;overflow-wrap:anywhere}
+.app.lang-ko .kt-holiday-countries img{width:18px;height:14px;object-fit:contain;flex-shrink:0}
 .app.lang-ko .kt-holiday-detail .holiday-area>.event-country-flights {flex-basis:100%;margin:0}
 .app.lang-ko .focus-preparation-event .event-country-flights{margin:6px 0 0}
 .app.lang-ko .focus-preparation-event .event-flight-context {font-size:13px;line-height:1.45}

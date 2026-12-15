@@ -1,11 +1,22 @@
-import {groupHolidayDates} from '../lib/holiday-dates';
 'use client';
+import {groupHolidayDates} from '../lib/holiday-dates';
 import {chineseText} from '../lib/chinese-ui';
 import type {Lang} from './retailpulse-data';
 import {useState} from 'react';
 import {CountryFlag} from './airport-country-flag';
 import {PreparationEventSource,preparationDescription} from './preparation-event-source';
 import {preparationMonthDays,preparationEventsOn,preparationFlagCode,shiftPreparationMonth,type PreparationEvent} from '../lib/preparation-calendar';
+// Keep holiday conditions in the country filter. A shared date needs one name per country.
+export function HolidayCountries({items,anchors=false}:{items:PreparationEvent[];anchors?:boolean}){
+ const countries=new Map<string,PreparationEvent>();
+ for(const item of items)if(!countries.has(item.countryLabel))countries.set(item.countryLabel,item);
+ return <div className="kt-holiday-countries" role="list" aria-label="해당 국가">
+  {Array.from(countries,([label,item])=><span role="listitem" key={label} id={anchors&&item!==items[0]?'holiday-'+item.id:undefined}>
+   <CountryFlag code={preparationFlagCode(item)} size={18}/>{label}
+  </span>)}
+ </div>;
+}
+
 // Reviewed chip-only labels: exact IDs, never a rewrite of official event names.
 const majorChipNames:Readonly<Record<string,string>>={
  'KR-2026-11-19-csat':'수능',
@@ -49,7 +60,7 @@ export function PreparationCalendar({events,month,today,onMonthChange,lang='ko'}
      <strong>{shared?title+' · '+countries.length+'개국':chineseText(lang,event.countryLabel)+' · '+chineseText(lang,title)}</strong>
      <p>{chineseText(lang,event.dateLabel_ko)}</p>
      {shared?<details><summary>{countries.slice(0,3).join(' · ')}{countries.length>3?' 외 '+(countries.length-3)+'개국':''}</summary>
-      {countries.map(country=><p key={country}>{country} · {[...new Set(items.filter(i=>i.countryLabel===country).map(i=>i.scope))].join(' / ')}</p>)}
+      <HolidayCountries items={items}/>
      </details>:<>
       {event.kind==='major_event'&&<p>{preparationDescription(event,lang).meaning}</p>}
       <PreparationEventSource event={event} lang={lang} className="focus-holiday-conditions"/>

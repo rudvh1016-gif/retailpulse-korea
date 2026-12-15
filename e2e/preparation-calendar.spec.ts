@@ -78,6 +78,13 @@ for(const width of [320,390,1440])test(`preparation month grid and preserved det
  await expect(detail).toContainText('크리스마스');await expect(detail).not.toContainText('성탄절');
  await expect(detail.locator('a')).toHaveCount(0);
  await expect(detail).toContainText('한국');
+ const december25=detail.locator('.preparation-day-description').filter({has:page.locator(':scope > p').filter({hasText:/^12\/25\(금\)$/})}).filter({hasText:'크리스마스'});
+ await expect(december25).toHaveCount(1);
+ await december25.locator('summary').click();
+ const countryNames=await december25.getByRole('listitem').allTextContents();
+ expect(countryNames.length).toBeGreaterThan(2);
+ expect(new Set(countryNames).size).toBe(countryNames.length);
+ expect(countryNames.every(name=>name.length<=16)).toBe(true);
  await christmas.click();await expect(detail).toBeHidden();
  for(const control of await month.locator('.preparation-month-navigation button').all()){const box=await control.boundingBox();expect(box!.width).toBeGreaterThanOrEqual(44);expect(box!.height).toBeGreaterThanOrEqual(44);}
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);

@@ -3,7 +3,7 @@ import {groupHolidayDates} from '../lib/holiday-dates';
 import {chineseText} from '../lib/chinese-ui';
 import type {Lang} from './retailpulse-data';
 import {useContext,useState} from 'react';
-import {PreparationCalendar} from './preparation-calendar';
+import {HolidayCountries,PreparationCalendar} from './preparation-calendar';
 import {preparationEvents,preparationEventsInMonth,preparationFlagCode} from '../lib/preparation-calendar';
 import {CountryFlag} from './airport-country-flag';
 import {PreparationEventSource,preparationDescription} from './preparation-event-source';
@@ -44,6 +44,8 @@ export default function HolidayList({full=false,onMore,lang='ko'}:{full?:boolean
   {daysByHoliday.map(({title:name,events})=>{
    const event=events[0];
    const countries=[...new Set(events.map(e=>e.countryLabel))];
+   const scopes=new Set(events.map(item=>item.scope));
+   const scope=scopes.size===1?event.scope.split(/[.;]/)[0]:scopes.size+'개 지역';
    const days=Math.round((Date.parse(event.start)-Date.parse(asOf))/86400000);
    const countdown=<span className="focus-day-count">{chineseText(lang,days<0?'진행 중':days===0?'오늘':`D−${days}`)}</span>;
    const flag=<CountryFlag code={preparationFlagCode(event)}/>;
@@ -62,15 +64,10 @@ export default function HolidayList({full=false,onMore,lang='ko'}:{full?:boolean
       {countdown}<span className="sr-only">해당 국가와 적용 대상</span>
      </summary>
      <div className="kt-holiday-explanation">
-      {countries.map(country=>{
-       const item=events.find(e=>e.countryLabel===country)!;
-       const scopes=[...new Set(events.filter(e=>e.countryLabel===country).map(e=>e.scope))];
-       return <div key={country} id={item.id===event.id?undefined:'holiday-'+item.id} className="holiday-area">
-        {countries.length>1&&<strong>{country}</strong>}
-        <span>{scopes.length===1?scopes[0]:scopes.length+'개 지역'}</span>
-        {flights&&!full&&<EventCountryFlights lang={lang} country={preparationFlagCode(item)} label={country} context={flights}/>}
-       </div>;
-      })}
+      {countries.length>1?<HolidayCountries items={events} anchors/>:<div className="holiday-area">
+       <span>{scope}</span>
+       {flights&&!full&&<EventCountryFlights lang={lang} country={preparationFlagCode(event)} label={event.countryLabel} context={flights}/>}
+      </div>}
      </div>
     </details>
    </li>;
