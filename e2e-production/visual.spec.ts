@@ -104,8 +104,9 @@ for (const locale of locales) {
         await openRoute(page, `/${locale}${route}`);
         for (const selector of surfaces) {
           for (const colour of await paintedBackground(page, selector)) {
-            const segment = locale === 'ko' && selector === '.airport-context-nav';
-            expect(colour, `${locale}${route} @${width}px ${selector}`).toBe(segment ? 'rgb(241, 244, 248)' : WHITE);
+            const control = locale === 'ko' && selector === '.airport-context-nav' ? 'rgb(241, 244, 248)'
+              : locale === 'ko' && selector === '.airport-composition-tabs' ? 'rgb(240, 244, 249)' : WHITE;
+            expect(colour, `${locale}${route} @${width}px ${selector}`).toBe(control);
           }
         }
         // Pixel samples at safe empty positions: page gutter (left edge, mid
@@ -408,6 +409,7 @@ test("production airport composition is one compact tabbed module at every requi
 
     const composition = page.locator(".airport-composition");
     const tablist = composition.getByRole("tablist", { name: "선택일 출발편 구성 보기" });
+    await expect(tablist).toHaveCSS('background-color', 'rgb(240, 244, 249)');
     await expect(tablist.getByRole("tab")).toHaveCount(3);
     await expect(composition.locator(".airport-composition-scope")).toContainText("제2터미널");
     expect((await composition.innerText()).match(/제2터미널/g)?.length ?? 0).toBe(1);

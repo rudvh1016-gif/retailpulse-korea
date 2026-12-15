@@ -1,5 +1,30 @@
 import {expectCompactMetricGap} from '../e2e/helpers/hero-comparison';
 import {test,expect} from '@playwright/test';
+
+test('live hourly departure forecast follows the cursor without a click',async({page})=>{
+ await page.setViewportSize({width:1440,height:900});
+ await page.goto('/ko');
+ await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
+ const chart=page.locator('.k-trend');
+ await expect(chart.locator('.departure-bars, .k-note')).toBeVisible();
+ if(await chart.locator('.k-note').isVisible()){
+  await expect(chart.locator('.k-note')).toHaveText(/\S/);
+  test.skip(true,'Hourly data is unavailable. The chart shows its missing-data message.');
+ }
+ const bars=chart.locator('.departure-bars button'),tip=chart.locator('.departure-count-tip');
+ await expect(bars).toHaveCount(24);
+ for(let hour=0;hour<24;hour++){
+  const bar=bars.nth(hour);
+  const range=String(hour).padStart(2,'0')+':00–'+String(hour+1).padStart(2,'0')+':00';
+  await bar.hover({position:{x:2,y:8}});
+  const count=(await bar.getAttribute('aria-label'))?.match(/[\d,]+명/)?.[0];
+  expect(count).toBeTruthy();
+  await expect(tip).toHaveText(range+' '+count);
+ }
+ await page.mouse.move(0,0);
+ await expect(tip).toBeHidden();
+});
+
 for(const width of [390,1440])test(`briefing label removal and peer typography live ${width}`,async({page},info)=>{
  await page.setViewportSize({width,height:900});await page.goto('/ko');
  await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
