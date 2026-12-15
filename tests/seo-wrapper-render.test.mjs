@@ -25,9 +25,9 @@ test('airport home wrapper renders English copy and keeps Korean copy and links'
     usePreparedMonth:()=>({reply:undefined,pending:true,failed:false,retained:false,attempt:0,retry:()=>{}}),
     usePresentationClock:iso=>Date.parse(iso),deviceAirportScope:()=> 'all',
     FocusLiveData:({children})=>children,
-    AirportGlanceInsights:({children})=>children,
+    AirportGlanceInsights:({children,briefing})=>React.createElement(React.Fragment,null,children,briefing),
     AirportGlance:({artworkNote,overviewExtras})=>React.createElement('div',null,React.createElement('p',null,artworkNote),overviewExtras),
-    HolidayList:()=>null,CountryTrends:()=>null,OverviewHeadline:()=>null,ShiftBriefing:()=>null,go:()=>{},
+    HolidayList:()=>null,CountryTrends:()=>null,OverviewHeadline:()=>null,GlanceIcon:()=>null,ShiftBriefing:({resources})=>resources,go:()=>{},
   });
   vm.runInContext(compiled,context);
   const render=lang=>renderToStaticMarkup(React.createElement(context.Wrapper,{lang,selectedDate:'2026-10-23',onIndustryChange:()=>{}}));
@@ -41,5 +41,5 @@ test('airport home wrapper renders English copy and keeps Korean copy and links'
   assert.match(ko,/구조 이해를 위한 모형 · 항공기 위치는 실제 운항 현황이 아닙니다/);
   assert.match(ko,/근무 중 확인/);
   assert.match(ko,/href="\/ko\/airport\?date=2026-10-23"/);
-  assert.match(ko,/class="focus-staff-links"/);
+  assert.match(ko,/class="shift-resources"/);
 });

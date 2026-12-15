@@ -1,11 +1,36 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1742" height="704" viewBox="0 0 1742 704" fill="none">
+<defs>
+ <linearGradient id="roof" x1="0" x2="1" y1="0" y2=".15">
+  <stop stop-color="#b3d6fb"/><stop offset=".34" stop-color="#d3e8fc"/>
+  <stop offset=".45" stop-color="#e1edfb"/><stop offset=".57" stop-color="#e1edfb"/>
+  <stop offset=".71" stop-color="#c6edea"/><stop offset="1" stop-color="#9cdedb"/>
+ </linearGradient>
+ <linearGradient id="zones"><stop stop-color="#397ecc"/><stop offset=".32" stop-color="#397ecc"/><stop offset=".33" stop-color="#597596"/><stop offset=".67" stop-color="#597596"/><stop offset=".68" stop-color="#108886"/><stop offset="1" stop-color="#108886"/></linearGradient>
+ <pattern id="glass" width="15" height="15" patternUnits="userSpaceOnUse">
+  <rect width="15" height="15" fill="#8eb3d1"/><path d="M1 0V15M0 1H15" stroke="white" stroke-width="2.5"/>
+ </pattern>
+ <g id="bridge" fill="#6996b8"><path d="M-4 2V-20H4V2Z"/><rect x="-7" y="-24" width="14" height="10" rx="2" fill="#a5bdd3" stroke="#456e90" stroke-width="2"/></g>
+</defs>
 <g data-building="CONCOURSE" transform="translate(71 -12) scale(1.6 0.95)"><g id="terminal-CONCOURSE">
- <path d="M91 132 H909 M91 258 H909" fill="none" stroke="#E4E9EE" stroke-width="2"/>
- <rect x="76" y="164" width="848" height="69" rx="23" fill="#DCE3E9" stroke="#9DAFBE" stroke-width="2"/>
- <rect x="76" y="154" width="848" height="69" rx="23" fill="#EFF2F5" stroke="#9DAFBE" stroke-width="3.2"/>
- <path d="M91 217 H909" fill="none" stroke="#7C96AC" stroke-width="6"/>
- <path d="M436 154 V141 Q436 132 445 132 H555 Q564 132 564 141 V154 M436 223 V237 Q436 246 445 246 H555 Q564 246 564 237 V223" fill="#FAFBFC" stroke="#9DAFBE" stroke-width="3.2"/>
- <path d="M436 155 V222 M564 155 V222 M113 176 H416 M584 176 H887" fill="none" stroke="#9DAFBE" stroke-width="2"/>
+ <path d="M91 132 H909 M91 258 H909" fill="none" stroke="#ccdeee" stroke-width="2"/>
+ <rect x="76" y="164" width="848" height="69" rx="23" fill="#8aabc7" stroke="#6e92b4" stroke-width="2"/>
+ <rect x="76" y="154" width="848" height="69" rx="23" fill="url(#roof)" stroke="#6e92b4" stroke-width="3.2"/>
+ <path d="M91 217 H909" fill="none" stroke="#49799e" stroke-width="6"/>
+ <path d="M436 154 V141 Q436 132 445 132 H555 Q564 132 564 141 V154 M436 223 V237 Q436 246 445 246 H555 Q564 246 564 237 V223" fill="#f8fcff" stroke="#6e92b4" stroke-width="3.2"/>
+ <path d="M436 155 V222 M564 155 V222 M113 176 H416 M584 176 H887" fill="none" stroke="#6e92b4" stroke-width="2"/>
+ <path d="M88 174 H912 M88 205 H912 M206 154 V223 M794 154 V223" stroke="white" stroke-width="5" stroke-linecap="round"/>
+ <path d="M92 188 H908" stroke="url(#zones)" stroke-width="11" stroke-linecap="round"/>
+ <path d="M448 144 H552 V234 H448 Z" fill="url(#glass)" stroke="#6c92b6" stroke-width="2"/>
+ <use href="#bridge" transform="translate(128 155) rotate(0)"/><use href="#bridge" transform="translate(872 155) rotate(0)"/>
+ <use href="#bridge" transform="translate(184 155) rotate(0)"/><use href="#bridge" transform="translate(816 155) rotate(0)"/>
+ <use href="#bridge" transform="translate(240 155) rotate(0)"/><use href="#bridge" transform="translate(760 155) rotate(0)"/>
+ <use href="#bridge" transform="translate(296 155) rotate(0)"/><use href="#bridge" transform="translate(704 155) rotate(0)"/>
+ <use href="#bridge" transform="translate(352 155) rotate(0)"/><use href="#bridge" transform="translate(648 155) rotate(0)"/>
+ <use href="#bridge" transform="translate(408 155) rotate(0)"/><use href="#bridge" transform="translate(592 155) rotate(0)"/>
+ <use href="#bridge" transform="translate(145 222) rotate(180)"/><use href="#bridge" transform="translate(855 222) rotate(-180)"/>
+ <use href="#bridge" transform="translate(201 222) rotate(180)"/><use href="#bridge" transform="translate(799 222) rotate(-180)"/>
+ <use href="#bridge" transform="translate(257 222) rotate(180)"/><use href="#bridge" transform="translate(743 222) rotate(-180)"/>
+ <use href="#bridge" transform="translate(313 222) rotate(180)"/><use href="#bridge" transform="translate(687 222) rotate(-180)"/>
+ <use href="#bridge" transform="translate(369 222) rotate(180)"/><use href="#bridge" transform="translate(631 222) rotate(-180)"/>
  <g transform="translate(265 103) rotate(180) scale(0.68)"><path d="M 0,-39 C -3,-39 -5,-34 -5,-29 L -6,-10 -32,8 -32,14 -6,5 -5,25 -15,33 -15,38 -1,33 1,33 15,38 15,33 5,25 6,5 32,14 32,8 6,-10 5,-29 C 5,-34 3,-39 0,-39 Z" fill="#405E78"/><path d="M0 -25V24" fill="none" stroke="#A3B5C3" stroke-width="1.5" stroke-linecap="round"/></g><g transform="translate(735 103) rotate(180) scale(0.68)"><path d="M 0,-39 C -3,-39 -5,-34 -5,-29 L -6,-10 -32,8 -32,14 -6,5 -5,25 -15,33 -15,38 -1,33 1,33 15,38 15,33 5,25 6,5 32,14 32,8 6,-10 5,-29 C 5,-34 3,-39 0,-39 Z" fill="#405E78"/><path d="M0 -25V24" fill="none" stroke="#A3B5C3" stroke-width="1.5" stroke-linecap="round"/></g>
- </g></g>
-</svg>
+ </g></g></svg>

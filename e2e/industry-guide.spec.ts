@@ -15,6 +15,7 @@ for (const lang of ['ko', 'en', 'zh', 'ja'] as const) for (const width of [390, 
     const guide = page.getByTestId('industry-guide');
     for (const id of ['beauty', 'fashion', 'food', 'convenience', 'popup', 'tourism', 'liquor', 'luxury'] as const) {
       await guide.getByRole('button', { name: industryProfiles[id].label[lang], exact: true }).click();
+      await guide.locator('.counter-advice > summary').click();
       for (const [index, row] of industryPlaybooks[id].priorities.entries()) {
         await expect(guide.getByRole('heading', { name: row.title[lang], exact: true })).toBeVisible();
         const priority = guide.locator('.operating-priority').nth(index);
@@ -41,6 +42,7 @@ for (const lang of ['ko', 'en', 'zh', 'ja'] as const) for (const width of [390, 
       expect(await tofuCharacters(guide)).toEqual([]);
     }
     await guide.getByRole('button', { name: industryProfiles.beauty.label[lang], exact: true }).click();
+    await guide.locator('.counter-advice > summary').click();
     await guide.locator('.operating-priority').first().locator('details > summary').click();
     await expect(guide.getByText(industryPlaybooks.beauty.priorities[0].reason[lang], { exact: true })).toBeVisible();
     await guide.scrollIntoViewIfNeeded();
@@ -78,6 +80,7 @@ test('general preparation remains identifiable when current data is missing', as
   const guide = page.getByTestId('industry-guide');
   await expect(guide.getByTestId('industry-unselected')).toBeVisible();
   await guide.getByRole('button', { name: industryProfiles.beauty.label.ko, exact: true }).click();
+  await guide.locator('.counter-advice > summary').click();
   await expect(guide).toContainText('상시 운영 참고');
   await expect(guide).toContainText('매출·방문자 수 예측이 아닙니다');
   await expect(guide.getByRole('heading', { name: '품목보다 색상·용량 단위로 재고 확인' })).toBeVisible();
@@ -103,6 +106,7 @@ for (const width of [320, 390, 430]) test(`airport concept models and keyboard d
     await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBeTruthy();
     expect(await image.evaluate((img: HTMLImageElement) => img.currentSrc)).toContain(`/airport-models/shop-${id}.webp`);
     await expect(image).toHaveAttribute('alt', '');
+    await guide.locator('.counter-advice > summary').click();
     const detail = guide.locator('.operating-checklist');
     await expect(detail).not.toHaveAttribute('open', '');
     await detail.locator('summary').focus();
@@ -118,4 +122,26 @@ for (const width of [320, 390, 430]) test(`airport concept models and keyboard d
     expect(await guide.locator('.operating-priority h4').first().evaluate(el => getComputedStyle(el).color)).toBe('rgb(17, 17, 17)');
   }
   expect(errors).toEqual([]);
+});
+
+test('airport staff can switch a customer phrase and clear checks without changing site language',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.route('**/api/live/summary*',routeSummary(SUMMARY_FIXTURE));
+  await page.goto('/ko/business?place=airport&terminal=T2');
+  const guide=page.getByTestId('industry-guide');
+  await guide.getByRole('button',{name:'패션·잡화',exact:true}).click();
+  for(const code of ['zh','ja','en','ko']){
+    await guide.locator('.counter-languages button[lang='+code+']').click();
+    await expect(guide.locator('.counter-phrase p')).toHaveAttribute('lang',code);
+    await expect(guide.locator('.counter-phrase p')).not.toBeEmpty();
+    await expect(page.locator('html')).toHaveAttribute('lang',/^ko/);
+  }
+  const list=guide.locator('.operating-checklist');
+  await list.locator('summary').click();
+  const first=list.locator('input:visible').first();
+  await first.check();
+  await expect(list.locator('summary')).toContainText('1 /');
+  await list.getByRole('button',{name:'체크 해제'}).click();
+  await expect(first).not.toBeChecked();
+  await expect(list.locator('summary')).toContainText('0 /');
 });

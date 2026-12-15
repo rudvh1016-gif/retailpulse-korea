@@ -11,11 +11,11 @@ const predicate=workflow.match(/check\("about page is live", (.+), `status /)?.[
 assert.ok(predicate,'the real production About check must be exercised');
 const check=runInNewContext(`${helper}\n(status,html)=>{const about={status};const aboutHtml=html;return ${predicate};}`);
 const sections=[
- ['국가별 흐름','숫자는 이렇게 읽어주세요'],
- ['언제 새 자료가 보이나요?','목적지 국가는 승객 국적이 아닙니다.'],
+ ['국가별 흐름','자료 해석 기준'],
+ ['자료 갱신 시점','목적지 국가는 승객 국적이 아닙니다.'],
  ['자료의 한계','매출·적정 인원·재고 수량을 예측하지 않습니다.'],
 ];
-const intro='<h2 id="site-usage-title"><span aria-hidden="true"></span>누가, 어떻게 쓰면 좋을까요?</h2><p>인천공항에서 일하며 오늘의 상황과 평소와 달라진 흐름을 확인하는 곳입니다.</p>';
+const intro='<h2 id="site-usage-title"><span aria-hidden="true"></span>이용 안내</h2><p>근무할 터미널과 시간을 선택하면 오늘의 상황과 평소와 달라진 흐름을 확인하는 곳입니다.</p>';
 const section=([heading,body])=>`<section><h3>${heading}</h3><p>${body}</p></section>`;
 const page=(items=sections,lead=intro)=>`<html><head><title>KORETAIL 소개</title></head><body><main><section class="site-usage-guide">${lead}<details data-testid="airport-usage-guide">${items.map(section).join('')}</details></section></main></body></html>`;
 

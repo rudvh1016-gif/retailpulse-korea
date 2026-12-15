@@ -51,18 +51,19 @@ test('Chinese static iframe preserves every control and numeric token before Jav
  assert.match(read('public/airport-period/frame-zh.html'),/runtime\.js\?v=[a-f0-9]{12}/);
 });
 
-test('Korean Chinese and English share six glance tabs while Japanese exposes overview and briefing only',()=>{
+test('Glance provides three Korean shortcuts, six English and Chinese views and two Japanese views',()=>{
  for(const component of [AirportGlanceInsights,AirportCountryInsights]){
   const render=(lang:'ko'|'zh'|'en'|'ja')=>renderToStaticMarkup(h(component,{lang,date:'2026-10-19',children:h('p',null,'Existing content')}));
   const ko=render('ko'),zh=render('zh');
   assert.equal((zh.match(/role="tab"/g)??[]).length,component===AirportGlanceInsights?6:3);
   const sharedKo=ko;assert.doesNotMatch(ko+zh,/shopping-mobile-entry|shopping-report/);
   const common=sharedKo.replace(/<div class="kt-app-tools">[\s\S]*?<div class="k-settings-row"><\/div><\/div>/,'').replace('class="kt-hub"','');
-  assert.deepEqual(attrs(zh).sort(),attrs(common).sort());assert.doesNotMatch(zh.replace(/<script[^>]*>[\s\S]*?<\/script>/g,''),hangul);
+  assert.deepEqual(attrs(zh).sort(),attrs(component===AirportGlanceInsights?render('en'):common).sort());assert.doesNotMatch(zh.replace(/<script[^>]*>[\s\S]*?<\/script>/g,''),hangul);
   assert.equal((render('en').match(/role="tab"/g)??[]).length,component===AirportGlanceInsights?6:3);assert.doesNotMatch(render('en'),hangul);
   if(component===AirportGlanceInsights){
    const tabIds=(markup:string)=>[...markup.matchAll(/id="airport-insight-tab-([^"]+)"/g)].map(match=>match[1]);
-   for(const lang of ['ko','zh','en'] as const)assert.deepEqual(tabIds(render(lang)),['overview','briefing','rhythm','weekday','terminal','holiday']);
+   assert.deepEqual(tabIds(ko),['overview','briefing','rhythm']);
+   for(const lang of ['zh','en'] as const)assert.deepEqual(tabIds(render(lang)),['overview','briefing','rhythm','weekday','terminal','holiday']);
    const ja=render('ja');assert.deepEqual(tabIds(ja),['overview','briefing']);assert.doesNotMatch(ja,hangul);assert.match(ja,/<p>Existing content<\/p>/);
    assert.match(ko,/id="airport-insight-tab-briefing"[^>]*aria-controls="airport-insight-briefing"/);
    assert.doesNotMatch(ko,/class="airport-period-frame"|data-testid="shift-briefing"/);

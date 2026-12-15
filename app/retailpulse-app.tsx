@@ -1035,10 +1035,9 @@ function MoreView({
         {(lang === "ko" || lang === "zh") && <button type="button" className="update-notice-trigger" onClick={() => { const guide = document.getElementById("airport-usage-guide"); if (guide instanceof HTMLDetailsElement) { guide.open = true; guide.scrollIntoView({ behavior: "smooth", block: "start" }); } }}>{lang==='ko'&&<NavigationIcon name="about"/>}{lang==='zh'?'仁川机场使用指南':'인천공항 이용 방법'}</button>}
         {(['airport-glance','airport','airport-countries','airport-prepare','business','about'] as const).map(item=><a key={item} href={item === 'business' ? businessHref : routeFor(lang,item,selected)} onPointerEnter={item==='business'?prepareBusinessView:undefined} onFocus={item==='business'?prepareBusinessView:undefined} onClick={event=>{if(event.button===0&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey){event.preventDefault();onNavigate(item);}}}>{lang==='ko'&&<NavigationIcon name={item==='airport-countries'?'where-to':item==='airport-prepare'?'today':item}/>}{copy[lang][item]}</a>)}
       </nav>
-      <AnalyticsConsent lang={lang} />
+      <div className="service-guide-layout">
       <SiteUsageGuide lang={lang} />
-      <CollectionStatus lang={lang} />
-
+      <div className="service-settings">
       <section className="preference-block" aria-labelledby="preference-title">
         <div className="section-head"><div><p className="eyebrow">CURRENT PREFERENCES</p><h2 data-heading="section" id="preference-title"><span className="heading-marker" aria-hidden="true"/>{localText(lang, { ko: "현재 설정", en: "Current preferences", zh: "当前设置", ja: "現在の設定" })}</h2></div></div>
         <ul className="preference-rows">
@@ -1048,15 +1047,19 @@ function MoreView({
           <li><span>{localText(lang, { ko: "업종", en: "Business type", zh: "业态", ja: "業種" })}</span><b>{industry ? industryLabels[industry][lang] : unselectedIndustryLabel[lang]}</b></li>
         </ul>
         <div className="language-choices" role="group" aria-label="Language">
-          {(["ko", "en", "zh", "ja"] as Lang[]).map((item) => <button key={item} className={lang === item ? "active" : ""} onClick={() => setLang(item)}>{item === "ko" ? "한국어" : item === "en" ? "English" : item === "zh" ? "简体中文" : "日本語"}</button>)}
+          {(["ko", "en", "zh", "ja"] as Lang[]).map((item) => <button key={item} className={lang === item ? "active" : ""} aria-pressed={lang===item} onClick={() => setLang(item)}>{item === "ko" ? "한국어" : item === "en" ? "English" : item === "zh" ? "简体中文" : "日本語"}</button>)}
         </div>
-        <p className="truth-note">{localText(lang, { ko: "설정은 이 기기에만 저장되며 서버로 보내지 않습니다.", en: "Preferences are stored on this device only and are never sent to a server.", zh: "设置仅保存在本设备，不会发送至服务器。", ja: "設定はこの端末にのみ保存され、サーバーには送信されません。" })}</p>
+        <p className="truth-note">{localText(lang, { ko: "설정은 현재 기기에만 저장됩니다.", en: "Preferences are stored on this device only and are never sent to a server.", zh: "设置仅保存在本设备，不会发送至服务器。", ja: "設定はこの端末にのみ保存され、サーバーには送信されません。" })}</p>
       </section>
 
-      <section className="about-link-block">
+      <AnalyticsConsent lang={lang} />
+      <CollectionStatus lang={lang} />
+      </div>
+      </div>
+      {lang!=='ko'&&<section className="about-link-block">
         <div><p className="eyebrow">ABOUT</p><h2 data-heading="section"><span className="heading-marker" aria-hidden="true"/>{localText(lang, { ko: "KORETAIL이 처음이신가요?", en: "New to KORETAIL?", zh: "第一次使用 KORETAIL？", ja: "KORETAIL は初めてですか？" })}</h2><p>{localText(lang, { ko: "무엇을 보여주는 서비스인지, 어떤 데이터를 쓰는지 소개 페이지에 정리했습니다.", en: "The About page explains what this service shows and which data it uses.", zh: "关于页面介绍了本服务展示的内容与所用数据。", ja: "紹介ページで、何を表示するサービスかと使用データを説明しています。" })}</p></div>
         <button onClick={onAbout}>{localText(lang, { ko: "소개 보기", en: "READ ABOUT", zh: "查看介绍", ja: "紹介を見る" })} ↗</button>
-      </section>
+      </section>}
 
       <section className="source-block" aria-labelledby="source-title">
         <div className="section-head"><div><p className="eyebrow">DATA SOURCES</p><h2 data-heading="section" id="source-title"><span className="heading-marker" aria-hidden="true"/>{localText(lang, { ko: "사용 중인 공식 자료", en: "Official sources in use", zh: "使用中的官方资料", ja: "利用中の公式資料" })}</h2></div>

@@ -16,3 +16,85 @@
   .store-operating-scene { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .store-industry-model { max-width: 440px; }
 }
+
+/* The airport counter guide is shared by the departures, arrivals and shift pages. */
+#airport-industry-guide {
+  color:var(--k-ink,#13243e); --counter-blue:var(--k-blue,#075de4); --counter-rule:#dee6f0;
+  --counter-sub:#506481; scroll-margin-top:152px; line-height:1.5; font-variant-numeric:tabular-nums;
+}
+#airport-industry-guide .section-head {display:flex;align-items:center;justify-content:space-between;gap:6px 20px;flex-wrap:wrap;padding:0;margin:0;border:0}
+#airport-industry-guide .section-head h2 {margin:0;letter-spacing:-.035em}
+#airport-industry-guide .operating-location {min-width:0;font-size:14px;gap:4px 12px;color:var(--counter-sub)}
+#airport-industry-guide .operating-location label {font-size:inherit}
+#airport-industry-guide .operating-location select {max-width:100%;min-width:0;font-weight:620;font-size:16px;color:var(--counter-blue);border-color:#abc5eb;min-height:44px}
+#airport-industry-guide :is(button,summary,a,select) {touch-action:manipulation;cursor:pointer}
+#airport-industry-guide :is(button,summary,select,input,a):focus-visible {outline:2px solid #075de4;outline-offset:-2px}
+#airport-industry-guide button {min-height:44px;background:transparent;border:0;padding:5px 3px;line-height:1.35;color:var(--counter-sub);font-size:14px;font-weight:550;word-break:normal}
+#airport-industry-guide button[aria-pressed=true] {font-weight:600;color:var(--counter-blue)}
+#airport-industry-guide button:active {background-color:#e4efff}
+#airport-industry-guide .industry-tabs {display:grid;grid-template-columns:repeat(8,minmax(0,1fr));margin:12px 0 18px;gap:0;border-bottom:1px solid var(--counter-rule)}
+#airport-industry-guide .industry-tabs button {white-space:normal;min-width:0;max-width:100%;width:100%;flex:none;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;min-height:60px;text-align:center;overflow-wrap:anywhere}
+#airport-industry-guide .industry-tabs button.active::after {height:3px;background:var(--counter-blue)}
+#airport-industry-guide .prep-note {font-size:15px;color:var(--counter-sub);margin-block:12px}
+#airport-industry-guide .counter-desk {display:grid;grid-template-columns:1.12fr 1fr;align-items:stretch;gap:0 24px;margin-bottom:14px}
+#airport-industry-guide .airport-operating-context {margin:0;display:flex;align-items:center;gap:6px;padding:24px 12px 24px 24px;min-width:0;background:linear-gradient(108deg,#eef6ff,#e3f1fb);border:0;border-radius:18px}
+#airport-industry-guide .airport-operating-context h3 {font-size:19px;font-weight:700;line-height:1.43;letter-spacing:-.035em;color:#11335b;margin:0;word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
+#airport-industry-guide .airport-operating-context p {margin:8px 0 0;color:#425a75;font-size:14px;line-height:1.55;word-break:keep-all}
+#airport-industry-guide .airport-shop-model {flex:0 0 35%;min-width:0;max-width:188px;margin:0;mix-blend-mode:multiply}
+#airport-industry-guide .airport-shop-model img {display:block;width:100%;height:auto}
+#airport-industry-guide .counter-phrase {min-width:0;align-self:center;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 14px;padding:10px 4px}
+#airport-industry-guide .counter-phrase h3 {margin:0;font-size:16px;letter-spacing:-.025em;font-weight:680}
+#airport-industry-guide .counter-phrase p {width:100%;margin:0;border-left:3px solid var(--counter-blue);padding:0 13px;font-size:18px;line-height:1.55;font-weight:570;word-break:keep-all;text-wrap:pretty}
+#airport-industry-guide :is(.counter-languages,.counter-phases) {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#f1f5fa;border-radius:13px;min-width:0;padding:3px}
+#airport-industry-guide .counter-languages {width:min(100%,290px)}
+#airport-industry-guide .counter-phases {grid-template-columns:repeat(3,minmax(0,1fr));width:min(100%,520px)}
+#airport-industry-guide :is(.counter-languages,.counter-phases) button {border-radius:10px;overflow-wrap:anywhere}
+#airport-industry-guide :is(.counter-languages,.counter-phases) button[aria-pressed=true] {background:white;box-shadow:0 1px 4px #263d6020}
+#airport-industry-guide details {margin:0;border-top:1px solid var(--counter-rule)}
+#airport-industry-guide summary {min-height:54px;display:flex;align-items:center;gap:12px;list-style:none;font-weight:640;font-size:16px;color:var(--k-ink,#13243e)}
+#airport-industry-guide summary::-webkit-details-marker {display:none}
+#airport-industry-guide summary::after {content:"";margin-inline:auto 5px;width:8px;height:8px;border:solid #627893;border-width:0 1.6px 1.6px 0;transform:rotate(45deg);flex:none}
+#airport-industry-guide details[open]>summary::after {transform:rotate(225deg)}
+#airport-industry-guide summary>span {color:var(--counter-blue);font-size:14px}
+#airport-industry-guide .checklist-groups {display:block;margin:8px 0 0}
+#airport-industry-guide .checklist-phase {border:0;padding:0}
+#airport-industry-guide .checklist-rows {list-style:none;margin:0;padding:0}
+#airport-industry-guide .checklist-rows li {margin:0;padding:0;border:0}
+#airport-industry-guide .checklist-rows label {display:flex;align-items:baseline;min-height:48px;padding:12px 0;gap:10px;font-size:15px;cursor:pointer;word-break:keep-all;overflow-wrap:anywhere}
+#airport-industry-guide .checklist-rows .checklist-action {font-weight:400;min-width:0}
+#airport-industry-guide .checklist-rows strong {font-weight:600;font-size:inherit;min-width:4em;max-width:30%;flex:none}
+#airport-industry-guide .checklist-rows input {margin:0;width:20px;height:20px;accent-color:var(--counter-blue);align-self:center;flex:none}
+#airport-industry-guide .checklist-rows input:checked~span {text-decoration:line-through;color:var(--counter-sub)}
+#airport-industry-guide .counter-progress {display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--counter-sub);padding-bottom:8px}
+#airport-industry-guide .counter-progress button {flex:none;color:var(--counter-blue)}
+#airport-industry-guide .counter-progress button:disabled {opacity:.55;cursor:default;color:var(--counter-sub)}
+#airport-industry-guide .counter-advice {border-bottom:1px solid var(--counter-rule);font-size:14px}
+#airport-industry-guide .airport-industry-note {padding:14px 16px;margin:0 0 18px;background:#f3f6fa;border-radius:12px}
+#airport-industry-guide .operating-priority {padding:0;border:0}
+#airport-industry-guide .operating-priority h4 {font-size:15px;color:var(--ink)}
+#airport-industry-guide .operating-priority p {font-size:14px;line-height:1.6;color:var(--counter-sub)}
+#airport-industry-guide .operating-priority details {margin-top:5px;border:0}
+#airport-industry-guide .operating-priority summary {font-size:14px;min-height:44px;color:var(--counter-blue)}
+#airport-industry-guide .operating-links {justify-content:flex-end;gap:0 20px;margin-bottom:10px}
+#airport-industry-guide .operating-links a {display:flex;align-items:center;min-height:44px;color:var(--counter-blue);font-size:14px}
+#airport-industry-guide .truth-note {padding-bottom:14px}
+@media (max-width:1000px){
+  #airport-industry-guide .industry-tabs {grid-template-columns:repeat(4,minmax(0,1fr));row-gap:4px}
+  #airport-industry-guide .counter-desk {grid-template-columns:1fr;gap:14px}
+  #airport-industry-guide .counter-phrase {padding:0}
+}
+@media (max-width:540px){
+  #airport-industry-guide .operating-location {width:100%;justify-content:space-between}
+  #airport-industry-guide .industry-tabs {margin:6px 0 14px}
+  #airport-industry-guide .industry-tabs button {font-size:13px;letter-spacing:-.03em}
+  #airport-industry-guide .airport-operating-context {padding:16px 8px 16px 16px;gap:0;border-radius:14px}
+  #airport-industry-guide .airport-operating-context h3 {font-size:17px}
+  #airport-industry-guide .airport-operating-context p {font-size:13px}
+  #airport-industry-guide .airport-shop-model {flex-basis:29%}
+  #airport-industry-guide .counter-languages {width:100%}
+  #airport-industry-guide .counter-phrase p {font-size:17px;padding-right:0}
+  #airport-industry-guide .counter-phrase {gap:8px}
+  #airport-industry-guide .checklist-rows label {display:grid;grid-template-columns:auto 1fr;gap:4px 10px}
+  #airport-industry-guide .checklist-rows strong {max-width:none}
+  #airport-industry-guide .checklist-rows span {grid-column:2}
+}

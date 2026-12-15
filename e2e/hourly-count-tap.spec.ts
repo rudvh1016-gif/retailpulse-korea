@@ -83,3 +83,41 @@ test('mobile shortcuts open the hourly forecast while the only duty-free rate st
   await rate.tap();
   await expect(page.locator('.k-exchange .duty-free-rate-detail')).toBeVisible();
 });
+
+test('hover previews all 24 hourly counts without a click and restores the pinned hour on exit',async({page})=>{
+  await page.setViewportSize({width:1440,height:920});
+  await page.goto('/ko');
+  const bars=page.locator('.departure-bars button'),tip=page.locator('.departure-count-tip');
+  await expect(bars).toHaveCount(24);
+  await bars.first().evaluate(el=>el.scrollIntoView({block:'center'}));
+  for(const [index,band] of timeline.entries()){
+    await bars.nth(index).hover({position:{x:2,y:8}});
+    await expect(tip).toHaveText(String(index).padStart(2,'0')+':00–'+String(index+1).padStart(2,'0')+':00 '+band.expectedPassengers.toLocaleString('ko-KR')+'명');
+  }
+  await page.mouse.move(0,0);
+  await expect(tip).toBeHidden();
+  await bars.nth(10).click();
+  await bars.nth(7).hover();
+  await expect(tip).toContainText('8,691명');
+  await page.mouse.move(0,0);
+  await expect(tip).toContainText('2,215명');
+  await page.keyboard.press('ArrowRight');
+  await expect(tip).toContainText('2,344명');
+  await page.keyboard.press('Escape');
+  await expect(tip).toBeHidden();
+});
+
+for(const width of [390,1024,1440])test('comparison details leave checkpoint size and state unchanged '+width,async({page})=>{
+  await page.setViewportSize({width,height:900});
+  await page.goto('/ko');
+  const waits=page.locator('.k-waits'),details=page.locator('#kt-compare-evidence');
+  await expect(waits).toBeVisible();
+  await page.evaluate(()=>document.fonts.ready);
+  const before=(await waits.boundingBox())!;
+  const height=(await details.boundingBox())!.height;
+  await details.locator('summary').click();
+  await expect(details).toHaveJSProperty('open',true);
+  expect((await details.boundingBox())!.height).toBeGreaterThan(height);
+  await expect(waits.locator('details[open]')).toHaveCount(0);
+  expect((await waits.boundingBox())!.height).toBeCloseTo(before.height,0);
+});

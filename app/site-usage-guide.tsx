@@ -3,18 +3,18 @@ import type { Lang } from "./retailpulse-data";
 
 const copy = {
   ko: {
-    title: "누가, 어떻게 쓰면 좋을까요?",
-    intro: "인천공항에서 일하며 오늘의 상황과 평소와 달라진 흐름을 확인하는 곳입니다. 먼저 한눈에에서 오늘을 보고, 변화가 궁금할 때 기간을 비교하세요.",
+    title: "이용 안내",
+    intro: "근무할 터미널과 시간을 선택하면 근무 시간대의 출발편 수와 주요 목적지를 확인할 수 있습니다.",
     uses: [
-      ["판매사원·식음료 매장 근무자", "한눈에에서 근무 터미널과 날짜를 고르세요. 오늘의 출발편·예상 인원·대기를 확인하고, 앞으로 1·3·6시간에 어느 구역과 목적지의 출발편이 많은지 살펴보세요."],
-      ["영업관리자·현장 관리자", "한눈에의 비교 탭에서 기준 시작·끝과 비교 시작·끝을 정하세요. 시간대·주말·터미널의 차이를 일평균으로 확인하고, 국가별 흐름에서는 여객 월 실적과 항공편 변화를 따로 확인하세요."],
-      ["고객 안내·공항 운영 직원", "공항현황에서 시간대·터미널과 대기를 확인하세요. 미리 준비에서는 국가별 휴일과 도착국 반입 면세한도를 보고, 고객 안내 전 공식 출처와 확인 날짜를 확인하세요."],
+      ["판매사원·식음료 매장 근무자", "내 근무 브리핑에서 출발편이 많은 시간을 확인하고, 근무 체크리스트로 상품과 비품을 점검합니다."],
+      ["영업관리자·현장 관리자", "출발편 비교에서 기준 기간과 비교 기간을 지정하면 시간대·요일·터미널별 일평균을 볼 수 있습니다."],
+      ["고객 안내·공항 운영 직원", "공항현황에서 출국장별 대기 시간을 확인합니다. 면세한도는 미리 준비에서 도착 국가를 선택한 뒤 해당 국가의 공식 안내를 확인하십시오."],
     ],
-    methodTitle: "숫자는 이렇게 읽어주세요",
-    method: "+는 신장, △는 역신장입니다. 기간 길이가 다르면 합계 대신 실제 포함일수로 나눈 하루 평균을 비교합니다. 빠진 날짜는 0으로 계산하지 않으므로 포함일수도 함께 보세요. 비중 감소와 편수 감소는 다를 수 있습니다. 국가별 출국 여객은 공항 전체 공식 월 실적이며, 항공편의 날짜별 비교와 터미널별 월 집계는 범위가 다릅니다. 목적지 국가는 승객 국적이 아닙니다. 현재 관측·공식 예상·과거 실적을 구분하고, 항공편을 매장 방문·매출로 해석하지 마세요.",
-    updateTitle: "언제 새 자료가 보이나요?",
-    updates: "공항 대기·예상 인원·항공편은 각 자료의 정기 수집 뒤 갱신됩니다. 기간 비교는 이미 저장된 완료 기록만 사용하고, 월 여객은 공항공사의 발표 이후 반영합니다. 화면의 기준시각·수집시각·포함 날짜를 함께 확인하세요.",
-    limit: "자료가 없으면 확인 불가로 표시합니다. 연휴 전후의 차이는 연휴가 만든 효과를 입증하지 않습니다. 공개 자료는 상황 파악을 위한 참고이며 매출·적정 인원·재고 수량을 예측하지 않습니다.",
+    methodTitle: "자료 해석 기준",
+    method: "+는 신장, △는 역신장을 뜻합니다. 일평균은 자료가 있는 날만 계산합니다. MTD는 해당 월 1일부터 표시된 날짜까지의 집계입니다. 마감은 해당 월의 모든 날짜를 수집했다는 뜻입니다. 목적지 국가는 승객 국적이 아닙니다. 국가별 출국 여객 실적은 공항 전체 기준입니다.",
+    updateTitle: "자료 갱신 시점",
+    updates: "출국장 대기 시간은 관측 시각을, 승객 예보와 출발편은 수집 시각을 기준으로 합니다. 국가별 여객 실적은 인천공항의 월별 통계 발표 후 갱신합니다. 각 화면에 표시된 기준일과 포함 일수를 확인하십시오.",
+    limit: "자료가 없으면 ‘확인 불가’로 표시합니다. 공항 자료로 매장 매출·적정 인원·재고 수량을 예측하지 않습니다.",
   },
   en: {
     title: "Who is this for, and how do I use it?",
@@ -72,9 +72,13 @@ export function SiteUsageGuide({ lang }: { lang: Lang }) {
   return <section className="site-usage-guide" aria-labelledby="site-usage-title">
     <h2 data-heading="section" id="site-usage-title"><span className="heading-marker" aria-hidden="true"/>{t.title}</h2>
     <p>{t.intro}</p>
+    {lang==='ko'&&<a className="usage-briefing" href={`/${lang}?insight=briefing`}>
+      <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round"><path d="M8 5H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3M8 3h8v4H8Z M8 14l3 3 5-6"/></svg>
+      내 근무 브리핑<span aria-hidden="true">→</span>
+    </a>}
     {(lang==='ko'||lang==='zh'||lang==='en')&&<details id="airport-usage-guide" data-testid="airport-usage-guide"><summary style={disclosureStyle}>{lang==='zh'?'仁川机场使用指南':lang==='en'?'Incheon Airport usage guide':'인천공항 이용 방법'}</summary>
       <dl>
-        <div><dt><a href={`/${lang}`}>{lang==='zh'?'机场一览':lang==='en'?'Airport at a glance':'공항한눈에'}</a></dt><dd>{lang==='zh'?'查看今天的预计人数与出发航班，比较两段时期的时段、星期与航站楼变化':lang==='en'?'Check forecast people and departures, then compare hours, weekdays and terminals across two periods.':'오늘 예상 인원·출발편을 확인하고, 두 기간의 시간대·요일·터미널 변화를 비교합니다'}</dd></div>
+        <div><dt><a href={`/${lang}`}>{lang==='zh'?'机场一览':lang==='en'?'Airport at a glance':'공항한눈에'}</a></dt><dd>{lang==='zh'?'查看今天的预计人数与出发航班，比较两段时期的时段、星期与航站楼变化':lang==='en'?'Check forecast people and departures, then compare hours, weekdays and terminals across two periods.':'출국장별 대기 시간과 시간대별 예상 승객 수를 확인합니다.'}</dd></div>
         <div><dt><a href={`/${lang}/airport`}>{lang==='zh'?'机场现状':lang==='en'?'Airport status':'공항현황'}</a></dt><dd>{lang==='zh'?'选择工作航站楼，查看出境大厅等候和各时段出发航班':lang==='en'?'Select a terminal to check departure-hall waits and hourly departures.':'근무 터미널을 선택해 출국장 대기와 시간대별 출발편을 확인합니다'}</dd></div>
         <div><dt><a href={`/${lang}/airport-countries`}>{lang==='zh'?'各国趋势':lang==='en'?'Route-country trends':'국가별 흐름'}</a></dt><dd>{lang==='zh'?'分别查看全机场各国月度旅客人数与各航站楼航班变化':lang==='en'?'View airport-wide monthly passengers by country separately from terminal flight changes.':'공항 전체의 국가별 월 여객과 터미널별 항공편 변화를 각각 확인합니다'}</dd></div>
         <div><dt><a href={`/${lang}/airport-prepare`}>{lang==='zh'?'提前准备':lang==='en'?'Prepare ahead':'미리 준비'}</a></dt><dd>{lang==='zh'?'查看各国节假日与目的地入境免税额度':lang==='en'?'Check country holidays and destination arrival allowances.':'국가별 휴일과 도착국 반입 면세한도를 확인합니다'}</dd></div>
@@ -83,7 +87,12 @@ export function SiteUsageGuide({ lang }: { lang: Lang }) {
     <details data-testid="usage-examples"><summary style={disclosureStyle}>{examples}</summary>
       <dl>{t.uses.map(([who, how]) => <div key={who}><dt>{who}</dt><dd>{how}</dd></div>)}</dl>
     </details>
-    <h3 data-heading="subsection"><span className="heading-marker" aria-hidden="true"/>{t.methodTitle}</h3><details data-testid="usage-method"><summary style={disclosureStyle}>{{ko:'집계 기준 보기',en:'Counting methodology',zh:'查看统计口径',ja:'集計基準を見る'}[lang]}</summary><ReadingParagraphs text={t.method}/></details><p>{lang==='ko'?'한눈에의 예상 인원은 출국장 예고와 별도 환승 예고의 단순 합계입니다. 출국장 예고에는 내·외국인 구분이 없습니다.':lang==='zh'?'机场一览中的预计人数为出境大厅预告与另列中转预告的简单合计。出境大厅预告不区分韩国人与外国人。':<>{passengerCopy.scope[lang]} · {passengerCopy.limitation[lang]}</>}</p><p>{passengerCopy.noSum[lang]}</p>
+    <h3 data-heading="subsection"><span className="heading-marker" aria-hidden="true"/>{t.methodTitle}</h3>
+    {lang==='ko'?<dl className="usage-key">
+      <div><dt>출국장 예상 승객</dt><dd>환승객을 제외한 예상 인원입니다. 출국장 예고에는 내·외국인 구분이 없습니다.</dd></div>
+      <div><dt>환승 포함</dt><dd>출국장 예고와 별도 환승 예고의 단순 합계입니다. {passengerCopy.noSum.ko}</dd></div>
+    </dl>:<><p>{lang==='zh'?'机场一览中的预计人数为出境大厅预告与另列中转预告的简单合计。出境大厅预告不区分韩国人与外国人。':<>{passengerCopy.scope[lang]} · {passengerCopy.limitation[lang]}</>}</p><p>{passengerCopy.noSum[lang]}</p></>}
+    <details data-testid="usage-method"><summary style={disclosureStyle}>{{ko:'집계 기준 보기',en:'Counting methodology',zh:'查看统计口径',ja:'集計基準を見る'}[lang]}</summary><ReadingParagraphs text={t.method}/>{lang==='ko'&&<p>연휴 전후의 차이에는 요일과 계절의 영향도 포함됩니다.</p>}</details>
     <details data-testid="usage-updates"><summary style={disclosureStyle}>{t.updateTitle}</summary>
       <ReadingParagraphs text={t.updates}/>
     </details>

@@ -15,6 +15,7 @@
     "test:stability": "node --experimental-sqlite --import tsx --test tests/operational-harness.test.mjs tests/operational-phase2.test.mjs tests/operational-phase3.test.mjs tests/scheduler-truth.test.mjs tests/ci-browser-shards.test.mjs tests/summary-refresh-harness.test.mjs",
     "e2e:install": "PLAYWRIGHT_BROWSERS_PATH=.playwright-browsers playwright install --with-deps chromium",
     "test:e2e": "PLAYWRIGHT_BROWSERS_PATH=.playwright-browsers playwright test",
+    "test:airport-ui": "playwright test e2e/hourly-count-tap.spec.ts e2e/airport-flow-design-b.spec.ts e2e/shift-briefing-navigation.spec.ts e2e/airport-month-daily-trend.spec.ts e2e/month-comparison-compact.spec.ts e2e/airport-period-insights.spec.ts e2e/industry-guide.spec.ts e2e/airport-metar-storage.spec.ts e2e/facilities-and-final-targets.spec.ts",
     "test:e2e:list": "PLAYWRIGHT_BROWSERS_PATH=.playwright-browsers playwright test --list",
     "lint": "bash scripts/sites-env.sh -- eslint . --ignore-pattern dist --ignore-pattern .next --ignore-pattern .playwright-browsers",
     "typecheck": "bash scripts/sites-env.sh -- tsc --noEmit",

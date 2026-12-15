@@ -1,3 +1,4 @@
+import {AirportWeather} from './airport-weather';
 import {HeroComparisons} from './hero-comparisons';
 import type {GlanceOverviewContext} from './airport-glance-preview';
 import {CountryFlag} from './airport-country-flag';
@@ -82,12 +83,15 @@ export function DepartureOverview(props:Props) {
   const c=labels[lang],t=homeText(lang);
   const [sheet,setSheet]=useState<Sheet|null>(null);
   const [country,setCountry]=useState<string>();
-  const [selected,setSelected]=useState<number>();
+  const [pinned,setSelected]=useState<number>();
+  const [hover,setHover]=useState<number>();
+  const selected=hover??pinned;
   const scrubHour=(event:ReactPointerEvent<HTMLDivElement>)=>{
-    if(!event.isPrimary||event.pointerType==='mouse'||(event.type==='pointermove'&&!event.buttons))return;
+    if(!event.isPrimary||(event.pointerType!=='mouse'&&event.type==='pointermove'&&!event.buttons))return;
     const box=event.currentTarget.getBoundingClientRect();
     const index=Math.min(23,Math.max(0,Math.floor(24*(event.clientX-box.left)/Math.max(1,box.width))));
-    setSelected(index);
+    if(event.pointerType==='mouse')setHover(index);
+    else {setHover(undefined);setSelected(index);}
   };
   const dialog=useRef<HTMLDialogElement>(null);
   const search=(code?:string)=>{setCountry(code);setSheet('search');};
@@ -178,6 +182,7 @@ export function DepartureOverview(props:Props) {
         {searchButton}
       </div>
       {props.scopeNote&&scope==='CONCOURSE'&&<p className="k-scope-hint" data-testid="glance-shared-processing">{props.scopeNote}</p>}
+      {lang==='ko'&&isToday&&!pending&&<AirportWeather lang={lang} compact/>}
       <div className="k-grid">
         <div className="k-hero">
           <div className="k-mascot" aria-hidden="true"/>
@@ -199,21 +204,36 @@ export function DepartureOverview(props:Props) {
           <button onClick={()=>setSheet('hours')} aria-haspopup="dialog"><i><Icon name="hourly" size={24}/></i>{t('시간별 예보','Hourly','分时预测','時間別予測')}</button>
           <button onClick={brief}><i><Icon name="tasks" size={24}/></i>{prepare}</button>
         </nav>
+        <div className="k-side">
         <section className="k-panel k-waits" aria-label={minuteLabel}>
           <div className="k-between"><a href={waitHref} className="k-heading">{minuteLabel}<Icon name="right" size={17}/></a><a href={waitHref} className="k-link">{allLink}</a></div>
           <CheckpointRanking rows={queues} now={now} scope={scope} lang={lang} day={day}
             empty={pending||isToday?missing:t('오늘 관측한 대기 시간만 제공합니다.','Wait times are only available today.','仅提供今日观测的等候时间。','待ち時間は本日のみです。')}/>
           {props.checkpointDetails}
         </section>
+        <section id="destinations" className="k-panel k-countries" aria-label={titles.countries}>
+          <div className="k-between"><span className="k-heading">{t('주요 목적지','Top destinations','主要目的地','主な行き先')}</span><button className="k-link" onClick={()=>setSheet('countries')}>{allLink}</button></div>
+          <p className="k-hint">{departures?.length?t('출발 '+departures.length+'편 중 목적지별 비중','Share of '+departures.length+' departures',departures.length+'班出发航班的占比','出発'+departures.length+'便の行き先別割合'):missing}</p>
+          {destinationsList(false)}
+        </section>
+        </div>
         <section className="k-panel k-trend" aria-label={titles.hours}>
           <div className="k-between"><span className="k-heading">{titles.hours}</span><button className="k-link" onClick={()=>setSheet('hours')}>{t('표로 보기','View table','查看表格','表で見る')}</button></div>
           <p className="k-hint">{t('공식 예상 승객 · 1시간 단위','Official forecast · Hourly','官方预测 · 每小时','公式予測・1時間単位')}</p>
           {profile?<div className="departure-chart">
-            <div className="departure-bars" onPointerDown={scrubHour} onPointerMove={scrubHour}
-              onPointerCancel={()=>setSelected(undefined)}>
+            <div className="departure-bars" onPointerEnter={scrubHour} onPointerDown={scrubHour} onPointerMove={scrubHour}
+              onPointerLeave={()=>setHover(undefined)} onPointerCancel={()=>{setHover(undefined);setSelected(undefined);}}>
               {profile.counts.map((n,i)=><button key={i} aria-pressed={hour===i}
                 onClick={event=>{event.currentTarget.focus({preventScroll:true});setSelected(i);}}
-                onKeyDown={event=>{if(event.key==='Escape'){setSelected(undefined);event.currentTarget.blur();}}}
+                onKeyDown={event=>{
+                  if(event.key==='Escape'){setHover(undefined);setSelected(undefined);event.currentTarget.blur();}
+                  if(event.key==='ArrowLeft'||event.key==='ArrowRight'){
+                    event.preventDefault();
+                    const next=Math.max(0,Math.min(23,i+(event.key==='ArrowRight'?1:-1)));
+                    setHover(undefined);setSelected(next);
+                    event.currentTarget.parentElement?.querySelectorAll('button')[next]?.focus();
+                  }
+                }}
                 aria-label={periods[Math.floor(i/6)]+' · '+range(i)+' · '+format(n)+c.people+(profile.peak===n?' · '+c.peak:'')}><i data-peak={profile.peak===n} style={{height:(n/profile.peak*100)+'%'}}/></button>)}
               {selected===undefined?<span className="departure-crest" aria-hidden="true" style={{left:`clamp(40px, ${(hour+.5)/24*100}%, 100% - 40px)`}}>{format(profile.peak)}{c.people}</span>:<span className="departure-count-tip" aria-hidden="true"
                 style={{left:`clamp(86px, ${(hour+.5)/24*100}%, 100% - 86px)`}}>
@@ -226,11 +246,6 @@ export function DepartureOverview(props:Props) {
               {hour!==profile.first&&<div><span>{t('선택 시간','Selected','已选时间','選択時間')}</span><b>{range(hour)}</b><b>{format(profile.counts[hour])}{c.people}</b></div>}
             </div>
           </div>:<p className="k-note">{missing}</p>}
-        </section>
-        <section id="destinations" className="k-panel k-countries" aria-label={titles.countries}>
-          <div className="k-between"><span className="k-heading">{t('주요 목적지','Top destinations','主要目的地','主な行き先')}</span><button className="k-link" onClick={()=>setSheet('countries')}>{allLink}</button></div>
-          <p className="k-hint">{departures?.length?t('출발 '+departures.length+'편 중 목적지별 비중','Share of '+departures.length+' departures',departures.length+'班出发航班的占比','出発'+departures.length+'便の行き先別割合'):missing}</p>
-          {destinationsList(false)}
         </section>
       </div>
       {props.comparisons}

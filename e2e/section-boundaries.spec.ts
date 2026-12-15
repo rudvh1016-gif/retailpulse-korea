@@ -67,9 +67,9 @@ for(const lang of ['ko','en','zh','ja'])for(const width of [360,390,1280]){
 
   await page.goto(`/${lang}/more`);
   const guide=page.locator('.site-usage-guide'),method=guide.locator(':scope > h3');
-  if(lang==='ko')await boundary(guide,18,13,'rgb(229, 234, 241)');
+  if(lang==='ko')await boundary(guide,24,24,'rgb(229, 234, 241)');
   else await boundary(guide,14,13);
-  await boundary(method,13,12);
+  await boundary(method,lang==='ko'?24:13,lang==='ko'?20:12,lang==='ko'?'rgb(229, 234, 241)':undefined);
   const examples=guide.getByTestId('usage-examples');
   await examples.locator('summary').focus();await page.keyboard.press('Enter');
   await expect(examples).toHaveAttribute('open','');
@@ -77,7 +77,7 @@ for(const lang of ['ko','en','zh','ja'])for(const width of [360,390,1280]){
   await expect(method).toHaveCSS('border-top-width','0px');
   await expect(method).toHaveCSS('padding-top','0px');
   await expect(method).toHaveCSS('margin-top','26px');
-  await examples.locator('summary').click();await boundary(method,13,12);
+  await examples.locator('summary').click();await boundary(method,lang==='ko'?24:13,lang==='ko'?20:12,lang==='ko'?'rgb(229, 234, 241)':undefined);
   const methodology=guide.getByTestId('usage-method');
   await methodology.locator('summary').click();await expect(methodology).toHaveAttribute('open','');
   await methodology.locator('summary').click();await expect(methodology).not.toHaveAttribute('open','');

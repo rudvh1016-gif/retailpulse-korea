@@ -1,14 +1,27 @@
 'use client';
 import {chineseText} from '../lib/chinese-ui';
 import type {Lang} from './retailpulse-data';
-import {useState} from 'react';
+import {useContext,useState} from 'react';
 import {PreparationCalendar} from './preparation-calendar';
 import {preparationEvents,preparationEventsInMonth,preparationFlagCode} from '../lib/preparation-calendar';
 import {CountryFlag} from './airport-country-flag';
 import {PreparationEventSource,PreparationSourceContent,preparationDescription} from './preparation-event-source';
-import {useAirportFocusData} from './airport-focus-data';
+import {EventCountryFlights,EventCountryFlightBasis} from './event-country-flights';
+import {useBriefPlan} from './airport-brief-plan';
+import {planningHolidays} from '../lib/holiday-flight-brief';
+import {KoreanVacationContext} from './korean-vacation-context';
+import {HolidayFlights,useAirportFocusData} from './airport-focus-data';
 import holidays from '../data/airport-focus-preview/holidays.json';
 export default function HolidayList({full=false,onMore,lang='ko'}:{full?:boolean;onMore?:()=>void;lang?:Lang}){
+ const home=useContext(HolidayFlights);
+ const flights=home?.flights;
+ const plan=useBriefPlan(!!home&&!full);
+ const shown=new Set(plan?.weeks.map(event=>event.id));
+ if(plan&&home){
+  const day=home.flights.day;
+  const counts=new Map(home.changes.map(row=>[row.label,row.count]));
+  for(const event of planningHolidays(plan.events,day,day,plan.asOf,counts))shown.add(event.id);
+ }
  const {asOf,calendarEvents,calendarReplacementScopes=[],calendarSources=[]}=useAirportFocusData();
  const [country,setCountry]=useState('all');
  const [selectedMonth,setSelectedMonth]=useState<string|null>(null);
@@ -20,7 +33,7 @@ export default function HolidayList({full=false,onMore,lang='ko'}:{full?:boolean
  // The window includes today and 29 more KST calendar dates. Keep events
  // already underway, even if their start precedes today.
  const until=Date.parse(asOf)+30*86400000;
- const selected=filtered.filter(event=>event.isRepresentative!==false
+ const selected=filtered.filter(event=>!shown.has(event.id)&&event.isRepresentative!==false
    && (event.kind==='public_holiday'||full&&event.kind==='major_event')
    && event.end>=asOf && Date.parse(event.start)<until
  ).slice(0,full?undefined:3);
@@ -30,19 +43,25 @@ export default function HolidayList({full=false,onMore,lang='ko'}:{full?:boolean
    const days=Math.round((Date.parse(event.start)-Date.parse(asOf))/86400000);
    const countdown=<span className="focus-day-count">{chineseText(lang,days<0?'진행 중':days===0?'오늘':`D−${days}`)}</span>;
    const flag=<CountryFlag code={preparationFlagCode(event)}/>;
-   const title=<strong>{chineseText(lang,event.countryLabel)} <span>{chineseText(lang,event.name)}</span></strong>;
+   const eventTitle=lang==='ko'&&event.name.startsWith(event.countryLabel+' ')?event.name.slice(event.countryLabel.length+1):event.name;
+   const title=<strong>{chineseText(lang,event.countryLabel)} <span>{chineseText(lang,eventTitle)}</span></strong>;
    const id=`holiday-${event.id}`;
    const meaning=preparationDescription(event,lang).meaning;
-   if(lang==='ko')return <li key={id} id={id} data-calendar-start={event.start}>
+   if(lang==='ko')return <li key={id} id={id} data-country={preparationFlagCode(event)} data-calendar-start={event.start}>
     <details className="kt-holiday-detail">
      <summary>
       {flag}
-      <span>{title}<span className="kt-local-date">{event.dateLabel_ko}</span></span>
+      <span>{title}<time dateTime={event.start} className="kt-local-date">{event.dateLabel_ko}</time></span>
       {countdown}<span className="sr-only">적용 대상·공식 출처</span>
      </summary>
      <div className="kt-holiday-explanation">
       <p>{meaning}</p>
       {!full&&event.cardSummary_ko&&<small>{event.cardSummary_ko}</small>}
+      {flights&&!full&&<div className="holiday-route">
+       <EventCountryFlights lang={lang} country={preparationFlagCode(event)} label={event.countryLabel} context={flights}/>
+       {preparationFlagCode(event)!=='KR'&&<EventCountryFlightBasis lang={lang} country={preparationFlagCode(event)} label={event.countryLabel} context={flights} eventForecastNote/>}
+       <a href={'/ko/airport-countries?date='+encodeURIComponent(flights.day)}>국가별 흐름 보기 ↗</a>
+      </div>}
       <PreparationSourceContent event={event} lang={lang}/>
      </div>
     </details>
@@ -55,5 +74,5 @@ export default function HolidayList({full=false,onMore,lang='ko'}:{full?:boolean
    </div>{countdown}</li>;
   })}
  </ol>
- <p className="focus-travel-note">{chineseText(lang,"입출국 집중 시점은 휴일만으로 확인할 수 없습니다.")}</p><details className="focus-calendar-source-notes"><summary>{chineseText(lang,"자료 출처·업데이트 안내")}</summary><small className="focus-source">{chineseText(lang,"일본·미국 연방·싱가포르 일정 자동 확인: ")}{chineseText(lang,calendarSources.length?calendarSources.map(source=>`${source.country==='JP'?'일본':source.country==='SG'?'싱가포르':'미국'} ${source.status==='VERIFIED'?'확인됨':source.status==='STALE'?'갱신 지연':'확인 대기'}${source.lastVerifiedAt?` (${source.lastVerifiedAt.slice(0,10)})`:''}`).join(' · '):'확인 대기')}<br/>{chineseText(lang,"일본·미국 연방·싱가포르 일정은 월 1회 자동 확인 대상입니다. 실패 시에는 7일 뒤 재확인하며 실제 성공일은 위 상태를 확인하세요. 한국·그 외 국가·지역별 방학은 표시된 확인일의 검토 자료이며 자동 신규 반영 전입니다.")}<br/>{chineseText(lang,"싱가포르: ")}<a href="https://data.gov.sg/datasets/d_8ef23381f9417e4d4254ee8b4dcdb176/view" target="_blank" rel="noreferrer">{chineseText(lang,"MOM · data.gov.sg 공식 공휴일")}</a> · <a href="https://data.gov.sg/open-data-licence" target="_blank" rel="noreferrer">Singapore Open Data Licence 1.0</a>{chineseText(lang," (수집일은 위 실제 성공일)")}<br/>{chineseText(lang,"일정 기준 ")}{chineseText(lang,asOf)}{chineseText(lang," · 공식 자료 확인 ")}{chineseText(lang,holidays.asOfKST)}{chineseText(lang," · D-day는 한국 날짜 기준 · 휴일은 현지 날짜 · 60개 국가·지역의 대표 공휴일 확인")}<br/>{chineseText(lang,"한국 KASI 자동 수집 성공 여부는 이 검토 자료로 확인할 수 없습니다. 에티오피아 일정은 확인 중입니다. 국가별 모든 휴일·방학을 확인한 목록은 아닙니다.")}</small>{full&&events.some(event=>event.kind==='major_event')&&<small>{chineseText(lang,"시험·대형 행사는 표시된 확인일의 수동 검토 일정이며 자동 갱신 대상이 아닙니다.")}</small>}</details></section>;
+ <p className="focus-travel-note">{chineseText(lang,"입출국 집중 시점은 휴일만으로 확인할 수 없습니다.")}</p><details className="focus-calendar-source-notes"><summary>{chineseText(lang,"자료 출처·업데이트 안내")}</summary>{flights&&!full&&<KoreanVacationContext lang={lang} day={flights.day} asOf={asOf}/>}<small className="focus-source">{chineseText(lang,"일본·미국 연방·싱가포르 일정 자동 확인: ")}{chineseText(lang,calendarSources.length?calendarSources.map(source=>`${source.country==='JP'?'일본':source.country==='SG'?'싱가포르':'미국'} ${source.status==='VERIFIED'?'확인됨':source.status==='STALE'?'갱신 지연':'확인 대기'}${source.lastVerifiedAt?` (${source.lastVerifiedAt.slice(0,10)})`:''}`).join(' · '):'확인 대기')}<br/>{chineseText(lang,"일본·미국 연방·싱가포르 일정은 월 1회 자동 확인 대상입니다. 실패 시에는 7일 뒤 재확인하며 실제 성공일은 위 상태를 확인하세요. 한국·그 외 국가·지역별 방학은 표시된 확인일의 검토 자료이며 자동 신규 반영 전입니다.")}<br/>{chineseText(lang,"싱가포르: ")}<a href="https://data.gov.sg/datasets/d_8ef23381f9417e4d4254ee8b4dcdb176/view" target="_blank" rel="noreferrer">{chineseText(lang,"MOM · data.gov.sg 공식 공휴일")}</a> · <a href="https://data.gov.sg/open-data-licence" target="_blank" rel="noreferrer">Singapore Open Data Licence 1.0</a>{chineseText(lang," (수집일은 위 실제 성공일)")}<br/>{chineseText(lang,"일정 기준 ")}{chineseText(lang,asOf)}{chineseText(lang," · 공식 자료 확인 ")}{chineseText(lang,holidays.asOfKST)}{chineseText(lang," · D-day는 한국 날짜 기준 · 휴일은 현지 날짜 · 60개 국가·지역의 대표 공휴일 확인")}<br/>{chineseText(lang,"한국 KASI 자동 수집 성공 여부는 이 검토 자료로 확인할 수 없습니다. 에티오피아 일정은 확인 중입니다. 국가별 모든 휴일·방학을 확인한 목록은 아닙니다.")}</small>{full&&events.some(event=>event.kind==='major_event')&&<small>{chineseText(lang,"시험·대형 행사는 표시된 확인일의 수동 검토 일정이며 자동 갱신 대상이 아닙니다.")}</small>}</details></section>;
 }

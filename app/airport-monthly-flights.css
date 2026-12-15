@@ -42,8 +42,14 @@
 .airport-country-heading>span {white-space:nowrap;}
 .airport-country-changes li p {font-size:var(--type-secondary);margin-block:4px;}
 .airport-country-bars {display:grid;gap:2px;margin-block:6px 4px;font-size:var(--type-secondary);line-height:1.4;}
-.airport-country-bar-row {display:grid;grid-template-columns:3.5em minmax(0,1fr) 5ch;align-items:center;gap:8px;}
-.airport-country-bar-month,.airport-country-bar-row strong {white-space:nowrap;}
+.airport-country-bar-row {display:grid;grid-template-columns:min(7.5em,43%) minmax(0,1fr) 5ch;align-items:center;gap:8px;}
+.airport-country-bar-month {overflow-wrap:anywhere;text-wrap:balance}
+.airport-country-bar-row strong {white-space:nowrap;}
+.airport-country-changes .ranking-period {display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 16px;margin-block:6px 12px;font-size:14px;line-height:1.55;color:#516481;font-variant-numeric:tabular-nums}
+.ranking-period>div {display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;font-weight:550}
+.ranking-period strong {color:#075ad2;font-weight:650}
+.ranking-period [aria-hidden] {color:#73849d}
+@media(max-width:480px){.airport-country-changes .ranking-period {font-size:13px}}
 .airport-country-bar-row strong {text-align:end;}
 .airport-country-bar-track {height:8px;min-width:0;}
 .airport-country-bar-track>span {display:block;height:100%;background:#d7e3e3;}
@@ -122,6 +128,5 @@
 /* Keep the T2 country/zone chart while removing its duplicate desktop summary. */
 @media(min-width:1000px){
  .airport-country-zones[data-scope="T2"]>.airport-month-flights>.airport-country-changes{margin-top:0;padding-top:0;border-top:0}
- .airport-country-zones[data-scope="T2"]>.airport-month-flights>:is(h3,label,.airport-month-basis,.airport-month-source-summary,.airport-month-total),
- .airport-country-zones[data-scope="T2"]>.airport-month-flights>.airport-country-changes>h4+p{display:none}
+ .airport-country-zones[data-scope="T2"]>.airport-month-flights>:is(h3,label,.airport-month-basis,.airport-month-source-summary,.airport-month-total){display:none}
 }
