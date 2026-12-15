@@ -172,7 +172,7 @@
 .app.lang-ko #airport-monthly-flights [data-testid=airport-month-zones]{padding:18px 12px;background:#f7f9fd;border-radius:18px}
 .app.lang-ko #airport-monthly-flights [data-testid=airport-month-zones] table{width:100%;table-layout:fixed;font-variant-numeric:tabular-nums}
 .app.lang-ko #airport-monthly-flights [data-testid=airport-month-zones] table :is(th,td){width:24%;padding:12px 3px;font-size:15px;vertical-align:middle;text-align:right;line-height:1.35}
-.app.lang-ko #airport-monthly-flights [data-testid=airport-month-zones] table tr>:first-child{width:28%;text-align:left}
+.app.lang-ko #airport-monthly-flights [data-testid=airport-month-zones] table tr>:first-child{width:28%;text-align:left;white-space:nowrap;padding-left:6px}
 .app.lang-ko #airport-monthly-flights [data-testid=airport-month-zones] thead th{font-size:13px}
 .app.lang-ko #airport-monthly-flights .airport-zone-symbol{display:inline-grid;place-items:center;min-width:20px;margin-right:3px;font:500 18px/1 var(--kr-type);color:#2763ac}
 @media(max-width:410px){

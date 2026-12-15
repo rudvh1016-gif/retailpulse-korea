@@ -72,7 +72,7 @@ for(const lang of ['ko','zh'] as const)test(`short major labels preserve old ele
   const officialName=detail.locator('.preparation-day-description > strong').filter({hasText:fullName});
   await expect(officialName).toHaveCount(1);
   await expect(officialName).toHaveText(`${countryName} · ${fullName}`);
-  await expect(officialName.locator('..').locator(':scope > p').nth(1)).toHaveText(visibleDate);
+  await expect(officialName.locator('..').locator(':scope > p').first()).toHaveText(visibleDate);
   const count=await detail.locator('.preparation-day-description > strong').count();
   expect(count).toBeGreaterThan(0);
   const monthNumber=Number(date.slice(5,7)),dayNumber=Number(date.slice(8));

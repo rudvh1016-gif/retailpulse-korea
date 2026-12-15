@@ -26,10 +26,10 @@ for(const width of [320,390,430,1280])test(`consolidated heat categories preserv
 for(const [lang,label] of [['en','Very busy'],['zh','非常拥挤'],['ja','非常に混雑']])test(`checkpoint state text ${lang}`,async({page})=>{
  const model=await open(page,390,lang);await expect(model.locator('[data-observation="DG1_D"] small')).toHaveText(label);
 });
-test('decorative scene stays static with normal motion and runtime reduced-motion changes',async({page})=>{
+test('checkpoint motion is finite and stops when reduced motion is enabled',async({page})=>{
  const model=await open(page,1280,'ko','no-preference');
- // The decorative drawing stays static; owner-requested data gauges may reveal once.
- await expect.poll(()=>model.locator('.checkpoint-schematic-drawing').evaluate(el=>el.getAnimations({subtree:true}).length)).toBe(0);
+ // The home diagram can play a short entry sequence, including the walkers.
+ expect(await model.locator('.checkpoint-schematic-drawing').evaluate(el=>el.getAnimations({subtree:true}).every(a=>Number.isFinite(a.effect?.getComputedTiming().endTime)))).toBe(true);
  await page.emulateMedia({reducedMotion:'reduce'});expect(await model.evaluate(el=>el.getAnimations({subtree:true}).length)).toBe(0);
  await page.evaluate(()=>window.scrollTo(0,0));await model.scrollIntoViewIfNeeded();expect(await model.evaluate(el=>el.getAnimations({subtree:true}).length)).toBe(0);
 });

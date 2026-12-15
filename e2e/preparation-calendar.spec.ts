@@ -2,7 +2,6 @@ import {test,expect} from '@playwright/test';
 import calendar from '../data/airport-focus-preview/calendar-context.json' with {type:'json'};
 import manual from '../data/official-calendar/priority-country-multiyear.json' with {type:'json'};
 const today='2026-10-21';
-const nationalDay=calendar.events.find(event=>event.country==='KR'&&event.start==='2026-10-03')!;
 test('calendar API failure keeps reviewed CN dates without claiming their statutory type',async({page})=>{
  await page.setViewportSize({width:390,height:1000});
  await page.route('**/api/live/summary*',route=>route.fulfill({json:{mode:'live-summary',todayKst:today,serviceDateKst:today,generatedAt:`${today}T00:00:00Z`,dayRelation:'TODAY',areas:{},airport:{},sources:[]}}));
@@ -69,7 +68,7 @@ for(const width of [320,390,1440])test(`preparation month grid and preserved det
  await month.getByRole('button',{name:'10월 3일,',exact:false}).click();
  const detail=page.locator('#preparation-day-details');await expect(detail).toContainText('개천절');await expect(detail.locator('a')).toHaveCount(0);
  const source=detail.locator('.focus-holiday-conditions');await expect(source).not.toHaveAttribute('open','');
- await source.locator('summary').press('Enter');await expect(source).toContainText(nationalDay.scope);
+ await source.locator('summary').press('Enter');await expect(source).toContainText('전국 법정 공휴일');
  await source.locator('summary').press('Enter');await expect(source).toHaveJSProperty('open',false);
  const next=month.getByRole('button',{name:'다음 달'});await next.focus();await page.keyboard.press('Enter');
  await expect(month.getByRole('heading',{name:'2026년 11월'})).toBeVisible();await expect(detail).toBeHidden();await expect(list.locator('li')).toHaveCount(0);await expect(list).not.toContainText('성탄절');

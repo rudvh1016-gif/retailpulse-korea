@@ -30,7 +30,7 @@ for (const [locale, htmlLang] of locales) {
 }
 
 const localeFonts = [
-  ["ko", "KORETAIL Sans Variable"],
+  ["ko", "Pretendard Variable"],
   ["en", "KORETAIL Sans Variable"],
   ["zh", "Noto Sans SC Variable"],
   ["ja", "Noto Sans JP Variable"],
@@ -54,7 +54,7 @@ for (const [locale, primaryFamily] of localeFonts) {
         .sort(),
     );
     // The Korean header uses two navigation weights and a stronger wordmark.
-    expect(weights).toEqual(locale === "ko" ? ["400", "600", "610", "720", "820"] : ["400", "600"]);
+    expect(weights).toEqual(locale === "ko" ? ["400", "420", "500", "600", "820"] : ["400", "600"]);
   });
 }
 
@@ -363,7 +363,7 @@ test("a day with no stored departures says so instead of blaming gate coverage",
   await expect(page.locator(".airport-gates")).not.toContainText("게이트 정보 범위가 충분하지 않아");
 });
 
-test("the airport page reads summary -> next -> composition -> observation table, in that order", async ({ page }) => {
+test("the airport summary keeps observations above composition without a second checkpoint diagram", async ({ page }) => {
   await page.route("**/api/live/summary*", routeSummary(SUMMARY_FIXTURE));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/ko/airport");

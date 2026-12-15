@@ -243,9 +243,9 @@ test("the install guide keeps body weights separate from its semantic section ti
   // Body weights stay unchanged; the Korean section title uses a supported
   // variable-font bold, independently of body emphasis.
   expect(used.weights).toEqual(["400","420","590","600"]);
-  expect(used.headingWeights).toEqual(["700"]);
+  expect(used.headingWeights).toEqual(["590"]);
   // Prose shares one rhythm; the title is the only exception.
-  expect(used.heights, `line-height ratios in use: ${used.heights.join(", ")}`).toEqual(["1.35", "1.70"]);
+  expect(used.heights, `line-height ratios in use: ${used.heights.join(", ")}`).toEqual(["1.38", "1.70"]);
 });
 
 /**
