@@ -70,3 +70,30 @@ test('approved plain text is escaped and the same contact is visible on both pat
     }
   }
 });
+
+test('standalone support never publishes a draft, operator or policy status', async () => {
+  const draft = JSON.stringify({ ...approved, publish: false });
+  for (const page of ['support', 'privacy'] as const) {
+    for (const raw of [null, draft, '{']) {
+      const html = await (await serviceDocument(page, raw, 'help+app@example.test')).text();
+      assert.match(html, /data-policy="information" data-contact="available"/);
+      assert.equal(html.split('mailto:').length, 2);
+      assert.ok(html.includes('href="mailto:help+app@example.test">help+app@example.test</a>'));
+      assert.doesNotMatch(html, /desk@|Example &|unsafe|<h1>개인정보처리방침<\/h1>/);
+    }
+    const full = await (await serviceDocument(page, JSON.stringify(approved), 'help@example.test')).text();
+    assert.match(full, /data-policy="published" data-contact="available"/);
+    assert.match(full, /mailto:desk@koretail\.test/);
+    assert.doesNotMatch(full, /help@example/);
+  }
+});
+
+test('invalid mailbox values do not render as links or HTML', async () => {
+  for (const value of [null, 1, {}, 'desk@example.test\n', 'a@b.test?bcc=x', 'a@b.test,a@c.test',
+    'a@example.test%0d', 'a@<script>.test', 'a..b@example.test', '.a@b.test', 'a@-b.test',
+    'a'.repeat(65) + '@b.test', 'a@b.test\r\nCc: a@example.test', 'a@b@c.test']) {
+    const html = await (await serviceDocument('support', null, value)).text();
+    assert.match(html, /data-contact="unavailable"/);
+    assert.doesNotMatch(html, /mailto:|<script>/);
+  }
+});
