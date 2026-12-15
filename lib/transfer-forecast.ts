@@ -34,3 +34,12 @@ export function transferServiceDate(now: Date): string {
   const kst = new Date(now.getTime() + 9 * 3600000);
   return new Date(kst.getTime() + (kst.getUTCHours() >= 17 ? 86400000 : 0)).toISOString().slice(0, 10);
 }
+
+/** A delayed backup slot must not collect outside its intended KST window. */
+export function isTransferRetryWindow(now: Date, schedule: string): boolean {
+  const kst = new Date(now.getTime() + 9 * 3600000);
+  const minute = kst.getUTCHours() * 60 + kst.getUTCMinutes();
+  if (schedule === '17 11 * * *') return minute >= 20 * 60 + 17 && minute <= 22 * 60;
+  if (schedule === '23 21 * * *') return minute >= 6 * 60 + 23 && minute <= 8 * 60;
+  return true; // Keep the existing normal, dispatch and deployment triggers.
+}

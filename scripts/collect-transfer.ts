@@ -5,15 +5,20 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CloudflareD1RestDatabase } from '../lib/d1-rest';
 import { resolveProductionDatabaseConfig } from './production-database';
-import { persistTransferForecast, validateTransferDownloadHeaders, transferServiceDate, TRANSFER_SOURCE, type TransferForecast } from '../lib/transfer-forecast';
+import { persistTransferForecast, validateTransferDownloadHeaders, transferServiceDate, isTransferRetryWindow, TRANSFER_SOURCE, type TransferForecast } from '../lib/transfer-forecast';
+import { isUnpublishedTransferWorkbook } from './transfer-workbook-response';
 import { writeSourceHealth } from '../lib/collector';
 
 if (process.env.ENABLE_PRODUCTION_COLLECTOR !== 'true') throw new Error('production_collector_not_enabled');
+const now=new Date();
+if (!isTransferRetryWindow(now, process.env.TRANSFER_SCHEDULE ?? '')) {
+  console.log('SKIPPED_RETRY_OUTSIDE_WINDOW providerRequests=0 changedRows=0');
+  process.exit(0);
+}
 const {accountId,databaseId,apiToken}=resolveProductionDatabaseConfig('production');
 const db=new CloudflareD1RestDatabase(accountId,databaseId,apiToken) as unknown as D1Database;
-const now=new Date();
-// Before17, a deployment bootstrap can read TODAY's real file published yesterday.
-// Scheduled windows after17 always collect D+1. No guessed/backfilled values.
+// Before 17:00 KST, bootstrap and morning retry read today's exact official file.
+// After 17:00 KST collect D+1. No guessed or manual backfill values.
 const date=transferServiceDate(now);
 const rows=await db.prepare('SELECT terminal FROM airport_transfer_forecast WHERE service_date=? AND quality_status=? AND schema_version=?').bind(date,'OFFICIAL_FORECAST','incheon-transfer-security-v1').all<{terminal:string}>();
 const missing=(['T1','T2'] as const).filter(t=>!(rows.results ?? []).some(r=>r.terminal===t));
@@ -23,6 +28,7 @@ else {
   if(health?.detail.includes(`service_date=${date}`) && /SCHEMA_|PERMANENT_/.test(health.detail)) throw new Error('PERMANENT_FAILURE_REQUIRES_SCHEMA_REVIEW');
   const dir=mkdtempSync(join(tmpdir(),'koretail-transfer-'));
   let failure: string | null=null;
+  const unpublished: string[] = [];
   try {
     for(const terminal of missing){
       const url=`https://www.airport.kr/pni/ap_ko/statisticPredictCrowdedOfInoutExcel.do?selTm=${terminal}&pday=${date.replaceAll('-','')}`;
@@ -35,6 +41,10 @@ else {
         if(attempt<2) await new Promise(r=>setTimeout(r,2000*(attempt+1)));
       }
       if(!response?.ok) throw new Error('NETWORK_DOWNLOAD_FAILURE');
+      if (await isUnpublishedTransferWorkbook(response, url)) {
+        unpublished.push(terminal);
+        continue;
+      }
       validateTransferDownloadHeaders(response.headers,date,terminal);
       const raw=Buffer.from(await response.arrayBuffer());
       if(raw.length>2_000_000) throw new Error('SCHEMA_SIZE');
@@ -45,6 +55,7 @@ else {
       const counts=await persistTransferForecast(db,parsed,now.toISOString());
       console.log(JSON.stringify({terminal,serviceDate:date,...counts,status:'OFFICIAL_FORECAST'}));
     }
+    if (unpublished.length) failure = `SOURCE_NOT_PUBLISHED terminals=${unpublished.join(',')}`;
   } catch(e) {failure=e instanceof Error?e.message:'COLLECTION_FAILURE';}
   finally {rmSync(dir,{recursive:true,force:true});}
   if(failure){
