@@ -115,3 +115,20 @@ html:lang(ko) {
  }
 }
 html:lang(ko) .country-gap {padding:18px 20px;margin:0;border-radius:14px;background:#f1f6fc;color:#314b68;line-height:1.65;word-break:keep-all}
+
+body:lang(ko),body:lang(ko) :is(input,button,select){font-family:"Pretendard Variable",Pretendard,sans-serif}
+body:lang(ko) :is(h1,h2,h3,h4,h5){font-weight:560;letter-spacing:-.015em}
+#bands:has(.time-slot){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+#bands .time-slot{background:#f5f8fd;padding:15px 17px;border-radius:16px;font-variant-numeric:tabular-nums}
+#bands .time-slot header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:3px}
+.time-slot h5{font-size:16px;margin:0}
+.time-slot time{font-size:13px;color:#526681}
+.time-slot>div{margin:12px 0 4px;color:#526681;font-size:15px}
+#bands .time-slot strong{display:inline;font-size:21px;font-weight:620;color:#12213a}
+#bands .time-slot>span{font-size:14px;font-weight:520}
+#method .period-days b{display:inline-block;margin-right:8px;color:#13213b}
+#method .period-days small{display:block;font-size:13px}
+body .increase{color:#075de4!important}
+body .decrease{color:#c82741!important}
+body .neutral{color:#52647b!important}
+@media(max-width:850px){#bands:has(.time-slot){grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#bands .time-slot{padding:12px}.time-slot time{font-size:12px}#bands .time-slot strong{font-size:18px}.time-slot>div{font-size:14px}}

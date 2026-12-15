@@ -34,8 +34,10 @@ export function AirportDestinationDailyChanges({lang,current,previous,scope,comp
   </div>
   {rows.length===0?<p role="status">{t(lang,'확인된 목적지 국가가 없습니다. 미정 편수는 전체 표에서 확인할 수 있습니다.','No confirmed destination country. Unconfirmed flights remain in the full table.','没有已确认目的地国家。未确认航班仍列于完整表格。','確認済みの目的地の国がありません。未確認便は全体表で確認できます。')}</p>:<ul id={listId}>
    {(expanded?rows:rows.slice(0,8)).map((row,index)=><li key={row.country} data-country={row.country}>
-    <div className="airport-country-heading"><h5 data-rank={index+1}>{row.country==='KR'?domesticDestinationLabel(lang):<><Flag country={row.country}/> {names.of(row.country)??row.country}</>}</h5><b className="kt-current-mean">{value(row.current)}<small>{unit}</small></b><ChangeRate value={row.percent} lang={lang}/></div>
-    <details><summary>{t(lang,'월별 비교와 구역별 상세','Monthly and zone details','月度比较和区域详情','月別比較と区域の詳細')}</summary>
+    <details><summary>
+     <span className="airport-country-heading"><span className="ranking-name" data-rank={index+1}>{row.country==='KR'?domesticDestinationLabel(lang):<><Flag country={row.country}/> {names.of(row.country)??row.country}</>}</span><b className="kt-current-mean">{value(row.current)}<small>{unit}</small></b><ChangeRate value={row.percent} lang={lang}/></span>
+     <span className="sr-only">{t(lang,'월별 비교와 구역별 상세','Monthly and zone details','月度比较和区域详情','月別比較と区域の詳細')}</span>
+    </summary>
     <div className="airport-country-bars">
      {[{label:before.label,number:row.previous},{label:period.label,number:row.current}].map(({label,number},index)=><div key={index} className="airport-country-bar-row" data-period={index?'current':'previous'}>
       <span className="airport-country-bar-month" title={label}>{index&&comparison?.barLabel?comparison.barLabel:label}</span>

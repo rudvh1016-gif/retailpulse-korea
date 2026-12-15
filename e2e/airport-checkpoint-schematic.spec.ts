@@ -17,9 +17,15 @@ for(const [lang,width] of [['ko',360],['ko',390],['ko',430],['ko',1280],['en',32
  await page.setViewportSize({width,height:900});await page.emulateMedia({reducedMotion:'reduce'});
  const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
  const loadedDrawings:string[]=[];page.on('request',request=>{if(/checkpoint-colors-20261101-|assets\/airport-checkpoint-schematic-/.test(request.url()))loadedDrawings.push(request.url());});
- await page.route('**/api/live/summary*',routeSummary(summary));await page.goto(`/${lang}/airport?terminal=T2`);
+ await page.route('**/api/live/summary*',routeSummary(summary));await page.goto(`/${lang}${lang==='ko'?'':'/airport'}?terminal=T2`);
+ if(lang==='ko')await page.locator('.home-checkpoint-details .kt-diagrams>summary').click();
  const model=page.getByTestId('checkpoint-schematic');await expect(model).toHaveAttribute('data-terminal','T2');await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
- expect(loadedDrawings).toEqual([]);await model.scrollIntoViewIfNeeded();
+ if(lang==='ko'){
+  expect(loadedDrawings.every(path=>path.includes('/assets/airport-checkpoint-schematic-'))).toBe(true);
+  await expect(page.locator('.home-checkpoint-note').first()).toHaveText('보안검색·출국심사 포함 · 일부 추정');
+  await expect(model).not.toContainText('막대는 대기시간');
+ }else expect(loadedDrawings).toEqual([]);
+ await expect(model).toBeVisible();
  await expect(model.locator('[data-checkpoint]')).toHaveCount(8);
  expect(await model.locator('[data-checkpoint]').evaluateAll(rows=>rows.map(row=>row.getAttribute('data-checkpoint')))).toEqual(['2D','2C','2B','2A','1D','1C','1B','1A']);
  // Floor order on screen: 2D at the far left, 1A at the far right, one row, each tied to its lane.
@@ -90,7 +96,7 @@ for(const width of [320,390])test(`checkpoint waiting counts T1 ${width}`,async(
  ];
  await page.setViewportSize({width,height:900});await page.emulateMedia({reducedMotion:'reduce'});
  const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
- await page.route('**/api/live/summary*',routeSummary(summary));await page.goto('/ko/airport?terminal=T1');
+ await page.route('**/api/live/summary*',routeSummary(summary));await page.goto('/ko?terminal=T1');await page.locator('.home-checkpoint-details .kt-diagrams>summary').click();
  const model=page.getByTestId('checkpoint-schematic');await expect(model).toHaveAttribute('data-terminal','T1');await model.scrollIntoViewIfNeeded();
  await expect(model.locator('details')).not.toHaveAttribute('open','');
  for(const [key,label] of [['5W','대기 1,234명'],['5E','대기 0명'],['4W','인원 미제공'],['4E','인원 미제공']]){

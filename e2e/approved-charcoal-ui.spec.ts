@@ -23,7 +23,7 @@ for(const lang of ['ko','en','zh','ja'] as const)for(const width of [320,1440])t
  const bands=page.locator(lang==='ko'?'.kt-home-stories h3.focus-brief-band':'.focus-report h3.focus-brief-band');await expect(bands).toHaveCount(3);
  await expect(page.locator('.focus-today-title')).toHaveCount(0);if(lang==='ko'){
   await expect(page.locator('.focus-report-date')).toHaveCount(0);
-  await expect(page.locator('.kt-hero-comparison table')).toContainText('지난주 같은 요일');
+  await expect(page.locator('.kt-hero-comparison > table')).toContainText('지난주 같은 요일');
  }else await expect(page.locator('.focus-report-date')).toContainText(date);
  await expect(page.locator('.focus-preparation-brief [data-line-icon="month"]')).toHaveCount(0);
  for(const band of await bands.all()){

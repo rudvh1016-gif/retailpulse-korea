@@ -7,13 +7,13 @@ import { buildMetadata, pageDescription, pageTitle, seoLocales, socialImage, sha
 test("approved shared card is absolute, versioned and serves the committed JPEG", async () => {
   const url = new URL(socialImage.url);
   assert.match(url.protocol, /^https?:$/);
-  assert.equal(url.pathname, "/og-kori-20261213.jpg");
+  assert.equal(url.pathname, "/og-kori-20261216.jpg");
   assert.equal(socialImage.width, 1200);
   assert.equal(socialImage.height, 630);
   assert.equal(socialImage.type, "image/jpeg");
   assert.equal(socialImage.alt, "KORETAIL");
 
-  const image = await readFile(new URL("../public/og-kori-20261213.jpg", import.meta.url));
+  const image = await readFile(new URL("../public/og-kori-20261216.jpg", import.meta.url));
   assert.ok(image.length > 30_000 && image.length < 150_000);
   assert.equal(image.subarray(0, 3).toString("hex"), "ffd8ff");
 });

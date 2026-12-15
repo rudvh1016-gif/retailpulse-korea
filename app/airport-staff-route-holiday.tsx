@@ -11,7 +11,7 @@ import type {BriefHoliday} from '../lib/holiday-flight-brief';
 export interface StaffRouteChange {basis?:string;country:string;label:string;count:number;mean:number;delta:number;percent:number|null;month:string;days:number}
 const locales={ko:'ko-KR',en:'en-US',zh:'zh-CN',ja:'ja-JP'} as const;
 const copy={
- ko:{routePending:'비교 가능한 노선 자료를 확인 중입니다.',routeBasis:'노선 국가 기준',details:'기준·일정 상세',financial:'금융기관',eventPending:'해당 날짜·다음 7일에 검증된 대표 휴일 연결이 없습니다.',source:'공식 출처 ↗',verified:'공식 일정 확인'},
+ ko:{routePending:'비교 가능한 노선 자료를 확인 중입니다.',routeBasis:'노선 국가 기준',details:'기준·일정 상세',financial:'금융기관',eventPending:'해당 날짜·다음 7일에 검증된 대표 휴일 연결이 없습니다.',source:'공식 출처 ↗',verified:'확인일'},
  en:{routePending:'Comparable route data is being checked.',routeBasis:'Route-country basis',details:'Basis & date details',financial:'Financial institutions',eventPending:'No verified representative holiday is linked to this date or the next 7 days.',source:'Official source ↗',verified:'Official dates checked'},
  zh:{routePending:'正在确认可比较的航线资料。',routeBasis:'按航线国家',details:'依据与日程详情',financial:'金融机构',eventPending:'所选日期及未来7天暂无可关联的已核实代表性节假日。',source:'官方来源 ↗',verified:'官方日程核实'},
  ja:{routePending:'比較可能な路線データを確認中です。',routeBasis:'路線の国別',details:'比較基準・日程の詳細',financial:'金融機関',eventPending:'選択日と今後7日間に対応する確認済みの代表的な祝日はありません。',source:'公式出典 ↗',verified:'公式日程確認'},
@@ -63,7 +63,6 @@ export function StaffRouteHoliday({route,event,flights,day,lang,children}:{route
    {event&&label&&<div data-country={event.country}>
     {label.scope!==scope&&<p>{label.scope}</p>}
     <p>{briefReturnText(event,lang,true)}.</p>
-    <small>{text.verified} {event.verifiedAt} · <a href={event.sourceURL} target="_blank" rel="noreferrer">{text.source}</a></small>
    </div>}
    {children}
   </details>

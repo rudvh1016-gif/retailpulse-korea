@@ -92,13 +92,9 @@ for(const width of [360,390,430,1440])test(`airport focus approval rendering ${w
  await expect(detail.locator('.focus-holiday-gloss')).not.toBeVisible();
  await detail.locator('summary').click();
  await expect(detail).toHaveAttribute('open','');
- await expect(detail.locator('.focus-holiday-gloss')).toBeVisible();
- await expect(detail.locator('.focus-holiday-gloss')).toContainText('성인을 기리고 고인을 추모하는 휴일입니다');
- await expect(detail.locator('.focus-event-row').nth(0)).toBeVisible();
- await expect(detail.locator('.focus-event-row').nth(0)).toHaveText('전국 특별 비근무일');
- await expect(detail.locator('.focus-event-row').nth(1)).toBeVisible();
- await expect(detail.locator('.focus-event-row').nth(1)).toContainText('귀국 준비: 인천→필리핀 출발편 확인');
- await expect(detail.getByRole('link',{name:'공식 일정 ↗'})).toBeVisible();
+ await expect(detail.locator('.event-country-flights[data-country=PH]')).toBeVisible();
+ await expect(detail.locator('a,.focus-holiday-gloss')).toHaveCount(0);
+ await expect(detail).not.toContainText('공식 일정');
  await detail.locator('summary').click();
  await expect(detail).not.toHaveAttribute('open','');
  await expect(page.locator('.focus-report-title h2')).toHaveCSS('font-size',width<=700?'22px':'26px');
@@ -155,7 +151,7 @@ for(const width of [360,390,430,1440])test(`airport focus approval rendering ${w
  await expect(holiday).toContainText('일본');
  await expect(holiday).toHaveAttribute('data-calendar-start','2026-11-03');
  await holiday.locator('summary').click();
- await expect(holiday.locator('details a').first()).toBeVisible();
+ await expect(holiday.locator('details a')).toHaveCount(0);await expect(holiday.locator('.holiday-area').first()).toBeVisible();
  await page.locator('.focus-country-filter select').selectOption('all');
  await page.screenshot({path:testInfo.outputPath(`preparation-${width}.png`),fullPage:false});
  await captureMobileViewports(page,testInfo,'preparation',width);

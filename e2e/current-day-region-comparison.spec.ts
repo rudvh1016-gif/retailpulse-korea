@@ -21,8 +21,8 @@ for(const lang of ['ko','en'])for(const width of [390,1440])test(`Nov 1 zones an
  const section=page.getByTestId('airport-month-flights');await section.scrollIntoViewIfNeeded();await expect(section.locator('.airport-month-total')).toContainText('1 → 4');
  await expect(section.getByTestId('airport-month-basis')).toContainText('31');await expect(section.getByTestId('current-period-collected')).toContainText('KST');
  const removed=section.locator(':scope > h3, :scope > label, :scope > .airport-month-basis, :scope > .airport-month-source-summary, :scope > .airport-month-total, :scope > .airport-country-changes > h4 + p');
- for(const item of await removed.all()){if(width>=1000)await expect(item).toBeHidden();else await expect(item).toBeVisible();}
- if(width>=1000)await expect(section.getByTestId('destination-daily-changes')).toHaveCSS('border-top-width','0px');
+ for(const item of await removed.all()){if(width>=1000&&lang!=='ko')await expect(item).toBeHidden();else await expect(item).toBeVisible();}
+ if(width>=1000&&lang!=='ko')await expect(section.getByTestId('destination-daily-changes')).toHaveCSS('border-top-width','0px');
  await expect(section.getByTestId('destination-daily-changes').locator('h4')).toBeVisible();await expect(section.getByTestId('destination-daily-changes').locator('ul')).toBeVisible();
  const zones=section.getByTestId('airport-month-zones');await expect(zones.locator('thead')).toContainText(day);
  if(width===390){await expect(section.locator('.airport-month-zone-title')).toHaveCSS('font-size',lang==='ko'?'20px':'15px');for(const summary of await section.locator(':scope > details > summary').all())await expect(summary).toHaveCSS('font-size',lang==='ko'?'16px':'14px');await expect(zones.locator('tbody tr').first().locator('td').nth(1)).toHaveCSS('font-size','13px');}else await expect(section.locator('.airport-month-zone-title')).toHaveCSS('font-size',lang==='ko'?'20px':'18px');
@@ -53,13 +53,11 @@ test('a different snapshot never becomes zero flights in the zone comparison',as
 });
 
 for(const width of [390,1440])test(`the default airport view uses the witnessed day without a date query ${width}`,async({page})=>{
- await page.setViewportSize({width,height:1000});await prepare(page);await page.goto('/ko/airport');
+ await page.setViewportSize({width,height:1000});await prepare(page);await page.goto('/ko/airport-countries?mode=zones&building=all');
  const section=page.getByTestId('airport-month-flights'),zones=section.getByTestId('airport-month-zones');
  await zones.scrollIntoViewIfNeeded();
- // The owner removed the standalone summary. Verify the same witnessed-day
- // data through the retained zone table instead of requiring deleted UI.
- await expect(section.locator('.airport-month-total')).toHaveCount(0);
- await expect(section.getByTestId('airport-month-basis')).toHaveCount(0);
+ await expect(section.locator('.airport-month-total')).toBeVisible();
+ await expect(section.getByTestId('airport-month-basis')).toBeVisible();
  await expect(zones.locator('caption')).toContainText(day);
  await expect(zones.locator('tbody tr')).toHaveCount(4);
  for(const [column,total] of [[2,3],[3,7]]){

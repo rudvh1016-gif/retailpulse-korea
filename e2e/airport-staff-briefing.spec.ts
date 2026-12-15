@@ -37,9 +37,9 @@ for(const width of [320,390,701,1024,1440])test(`one airport-flow section joins 
  expect(await briefing.evaluate(e=>e.nextElementSibling?.classList.contains('glance-overview-extras'))).toBe(true);
  const flowBox=await flow.boundingBox(),briefingBox=await briefing.boundingBox();
  expect(briefingBox!.width).toBeCloseTo(flowBox!.width,0);
- await expect(briefing.locator('.staff-brief-heading small')).toHaveCSS('font-size','13px');
+ await expect(briefing.locator('.staff-brief-heading small')).toHaveCSS('font-size','12px');
  const sourceBox=await briefing.locator('.staff-brief-heading').boundingBox(),timeBox=await briefing.locator('.staff-brief-grid>section').first().boundingBox();
- expect(timeBox!.y-(sourceBox!.y+sourceBox!.height)).toBeGreaterThanOrEqual(width<=600?24:12);
+ expect(timeBox!.y-(sourceBox!.y+sourceBox!.height)).toBeGreaterThanOrEqual(4);
  const basis=holiday.locator('.kt-holiday-detail');
  expect((await basis.locator('summary').boundingBox())!.height).toBeGreaterThanOrEqual(44);
  expect(timeBox!.width).toBeCloseTo((await briefing.locator('.staff-brief-grid').boundingBox())!.width,0);
@@ -52,18 +52,16 @@ for(const width of [320,390,701,1024,1440])test(`one airport-flow section joins 
  }
  await expect(basis).not.toHaveAttribute('open','');
  await expect(basis.locator('p').first()).not.toBeVisible();
- await expect(holiday.locator('.event-country-flights')).toContainText('2026-09');
+ await expect(holiday.locator('.event-country-flights')).toHaveAttribute('data-flight-day','2026-10-19');
  await expect(holiday.locator('.event-country-flights')).toHaveAttribute('data-country',await holiday.getAttribute('data-country')??'');
  const dates=await holiday.locator('time').evaluateAll(nodes=>nodes.map(node=>({date:node.getAttribute('datetime'),text:node.textContent})));
  expect(dates.length).toBeGreaterThan(0);expect(dates.length).toBeLessThanOrEqual(2);
  for(const date of dates)expect(date.text).toMatch(/\d{2}\/\d{2}/);
  if(dates.length===2)expect(dates[0].date).not.toBe(dates[1].date);
  await basis.locator('summary').focus();await page.keyboard.press('Enter');
- await expect(basis).toHaveAttribute('open','');await expect(basis).toContainText('노선 국가 기준');await expect(briefing).not.toContainText('노선 국가를 고객 국적으로');await expect(briefing).not.toContainText('귀국객 집중을 확정한 예측');
- await expect(basis).toContainText('행사일 예측 아님');await expect(basis).not.toContainText('증감 원인 미확인');
- await expect(basis.locator('.event-flight-basis')).not.toContainText('2026-10-19');
- await expect(basis.locator('.event-flight-basis .change-rate')).toHaveCount(0);
- await expect(basis.locator('.staff-route-sample')).toHaveCSS('white-space','nowrap');
+ await expect(basis).toHaveAttribute('open','');await expect(basis.locator('.holiday-area .event-country-flights')).toBeVisible();
+ await expect(basis.locator('a,.event-flight-basis,.staff-route-sample')).toHaveCount(0);
+ await expect(basis).not.toContainText('공식 일정');
  await page.keyboard.press('Enter');await expect(basis).not.toHaveAttribute('open','');
  const changeBlock=page.locator('.kt-home-stories .focus-selected-country-changes').first();
  await expect(changeBlock).toHaveCSS('border-bottom-width','0px');
@@ -100,7 +98,7 @@ for(const width of [390,650,1440])test(`home briefing links match the nearby cal
  const type=['font-family','font-size','font-weight','line-height','letter-spacing'];
  const calendarType=await calendar.evaluate((el,keys)=>keys.map(key=>getComputedStyle(el).getPropertyValue(key)),type);
  await holidays.locator('.kt-holiday-detail summary').first().click();
- for(const [name,path] of [['시간대·터미널 자세히 ↗','airport'],['국가별 흐름 보기 ↗','airport-countries']]){
+ for(const [name,path] of [['시간대·터미널 자세히 ↗','airport']]){
   const link=(path==='airport'?flow:holidays).getByRole('link',{name,exact:true}).first();
   await expect(link).toHaveAttribute('href',`/ko/${path}?date=${date}`);
   for(const [i,property] of type.entries())await expect(link).toHaveCSS(property,calendarType[i]);

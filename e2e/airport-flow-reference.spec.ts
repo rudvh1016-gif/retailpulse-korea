@@ -12,6 +12,11 @@ for(const width of [320,390,430,1280])test(`the grey reference disclosure aligns
  const figure=page.locator('.airport-hero .airport-flow');
  await figure.scrollIntoViewIfNeeded();
  const lines=figure.locator('.airport-flow-reference path');
+ const toggle=figure.locator('.flow-compare-toggle');
+ await expect(toggle).toHaveAttribute('aria-pressed','false');
+ await expect(lines).toHaveCount(0);
+ await toggle.click();
+ await expect(toggle).toHaveAttribute('aria-pressed','true');
  await expect(lines).toHaveCount(1);
  await expect(figure.locator('.airport-flow-reference line')).toHaveCount(0);
  expect((await lines.getAttribute('d'))?.match(/L/g)).toHaveLength(23);
@@ -22,7 +27,7 @@ for(const width of [320,390,430,1280])test(`the grey reference disclosure aligns
  const summary=disclosure.locator('summary');
  await expect(disclosure).not.toHaveAttribute('open','');
  await expect(note).not.toBeVisible();
- await expect(summary).toHaveText('회색선 기준 보기');
+ await expect(summary).toHaveText('비교 기준');
  await expect(summary).toHaveCSS('font-size','12px');
  expect((await summary.boundingBox())!.height).toBeGreaterThanOrEqual(44);
  const body=page.locator('#airport-forecast-title');
@@ -65,6 +70,7 @@ test('the monthly reference leaves a missing hour disconnected',async({page})=>{
  await page.route('**/api/live/summary*',routeSummary(SUMMARY_FIXTURE));
  await page.route('**/api/live/airport-passenger-stats*',route=>route.fulfill({json:{...stats,current:{TIME_BAND_PASSENGERS:{...stats.current.TIME_BAND_PASSENGERS,rows:bands.filter(row=>row.startHour!==12)}}}}));
  await page.goto('/ko/airport');
+ await page.locator('.airport-hero .flow-compare-toggle').click();
  const reference=page.locator('.airport-hero .airport-flow-reference path');
  await expect(reference).toHaveCount(1);
  const d=await reference.getAttribute('d');

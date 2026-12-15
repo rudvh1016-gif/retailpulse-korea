@@ -24,7 +24,7 @@ import {regionCodes} from './airport-route-country-passengers';
 import {CountryFlag} from './airport-country-flag';
 import {briefText,briefCountryName} from '../lib/brief-localization';
 import {PassengerBriefComparison} from './airport-brief-comparison';
-import {PreparationEvent} from './airport-preparation-event';
+import {PreparationEvent,PreparationEvents} from './airport-preparation-event';
 import type {EventFlightContext} from '../lib/event-country-flights';
 import type {Lang,Terminal} from './retailpulse-data';
 import type {AirportSection} from './airport-view';
@@ -47,7 +47,7 @@ const tabs:Array<[Tab,string]>=[['home','한눈에'],['status','공항 현황'],
 
 
 const FocusLanguage=createContext<Lang>('ko');
-function CalendarPlaceholder({lang:provided}:{lang?:Lang}){const inherited=useContext(FocusLanguage),lang=provided??inherited;return <section id="focus-holidays" className="focus-calendar" aria-busy="true"><div className="focus-section-heading"><div><h2 data-heading="section"><span className="heading-marker" aria-hidden="true"/>{chineseText(lang,"다가오는 국가별 휴일")}</h2><p>{chineseText(lang,"공식 일정 자료를 준비하고 있습니다.")}</p></div></div></section>;}
+function CalendarPlaceholder({lang:provided}:{lang?:Lang}){const inherited=useContext(FocusLanguage),lang=provided??inherited;return <section id="focus-holidays" className="focus-calendar" aria-busy="true"><div className="focus-section-heading"><div><h2 data-heading="section"><span className="heading-marker" aria-hidden="true"/>{chineseText(lang,"다가오는 국가별 휴일")}</h2><p>{chineseText(lang,"일정 불러오는 중")}</p></div></div></section>;}
 const DetailedHolidayList=dynamic(()=>import('./airport-focus-holidays'),{ssr:false,loading:()=> <CalendarPlaceholder/>});
 export function HolidayList(props:{full?:boolean;onMore?:()=>void;lang?:Lang}){
  const [ready,setReady]=useState(Boolean(props.full)),host=useRef<HTMLDivElement>(null);
@@ -66,7 +66,7 @@ export function StaffCalendarContext({onMore,lang='ko'}:{onMore:()=>void;lang?:L
  const start=new Date(day.getTime()-weekday*86400000).toISOString().slice(0,10),end=new Date(day.getTime()+(6-weekday)*86400000).toISOString().slice(0,10);
  const currentEvents=planningHolidays(events,start,end,asOf,new Map());
  if(!currentEvents.length)return null;
- return <section className="focus-staff-calendar"><h3 data-heading="subsection"><span className="heading-marker" aria-hidden="true"/>{chineseText(lang,"이번 주 공식 일정")}</h3><small>{chineseText(lang,start)} ~ {chineseText(lang,end)}{chineseText(lang," · 국가별 공식 일정")}</small>{sortCalendarEvents(currentEvents).map(event=><p key={event.id}><b>{chineseText(lang,event.countryLabel)}: {chineseText(lang,event.name)}</b> {chineseText(lang,event.start)} ~ {chineseText(lang,event.end)}<br/><small>{chineseText(lang,event.scope)} · {chineseText(lang,describeHolidayPeriod(event,asOf).text)}{chineseText(lang," · 확인 ")}{chineseText(lang,event.verifiedAt)}</small></p>)}<button onClick={onMore}>{chineseText(lang,"국가별 일정과 적용 대상 보기 ↗")}</button><small>{chineseText(lang,"일정만으로 고객 국적·매출·출국 집중 시점을 판단하지 않습니다.")}</small></section>;
+ return <section className="focus-staff-calendar"><h3 data-heading="subsection"><span className="heading-marker" aria-hidden="true"/>{chineseText(lang,"이번 주 일정")}</h3><small>{chineseText(lang,start)} ~ {chineseText(lang,end)}{chineseText(lang," · 국가별 일정")}</small>{sortCalendarEvents(currentEvents).map(event=><p key={event.id}><b>{chineseText(lang,event.countryLabel)}: {chineseText(lang,event.name)}</b> {chineseText(lang,event.start)} ~ {chineseText(lang,event.end)}<br/><small>{chineseText(lang,event.scope)} · {chineseText(lang,describeHolidayPeriod(event,asOf).text)}{chineseText(lang," · 확인 ")}{chineseText(lang,event.verifiedAt)}</small></p>)}<button onClick={onMore}>{chineseText(lang,"국가별 일정과 적용 대상 보기 ↗")}</button><small>{chineseText(lang,"일정만으로 고객 국적·매출·출국 집중 시점을 판단하지 않습니다.")}</small></section>;
 }
 function TrendsPlaceholder({lang:provided}:{lang?:Lang}){const inherited=useContext(FocusLanguage),lang=provided??inherited;return <section className="focus-trends" id="focus-country-trends" aria-busy="true"><div className="focus-section-heading focus-trend-heading"><div><h2 data-heading="section" className="focus-trend-question"><span className="heading-marker" aria-hidden="true"/>{chineseText(lang,"한 달의 변화일까, 이어지는 흐름일까")}</h2><p>{chineseText(lang,"월별 공식 여객 자료를 준비하고 있습니다.")}</p></div></div></section>;}
 const DetailedCountryTrends=dynamic(()=>import('./airport-focus-trends'),{ssr:false,loading:()=> <TrendsPlaceholder/>});
@@ -95,10 +95,10 @@ export function CountryBriefing({month,lang='ko'}:{month:string;lang?:Lang}){
 function PreparationBrief({flights,lang='ko'}:{flights?:EventFlightContext;lang?:Lang}){
  const t=(ko:string,en:string,zh:string)=>briefText(lang,ko,en,zh);
  const plan=useBriefPlan();
- if(!plan)return <section className="focus-preparation-brief" aria-label={chineseText(lang,t("다음 주 준비","Next-week planning","下周准备"))} aria-busy="true">{[t("다음 주","Next week","下周")].map((label,index)=><div key={label}><h3 data-heading="subsection" className="focus-brief-band"><span className="heading-marker" aria-hidden="true"/>{chineseText(lang,label)} <small>{chineseText(lang,t('기준일 확인 중','Checking reference date','正在确认基准日期'))}</small></h3><p><span className="focus-event-row">{chineseText(lang,t('공식 일정 확인 중','Checking official dates','正在确认官方日期'))}</span><span className="focus-event-row" aria-hidden="true">&nbsp;</span></p><small>{chineseText(lang,index===0?t("행사·입고 일정과 겹치는 날짜를 대조하세요.","Compare these dates with your events and deliveries.","请对照活动及到货日期。"):t("비교할 월별 실적을 확인하고 있습니다.","Checking comparable monthly results.","正在确认可比较的月度实绩。"))}</small></div>)}</section>;
+ if(!plan)return <section className="focus-preparation-brief" aria-label={chineseText(lang,t("다음 주 준비","Next-week planning","下周准备"))} aria-busy="true">{[t("다음 주","Next week","下周")].map((label,index)=><div key={label}><h3 data-heading="subsection" className="focus-brief-band"><span className="heading-marker" aria-hidden="true"/>{chineseText(lang,label)} <small>{chineseText(lang,t('기준일 확인 중','Checking reference date','正在确认基准日期'))}</small></h3><p><span className="focus-event-row">{chineseText(lang,t('일정 확인 중','Checking official dates','正在确认官方日期'))}</span><span className="focus-event-row" aria-hidden="true">&nbsp;</span></p><small>{chineseText(lang,index===0?t("행사·입고 일정과 겹치는 날짜를 대조하세요.","Compare these dates with your events and deliveries.","请对照活动及到货日期。"):t("비교할 월별 실적을 확인하고 있습니다.","Checking comparable monthly results.","正在确认可比较的月度实绩。"))}</small></div>)}</section>;
  const {weekStart,weekEnd,weeks}=plan;
  const short=(date:Date)=>`${date.getUTCMonth()+1}/${date.getUTCDate()}`;
- const describe=(events:typeof weeks)=>events.length?sortCalendarEvents(events).map(event=><PreparationEvent lang={lang} key={event.id} event={event} flights={flights} planning/>):<><span className="focus-event-row">{chineseText(lang,t("확인된 대표 일정을 대조하고 있습니다.","Checking verified representative dates.","正在核对已确认的代表性日程。"))}</span><span className="focus-event-row" aria-hidden="true">&nbsp;</span></>;
+ const describe=(events:typeof weeks)=>events.length?<PreparationEvents lang={lang} events={sortCalendarEvents(events)} flights={flights} planning/>:<><span className="focus-event-row">{chineseText(lang,t("확인된 대표 일정을 대조하고 있습니다.","Checking verified representative dates.","正在核对已确认的代表性日程。"))}</span><span className="focus-event-row" aria-hidden="true">&nbsp;</span></>;
  return <section className="focus-preparation-brief" aria-label={chineseText(lang,t("다음 주 준비","Next-week planning","下周准备"))}><div><h3 data-heading="subsection" className="focus-brief-band"><span className="heading-marker" aria-hidden="true"/>{chineseText(lang,t("다음 주","Next week","下周"))} <small>{chineseText(lang,short(weekStart))} ~ {chineseText(lang,short(weekEnd))}</small></h3><div className="focus-preparation-events">{describe(weeks)}</div></div></section>;
 }
 function SelectedCountryChanges({context,lang='ko'}:{context:GlanceOverviewContext;lang?:Lang}){
@@ -130,7 +130,7 @@ function TodayReturnContext({context,lang='ko'}:{context:GlanceOverviewContext;l
  const counts=new Map((context.selectedCountryChanges??[]).map(row=>[row.label,row.count]));
  const ending=planningHolidays(events,context.day,context.day,asOf,counts);
  if(!ending.length)return null;
- return <div className="focus-selected-country-changes focus-return-context" aria-label={chineseText(lang,t("오늘 귀국 준비","Today’s return planning","今日返程准备"))}><h3 data-heading="subsection" className="focus-brief-band"><span className="heading-marker" aria-hidden="true"/>{chineseText(lang,context.day===asOf?t("오늘 귀국 준비","Today’s return planning","今日返程准备"):t("선택일 귀국 준비","Return planning for the selected day","所选日期返程准备"))}</h3><div className="focus-return-events">{sortCalendarEvents(ending).map(event=><PreparationEvent lang={lang} key={event.id} event={event} flights={context.eventFlights}/>)}</div></div>;
+ return <div className="focus-selected-country-changes focus-return-context" aria-label={chineseText(lang,t("오늘 귀국 준비","Today’s return planning","今日返程准备"))}><h3 data-heading="subsection" className="focus-brief-band"><span className="heading-marker" aria-hidden="true"/>{chineseText(lang,context.day===asOf?t("오늘 귀국 준비","Today’s return planning","今日返程准备"):t("선택일 귀국 준비","Return planning for the selected day","所选日期返程准备"))}</h3><div className="focus-return-events">{<PreparationEvents lang={lang} events={sortCalendarEvents(ending)} flights={context.eventFlights}/>}</div></div>;
 }
 function InterruptedFlightReferences({context, lang}:{context:GlanceOverviewContext;lang:Lang}) {
  const recovery=context.interruptedFlights;

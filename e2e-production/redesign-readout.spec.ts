@@ -61,7 +61,7 @@ for (const locale of ["ko", "en", "zh", "ja"] as const) {
         console.log(`SUM ${locale} ${viewport.name} ${JSON.stringify((await sum.innerText()).replace(/\s+/g, " ").trim())}`);
         console.log(`FORMULA ${locale} ${viewport.name} ${JSON.stringify((await formula.innerText()).replace(/\s+/g, " ").trim())}`);
         const order: number[] = [];
-        for (const locator of [sum, formula, page.locator(".passenger-transfer-limitation").first(), strip]) {
+        for (const locator of [sum, formula, ...(locale==='ko'?[]:[page.locator(".passenger-transfer-limitation").first()]), strip]) {
           const box = await locator.boundingBox();
           expect(box, "every leading block must render").not.toBeNull();
           order.push(box!.y);

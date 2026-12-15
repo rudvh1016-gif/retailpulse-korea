@@ -112,7 +112,7 @@ export default function DepartureMapBlock({ lang, date, todayKst, dayRelation, t
   const modelTarget=useAirportModelTarget(modelPlacement);
   const monthTarget=useAirportModelTarget(lang==='ko'&&modelPlacement?'airport-departure-month-slot':undefined);
   // One monthly read for this map, whichever of its layouts shows the block.
-  const monthly=useAirportMonthRequest(modelTarget?date:null);
+  const monthly=useAirportMonthRequest(modelTarget&&lang!=='ko'?date:null);
   const nowDateKst = new Date(Date.parse(nowIso) + 9 * 3_600_000).toISOString().slice(0, 10);
   // A last-good summary can straddle midnight. Its old TODAY label must not
   // make the new day's 00:02 look like 00:02 (+1) on the previous date.
@@ -144,7 +144,7 @@ export default function DepartureMapBlock({ lang, date, todayKst, dayRelation, t
   // are withheld; do not show zone counts, shares or official coordinates here.
   const routePassengers=referenceSummary&&<AirportRouteCountryPassengers lang={lang} month={referenceSummary.serviceDateKst.slice(0,7)} terminal={terminal}/>;
   const topReference = routePassengers;
-  const unavailableModel=modelTarget?createPortal(<><AirportSceneModel scope={buildingScope??terminal} lang={lang} className="airport-concept-picture"/>{topReference}<AirportMonthlyFlights lang={lang} terminal={buildingScope??terminal} date={date} monthly={monthly} showSummary={lang!=='ko'} showCountryRanking={lang!=='ko'&&lang!=='zh'&&lang!=='en'}/></>,modelTarget):null;
+  const unavailableModel=modelTarget?createPortal(<><AirportSceneModel scope={buildingScope??terminal} lang={lang} className="airport-concept-picture"/>{topReference}{lang!=='ko'&&<AirportMonthlyFlights lang={lang} terminal={buildingScope??terminal} date={date} monthly={monthly} showCountryRanking={lang!=='zh'&&lang!=='en'}/>}</>,modelTarget):null;
   if (current === undefined) return <>{unavailableModel}<p className="prep-note" data-testid="map-loading">{copy.loading[lang]}</p></>;
   if (current.status === 'FAILED' || !map) return <>{unavailableModel}<p className="prep-note" data-testid="map-failed">{copy.failed[lang]}</p></>;
   if (current.payload.truncated || (span.endMin > 1440 && next?.status === 'OK' && next.payload.truncated)) return <>{unavailableModel}
@@ -187,7 +187,7 @@ export default function DepartureMapBlock({ lang, date, todayKst, dayRelation, t
     const validQueryAt=current.payload.generatedAt&&Number.isFinite(Date.parse(current.payload.generatedAt))?current.payload.generatedAt:null;
     const monthReference=<>
       {topReference}
-      <AirportMonthlyFlights lang={lang} terminal={buildingScope??terminal} date={date} monthly={monthly} showSummary={lang!=='ko'} showCountryRanking={lang!=='ko'&&lang!=='zh'&&lang!=='en'}/>
+      {lang!=='ko'&&<AirportMonthlyFlights lang={lang} terminal={buildingScope??terminal} date={date} monthly={monthly} showCountryRanking={lang!=='zh'&&lang!=='en'}/>}
       {(lang==='ko'||lang==='zh'||lang==='en')&&<p><a href={`/${lang}/airport-countries?mode=zones&date=${encodeURIComponent(date)}&building=${encodeURIComponent(buildingScope??terminal)}`}>{lang==='zh'?'查看各国出发区域 ↗':lang==='en'?'Departures by country and zone ↗':'국가별 출발 구역 보기 ↗'}</a></p>}
     </>;
     return modelTarget&&createPortal(<div data-testid="departure-map" data-window={`${span.startMin}-${span.endMin}`} data-filter="ALL">
@@ -197,7 +197,7 @@ export default function DepartureMapBlock({ lang, date, todayKst, dayRelation, t
         <div className="airport-time-presets" role="group" aria-label={copy.time[lang]}>{presets.map(value=><button key={value} type="button" aria-pressed={preset===value} data-preset={value} onClick={()=>{setPreset(value);setSelected(null);}}>{value==='NEXT1'?contextText(lang,'1시간','1 hour','1小时','1時間'):copy.presets[value][lang]}</button>)}</div>
       </div>
       {preset==='CUSTOM'&&<p className="airport-window-custom" style={{display:'flex',gap:12,flexWrap:'wrap',alignItems:'center'}}><label>{copy.from[lang]} <select value={custom[0]} data-testid="map-from" onChange={event=>{const start=Number(event.target.value);setCustom([start,Math.max(start+1,custom[1])]);}}>{hours.slice(0,24).map(hour=><option key={hour} value={hour}>{String(hour).padStart(2,'0')}:00</option>)}</select></label><label>{copy.to[lang]} <select value={custom[1]} data-testid="map-to" onChange={event=>setCustom([custom[0],Number(event.target.value)])}>{hours.slice(custom[0]+1).map(hour=><option key={hour} value={hour}>{String(hour).padStart(2,'0')}:00</option>)}</select></label></p>}
-      <p className="airport-window-summary" data-testid="model-selected-window"><strong className="airport-model-band">{selectedLabel} · {map.nextDay==='MISSING'?contextText(lang,'확인된','Confirmed','已确认','確認済み'):contextText(lang,'총','Total','共','計')} {map.sides.total}{unit}</strong><br/><span className="prep-note">{date} KST · {windowText(map.window,lang)}{span.endMin>1440?` · ${nextDate}`:''} · {copy.scheduled[lang]}</span></p>
+      <p className="airport-window-summary" data-testid="model-selected-window"><strong className="airport-model-band">{selectedLabel} · {map.nextDay==='MISSING'?contextText(lang,'확인된','Confirmed','已确认','確認済み'):contextText(lang,'총','Total','共','計')} {map.sides.total}{unit}</strong><span className="prep-note">{lang==='ko'?date.slice(5).replace('-','/')+' · 출발 예정 시각 (KST)':<>{date} KST · {windowText(map.window,lang)}{span.endMin>1440?` · ${nextDate}`:''} · {copy.scheduled[lang]}</>}</span></p>
       {map.nextDay==='MISSING'&&<p className="prep-note" role="status" data-testid="map-next-missing">{copy.nextDayMissing[lang]}</p>}
       {map.nextDay!=='MISSING'?<AirportConceptModel map={map} lang={lang} evidence={evidence} compactEvidence/>:<AirportSceneModel scope={buildingScope??terminal} lang={lang} className="airport-concept-picture"/>}
       <p className="prep-note" data-testid="model-check-times"><strong>{basis}</strong>{' · '}{today&&!successCheck&&<>{contextText(lang,'현재 수집 확인 전','Current collection unverified','当前采集待确认','現在の収集確認前')}{' · '}</>}{contextText(lang,'수집 성공 확인','Successful collection check','采集成功确认','収集成功の確認')}: {successCheck?kstClock(successCheck,date):'—'} · {contextText(lang,'화면 자료 조회','Page data read','页面资料查询','画面データ取得')}: {validQueryAt?kstClock(validQueryAt,date):'—'}</p>

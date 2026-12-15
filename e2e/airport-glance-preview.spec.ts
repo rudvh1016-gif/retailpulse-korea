@@ -184,7 +184,7 @@ for(const state of ['failed','missing','partial','zero'] as const)test(`destinat
 for(const [hash,check] of [['airport-month-destinations','details'],['airport-zone-countries','section'],['airport-checkpoints-title','heading'],['airport-forecast-title','heading']] as const)
 test(`airport detail link lands on #${hash} below the sticky bars`,async({page})=>{
  await page.setViewportSize({width:390,height:844});await routeData(page);
- await page.goto(`/ko/airport?terminal=all&date=${date}#${hash}`);await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
+ await page.goto(hash==='airport-month-destinations'?`/ko/airport-countries?mode=zones&building=all&date=${date}#${hash}`:`/ko/airport?terminal=all&date=${date}#${hash}`);await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
  const target=page.locator(`#${hash}`);await expect(target).toHaveCount(1);
  if(check==='details')await expect(target).toHaveJSProperty('open',true);
  await expect.poll(()=>target.evaluate(node=>{const bars=[...document.querySelectorAll<HTMLElement>('.site-header, .airport-context-nav')].filter(bar=>['sticky','fixed'].includes(getComputedStyle(bar).position)).map(bar=>bar.getBoundingClientRect().bottom),covered=Math.max(0,...bars),top=node.getBoundingClientRect().top;return scrollY>0&&top>=covered-1&&top<=covered+24;}),{timeout:10_000}).toBe(true);

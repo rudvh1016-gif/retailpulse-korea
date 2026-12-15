@@ -22,14 +22,14 @@ test('proved observed days render the sample label, numerator, divisor and missi
  assert.match(html,/전월 수집 22일 기준 일평균\(전체 30일 중\)/);assert.match(html,/60,000명\/일/);assert.match(html,/△ 7,081명\/일/);assert.match(html,/△ 12%/);
  assert.match(html,/1,320,000명 ÷ 22일 · 8일 미확인 · 월전체 평균 아님/);assert.doesNotMatch(html,/비교 보류/);
 });
-test('each planning country owns its flag, preserved date/source and optional country metric',()=>{
+test('each planning country owns its flag, date without source links and optional country metric',()=>{
  const event={id:'jp',country:'JP',countryLabel:'일본',name:'문화의 날',start:'2026-11-03',end:'2026-11-03',type:'public_holiday',scope:'전국 공휴일',sourceURL:'https://example.test/jp',meaning_ko:'문화의 날 설명'};
  const japan=renderToStaticMarkup(h(PreparationEvent,{event},h('small',null,'9월 일본 노선 출발 여객, 전월비 +2.7%')));
  const us=renderToStaticMarkup(h(PreparationEvent,{event:{...event,id:'us',country:'US',countryLabel:'미국'}}));
  assert.match(japan,/data-country="JP"/);assert.match(japan,/<img[^>]+width="24" height="24" alt=""/);assert.ok(japan.indexOf('<img')<japan.indexOf('일본:'));
- assert.match(japan,/11\/03<small class="focus-event-weekday">\(화요일\)/);assert.equal((japan.match(/<time /g)||[]).length,1);assert.match(japan,/문화의 날 설명/);assert.match(japan,/https:\/\/example.test\/jp/);assert.match(japan,/9월 일본 노선/);assert.doesNotMatch(us,/9월 일본 노선/);
+ assert.match(japan,/11\/03<small class="focus-event-weekday">\(화요일\)/);assert.equal((japan.match(/<time /g)||[]).length,1);assert.doesNotMatch(japan,/문화의 날 설명|example.test|공식 일정/);assert.match(japan,/9월 일본 노선/);assert.doesNotMatch(us,/9월 일본 노선/);
  const source=readFileSync('app/airport-focus-preview.tsx','utf8');
- assert.match(source,/sortCalendarEvents\(events\)\.map\(event=><PreparationEvent lang=\{lang\} key=\{event.id\} event=\{event\} flights=\{flights\} planning\/>/);
+ assert.ok(source.includes('<PreparationEvents lang={lang} events={sortCalendarEvents(events)} flights={flights} planning/>'));
  assert.match(source,/describe\(weeks\)/);assert.doesNotMatch(source,/describe\(months|kind="month"\/>/);assert.doesNotMatch(source,/<p>\{describe\(months[^}]*\)}<\/p><small>/);
 });
 test('number-first briefing removes the surface while retaining provenance and arithmetic labels',()=>{
@@ -69,7 +69,7 @@ test('planning date weekdays follow each civil date in every supported language 
  for(const file of ['app/airport-focus-production.tsx','app/airport-focus-preview.tsx'])assert.match(readFileSync(file,'utf8'),/<OverviewHeadline lang=\{lang\}/);
 });
 
-test('upcoming summaries keep dates and trends visible while preserving evidence in closed native details',()=>{
+test('upcoming summaries keep dates and trends visible without empty disclosures or official date links',()=>{
  const seed=JSON.parse(readFileSync('data/airport-focus-preview/holidays-summary.json','utf8')).events;
  for(const lang of ['ko','en','zh','ja'] as const){
   for(const country of ['JP','VN','TR']){
@@ -78,10 +78,10 @@ test('upcoming summaries keep dates and trends visible while preserving evidence
    const [visible,details]=html.split('<details');
    assert.match(visible,/<h4>/);assert.match(visible,/<time /);assert.match(visible,/2026-09 route passengers \+2.7%/);
    assert.doesNotMatch(visible,/focus-holiday-gloss|귀국 준비|Return planning|返程准备/);
-   assert.ok(details);assert.doesNotMatch(details,/^ open/);assert.match(details,/<summary>/);
-   assert.match(details,/focus-holiday-gloss/);assert.ok(details.includes(event.sourceURL.replaceAll('&','&amp;')));
+   assert.equal(details,undefined);assert.doesNotMatch(html,/공식 일정|focus-holiday-gloss/);
+   assert.ok(!html.includes(event.sourceURL.replaceAll('&','&amp;')));
    if(country==='TR'){assert.match(visible,/10\/28/);assert.match(visible,/13/);assert.match(visible,/10\/29/);if(lang==='ja')assert.match(visible,/13時から祝日/);}
-   if(lang==='ja')assert.match(details,/日程の詳細/);
+
    if(lang==='en'||lang==='zh')assert.doesNotMatch(html,/[가-힣]/);
   }
  }
@@ -121,7 +121,7 @@ test('event title and institutional scope remain distinct without removing evide
  const event={id:'th',country:'TH',countryLabel:'태국',name:'Chulalongkorn 국왕 추모일',start:'2026-10-23',end:'2026-10-23',type:'bank_holiday',scope:'금융기관 휴일. 민간 전체 휴무가 아닙니다.',sourceURL:'https://example.test/th'};
  const html=renderToStaticMarkup(h(PreparationEvent,{event}));
  assert.match(html,/<h4>.*Chulalongkorn 국왕 추모일<\/h4><small class="focus-event-scope">\(금융기관\)<\/small>/);
- assert.match(html,/민간 전체 휴무가 아닙니다/);assert.match(html,/https:\/\/example.test\/th/);
+ assert.doesNotMatch(html,/민간 전체 휴무가 아닙니다|example.test|공식 일정/);
  const staff=readFileSync('app/airport-staff-route-holiday.tsx','utf8');
  assert.match(staff,/<h4>.*<CountryFlag code=\{event.country\} size=\{18\}\/>.*\{countryName\(event.country,event.countryLabel,lang\)\} \{label.name\}<\/h4>/);
  assert.match(staff,/className="staff-holiday-scope">\{scope\}/);

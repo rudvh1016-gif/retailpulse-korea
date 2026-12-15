@@ -449,7 +449,7 @@ test("production airport composition is one compact tabbed module at every requi
         await expect(dailyTotal).toContainText("금일 두 예고 수치 단순 합계");
         await expect(formula).toContainText("출국장 예상");
         await expect(formula).toContainText("환승 보안검색 예상");
-        await expect(page.locator(".passenger-transfer-limitation").first()).toContainText("전체 출발객 수 아님");
+        await expect(page.locator(".passenger-transfer-limitation,.departure-hall-scope-note")).toHaveCount(0);
       } else {
         await expect(dailyTotal).toContainText("금일 출국장 공식 예상 승객");
       }

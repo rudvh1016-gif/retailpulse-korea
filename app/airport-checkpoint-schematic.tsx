@@ -106,7 +106,6 @@ export function AirportCheckpointSchematic({terminal,rows,now,lang,showSeverity=
   </div>
   {!showSeverity&&<><p className="checkpoint-schematic-time">{observationClock}</p><p className="checkpoint-schematic-basis">{checkpointMethodCopy(lang)} {checkpointTimingCopy(lang)}</p></>}
   <p className="checkpoint-schematic-basis">{t(lang,'— 미확인 · *0분은 운영 확인 · 오래된 값은 회색','— unconfirmed · *0 min: check operation · old values are grey','— 未确认 · *0分需确认运营 · 旧值为灰色','— 未確認 · *0分は運営を確認 · 古い値は灰色')}</p>
-  <p className="checkpoint-schematic-basis">{t(lang,'막대는 대기시간 0~60분 기준 · 60분 이상은 가득 표시','Bars show waits on a 0–60 min scale · full at 60 min or more','等候条以0至60分钟为基准 · 60分钟以上显示满格','バーは待ち時間0〜60分の目盛り・60分以上で満杯表示')}</p>
   {showSeverity&&terminal==='T1'&&<p className="checkpoint-schematic-basis">{t(lang,'T1 색상은 코리테일 분 단위 기준 · 공식 혼잡 등급 아님','T1 colors use KORETAIL minute bands, not official congestion grades.','T1配色采用KORETAIL分钟标准，非官方拥挤等级。','T1の色はKORETAILの分単位基準で、公式混雑等級ではありません。')}</p>}<details className="checkpoint-schematic-details">
    <summary>{t(lang,'대기 인원·시각·출처','People, times and source','等候人数、时刻与来源','待機人数・時刻・出典')}</summary>
    {terminalRows.length?<ul className="checkpoint-observation-list">{terminalRows.map((row,index)=>{
