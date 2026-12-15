@@ -51,10 +51,10 @@ test('reviewed EVN mapping repairs stored October 7 names without trusting stale
  assert.ok(countryDayObservations(unknown).every(v=>!v.complete&&v.value===null));
 });
 test('stored destinations can be classified again without dropping a day or counting Juba as a comparison market',()=>{
- const names=['하코다테','우이산','구이양','멜버른','주바 국제공항'];
+ const names=['하코다테','우이산','구이양','멜버른','주바 국제공항','청주','황산','쓰옌 무당산'];
  const scanned=dailyFlightProfile(names.map((airportCode,i)=>({...row,physicalFlightId:'flight'+i,airportCode})),day,true);
  const series=storedCountryDayObservations([{day,payload:JSON.stringify({profile:scanned})}]);
  assert.equal(series.length,12);
  assert.ok(series.every(r=>r.complete));
- assert.deepEqual(series.filter(r=>r.value).map(r=>[r.country,r.value]),[['CN',2],['JP',1],['AU',1]]);
+ assert.deepEqual(series.filter(r=>r.value).map(r=>[r.country,r.value]),[['CN',4],['JP',1],['AU',1]]);
 });

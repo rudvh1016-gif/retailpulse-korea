@@ -23,6 +23,11 @@
    "title": "Incheon Airport departure options (Korean label and IATA) reviewed against OurAirports (IATA, airport and ISO country)",
    "url": "https://www.airport.kr/ap_ko/869/subview.do ; https://ourairports.com/data/airports.csv",
    "checkedOn": "2026-12-15"
+  },
+  "stored+ourairports": {
+   "title": "Incheon Airport collected departures (Korean labels on 2026-11-04 and 2026-12-04) matched to OurAirports (airport, IATA and ISO country)",
+   "url": "https://koretaildata.com/api/live/flights?date=2026-11-04 ; https://koretaildata.com/api/live/flights?date=2026-12-04 ; https://ourairports.com/data/airports.csv",
+   "checkedOn": "2026-12-15"
   }
  },
  "groupOf": {
@@ -1297,6 +1302,27 @@
    "en": "Hakodate Airport",
    "country": "JP",
    "source": "airportkr+ourairports"
+  },
+  {
+   "name": "쓰옌 무당산",
+   "iata": "WDS",
+   "en": "Shiyan Wudangshan Airport",
+   "country": "CN",
+   "source": "stored+ourairports"
+  },
+  {
+   "name": "청주",
+   "iata": "CJJ",
+   "en": "Cheongju International Airport",
+   "country": "KR",
+   "source": "stored+ourairports"
+  },
+  {
+   "name": "황산",
+   "iata": "TXN",
+   "en": "Huangshan Tunxi International Airport",
+   "country": "CN",
+   "source": "stored+ourairports"
   }
  ]
 }
