@@ -238,6 +238,7 @@ test('a first airport visit shows verified rolling departures before saving, wit
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  await page.goto('/ko?insight=briefing&terminal=all&date='+day);
  await expect(card).toContainText('T1 + T2');
+ await expect(page.getByTestId('shift-settings').getByRole('combobox',{name:'터미널',exact:true})).toHaveValue('');
  await page.goto('/ko?insight=briefing&terminal=T2&date=2026-10-31');
  await expect(page.getByTestId('shift-settings')).toBeVisible();
  await expect(card).toHaveCount(0);
@@ -274,4 +275,54 @@ test('a temporary building change preserves the saved store and sharing starts w
  await expect(scope).toContainText('T2');
  await expect(message).toBeVisible();
  await expect(card.getByRole('checkbox',{name:/상세 문구로 공유/})).not.toBeChecked();
+});
+
+test('custom slots save only the hours on request, keep handoff private and repeat tomorrow',async({page})=>{
+ await fixtures(page);
+ await page.goto('/ko?insight=briefing&from=airport&terminal=T2&date='+day);
+ const settings=page.getByTestId('shift-settings'),key='koretail-shift-hours-v1-오픈';
+ await settings.getByRole('button',{name:'오픈',exact:true}).click();
+ expect(await page.evaluate(key=>localStorage.getItem(key),key)).toBeNull();
+ await saveShift(page);
+ expect(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)??'null'),key)).toEqual(shift.hours);
+ await page.getByTestId('shift-details').locator(':scope > summary').click();
+ const preview=page.getByTestId('handoff-preview');
+ await expect(preview).toBeAttached();
+ await expect(preview).not.toContainText('07:00–15:00');
+ await page.locator('[name=handoff-task]').selectOption('1');
+ await expect(preview).toContainText('포장');
+ await page.reload();
+ await page.getByTestId('shift-briefing').getByRole('button',{name:'설정 변경',exact:true}).click();
+ await settings.getByRole('button',{name:'미들',exact:true}).click();
+ await expect(settings.getByRole('combobox',{name:'근무 시작',exact:true})).toHaveValue('');
+ await settings.getByRole('button',{name:'오픈',exact:true}).click();
+ await expect(settings.getByRole('combobox',{name:'근무 시작',exact:true})).toHaveValue('07:00');
+ await settings.getByRole('button',{name:'저장한 오픈 시간 삭제'}).click();
+ expect(await page.evaluate(key=>localStorage.getItem(key),key)).toBeNull();
+ await page.reload();
+ await page.getByRole('button',{name:'내일도 같은 시간으로 보기'}).click();
+ await expect(page.getByTestId('shift-scope')).toContainText('07:00–15:00');
+ await expect(page.getByTestId('shift-upcoming')).toHaveCount(0);
+ expect(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)??'null'),BUSINESS_KEY)).toEqual(shift);
+});
+
+test('departure search keeps its query when switching to now and back and never mixes dates', async({page})=>{
+ await fixtures(page);
+ for(const date of [day,'2026-10-31','2026-11-02']){
+  await page.goto('/ko?terminal=T2&date='+date);
+  await page.locator('.app[data-hydrated=true]').waitFor();
+  await page.getByRole('button',{name:'항공편 검색',exact:true}).first().click();
+  const scope=page.locator('dialog[open]'), search=scope.getByRole('searchbox');
+  await expect(search).toBeVisible();
+  const now=scope.getByRole('button',{name:'지금부터 출발편 보기'});
+  if(date!==day){await expect(now).toHaveCount(0);continue;}
+  await search.fill('NRT');
+  await expect(scope.locator('.k-flight')).toHaveCount(2);
+  await now.focus();await page.keyboard.press('Enter');
+  await expect(scope.locator('.k-flight')).toHaveCount(1);
+  await expect(scope.locator('.k-flight')).toContainText('16:00');
+  await scope.getByRole('button',{name:/이전 출발편도 보기/}).click();
+  await expect(search).toHaveValue('NRT');
+  await expect(scope.locator('.k-flight')).toHaveCount(2);
+ }
 });

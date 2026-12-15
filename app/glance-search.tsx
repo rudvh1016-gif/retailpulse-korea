@@ -21,17 +21,21 @@ type Props = {
   collectedAt?:string|null;
   scopeLabel:string;
   pending:boolean;
+  currentMinute?:string|null;
 };
 
 const normalize=(value:string)=>value.normalize('NFKC').replace(/[\s-]+/g,'').toUpperCase();
 
-export function GlanceSearch({lang,departures,initialCountry,collectedAt,scopeLabel,pending}:Props) {
+export function GlanceSearch({lang,currentMinute=null,departures,initialCountry,collectedAt,scopeLabel,pending}:Props) {
   const t=homeText(lang);
   const names=useMemo(()=>new Intl.DisplayNames([lang],{type:'region'}),[lang]);
   const [query,setQuery]=useState(initialCountry ? countryName(initialCountry,lang,names) : '');
   const [country,setCountry]=useState(initialCountry);
   const [chosen,setChosen]=useState<string|null>(null);
   const [limit,setLimit]=useState(40);
+  // Freeze the requested lower bound, never move a list somebody is reading.
+  const [from,setFrom]=useState<string|null>(null);
+  const active=from&&currentMinute&&from.slice(0,10)===currentMinute.slice(0,10)?from:null;
   const scroll=useRef<HTMLDivElement>(null);
   useEffect(()=>{
     if(chosen)scroll.current?.querySelector('.k-detail')?.scrollIntoView({block:'nearest'});
@@ -50,7 +54,8 @@ export function GlanceSearch({lang,departures,initialCountry,collectedAt,scopeLa
     }).sort((a,b)=>a.time.localeCompare(b.time)||a.flight.flightNumber.localeCompare(b.flight.flightNumber));
   },[departures,lang,names]);
   const term=normalize(query);
-  const filtered=rows.filter(row=>country?row.code===country:!term||row.fields.some(value=>value.includes(term)));
+  const matches=rows.filter(row=>country?row.code===country:!term||row.fields.some(value=>value.includes(term)));
+  const filtered=active?matches.filter(row=>kstNowIsoOf(row.flight.scheduledAt).slice(0,16)>=active):matches;
   const select=(value:string)=>{
     setQuery(value);setCountry(undefined);setLimit(40);setChosen(null);
     if(scroll.current)scroll.current.scrollTop=0;
@@ -63,6 +68,10 @@ export function GlanceSearch({lang,departures,initialCountry,collectedAt,scopeLa
     <input className="k-search-input" type="search" autoComplete="off" value={query} onChange={e=>select(e.currentTarget.value)}
       aria-label={t('항공편 검색어','Search departures','搜索航班','出発便を検索')}
       placeholder={t('도시, 국가, 항공편명','City, country or flight number','城市、国家或航班号','都市・国・便名')}/>
+    {currentMinute&&departures&&<button type="button" className="shift-edit" style={{minHeight:44}} aria-pressed={!!active}
+      onClick={()=>{setFrom(active?null:currentMinute);setChosen(null);}}>
+      {active?active.slice(11)+' KST · '+t('이전 출발편도 보기','Include earlier flights','也显示此前航班','以前の便も表示'):t('지금부터 출발편 보기','Show departures from now','查看现在起的航班','今からの出発便を表示')}
+    </button>}
     <div ref={scroll} className="k-results">
       <b role="status">{pending?loading:!departures?missing:filtered.length+t('편',' flights','班','便')}</b>
       {departures&&!filtered.length&&<p className="k-note">{t('일치하는 출발편이 없습니다.','No matching flights.','没有匹配的航班。','該当する出発便はありません。')}</p>}

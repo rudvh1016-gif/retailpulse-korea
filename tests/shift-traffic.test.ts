@@ -33,7 +33,7 @@ test('one attribution on a safe page, independent shift events, no private text 
   const a=await import('./lib/personal-analytics.ts');
   a.setAnalyticsConsent(false);a.trackPageView('/ko');a.trackPersonalEvent('shift_open');
   assert.equal(window.dataLayer,undefined);
-  a.setAnalyticsConsent(true);a.trackPageView('/ko');a.trackPageView('/ko');a.trackPageView('/ko/airport');
+  a.setAnalyticsConsent(true,true);a.trackPageView('/ko');a.trackPageView('/ko');a.trackPageView('/ko/airport');
   for (const name of ['shift_open','shift_result','shift_visible_3s']) a.trackPersonalEvent(name,{time:'private',role:'private'});
   const data=window.dataLayer.map(x=>Array.from(x));
   assert.equal(data.find(x=>x[0]==='config')[2].campaign_source,'kakao');
@@ -144,4 +144,39 @@ test('discard a late timeout or a queued exit before counting a continuous expos
   stale();assert.equal(n,0);
   active.next=[entry(.2),entry(1)];timer();assert.equal(n,0);
   active.send(1);timer();assert.equal(n,1);stop();
+`));
+
+test('basic and legacy visits never send the extra sample or replay it after granting permission',()=>run(`
+  import assert from 'node:assert/strict';
+  process.env.NEXT_PUBLIC_GA4_MEASUREMENT_ID='G-TEST1234';
+  process.env.NEXT_PUBLIC_GA4_ENABLED='true';
+  globalThis.window={location:new URL('https://koretaildata.com/ko?insight=briefing&via=kakao'),navigator:{}};
+  globalThis.document={referrer:'https://search.naver.com/?q=private',createElement:()=>({dataset:{}}),head:{append:()=>{}}};
+  const a=await import('./lib/personal-analytics.ts');
+  a.trackPersonalEvent('shift_open');
+  a.setAnalyticsConsent(true);a.trackPageView('/ko');a.trackPersonalEvent('shift_saved');
+  a.setAnalyticsConsent(true,false);a.trackPersonalEvent('shift_open');
+  const events=()=>window.dataLayer.filter(x=>x[0]==='event').map(x=>x[1]);
+  assert.deepEqual(events(),['page_view']);
+  assert.ok(!JSON.stringify(window.dataLayer).includes('kakao'));
+  a.setAnalyticsConsent(true,true);a.trackPersonalEvent('shift_open',{terminal:'T2',industry:'fashion'});
+  assert.deepEqual(events(),['page_view','shift_open']);
+  assert.ok(!JSON.stringify(window.dataLayer).includes('fashion'));
+  a.setAnalyticsConsent(true,false);a.trackPersonalEvent('shift_visible_3s');
+  for (const optOut of [{doNotTrack:'1'},{globalPrivacyControl:true}]) {
+    window.navigator=optOut;a.setAnalyticsConsent(true,true);a.trackPersonalEvent('shift_saved');
+  }
+  assert.deepEqual(events(),['page_view','shift_open']);
+`));
+test('stale airport links and restored documents do not duplicate arrivals',()=>run(`
+  import assert from 'node:assert/strict';
+  const t=await import('./lib/shift-traffic.ts');
+  const url='https://koretaildata.com/ko?insight=briefing&from=airport&terminal=T2&date=2026-11-01';
+  let type='navigate';
+  globalThis.window={location:new URL(url),performance:{getEntriesByType:()=>[{type}]}};
+  assert.equal(t.consumeAirportEntry(),true);assert.equal(t.consumeAirportEntry(),false);
+  for (type of ['reload','back_forward']) {
+    assert.equal(t.classifyEntry('https://koretaildata.com/ko?insight=briefing&via=qr',''),'internal');
+    assert.equal(t.consumeAirportEntry(),false);
+  }
 `));

@@ -2,15 +2,15 @@
 import {consumeAirportEntry} from '../lib/shift-traffic';
 import {onShiftVisibility,shiftUncovered} from '../lib/shift-visibility';
 
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useRef, useState, type ReactNode} from 'react';
 import {analyticsAvailable, trackPersonalEvent} from '../lib/personal-analytics';
 import {useAnalyticsConsent} from './analytics-consent';
 
 // Optional baseline outside the shift panel. No role persisted on the device.
 export function SellerVisitChoice({origin}: {origin: 'airport' | 'home'}) {
-  const {ready,enabled} = useAnalyticsConsent();
+  const {ready,briefing} = useAnalyticsConsent();
   const [sent,setSent] = useState(false);
-  if (!ready || !enabled || !analyticsAvailable()) return null;
+  if (!ready || !briefing || !analyticsAvailable()) return null;
   return <details className="truth-note">
     <summary style={{cursor:'pointer',minHeight:44,display:'flex',alignItems:'center'}}>판매사원 이용 조사 (선택) ›</summary>
     {sent ? <p role="status">응답을 선택했어요.</p> : <>
@@ -26,10 +26,10 @@ export function SellerVisitChoice({origin}: {origin: 'airport' | 'home'}) {
 }
 
 export function ShiftOpening({lang,missing}: {lang:string;missing:boolean}) {
-  const {ready,enabled}=useAnalyticsConsent();
+  const {ready,briefing}=useAnalyticsConsent();
   const opened=useRef(false), failed=useRef(false);
   useEffect(()=>{
-    if (!ready || !enabled || !analyticsAvailable()) return;
+    if (!ready || !briefing || !analyticsAvailable()) return;
     const record=()=>{
       if (!shiftUncovered()) return;
       if (!opened.current) {
@@ -46,6 +46,38 @@ export function ShiftOpening({lang,missing}: {lang:string;missing:boolean}) {
     };
     record();
     return onShiftVisibility(record);
-  },[ready,enabled,lang,missing]);
+  },[ready,briefing,lang,missing]);
   return null;
+}
+
+/** A link can mount below the fold. Exposure, click and arrival are distinct. */
+export function AirportShiftLink({terminal,children}:{terminal:'all'|'T1'|'T2';children:ReactNode}) {
+  const link=useRef<HTMLAnchorElement>(null);
+  const viewed=useRef(false);
+  const {ready,briefing}=useAnalyticsConsent();
+  useEffect(()=>{
+    const node=link.current;
+    if(!ready||!briefing||!node||viewed.current||!analyticsAvailable()||typeof IntersectionObserver==='undefined')return;
+    let observer: IntersectionObserver | undefined;
+    function observe(){
+      observer?.disconnect();
+      observer=undefined;
+      if(!node||viewed.current||!shiftUncovered())return;
+      const active=new IntersectionObserver(entries=>{
+        const entry=entries.at(-1);
+        if(active!==observer||!entry?.isIntersecting||entry.intersectionRatio<=0||!shiftUncovered()||viewed.current)return;
+        viewed.current=true;
+        active.disconnect();
+        trackPersonalEvent('shift_airport_view',{language:'ko'});
+      },{threshold:[0,0.01]});
+      observer=active;
+      active.observe(node);
+    }
+    const unsubscribe=onShiftVisibility(observe);
+    observe();
+    return ()=>{unsubscribe();observer?.disconnect();observer=undefined;};
+  },[ready,briefing]);
+  return <a ref={link} className="shift-entry-link" style={{display:'inline-flex',alignItems:'center',minHeight:48}}
+    onClick={()=>trackPersonalEvent('shift_airport_click',{language:'ko'})}
+    href={'/ko?insight=briefing&from=airport&terminal='+terminal}>{children}</a>;
 }

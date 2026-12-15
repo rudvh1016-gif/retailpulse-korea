@@ -8,7 +8,7 @@ import {airportRankingPeriod} from '../lib/airport-month-labels';
 import {domesticDestinationLabel} from '../lib/airport-domestic-labels';
 const t=(lang:Lang,ko:string,en:string,zh:string,ja:string)=>({ko,en,zh,ja})[lang];
 const blenderFlags=new Set(['CN','JP','US','VN']);
-const svgFlags=new Set('AE AT AU BN CA CH CZ DE DK ES ET FI FR GB GE GU HK HU ID IN IT KG KH KR KZ LA LK MM MN MO MP MX MY NL NP NZ PH PL PT QA SG SS TH TM TR TW UZ'.split(' '));
+const svgFlags=new Set('AE AM AT AU BN CA CH CZ DE DK ES ET FI FR GB GE GU HK HU ID IN IT KG KH KR KZ LA LK MM MN MO MP MX MY NL NP NZ PH PL PT QA SG SS TH TM TR TW UZ'.split(' '));
 function Flag({country}:{country:string}){
  const src=blenderFlags.has(country)?`/images/airport-flags/${country}.webp`:svgFlags.has(country)?`/images/airport-flags/fallback/${country.toLowerCase()}.svg`:null;
  return src?<img src={src} width="24" height="24" alt="" loading="lazy" decoding="async"/>:<span aria-hidden="true">{country}</span>;

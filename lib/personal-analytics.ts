@@ -33,6 +33,16 @@ export function analyticsAvailable() {
 }
 let consent: boolean | null = null;
 let initialized = false;
+let allowShift = false;
+const extendedEvents = new Set<string>([...Object.values(entryEvents), ...shiftEvents]);
+
+// The additional choice never overrides an opt-out signal or internal traffic.
+export function shiftSignalsAllowed() {
+  if (typeof window === 'undefined' || operatorTraffic()) return false;
+  const nav = window.navigator as (Navigator & {globalPrivacyControl?: boolean; msDoNotTrack?: string}) | undefined;
+  const dnt = nav?.doNotTrack ?? (window as Window & {doNotTrack?: string}).doNotTrack ?? nav?.msDoNotTrack;
+  return !nav?.globalPrivacyControl && dnt !== '1' && dnt !== 'yes';
+}
 let entry: EntrySource | null = null;
 let lastPage: string | null = null;
 const pending: Array<{name: EventName; params: Record<string,string>}> = [];
@@ -57,7 +67,7 @@ function init() {
   w.gtag('consent','default',{analytics_storage:'granted',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
   w.gtag('js',new Date());
   // Never send referrer, queries, fragments, titles, user properties or automatic page views.
-  if (safeAnalyticsPath(window.location.pathname ?? '')) {
+  if (allowShift && safeAnalyticsPath(window.location.pathname ?? '')) {
     entry = classifyEntry(window.location.href, document.referrer ?? '');
   }
   w.gtag('config',measurementId,{...campaignFields(entry ?? 'unknown'),send_page_view:false,allow_google_signals:false,allow_ad_personalization_signals:false,page_location:window.location.origin,page_referrer:'',page_title:'KORETAIL',...(operatorTraffic() ? {traffic_type:'internal'} : {})});
@@ -69,12 +79,19 @@ function init() {
   document.head.append(script);
   return true;
 }
-export function setAnalyticsConsent(enabled: boolean) {
+// Defaults and legacy one-argument callers never grant the additional choice.
+export function setAnalyticsConsent(enabled: boolean, briefing = false) {
+  const previous = allowShift;
+  allowShift = enabled && briefing && shiftSignalsAllowed();
+  if (!allowShift) entry = null;
   if (!enabled) { lastPage = null; entry = null; }
   consent = enabled;
   if(measurementId && isProductionAnalyticsPage()) {
     const w = window as unknown as AnalyticsWindow;
     w[`ga-disable-${measurementId}`] = !enabled;
+    if (enabled && initialized && previous && !allowShift) {
+      w.gtag?.('set',{campaign_source:null,campaign_medium:null,campaign_name:null});
+    }
     if(initialized) w.gtag?.('consent','update',{analytics_storage:enabled?'granted':'denied'});
   }
   if(enabled && init()) {
@@ -83,7 +100,10 @@ export function setAnalyticsConsent(enabled: boolean) {
 }
 export function trackPersonalEvent(name: EventName, params: Params = {}) {
   if(!measurementId || !isProductionAnalyticsPage() || !names.includes(name)) return;
-  const safe = safeAnalyticsParams(params);
+  // Do not queue any new event from before a choice. Shift events use only
+  // a language code, even if a caller inadvertently passes other fields.
+  if (extendedEvents.has(name) && (!allowShift || !shiftSignalsAllowed())) return;
+  const safe = safeAnalyticsParams(extendedEvents.has(name) ? {language:params.language} : params);
   if(consent === null) { if(pending.length < 20) pending.push({name,params:safe}); return; }
   if(!consent) return;
   if(!init()) { if(pending.length < 20) pending.push({name,params:safe}); return; }

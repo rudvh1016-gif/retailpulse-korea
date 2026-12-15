@@ -60,9 +60,9 @@ export function campaignFields(source: EntrySource) {
   return { campaign_source, campaign_medium, campaign_name: campaign_medium === 'organic' ? 'search' : 'shift_links' };
 }
 export const shiftEvents = [
-  'seller_visit_opt_in','seller_visit_airport','seller_visit_home','shift_airport_click',
+  'seller_visit_opt_in','seller_visit_airport','seller_visit_home','shift_airport_view','shift_airport_click',
   'shift_open','shift_date_missing','shift_from_airport','shift_setup_shown','shift_saved','shift_save_failed',
   'shift_result','shift_partial','shift_unavailable','shift_visible_3s',
   'shift_seller_opt_in','shift_seller_visible_3s','shift_copied','shift_image_created',
-  'shift_share_target_chosen','business_hours_save_failed',
+  'shift_share_target_chosen','shift_share_cancelled','shift_share_failed','business_hours_save_failed',
 ] as const;

@@ -197,3 +197,12 @@
 #airport-insight-briefing .shift-handoff label {display:flex;align-items:center;gap:9px;min-height:48px;font-size:14px;cursor:pointer}
 #airport-insight-briefing .shift-handoff input {width:17px;height:17px;flex-shrink:0;accent-color:#075bd6}
 #airport-insight-briefing .shift-handoff pre {white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:14px;line-height:1.6;margin:0 0 10px;color:inherit}
+
+#airport-insight-briefing .shift-slot {display:flex;gap:4px;flex-wrap:wrap;margin-top:10px}
+#airport-insight-briefing .shift-slot button {flex:1 0 auto;min-height:48px;padding:0 5px;border-bottom:1px solid transparent;font-size:14px}
+#airport-insight-briefing .shift-slot button[aria-pressed=true] {color:#075bd6;border-bottom-color:currentColor;font-weight:700}
+#airport-insight-briefing .shift-slot-note {display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;color:#48607e;font-size:14px}
+#airport-insight-briefing :is(.shift-slot-note button,.shift-repeat) {font-size:14px;color:#075bd6;min-height:48px}
+#airport-insight-briefing .shift-task {flex-wrap:wrap;justify-content:space-between}
+#airport-insight-briefing .shift-task select {color:inherit;background:#fff;min-height:48px;padding-inline:8px;border:1px solid #dce5f0;border-radius:11px;font-size:14px}
+#airport-insight-briefing .shift-slot button:is(:focus-visible,:hover) {text-decoration:underline;text-underline-offset:4px}

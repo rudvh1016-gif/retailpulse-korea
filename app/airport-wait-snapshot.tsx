@@ -4,8 +4,7 @@ import {kstNowIsoOf} from '../lib/kst';
 import type {QueueHeatReading} from '../lib/airport-queue-heat';
 import type {GlanceScope} from '../lib/airport-glance';
 import type {Lang} from './retailpulse-data';
-import {SellerVisitChoice} from './shift-entry';
-import {trackPersonalEvent} from '../lib/personal-analytics';
+import {AirportShiftLink,SellerVisitChoice} from './shift-entry';
 import {GlanceIcon} from './glance-icons';
 
 const lines={
@@ -84,7 +83,7 @@ export function AirportWaitSnapshot({rows,terminal,now}:{
      <a href="#airport-checkpoints-title">전체 보기<GlanceIcon name="right" size={15}/></a>
    </div>
    <CheckpointRanking rows={rows} now={now} scope={terminal} lang="ko" empty="최근 대기 시간은 전체 보기에서 확인해 주세요"/>
-   <p className="truth-note"><a className="shift-entry-link" style={{display:'inline-flex',alignItems:'center',minHeight:44}} onClick={()=>trackPersonalEvent('shift_airport_click',{language:'ko'})} href={'/ko?insight=briefing&from=airport&terminal='+terminal}>내 근무 브리핑 보기 <GlanceIcon name="right" size={15}/></a></p>
+   <p className="truth-note"><AirportShiftLink terminal={terminal}>내 근무 브리핑 보기 <GlanceIcon name="right" size={15}/></AirportShiftLink></p>
    <SellerVisitChoice origin="airport"/>
  </section>;
 }

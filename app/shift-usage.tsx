@@ -23,7 +23,7 @@ const label = {
 } as const;
 
 export function ShiftUsage(props: Props) {
-  const {ready, enabled} = useAnalyticsConsent();
+  const {ready, briefing} = useAnalyticsConsent();
   // Keep panel-level deduplication across consent changes, but forget the
   // current participation and cancel any pending timer on withdrawal.
   const sent = useRef(new Set<AnalyticsEventName>());
@@ -32,7 +32,7 @@ export function ShiftUsage(props: Props) {
     sent.current.add(event);
     trackPersonalEvent(event, {language:props.lang});
   },[props.lang]);
-  return ready && enabled && analyticsAvailable() ? <ActiveUsage {...props} sent={sent} once={once}/> : null;
+  return ready && briefing && analyticsAvailable() ? <ActiveUsage {...props} sent={sent} once={once}/> : null;
 }
 function ActiveUsage({lang,configured,state,numeric,resultRef,scope,sent,once}: Props & {
   sent: RefObject<Set<AnalyticsEventName>>;

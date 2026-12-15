@@ -16,7 +16,7 @@
  * the biggest number on the screen. So the test asserts real rendered geometry
  * (getBoundingClientRect) and DOM order, not just that the blocks exist.
  */
-import { test, expect } from "@playwright/test";
+import { test, expect, type Locator } from "@playwright/test";
 import { routeSummary, SUMMARY_FIXTURE } from "./summary-fixture";
 
 /**
@@ -46,6 +46,36 @@ const ORDER = [
   '[data-testid="airport-mtd"]',
   ".airport-month-chart",
 ] as const;
+
+// Both fixtures cover 13 days. Only the chart's own scrollport can overflow.
+// Test its width and the actual reachability of the edge labels and day controls.
+async function expectMonthScroll(mtd: Locator) {
+  const strip = mtd.locator(".airport-month-chart > .airport-month-scroll");
+  await expect(strip).toHaveCSS("overflow-x", "auto");
+  const controls = strip.locator(".airport-month-picks button");
+  await expect(controls).toHaveCount(13);
+  await expect(strip.locator(".airport-month-ticks span")).toHaveText(["1", "5", "10", "13"]);
+  const geometry = await strip.evaluate(el => {
+    const saved = el.scrollLeft;
+    const frame = el.getBoundingClientRect();
+    const inside = (selector: string) => {
+      const box = el.querySelector(selector)!.getBoundingClientRect();
+      return box.width > 0 && box.left >= frame.left - 1 && box.right <= frame.right + 1;
+    };
+    const atEdge = (edge: "first" | "last") =>
+      inside(`.airport-month-ticks span:${edge}-child`) && inside(`.airport-month-picks button:${edge}-child`);
+    try {
+      el.scrollTo({left: 0, behavior: "instant"});
+      const start = atEdge("first");
+      el.scrollTo({left: el.scrollWidth, behavior: "instant"});
+      return {start, end: atEdge("last"), width: el.clientWidth, full: el.scrollWidth};
+    } finally {
+      el.scrollTo({left: saved, behavior: "instant"});
+    }
+  });
+  expect(geometry.start && geometry.end, "both edge dates must fit when reached").toBe(true);
+  expect(Math.abs(geometry.full - Math.max(geometry.width, 13 * 44))).toBeLessThanOrEqual(1);
+}
 
 for (const lang of ["ko", "en", "zh", "ja"] as const) {
   for (const width of [390, 1280]) {
@@ -164,9 +194,9 @@ for (const lang of ["ko", "en", "zh", "ja"] as const) {
         expect(x + w, "no bar may run past the plot's right edge").toBeLessThanOrEqual(100.01);
       }
 
-      // Only the dedicated day scroller can overflow. Keep each day accessible without scrolling the page.
-      await expect(page.locator('.airport-month-scroll')).toHaveCSS('overflow-x', 'auto');
-      const clipped = await page.locator('.airport-sum-formula *, .airport-mtd *:not(.airport-month-scroll)').evaluateAll(els => els
+      // All descendants of the scrollport still participate in the clipping check.
+      await expectMonthScroll(mtd);
+      const clipped = await page.locator('.airport-sum-formula *, .airport-mtd *:not(.airport-month-chart > .airport-month-scroll)').evaluateAll(els => els
         .map(el => ({ text: (el.textContent ?? "").trim().slice(0, 40), over: el.scrollWidth - el.clientWidth }))
         .filter(x => x.over > 1));
       expect(clipped, "no clipped figure in the sum or month block").toEqual([]);
@@ -252,8 +282,8 @@ for (const lang of ["ko", "en", "zh", "ja"] as const) {
       expect(cumulativeText, "no cumulative figure may be reported past a gap").not.toMatch(/[0-9]/);
       expect(cumulativeText).toContain(mtdCopy.cumulative[lang]);
 
-      await expect(page.locator('.airport-month-scroll')).toHaveCSS('overflow-x', 'auto');
-      expect(await page.locator('.airport-mtd *:not(.airport-month-scroll)').evaluateAll(els => els
+      await expectMonthScroll(mtd);
+      expect(await page.locator('.airport-mtd *:not(.airport-month-chart > .airport-month-scroll)').evaluateAll(els => els
         .map(el => ({ text: (el.textContent ?? "").trim().slice(0, 40), over: el.scrollWidth - el.clientWidth }))
         .filter(x => x.over > 1)), "no clipped text in the partial month block").toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
