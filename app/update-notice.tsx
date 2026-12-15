@@ -2,7 +2,7 @@
 import {useLayoutEffect,useRef} from 'react';
 import Link from 'next/link';
 import {usePathname} from 'next/navigation';
-import {NOTICE_WEEK_MS,noticeDeadline,UPDATE_NOTICE_TITLE,UPDATE_NOTICE_OPEN_EVENT,UPDATE_NOTICE_SESSION_KEY,UPDATE_NOTICE_UNTIL_KEY} from '../lib/update-notice-preference';
+import {NOTICE_WEEK_MS,noticeDeadline,isShiftShortcut,UPDATE_NOTICE_TITLE,UPDATE_NOTICE_OPEN_EVENT,UPDATE_NOTICE_SESSION_KEY,UPDATE_NOTICE_UNTIL_KEY} from '../lib/update-notice-preference';
 import './update-notice.css';
 import {GlanceIcon} from './glance-icons';
 import ReferenceChangeNotices from './reference-change-notices';
@@ -43,6 +43,7 @@ export default function UpdateNotice({lang}:{lang:string}){
   const close=()=>{if(node.open)node.close();unlock();};
   const reconcile=()=>{
    window.clearTimeout(timer);
+   if(!explicitOpen&&isShiftShortcut(window.location.pathname,window.location.search)){close();return;}
    const until=noticeDeadline(read('localStorage',UPDATE_NOTICE_UNTIL_KEY,untilFallback),Date.now());
    if(!explicitOpen&&read('sessionStorage',UPDATE_NOTICE_SESSION_KEY,sessionFallback?'1':null)==='1'){close();return;}
    if(!explicitOpen&&until){close();timer=window.setTimeout(reconcile,Math.min(until-Date.now(),2_147_483_647));return;}

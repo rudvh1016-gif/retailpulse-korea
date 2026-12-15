@@ -60,7 +60,7 @@ export async function renderShareImage(doc: ShareDocument, fontFamily: string): 
   return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('image_encode_failed'))), 'image/png'));
 }
 
-export function PrepShare({ lang, doc, fileName, analytics = {}, compact = false }: { lang: Lang; doc: ShareDocument; fileName: string; analytics?: Record<string, string>; compact?: boolean }) {
+export function PrepShare({ lang, doc, fileName, analytics = {}, compact = false, shift = false }: { shift?: boolean; lang: Lang; doc: ShareDocument; fileName: string; analytics?: Record<string, string>; compact?: boolean }) {
   const id = useId();
   const section = useRef<HTMLDivElement>(null);
   const text = shareText(doc);
@@ -82,6 +82,7 @@ export function PrepShare({ lang, doc, fileName, analytics = {}, compact = false
       setStatus('copied');
       if(confirmation.current)stopConfirmation.current=animateChoice(confirmation.current,[{opacity:0,transform:'scale(.8)'},{opacity:1,transform:'scale(1)'}],180);
       trackPersonalEvent('business_prep_copied', analytics);
+      if (shift) trackPersonalEvent('shift_copied', {language:lang});
     } catch {
       if(attempt!==copyAttempt.current)return;
       setStatus('copyFailed');
@@ -102,6 +103,7 @@ export function PrepShare({ lang, doc, fileName, analytics = {}, compact = false
       window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
       setStatus('imageReady');
       trackPersonalEvent('business_prep_image_created', analytics);
+      if (shift) trackPersonalEvent('shift_image_created', {language:lang});
     } catch {
       setStatus('imageFailed');
       setFallback(true);
@@ -112,6 +114,7 @@ export function PrepShare({ lang, doc, fileName, analytics = {}, compact = false
       await navigator.share({ title: doc.title, text });
       setStatus('shareChosen');
       trackPersonalEvent('business_prep_share_target_chosen', analytics);
+      if (shift) trackPersonalEvent('shift_share_target_chosen', {language:lang});
     } catch (error) {
       setStatus(error instanceof DOMException && error.name === 'AbortError' ? 'shareCancelled' : 'shareFailed');
     }
