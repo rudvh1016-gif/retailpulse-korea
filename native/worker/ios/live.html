@@ -41,7 +41,7 @@
     <p id="state" role="status"></p>
     <section id="forecast">
       <div class="shift-launch">
-        <button data-go="guide"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5H6a2 2 0 00-2 2v13a2 2 0 002 2h12a2 2 0 002-2V7a2 2 0 00-2-2h-2M8 3h8v4H8zM8 14l3 3 5-6"/></svg></i><span data-t="guide"></span></button>
+        <button id="quick-guide" data-go="guide"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5H6a2 2 0 00-2 2v13a2 2 0 002 2h12a2 2 0 002-2V7a2 2 0 00-2-2h-2M8 3h8v4H8zM8 14l3 3 5-6"/></svg></i><span data-t="guide"></span></button>
         <button id="shift" class="line next" data-dialog="prefs" aria-haspopup="dialog"><span id="shift-label"></span><span id="shift-hours"></span></button>
       </div>
       <div class="brief">
@@ -54,7 +54,7 @@
         <div class="metrics">
           <button data-search aria-haspopup="dialog"><span id="count-label" data-t="scheduled"></span><b id="scheduled"></b></button>
           <button data-dialog="method" aria-haspopup="dialog"><span data-t="transfers"></span><b id="transfers"></b></button>
-          <button data-go="airport"><span data-t="peak"></span><b id="peak"></b></button>
+          <button id="peak-link" data-go="airport"><span id="peak-label"></span><b id="peak"></b></button>
         </div>
       </div>
       <div class="quick" role="group" data-name="shortcuts">
