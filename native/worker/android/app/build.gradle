@@ -20,13 +20,12 @@ def pack = tasks.register('bundleBriefing', Exec) {
     inputs.dir(new File(repository, 'public/worker-preview'))
     inputs.files(fileTree(new File(repository, 'public/airport-models/v14')) { include '*_day-390.webp' })
     inputs.file(new File(repository, 'public/fonts/koretail-sans-variable.woff2'))
-    inputs.file(new File(repository, 'public/favicon-20261007.svg'))
     def output = layout.buildDirectory.dir('generated/briefing')
     outputs.dir(output)
     commandLine 'python3', new File(repository, 'native/worker/bundle.py'), output.get().asFile
 }
 def icon = tasks.register('copyBrandIcon', Copy) {
-    from(new File(repository,'public/icon-192-20261007.png'))
+    from(new File(repository,'public/worker-preview/launcher.png'))
     into(layout.buildDirectory.dir('generated/branding/drawable-xxxhdpi'))
     rename { 'koretail.png' }
 }

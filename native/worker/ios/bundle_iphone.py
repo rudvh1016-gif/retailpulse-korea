@@ -16,7 +16,7 @@ pages.mkdir(parents=True, exist_ok=True)
 
 # Keep the Android and public preview UI, example datasets and terminal renders out.
 shared = root / "public/worker-preview"
-for asset in ("worker-data.js", "kori.svg", "kori-welcome.webp", "fonts/PretendardVariable.woff2", "fonts/OFL.txt"):
+for asset in ("worker-data.js", "kori-mark.webp", "kori-welcome.webp", "fonts/PretendardVariable.woff2", "fonts/OFL.txt"):
     dest = screens / asset
     dest.parent.mkdir(exist_ok=True)
     shutil.copyfile(shared / asset, dest)

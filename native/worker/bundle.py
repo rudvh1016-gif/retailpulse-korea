@@ -6,10 +6,10 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[2]
 target = Path(sys.argv[1]).resolve()
 assets = ["live.html", "live.js", "resources.js", "worker-data.js", "visual.css", "sheets.js",
-          "live.css", "fonts/PretendardVariable.woff2", "fonts/OFL.txt"]
+          "live.css", "kori-mark.webp", "fonts/PretendardVariable.woff2", "fonts/OFL.txt"]
 models = ["airport-models/v14/" + zone + "_day-390.webp" for zone in ("T1", "T2", "CONCOURSE", "OVERVIEW_LANDSCAPE")]
 for name in models + ["worker-preview/" + asset for asset in assets] + [
-        "fonts/koretail-sans-variable.woff2", "favicon-20261007.svg"]:
+        "fonts/koretail-sans-variable.woff2"]:
     dest = target / name
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(root / "public" / name, dest)
