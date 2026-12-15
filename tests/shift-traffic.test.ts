@@ -63,3 +63,13 @@ test('only a continuous half-visible result counts, hidden time and stale callba
   const cancel=watchShiftNumber(node,()=>n++);
   active(1);cancel();assert.equal(timer,undefined);assert.equal(n,1);
 `));
+test('device storage failures cannot be reported as a durable save',()=>run(`
+  import assert from 'node:assert/strict';
+  globalThis.window={location:{href:'https://koretaildata.com/ko?insight=briefing'},localStorage:{setItem(){throw Error('blocked')}},dispatchEvent:()=>{}};
+  const {saveBusinessPreferences}=await import('./app/business-preferences.ts');
+  const value={version:1,place:'airport',terminal:'T2',side:'EAST',hours:{open:'06:30',close:'15:30'}};
+  assert.equal(saveBusinessPreferences(value),false);
+  let writes=0;
+  window.localStorage.setItem=()=>{writes++};
+  assert.equal(saveBusinessPreferences(value),true);assert.equal(writes,1);
+`));

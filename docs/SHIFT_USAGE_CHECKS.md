@@ -16,11 +16,15 @@ GA4의 이벤트 이름별 총 사용자 수와 이벤트 수를 나눠 본다. 
 
 | 이벤트 | 읽는 법 |
 |---|---|
+| seller_visit_opt_in, seller_visit_airport, seller_visit_home | 한국어 홈 직원 링크 및 공항현황 대기시간 아래에서 브리핑을 열지 않고도 선택 가능한 판매사원 표본이다. 전체 응답과 화면별 응답을 합산하지 않는다. |
+| shift_airport_click, shift_date_missing | 공항현황에서 바로가기 누름, 브리핑이 열렸지만 날짜 불명. 이동 전 전송이 끊기면 클릭이 덜 집계될 수 있다. |
 | shift_open, shift_setup_shown | 브리핑 패널이 열림, 최초 설정이 필요함 |
 | shift_saved, shift_save_failed | 기기에 조건 저장 성공, 실패. 하루 전체도 포함한다. 기존 business_hours_saved는 성공할 때만 보낸다. |
 | shift_result, shift_partial, shift_unavailable | 숫자가 렌더링됨, 일부 자료, 확인 불가. 일부 자료와 결과는 겹칠 수 있다. |
 | shift_visible_3s | 결과 숫자의 절반 이상이 보이는 상태로 연속 3초. 탭을 숨기거나 숫자가 사라지면 다시 센다. 읽음이나 업무 활용을 확정하지 않는다. |
 | shift_seller_opt_in, shift_seller_visible_3s | 같은 화면에서 선택한 판매사원 응답, 응답과 결과 노출이 모두 성립. 응답·노출 선후 무관. 결과 아래 응답 버튼이 있어 표본 편향이 있다. |
 | shift_copied, shift_image_created, shift_share_target_chosen | 복사·이미지 생성·기기 공유 동작의 성공. 수신·저장 완료 확인 불가. 기존 사업 화면 통계와 합산하지 않는다. |
+
+판매사원 표본은 같은 세션의 seller_visit_opt_in → shift_open → shift_visible_3s 순서로 비교한다. 패널 내부의 응답은 별개 표본이다. 두 표본은 겹칠 수 있어 합산하지 않는다. 개인의 소속이나 신원을 증명하지 않는다.
 
 주요 비교는 브리핑을 연 사용자 중 같은 세션에서 결과 3초 노출이 발생한 사용자 비율이다. 설정이 저장된 재방문자에게는 설정 단계를 강제하지 않는다. 다음 근무일에 다시 열린 비율은 근무표를 수집하지 않으므로 7일 내 다른 날 재방문율로 대체한다. 분모가 작으면 명수와 관찰 기간을 함께 표시한다.

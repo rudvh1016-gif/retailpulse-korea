@@ -38,8 +38,6 @@ function ActiveUsage({lang,configured,state,numeric,resultRef,scope}: Props) {
     };
     const countOpening = () => {
       if (document.visibilityState !== 'visible') return;
-      once('shift_open');
-      if (new URLSearchParams(window.location.search).get('from') === 'airport') once('shift_from_airport');
       if (!configured) once('shift_setup_shown');
       else {
         if (result) once('shift_result');
