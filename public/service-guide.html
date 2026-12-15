@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta
+      name="description"
+      content="인천공항 출국장 대기 시간, 시간별 승객 예보와 목적지별 항공편을 출근 전에 확인하는 방법"
+    />
+    <title>서비스 소개 · 코리테일 KORETAIL</title>
+
+    <link rel="icon" href="./kori-welcome.webp" />
+    <link rel="manifest" href="/manifest-20261213b.webmanifest" />
+    <link rel="stylesheet" href="./guide/guide.css" />
+    <script defer src="./guide/guide.js"></script>
+  </head>
+  <body class="static" id="home">
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7" /></symbol>
+    </svg>
+    <header>
+      <nav class="wrap">
+        <a href="#home" class="brand">
+          <img src="./kori-welcome.webp" alt="" />
+          KORETAIL
+        </a>
+        <div class="links">
+          <a href="#guide">서비스 소개</a>
+          <a href="#forecast">터미널별 예보</a>
+          <a href="#features">공항 정보</a>
+        </div>
+        <a class="go" href="/ko">
+          페이지로 이동
+          <svg class="ic up"><use href="#arrow" /></svg>
+        </a>
+      </nav>
+    </header>
+    <main>
+      <section class="hero wrap" id="guide">
+        <div class="copy">
+          <h1>
+            오늘 인천공항,
+            <br />
+            언제 붐빌까요?
+          </h1>
+          <p>
+            출국장 대기 시간과 근무 시간대별
+            <br />
+            예상 승객 수를 출근 전에 확인하세요
+          </p>
+          <div class="actions">
+            <a class="go" href="/ko?insight=briefing">
+              내 근무 브리핑
+              <svg class="ic up"><use href="#arrow" /></svg>
+            </a>
+            <a href="#story">
+              미리 보기
+              <svg class="ic down"><use href="#arrow" /></svg>
+            </a>
+          </div>
+        </div>
+        <div class="visual">
+          <div class="photo">
+            <img
+              fetchpriority="high"
+              src="./guide/silver.webp"
+              alt="손잡이와 금속 결이 보이는 은색 여행 캐리어 두 개"
+            />
+          </div>
+          <div class="pass">
+            <div class="line">
+              <span>
+                <img src="./kori-welcome.webp" alt="코리" />
+                출국장 예상 피크
+              </span>
+              <small>공항 전체</small>
+            </div>
+            <strong>07:00 – 08:00</strong>
+            <div class="bars" aria-hidden="true"></div>
+            <div class="line">
+              <small>12월 16일 예시</small>
+              <b>9,163명</b>
+            </div>
+          </div>
+        </div>
+        <a href="#story" aria-label="다음 장면" class="hint">
+          <svg class="ic down"><use href="#arrow" /></svg>
+        </a>
+      </section>
+      <section class="track story" id="story">
+        <div class="pin">
+          <div class="spread">
+            <div class="phone" aria-hidden="true">
+              <div class="line sys">
+                <b>9:41</b>
+                <i></i>
+                <b>5G ▰</b>
+              </div>
+              <div class="date">2026년 12월 16일 · 예시</div>
+              <h3>인천공항 한눈에</h3>
+              <div class="screen on">
+                <div class="block blue">
+                  출국장 예상 승객
+                  <strong>96,447명</strong>
+                  <small>공항 전체 · 환승 제외</small>
+                </div>
+                <div class="block">
+                  시간대별 출국장 예보
+                  <div class="bars"></div>
+                  <div class="line">
+                    <small>07–08시</small>
+                    <b>9,163명</b>
+                  </div>
+                </div>
+              </div>
+              <div class="screen">
+                <div class="block blue">
+                  출국장 대기 시간
+                  <strong>11분</strong>
+                  <small>T1 · 3W 출국장</small>
+                </div>
+                <div class="block">
+                  대기가 긴 순서
+                  <div class="line">
+                    T1　3W
+                    <b>11분</b>
+                  </div>
+                  <div class="line">
+                    T1　3E
+                    <b>10분</b>
+                  </div>
+                  <div class="line">
+                    T1　1W
+                    <b>7분</b>
+                  </div>
+                  <small>00:06–00:08 관측</small>
+                </div>
+              </div>
+              <div class="screen">
+                <div class="block blue">
+                  출발 항공편
+                  <strong>528편</strong>
+                  <small>공항 전체 · 목적지 기준</small>
+                </div>
+                <div class="block destinations">
+                  <table>
+                    <caption>주요 목적지</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">목적지</th>
+                        <th scope="col">출발편</th>
+                        <th scope="col">신장률</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <th scope="row">일본</th>
+                        <td>163편</td>
+                        <td class="change-rate" data-direction="up" aria-label="증가 1%">+1%</td>
+                      </tr>
+                      <tr>
+                        <th scope="row">중국</th>
+                        <td>119편</td>
+                        <td class="change-rate" data-direction="down" aria-label="감소 · 역신장 2%">△ 2%</td>
+                      </tr>
+                      <tr>
+                        <th scope="row">베트남</th>
+                        <td>50편</td>
+                        <td class="change-rate" data-direction="up" aria-label="증가 3%">+3%</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                  <small>전월 일평균 대비 · 12월 15일 23:42 수집</small>
+                </div>
+              </div>
+              <img class="sticker" src="./kori-welcome.webp" alt="" />
+            </div>
+            <div class="steps">
+              <div class="label">인천공항 한눈에</div>
+              <h2>
+                출근 전에는
+                <br />
+                세 가지만 살펴보세요
+              </h2>
+              <button class="step active" aria-pressed="true">
+                <b>승객이 가장 많은 시간은?</b>
+                <span>
+                  공항 전체에서 오전 7시부터 한 시간 동안
+                  <br />
+                  9,163명이 출국장을 이용할 것으로 예상돼요
+                </span>
+              </button>
+              <button class="step">
+                <b>어느 출국장이 가장 밀릴까요?</b>
+                <span>
+                  T1의 3W 출국장이 11분으로 가장 길었어요
+                  <br />
+                  대기 시간은 관측 시각과 함께 확인하세요
+                </span>
+              </button>
+              <button class="step">
+                <b>어디로 가는 편이 많을까요?</b>
+                <span>
+                  출발 528편 중 일본행이 163편으로 가장 많아요
+                  <br />
+                  목적지별 편수는 승객 국적과 구분해서 보세요
+                  <span class="sr">
+                    전월 일평균 대비 일본 163편 증가 1%, 중국 119편 감소 2%, 베트남 50편 증가 3%
+                  </span>
+                </span>
+              </button>
+              <a href="/ko" class="more">
+                오늘의 공항 보기
+                <svg class="ic up"><use href="#arrow" /></svg>
+              </a>
+            </div>
+          </div>
+          <img class="float" src="./kori-welcome.webp" alt="" />
+          <h2 class="bridge" aria-label="같은 날에도 터미널마다 달라요">
+            <span class="type" aria-hidden="true">
+              같은 날에도
+              <b>같은 날에도</b>
+              <i></i>
+            </span>
+            <span class="type" aria-hidden="true">
+              터미널마다 달라요
+              <b>
+                <em>터미널마다</em>
+                달라요
+              </b>
+              <i></i>
+            </span>
+          </h2>
+        </div>
+      </section>
+      <section class="track compare" id="forecast">
+        <div class="pin stage">
+          <div>
+            <div class="label">터미널별 출국장 예보</div>
+            <h2>내 터미널은 언제 가장 붐빌까요?</h2>
+          </div>
+          <div class="board">
+            <div class="line">
+              <h3>시간대별 예상 승객</h3>
+              <div class="switch" role="group" aria-label="터미널 선택">
+                <button aria-pressed="true">전체</button>
+                <button aria-pressed="false">T1</button>
+                <button aria-pressed="false">T2</button>
+              </div>
+            </div>
+            <div class="chartbody">
+              <div aria-live="polite" aria-atomic="true">
+                <small id="area">공항 전체 · 예상 피크</small>
+                <strong id="hour">07:00 – 08:00</strong>
+                <b id="count">9,163명</b>
+              </div>
+              <div>
+                <div class="bars large" role="img" aria-label="시간대별 출국장 예보"></div>
+                <div class="line axis">
+                  <span>00</span>
+                  <span>06</span>
+                  <span>12</span>
+                  <span>18</span>
+                  <span>24시</span>
+                </div>
+              </div>
+            </div>
+            <div class="line basis">
+              <span>2026년 12월 16일 예시 · 인천공항 공식 예보 · 환승 제외</span>
+              <a href="/ko/airport#airport-forecast-title">최신 예보 보기 ↗</a>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="track gallery" id="features">
+        <div class="pin">
+          <div class="wrap line">
+            <h2>
+              공항에서 일할 때
+              <br />
+              필요한 정보만 골라 보세요
+            </h2>
+            <div class="tools">
+              <button aria-label="이전 카드">
+                <svg class="ic back"><use href="#arrow" /></svg>
+              </button>
+              <button aria-label="다음 카드">
+                <svg class="ic"><use href="#arrow" /></svg>
+              </button>
+            </div>
+          </div>
+          <div class="row" aria-label="공항 정보 바로가기">
+            <a class="card" href="/ko/airport#airport-checkpoints-title">
+              <div class="cardtop">
+                <img loading="lazy" src="./guide/walkway.webp" alt="" />
+                <div class="glass">
+                  <div class="line">
+                    <strong>T1 · 3W</strong>
+                    <strong style="color: var(--sea)">11분</strong>
+                  </div>
+                  <small>출국장 대기 · 00:06–00:08 관측</small>
+                </div>
+              </div>
+              <div class="caption">
+                <small>줄이 얼마나 긴지 궁금하다면</small>
+                <b class="line">
+                  출국장 대기 시간
+                  <svg class="ic up"><use href="#arrow" /></svg>
+                </b>
+              </div>
+            </a>
+            <a class="card" href="/ko?insight=briefing">
+              <div class="cardtop">
+                <img loading="lazy" src="./guide/lounge.webp" alt="" />
+                <div class="glass">
+                  <div class="line">
+                    <span>
+                      <small>내 근무 브리핑</small>
+                      <br />
+                      <strong>06:00 – 14:00</strong>
+                    </span>
+                    <img src="./kori-welcome.webp" alt="" />
+                  </div>
+                  <small>T2 · 근무 시간 설정 예시</small>
+                </div>
+              </div>
+              <div class="caption">
+                <small>근무 시간에 맞춰 보려면</small>
+                <b class="line">
+                  내 근무 브리핑
+                  <svg class="ic up"><use href="#arrow" /></svg>
+                </b>
+              </div>
+            </a>
+            <a class="card" href="/ko/airport-countries?mode=flights">
+              <div class="cardtop">
+                <img loading="lazy" src="./guide/terminal.webp" alt="" />
+                <div class="glass">
+                  <small>전월 일평균 대비 신장률</small>
+                  <div class="line">
+                    <strong>일본행</strong>
+                    <strong>
+                      163편
+                      <span class="change-rate" data-direction="up">+1%</span>
+                    </strong>
+                  </div>
+                </div>
+              </div>
+              <div class="caption">
+                <small>어느 노선이 많은지 보려면</small>
+                <b class="line">
+                  국가별 항공편
+                  <svg class="ic up"><use href="#arrow" /></svg>
+                </b>
+              </div>
+            </a>
+            <a class="card" href="/ko/airport-prepare#focus-holidays">
+              <div class="cardtop">
+                <img loading="lazy" style="object-position: 44% 33%" src="./guide/silver.webp" alt="" />
+                <div class="glass">
+                  <small>다가오는 해외 일정</small>
+                  <div class="line">
+                    <strong>12월 25일</strong>
+                    <b>미국 · 크리스마스</b>
+                  </div>
+                </div>
+              </div>
+              <div class="caption">
+                <small>다음 주를 준비한다면</small>
+                <b class="line">
+                  국가별 휴일 일정
+                  <svg class="ic up"><use href="#arrow" /></svg>
+                </b>
+              </div>
+            </a>
+            <a class="card" href="/ko/airport#airport-forecast-title">
+              <div class="cardtop">
+                <img loading="lazy" src="./guide/passage.webp" alt="" />
+                <div class="glass">
+                  <small>공항 전체 · 예상 승객</small>
+                  <div class="line">
+                    <strong>96,447명</strong>
+                    <b>환승 제외</b>
+                  </div>
+                  <div class="bars"></div>
+                </div>
+              </div>
+              <div class="caption">
+                <small>하루의 흐름을 읽고 싶다면</small>
+                <b class="line">
+                  시간별 승객 예보
+                  <svg class="ic up"><use href="#arrow" /></svg>
+                </b>
+              </div>
+            </a>
+          </div>
+          <div class="wrap note">
+            2026년 12월 16일 기준 예시 · 카드를 누르면 코리테일에서 최신 정보를 확인할 수 있어요
+          </div>
+        </div>
+      </section>
+      <section class="track end" id="finish">
+        <div class="pin">
+          <img loading="lazy" class="photoend" src="./guide/passage.webp" alt="" />
+          <div class="wrap">
+            <img src="./kori-welcome.webp" alt="코리" />
+            <h2>
+              오늘 내 근무는
+              <br />
+              언제 바쁠까요?
+            </h2>
+            <a class="go" href="/ko?insight=briefing">
+              내 근무 브리핑 열기
+              <svg class="ic up"><use href="#arrow" /></svg>
+            </a>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <div class="wrap line">
+        <div>
+          <b>KORETAIL</b>
+          　서비스 소개
+          <br />
+          2026년 12월 16일 예시 · 승객 수와 매장 방문객 수는 다를 수 있어요
+        </div>
+        <a href="#home">맨 위로 ↑</a>
+      </div>
+    </footer>
+  </body>
+</html>

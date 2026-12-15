@@ -4,7 +4,8 @@ import {NOTICE_WEEK_MS,UPDATE_NOTICE_SESSION_KEY,UPDATE_NOTICE_UNTIL_KEY,UPDATE_
 import {clickPassengerNotice,expectKoreanUpdateNotice,expectPassengerNoticeLanding,passengerNoticeHref} from './helpers/notice-passenger-journey';
 test.use({storageState:{cookies:[],origins:[]}});
 test.beforeEach(async({page},info)=>{
- await page.addInitScript(()=>{localStorage.setItem('koretail-analytics-consent-v1','false');});
+ // Test the announcement as a reader who already completed the introduction.
+ await page.addInitScript(()=>{localStorage.setItem('koretail:service-guide:seen','1');localStorage.setItem('koretail-analytics-consent-v1','false');});
  await page.route(/google-analytics\.com|googletagmanager\.com|analytics\.google\.com/,r=>r.abort());
  await page.route('**/api/**',r=>r.fulfill({status:503,json:{error:'test unavailable'}}));
  await page.route('**/api/live/summary*',r=>r.fulfill({json:SUMMARY_FIXTURE}));

@@ -44,6 +44,7 @@ export default function UpdateNotice({lang}:{lang:string}){
   const reconcile=()=>{
    window.clearTimeout(timer);
    const until=noticeDeadline(read('localStorage',UPDATE_NOTICE_UNTIL_KEY,untilFallback),Date.now());
+   if(!explicitOpen&&read('sessionStorage','koretail:service-guide:session',null)==='1'){close();return;}
    if(!explicitOpen&&read('sessionStorage',UPDATE_NOTICE_SESSION_KEY,sessionFallback?'1':null)==='1'){close();return;}
    if(!explicitOpen&&until){close();timer=window.setTimeout(reconcile,Math.min(until-Date.now(),2_147_483_647));return;}
    if(node.open)return;

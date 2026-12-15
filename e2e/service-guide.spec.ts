@@ -1,0 +1,60 @@
+import { expect, test } from '@playwright/test';
+
+test.use({ storageState: { cookies: [], origins: [] } });
+test.beforeEach(async ({page}) => {
+  await page.route('**/api/**', route => route.fulfill({status:503, json:{status:'UNAVAILABLE'}}));
+});
+
+for (const width of [360, 390, 1440]) {
+  test('first arrival, comparison and return at ' + width, async ({page}) => {
+    await page.setViewportSize({width,height:844});
+    await page.goto('/');
+    await expect(page).toHaveURL(/\/service-guide(?:\.html)?$/);
+    const go = page.getByRole('link',{name:'페이지로 이동'});
+    await expect(go).toBeInViewport();
+    await expect(page.locator('.brand img')).toHaveAttribute('src','./kori-welcome.webp');
+    await expect.poll(() => page.locator('.brand img').evaluate((el:HTMLImageElement)=>el.naturalWidth)).toBeGreaterThan(0);
+    await page.evaluate(() => {
+      const s = document.getElementById('story')!;
+      window.scrollTo({top:s.offsetTop - document.querySelector('header')!.offsetHeight +
+        (s.offsetHeight - s.children[0].getBoundingClientRect().height) * (innerWidth>780?.46:.72),behavior:'instant'});
+    });
+    const table = page.locator('.destinations table');
+    await expect(table).toBeInViewport();
+    await expect(table.locator('.change-rate')).toHaveText(['+1%','△ 2%','+3%']);
+    await expect(table.locator('[data-direction=down]')).toHaveCSS('color','rgb(161, 45, 63)');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await expect(go).toBeInViewport();
+    await go.click();
+    await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
+    await expect(page).toHaveURL(/\/ko$/);
+    await page.reload();
+    const intro = page.getByRole('link',{name:'서비스 소개',exact:true});
+    await expect(intro).toBeVisible();
+    await intro.click();
+    await expect(go).toBeVisible();
+    await page.getByRole('button',{name:'T2',exact:true}).click();
+    await expect(page.locator('#area')).toContainText('T2');
+  });
+}
+
+test('fresh briefing link bypasses introduction', async ({page})=>{
+  await page.goto('/ko?insight=briefing');
+  await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
+  await expect(page).toHaveURL(/\/ko\?insight=briefing$/);
+});
+
+test('blocked storage does not cause a redirect loop',async({page})=>{
+  await page.addInitScript(()=>{Storage.prototype.setItem=()=>{throw new DOMException('disabled')}});
+  await page.goto('/ko');
+  await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
+  await expect(page).toHaveURL(/\/ko$/);
+});
+
+test('reduced motion keeps every example available by button',async({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/service-guide.html');
+  await page.getByRole('button',{name:/어디로 가는 편/}).click();
+  await expect(page.locator('.destinations')).toBeVisible();
+  await expect(page.locator('.story .pin')).toHaveCSS('position','relative');
+});
