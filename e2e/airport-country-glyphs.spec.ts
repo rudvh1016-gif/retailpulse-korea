@@ -19,6 +19,9 @@ for(const lang of ['ko','en','zh','ja'] as const)test(`every verified destinatio
  expect(await tofuCharacters(countries)).toEqual([]);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  await expect(countries.locator('.airport-country-prism')).toHaveCount(0);
  for(const code of ['CN','JP','US','VN'])await expect(countries.locator(`li[data-country=${code}] img`)).toHaveAttribute('src',`/images/airport-flags/${code}.webp`);
- await expect(countries.locator('li[data-country=SS] img')).toHaveAttribute('src','/images/airport-flags/fallback/ss.svg');
  await expect(countries.locator('li[data-country=KR] img')).toHaveAttribute('src','/images/airport-flags/fallback/kr.svg');
+ const southSudan=countries.locator('li[data-country=SS] img');
+ await expect(southSudan).toHaveAttribute('src','/images/airport-flags/fallback/ss.svg');
+ await southSudan.scrollIntoViewIfNeeded();
+ await expect.poll(()=>southSudan.evaluate((img:HTMLImageElement)=>img.naturalWidth)).toBeGreaterThan(0);
 });

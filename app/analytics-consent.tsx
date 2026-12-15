@@ -54,5 +54,6 @@ export default function AnalyticsConsent({ lang }: { lang: keyof typeof copy }) 
       <p>기본 설정은 사용입니다. 유럽에서는 동의 후에만 집계합니다. 언제든지 위 항목을 해제할 수 있습니다.</p>
     </details>}
     {failed && <p role="status" className="truth-note">{text[2]}</p>}
+    {lang === 'ko' && <p><a href="/privacy" target="_blank" rel="noopener noreferrer" aria-label="개인정보 처리 안내 (새 창)">개인정보 처리 안내 ↗</a> · <a href="/support" target="_blank" rel="noopener noreferrer" aria-label="도움말 및 문의 (새 창)">도움말 및 문의 ↗</a></p>}
   </section>;
 }

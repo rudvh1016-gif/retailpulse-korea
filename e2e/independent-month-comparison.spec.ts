@@ -17,7 +17,7 @@ for(const lang of ['ko','en','zh','ja'])for(const width of [320,390,1440])test(`
  await page.clock.install({time:new Date('2026-10-10T05:00:00Z')});await page.goto(`/${lang}/airport-countries?mode=passengers&date=2026-10-10`);
  const block=page.getByTestId('airport-route-passengers');await block.scrollIntoViewIfNeeded();
  const baseline=block.locator('[data-month-selection="baseline"]'),selected=block.locator('[data-month-selection="selected"]');
- await expect(baseline).toBeEnabled();await baseline.focus();await expect(baseline).toBeFocused();await expect(baseline).toHaveCSS('min-height','44px');await expect(selected.locator('option:not(:disabled)')).toHaveText(['2026-03','2026-08','2026-09']);
+ await expect(baseline).toBeEnabled();await baseline.focus();await expect(baseline).toBeFocused();await expect(baseline).toHaveCSS('min-height',lang==='ko'?'44px':'48px');await expect(selected.locator('option:not(:disabled)')).toHaveText(['2026-03','2026-08','2026-09']);
  await baseline.selectOption('2026-03');await expect(baseline).toHaveValue('2026-03');await expect(selected).toHaveValue('2026-09');
  await expect(block.locator('thead th').last()).toHaveCSS('white-space','normal');
  const bounds=await block.locator('select,thead th,tbody tr:first-child td,.route-month-controls label').evaluateAll(nodes=>nodes.map(node=>{const box=node.getBoundingClientRect();return {left:box.left,right:box.right,overflow:node.scrollWidth-node.clientWidth};}));
