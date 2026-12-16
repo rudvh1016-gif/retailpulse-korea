@@ -311,14 +311,14 @@ html:has(#kt-directory[open]) {overflow:hidden}
 }
 .app.lang-ko .topbar button.kt-directory-button:hover,#kt-directory button:hover {color:#075de4}
 #kt-directory,#kt-flyout {
- background:#fafafc;color:#1d1d1f;border:0;border-radius:0;padding:0;overscroll-behavior:contain;
+ background:#fff;color:#1d1d1f;border:0;border-radius:0;padding:0;overscroll-behavior:contain;
  --menu-type:var(--kr-type,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif);
 }
 #kt-directory {width:100%;max-width:none;max-height:95dvh;margin:0 0 auto}
 #kt-flyout {position:fixed;inset-inline:0;z-index:10;max-height:calc(100dvh - 96px);overflow:auto}
-#kt-directory::backdrop {background:rgba(30,33,40,.16);backdrop-filter:blur(12px)}
+#kt-directory::backdrop {background:rgba(30,33,40,.16)}
 .app.lang-ko .site-header:has(#kt-flyout:not([hidden]))::after {
- content:"";position:fixed;inset:100px 0 0;pointer-events:none;background:rgba(30,33,40,.12);backdrop-filter:blur(12px)
+ content:"";position:fixed;inset:100px 0 0;pointer-events:none;background:rgba(30,33,40,.12)
 }
 #kt-directory>div,#kt-flyout nav {width:min(1176px,94%);margin:auto}
 .kt-directory-title {display:flex;justify-content:space-between;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 0 8px}
