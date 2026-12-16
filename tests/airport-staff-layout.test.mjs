@@ -27,15 +27,15 @@ test('one airport-flow heading groups the original metrics followed immediately 
  assert.doesNotMatch(briefing,/<h2|주목할 공항 흐름|aria-labelledby/,'the detail body must not create a second standalone title/region');
 });
 
-test('merged detail body keeps the two requested topics and source context',()=>{
+test('merged detail body keeps route and holiday planning and source context',()=>{
  assert.match(briefing,/day\|\|'기준일 확인 중'/);
  assert.match(briefing,/KST 수집/);
  assert.doesNotMatch(routeHoliday,/공식 일정 확인/);
  assert.doesNotMatch(routeHoliday,/\{event\.verifiedAt\}/);
  assert.doesNotMatch(routeHoliday,/href=\{event\.sourceURL\}/);
- assert.deepEqual([...briefing.matchAll(/<h3 data-heading="subsection" className="airport-flow-item-title"><span className="heading-marker" aria-hidden="true"\/>(.*?)<\/h3>/g)].map(match=>match[1]),['<span className="airport-flow-check" aria-hidden="true">✓</span>시간·터미널','<span className="airport-flow-check" aria-hidden="true">✓</span>노선·휴일 준비']);
+ assert.deepEqual([...briefing.matchAll(/<h3 data-heading="subsection" className="airport-flow-item-title"><span className="heading-marker" aria-hidden="true"\/>(.*?)<\/h3>/g)].map(match=>match[1]),['<span className="airport-flow-check" aria-hidden="true">✓</span>노선·휴일 준비']);
  for(const text of ['노선 국가 기준'])assert.ok((briefing+routeHoliday+read('../app/event-country-flights.tsx')).includes(text));
- for(const path of ['/airport${suffix}','/airport-countries${suffix}'])assert.ok(briefing.includes(path));
+ for(const path of ['/airport-countries${suffix}'])assert.ok(briefing.includes(path));
  assert.doesNotMatch(briefing,/품목별 확인|패션·명품|화장품·향수|주류·담배/);
  assert.match(briefing,/<StaffRouteHoliday route=\{route\} event=\{event\} flights=\{flights\} day=\{day\} lang=\{lang\}>/);
  assert.match(routeHoliday,/<details className="staff-route-details">/);
@@ -48,26 +48,13 @@ test('merged details span the summary grid while retaining readable source-note 
  assert.doesNotMatch(styles,/\.airport-staff-briefing\{[^}]*border-top:/,'no extra standalone divider above the moved detail body');
 });
 
-test('peak briefing reuses the existing departures and localizes zone counts without a new request',()=>{
- assert.match(glance,/const peak=staffDeparturePeak\(day,data\?\.departures\?\?null\)/);
- assert.match(glance,/peak=\{peak\} samePeak=\{samePeak\}/);
- assert.ok(briefing.includes('staffDepartureGateLines(peak,lang).map(raw=>'));
- assert.ok(briefing.includes("phone?raw.replace(/\\.$/,''):raw"));
- assert.ok(briefing.includes('className="staff-terminal-label"'));
- assert.ok(briefing.includes("data-terminal={label==='T1'?'T1':label==='T2'?'T2':'CONCOURSE'}"));
- assert.ok(briefing.includes('line.slice(label.length)'));
- assert.doesNotMatch(briefing,/peak\.leaders|터미널 순위를 확정|이 시간에는/);
- assert.doesNotMatch(read('../lib/airport-staff-peak.ts'),/\bfetch\s*\(|useEffect|useFlights|useLiveSummary/);
- assert.doesNotMatch(briefing,/선택일 전체 예정편·확인된 게이트 기준/);
- assert.match(briefing,/출발 예정편/);
- assert.match(briefing,/peak\.tiedHours>1/);
+test('the overview omits the terminal summary in every locale',()=>{
+ assert.doesNotMatch(briefing,/시간·터미널|시간대·터미널 자세히|staffDepartureGateLines|staff-gate-summary/);
+ assert.doesNotMatch(glance,/staffDeparturePeak/);
+ assert.ok(styles.includes('.staff-brief-grid>section:only-child{grid-column:1/-1}'));
 });
 
-test('gate summary emphasis changes only the full-line weight, not body typography',()=>{
- assert.match(styles,/\.airport-staff-briefing \.staff-gate-summary strong\{font-size:inherit;font-weight:700\}/);
-});
-
-test('mobile source timestamp leaves one extra spacing step before the time-terminal check block',()=>{
+test('mobile source timestamp leaves one extra spacing step before the holiday planning block',()=>{
  assert.match(styles,/\.staff-brief-heading\{margin-top:0;margin-bottom:24px;padding-top:0\}/);
 });
 

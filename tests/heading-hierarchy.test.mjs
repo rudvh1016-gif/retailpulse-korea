@@ -65,7 +65,6 @@ test('all headings have no prefix or reserved inset',()=>{
   const first=h.node.children.find(child=>!(ts.isJsxText(child)&&!child.text.trim())&&!(ts.isJsxSelfClosingElement(child)&&child.getText(h.tree).includes('heading-marker')));
   if(first&&ts.isJsxText(first))assert.doesNotMatch(first.text.trim(),/^[·•‧∙-]/,h.file);
  }
- assert.match(read('app/airport-staff-briefing.tsx'),/<span aria-hidden="true">· <\/span>/); // Terminal-line dot is not a heading marker.
 });
 test('one charcoal heading palette uses supported weights without recoloring body or data',()=>{
  const css=postcss.parse(read('app/heading-hierarchy.css'));
@@ -90,10 +89,10 @@ test('one charcoal heading palette uses supported weights without recoloring bod
  for(const locale of ['jp','sc'])assert.match(read('app/globals.css'),new RegExp(`noto-sans-${locale}-600\\.woff2[^}]+font-weight: 600;`));
  css.walkDecls(decl=>assert.doesNotMatch(decl.prop,/^(?:background|fill|stroke|font-family|--)/));
 });
-test('the two detail titles share the airport-flow subsection role without step decoration',()=>{
+test('the holiday detail title uses the airport-flow subsection role without step decoration',()=>{
  const source=read('app/airport-staff-briefing.tsx').replace(/<UiLineIcon kind="(?:week|return|month)"\/>/g,'');
- for(const title of ['시간·터미널','노선·휴일 준비'])assert.ok(source.includes(`<h3 data-heading="subsection" className="airport-flow-item-title"><span className="heading-marker" aria-hidden="true"/><span className="airport-flow-check" aria-hidden="true">✓</span>${title}</h3>`));
- assert.equal(headings.filter(h=>h.file==='app/airport-staff-briefing.tsx'&&h.role==='subsection').length,2);
+ for(const title of ['노선·휴일 준비'])assert.ok(source.includes(`<h3 data-heading="subsection" className="airport-flow-item-title"><span className="heading-marker" aria-hidden="true"/><span className="airport-flow-check" aria-hidden="true">✓</span>${title}</h3>`));
+ assert.equal(headings.filter(h=>h.file==='app/airport-staff-briefing.tsx'&&h.role==='subsection').length,1);
 });
 test('hierarchy is opt-in, wrapping-safe, and leaves navigation/theme/body tokens alone',()=>{
  const css=read('app/heading-hierarchy.css');
