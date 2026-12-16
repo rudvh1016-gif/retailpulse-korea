@@ -84,3 +84,28 @@ test('mobile tab bar follows the owner reference look',async({page})=>{
  expect(look.idle).toBe(rgb(look.ink));expect(look.current).toBe('rgb(0, 48, 96)');
  await expect(page.locator('.glass-nav-indicator')).toHaveCSS('background-color','rgba(187, 187, 188, 0.36)');
 });
+
+test.describe('server-rendered Korean home header', () => {
+  test.use({javaScriptEnabled: false});
+  test('the exchange and menu fit before the header actions mount', async ({page}) => {
+    await page.goto('/ko?date=2026-08-31');
+    const header = page.locator('.site-header .topbar');
+    await expect(header.locator('.k-header-actions')).toBeEmpty();
+    const exchange = header.getByTestId('airport-duty-free-exchange');
+    const directory = header.locator('.kt-directory-button');
+    for (const width of [821, 1024, 1161, 1280, 1440]) {
+      await page.setViewportSize({width, height: 950});
+      await page.evaluate(() => document.fonts.ready);
+      await expect(exchange).toBeVisible();
+      await expect(directory).toBeVisible();
+      const bounds = await header.evaluate(el => {
+        const rate = el.querySelector('.k-exchange')!.getBoundingClientRect();
+        const menu = el.querySelector('.kt-directory-button')!.getBoundingClientRect();
+        return [document.documentElement.scrollWidth, rate.right, menu.left, menu.right];
+      });
+      expect(bounds[0], 'page width at ' + width).toBeLessThanOrEqual(width + 1);
+      expect(bounds[1], 'exchange overlaps menu at ' + width).toBeLessThanOrEqual(bounds[2] + 1);
+      expect(bounds[3], 'menu clipped at ' + width).toBeLessThanOrEqual(width + 1);
+    }
+  });
+});
