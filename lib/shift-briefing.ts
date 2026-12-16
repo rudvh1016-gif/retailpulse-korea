@@ -154,7 +154,7 @@ function comparison(kind: ShiftComparison['kind'], start: string, end: string): 
 }
 
 /** The same newest physical row decides the time, terminal and side together. */
-function flightRows(payload: FlightsPayload, day: string): MapFlightRow[] | null {
+export function flightRows(payload: FlightsPayload, day: string): MapFlightRow[] | null {
   if (payload.flights.some(row => !row || typeof row !== 'object' || Array.isArray(row)
     || (row.direction !== undefined && row.direction !== 'departure' && row.direction !== 'arrival'))) return null;
   const departures = payload.flights.filter(row => row.direction === undefined || row.direction === 'departure');
@@ -252,7 +252,7 @@ function currentShift(input: ShiftBriefingInput, window: ShiftWindow | null): Sh
     provisional: input.day >= kstDayOf(input.nowIso), comparisonEligible: total !== null };
 }
 
-function historicalCount(value: TerminalDay | undefined, day: string, window: ShiftWindow): number | null {
+export function historicalCount(value: TerminalDay | undefined, day: string, window: ShiftWindow): number | null {
   if (!value || value.day !== day || value.complete !== true || value.sidesVersion !== AIRPORT_SIDES_VERSION
     || !count(value.total) || !Array.isArray(value.hours) || value.hours.length !== 24 || !value.hours.every(count)
     || sum(value.hours) !== value.total) return null;

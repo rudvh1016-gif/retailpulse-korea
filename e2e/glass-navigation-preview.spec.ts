@@ -84,3 +84,26 @@ test('mobile tab bar follows the owner reference look',async({page})=>{
  expect(look.idle).toBe(rgb(look.ink));expect(look.current).toBe('rgb(0, 48, 96)');
  await expect(page.locator('.glass-nav-indicator')).toHaveCSS('background-color','rgba(187, 187, 188, 0.36)');
 });
+
+test('the empty Korean overview portal reserves no extra desktop column during history restoration',async({page})=>{
+ await page.setViewportSize({width:1440,height:950});
+ await setup(page);
+ await page.goto('/ko/airport?date=2026-08-31');
+ await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
+ const meta=page.locator('.site-header .topbar > .header-meta');
+ await expect(meta.locator('.k-exchange')).toBeVisible();
+ // Recreate the single render between mounting the slot and moving the header
+ // controls into their portals. A live back navigation can miss that frame.
+ const result=await meta.evaluate(tools=>{
+  const slot=document.createElement('div');
+  slot.className='k-header-actions';
+  const position=()=>Math.round(tools.getBoundingClientRect().right);
+  const before=position();
+  tools.before(slot);
+  try {
+   return {shift:position()-before,over:document.documentElement.scrollWidth-innerWidth};
+  } finally {slot.remove();}
+ });
+ expect(result.shift).toBe(0);
+ expect(result.over).toBeLessThanOrEqual(1);
+});

@@ -1,0 +1,157 @@
+.shift-briefing .seller {
+  font-size: var(--type-secondary, 13px);
+  line-height: 1.6;
+  text-align: left;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  margin: 8px 0;
+  color: inherit;
+}
+.seller p,
+.seller .seller-line,
+.seller-choice {
+  margin: 4px 0;
+}
+.seller summary,
+.seller label,
+.seller-line,
+.seller-diff {
+  min-height: 44px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.seller summary {
+  cursor: pointer;
+  font-weight: 600;
+  justify-content: space-between;
+}
+.seller summary::after {
+  content: '＋';
+}
+.seller[open] > summary::after,
+.seller details[open] > summary::after {
+  content: '−';
+}
+.seller details,
+.seller-choice,
+.seller-diff,
+.seller-line,
+.seller-talk footer {
+  border-top: 1px solid #e5e8ec;
+}
+.seller-line > label,
+.seller-line > span {
+  flex: 1 1 128px;
+}
+.seller .seller-line button {
+  padding: 6px;
+}
+.seller-diff,
+.seller-line {
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+.seller-diff span[data-dir='1'] {
+  color: var(--increase, #175ab5);
+}
+.seller-diff span[data-dir='-1'] {
+  color: var(--decrease, #bb2138);
+}
+.seller-area > strong {
+  font-size: var(--type-key, 22px);
+  font-variant-numeric: tabular-nums;
+}
+.seller :is(select, textarea, input:not([type='checkbox'])) {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  background: white;
+  border: 1px solid #dbe0e5;
+  border-radius: 5px;
+  padding: 7px;
+  font: inherit;
+  color: inherit;
+}
+.seller textarea {
+  resize: vertical;
+}
+.seller :is(label, button, pre) {
+  max-width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+.seller button[aria-pressed='true'] {
+  box-shadow: inset 0 -2px currentColor;
+  font-weight: 700;
+}
+.seller dialog {
+  background: #fff;
+  color: #111;
+  border: none;
+  width: min(100%, 36rem);
+  max-width: 100%;
+  max-height: 90dvh;
+  padding: 18px;
+  overscroll-behavior: contain;
+}
+.seller dialog::backdrop {
+  background: rgb(0 0 0/0.45);
+}
+.seller .seller-sheet {
+  margin: auto auto 0;
+  padding-bottom: max(18px, env(safe-area-inset-bottom));
+}
+.seller .seller-talk {
+  width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  max-width: none;
+}
+.seller-talk[open] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: 16px;
+}
+.seller-talk > div {
+  width: min(100%, 36rem);
+  text-align: center;
+}
+.seller-talk > div button {
+  display: block;
+  width: 100%;
+  min-height: 64px;
+  font-size: 1.25rem;
+  border-bottom: 1px solid #e5e8ec;
+}
+.seller-talk > div h2 {
+  font-size: 1.5rem;
+}
+.seller-talk > strong {
+  font-size: 1.125rem;
+}
+.seller-sheet[open] {
+  display: block;
+}
+.seller .seller-edit {
+  padding-block: 8px;
+}
+@media (min-width: 768px) {
+  .seller .seller-edit {
+    max-width: 32rem;
+  }
+  .seller-diff {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+  .seller-diff > :last-child {
+    text-align: right;
+  }
+}
