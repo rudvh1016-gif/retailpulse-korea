@@ -13,8 +13,7 @@ import ReferenceChangeNotices from './reference-change-notices';
 
 // One feature, one short change, one destination. Detailed figures belong on the linked screen.
 const copy={
- ko:{brief:['내 근무 브리핑','근무 시간을 저장하면 내일 붐빌 때와 한산할 때를 볼 수 있어요','브리핑 보기'],
-     waits:['출국장 대기 시간','운영 중인 출국장을 대기가 긴 순으로 정리했어요','출국장 대기 시간 보기'],close:'닫기',week:'일주일 동안 안 보기'},
+ ko:{waits:['출국장 대기 시간','운영 중인 출국장을 대기가 긴 순으로 정리했어요','출국장 대기 시간 보기'],close:'닫기',week:'일주일 동안 안 보기'},
  en:{brief:['My shift briefing','Save your shift to see tomorrow’s busy and quiet hours.','View briefing'],
      waits:['Departure hall waits','Open checkpoints are listed by longest wait first.','View waits'],close:'Close',week:'Hide for one week'},
  zh:{brief:['我的当班简报','保存班次后，可查看明天的繁忙和空闲时段。','查看简报'],
@@ -23,11 +22,11 @@ const copy={
      waits:['出国場の待ち時間','利用できる出国場を待ち時間が長い順に並べました。','待ち時間を見る'],close:'閉じる',week:'1週間表示しない'},
 } as const;
 
-function NoticeRow({item,icon,href,copy,onNavigate}:{item:string;icon:'tasks'|'hourly'|'clock'|'board';href:string;copy:readonly [string,string,string];onNavigate:()=>void}){
+function NoticeRow({item,icon,href,copy,onNavigate}:{item:string;icon:'tasks'|'hourly'|'clock'|'board';href:string;copy:readonly [string,string|null,string];onNavigate:()=>void}){
  const [label,change,action]=copy;
  const content=<><span className="notice-symbol"><GlanceIcon name={icon} size={21}/></span>
-   <div><h3>{label}</h3><p id={'notice-'+item}>{change}</p></div><GlanceIcon name="right" size={15}/></>;
- const attrs={href,onClick:onNavigate,'aria-label':action+' →','aria-describedby':'notice-'+item};
+   <div><h3>{label}</h3>{change&&<p id={'notice-'+item}>{change}</p>}</div><GlanceIcon name="right" size={15}/></>;
+ const attrs={href,onClick:onNavigate,'aria-label':action+' →','aria-describedby':change?'notice-'+item:undefined};
  return <section data-notice-item={item}>{item==='shift-briefing'?<Link {...attrs} prefetch={false}>{content}</Link>:
    <a {...attrs}>{content}</a>}</section>;
 }
@@ -104,9 +103,9 @@ export default function UpdateNotice({lang}:{lang:string}){
     <div className="t2-guide"><CounterGuide change={change}/></div>
    </details>}
    {locale==='ko'&&<NoticeRow item="service-guide" icon="board" href="/service-guide.html"
-     copy={['서비스 소개 · 내 근무 브리핑','터미널과 근무 시간을 바꿔 보며 브리핑을 미리 살펴보세요','서비스 소개 보기']} onNavigate={()=>dismiss.current(false)}/>}
+     copy={['서비스 소개',null,'서비스 소개 보기']} onNavigate={()=>dismiss.current(false)}/>}
    <NoticeRow item="checkpoint-waits" icon="clock" href={`/${locale}/airport#airport-checkpoints-title`} copy={c.waits} onNavigate={()=>dismiss.current(false)}/>
-   <NoticeRow item="shift-briefing" icon="tasks" href={`/${locale}?insight=briefing`} copy={c.brief} onNavigate={()=>dismiss.current(false)}/>
+   {'brief' in c&&<NoticeRow item="shift-briefing" icon="tasks" href={`/${locale}?insight=briefing`} copy={c.brief} onNavigate={()=>dismiss.current(false)}/>}
    {locale==='ko'&&<NoticeRow item="monthly-passengers" icon="hourly" href="/ko/airport-countries?mode=passengers#airport-route-passengers"
      copy={['국가별 출발 여객','11월 출발 여객 수를 목적지별로 추가했어요','국가별 실적 보기']} onNavigate={()=>dismiss.current(false)}/>}
    {focusNotice&&<ReferenceChangeNotices dialog={dialog} calendarHref={calendarHref} allowanceHref={allowanceHref} onNavigate={()=>dismiss.current(false)}/>}
