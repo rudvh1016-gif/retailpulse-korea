@@ -309,6 +309,69 @@ function setIndustry(i) {
 }
 industries.forEach((button, i) => (button.onclick = () => setIndustry(i)));
 setIndustry(0);
+// A dated T2 report from a later collection, independent of the shift selector and any saved draft.
+const office = $("#office");
+if (office) {
+  const destinations = [["일본행", 83], ["중국 본토행", 40], ["미국행", 20], ["베트남행", 15], ["대만행", 11], ["태국행", 9]];
+  const comparisons = [
+    ["지난주 같은 요일", 245, 21, 9, "2026-12-09"],
+    ["전월 일평균", 242.4, 18.4, 8, "2026-11-01–2026-11-30 · 포함일 30/30일"],
+  ];
+  const notes = [
+    ["현장 상황", "오전에 선물 포장 요청이 많았습니다"],
+    ["완료한 조치", "옆 매장에서 쇼핑백 50장을 빌렸습니다"],
+    ["본사 요청 사항", "중형 쇼핑백 추가 입고일을 알려 주세요"],
+  ];
+  const list = $("#office-destinations ul"), comparePart = $("#office-comparison"), memo = $("#office-notes");
+  list.innerHTML = destinations.map(([place, count]) =>
+    `<li>${place}<i style="width:${count / destinations[0][1] * 100}%" aria-hidden="true"></i><b>${count}편</b></li>`
+  ).join("");
+  for (const [label, base, delta, rate] of comparisons) {
+    comparePart.insertAdjacentHTML("beforeend",
+      `<div class="line"><span>${label} <small>${base}편</small></span>
+        <b class="change-rate" data-direction="down" aria-label="${delta}편 감소, ${rate}% 감소">△ ${delta}편 (△ ${rate}%)</b></div>`);
+  }
+  for (const [label, text] of notes) {
+    memo.insertAdjacentHTML("beforeend", `<p><b>${label}</b> ${text}</p>`);
+  }
+  for (const input of all(".office-options input")) {
+    const part = $("#office-" + input.name);
+    const update = () => { part.hidden = !input.checked; };
+    input.addEventListener("change", update);
+    update();
+  }
+
+  const dialog = $("#office dialog"), message = dialog.querySelector("pre"), status = dialog.querySelector('[role="status"]');
+  $(".office-open").onclick = () => {
+    const lines = ["[공항 매장 근무 보고]", "2026-12-16 · T2", "- 선택 근무 · T2 전체 출발 예정 224편", "- 출발편 최다 시간 09:00–10:00 · 28편"];
+    if (!$("#office-destinations").hidden) {
+      lines.push("", "■ 주요 출발 목적지", ...destinations.map(([place, count]) => `- ${place} ${count}편`), "국가·지역 기준 · 승객 국적과 다름");
+    }
+    if (!comparePart.hidden) {
+      lines.push("", "■ 같은 근무시간으로 비교");
+      comparisons.forEach(([label, base, delta, rate, period], i) => {
+        lines.push(`- ${i ? "②" : "①"} ${label}: △ ${delta}편 (△ ${rate}%) · 비교 기준 ${base}편 · ${period}`);
+      });
+    }
+    lines.push("인천국제공항공사 운항 자료 · 수집 2026-12-16 18:28 KST", "항공편 수는 승객 수나 매장 방문·매출 예측이 아닙니다");
+    if (!memo.hidden) for (const [label, text] of notes) lines.push("", "■ " + label, text);
+    message.textContent = lines.join("\n");
+    status.textContent = "";
+    dialog.showModal();
+    message.scrollTop = 0;
+  };
+  $(".office-close").onclick = () => dialog.close();
+  $(".office-copy").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText("[코리테일 예시]\n" + message.textContent);
+      status.textContent = "예시 문구를 복사했어요";
+    } catch {
+      status.textContent = "위 문구를 직접 선택해 복사하세요";
+    }
+  };
+}
+
+
 let briefStep = -1,
   scrollBrief = false;
 function displayBrief(index) {
@@ -320,7 +383,7 @@ function displayBrief(index) {
     button.setAttribute("aria-pressed", String(index === i));
     scenes[i].hidden = words[i].hidden = index !== i;
   });
-  $(".brief-next").firstChild.textContent = ["출발편 보기 ", "매장 준비 ", "처음부터 "][index];
+  $(".brief-next").firstChild.textContent = ["출발편 보기 ", "매장 준비 ", office ? "본사 보고 " : "처음부터 "][index];
 }
 function pickBrief(index) {
   if (scrollBrief) jump(tour, [0.075, 0.48, 0.86][index]);
@@ -333,7 +396,11 @@ $("#edit-shift").onclick = () => {
   pickBrief(0);
   schedule.focus({ preventScroll: true });
 };
-$(".brief-next").onclick = () => pickBrief((briefStep + 1) % 3);
+$(".brief-next").onclick = () => {
+  if (briefStep !== 2 || !office) return pickBrief((briefStep + 1) % 3);
+  office.scrollIntoView();
+  $("#office-title").focus({ preventScroll: true });
+};
 function setupBrief() {
   scrollBrief =
     !reduced.matches && (handheld || matchMedia("(min-width:781px) and (min-height:670px)").matches);
@@ -705,6 +772,7 @@ if ("IntersectionObserver" in window) {
     x.classList.add("appear");
     observer.observe(x);
   });
+  if (office) observer.observe($(".office-sheet"));
 }
 $('.links a[href="#forecast"]').onclick = (e) => {
   if (!simple) {

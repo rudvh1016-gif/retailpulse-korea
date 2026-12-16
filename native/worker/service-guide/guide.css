@@ -2499,3 +2499,241 @@ nav .go,
     transform: scale(0);
   }
 }
+
+/* A fixed T2 example follows the interactive shift tour. */
+#office {
+  scroll-margin-top: calc(var(--head) + var(--safe));
+  background: var(--pale);
+  padding: clamp(56px, 8svh, 110px) 0;
+}
+.office-layout {
+  display: grid;
+  grid-template-columns: 44% 50%;
+  grid-template-areas: "intro paper" "action paper";
+  column-gap: 6%;
+}
+.office-intro { grid-area: intro; align-self: end; }
+.office-intro .office-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: clamp(19px, 1.55vw, 25px);
+  color: var(--blue);
+  font-weight: 570;
+  margin-bottom: 24px;
+}
+.office-label svg { width: 1em; }
+#office-title {
+  font-size: clamp(32px, 3.4vw, 55px);
+  letter-spacing: -.033em;
+  line-height: 1.26;
+  font-weight: 560;
+  color: #1d1d1f;
+}
+.office-intro h2 ~ p, .office-action p {
+  color: var(--sub);
+  font-size: clamp(16px, 1.3vw, 20px);
+  line-height: 1.65;
+  margin-top: 17px;
+}
+.office-action { grid-area: action; }
+.office-action .go { width: fit-content; margin-top: 30px; }
+.office-sheet {
+  grid-area: paper;
+  align-self: start;
+  padding: clamp(18px, 2.1vw, 32px);
+  border: 1px solid #dce5ef;
+  border-radius: 32px;
+  color: var(--ink);
+  background: white;
+  font-size: clamp(15px, 1.2vw, 18px);
+  font-variant-numeric: tabular-nums;
+  transform-origin: center 25%;
+}
+.office-sheet .shift-cap { margin: 0; }
+.office-sheet h3 { display: flex; align-items: center; gap: 8px; font-size: 1.15em; }
+.office-sheet h3 img { width: 2em; height: 2em; }
+.office-sheet small { font-size: .83em; color: var(--sub); }
+.office-options, .office-options label, .office-open, .office-close {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+.office-options {
+  margin: 10px 0;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  font-size: .93em;
+  font-weight: 500;
+}
+.office-options label { cursor: pointer; gap: .36em; }
+.office-options input {
+  margin: 0;
+  width: 1.15em;
+  height: 1.15em;
+  appearance: none;
+  flex: none;
+  border-radius: 50%;
+  border: 1.5px solid #97a9bd;
+  display: grid;
+  place-content: center;
+  cursor: pointer;
+}
+.office-options input:checked { background: var(--blue); border-color: var(--blue); }
+.office-options input:checked::before {
+  content: "";
+  width: .48em;
+  height: .24em;
+  border: solid white;
+  border-width: 0 0 2px 2px;
+  transform: translateY(-.05em) rotate(-45deg);
+}
+@media (forced-colors: active) {
+  .office-options input { appearance: auto; }
+}
+.office-options label:has(:checked) { color: var(--action); }
+.office-page {
+  padding: 1.25em;
+  background: #f5f8fc;
+  border-radius: 16px;
+}
+.office-page > strong { font-size: 1.13em; }
+.office-stats {
+  display: grid;
+  grid-template-columns: 38% 62%;
+  color: var(--sub);
+  font-size: .91em;
+  margin: 1em 0 .65em;
+}
+.office-stats b {
+  display: block;
+  color: var(--ink);
+  font-size: 1.45em;
+  line-height: 1.45;
+  letter-spacing: -.035em;
+}
+.office-stats span { font-size: .81em; }
+.office-stats div:first-child b, .office-stats span { color: var(--blue); }
+.office-part { padding: .9em 0; border-top: 1px solid #dce5ef; font-size: .94em; }
+.office-part strong { display: block; margin-bottom: .5em; }
+.office-part ul {
+  padding: 0;
+  list-style: none;
+  margin: 0 0 .4em;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .35em 6%;
+}
+.office-part li {
+  display: grid;
+  grid-template-columns: 4.6em 1fr 2.3em;
+  align-items: center;
+  gap: .42em;
+}
+.office-part li b { text-align: right; }
+.office-part li i {
+  height: 6px;
+  background: #98bcef;
+  border-radius: 4px;
+  transform-origin: left;
+}
+.office-part li:first-child i { background: var(--blue); }
+#office-comparison .line { flex-wrap: wrap; gap: 0 .35em; }
+#office-comparison small { margin-left: .36em; font-size: .94em; }
+#office-comparison b { font-size: 1em; white-space: nowrap; }
+#office-notes p { color: var(--sub); margin-top: .32em; }
+#office-notes b { color: var(--ink); margin-right: .3em; }
+.office-page > small { display: block; }
+.office-open {
+  justify-content: center;
+  margin: 12px auto -6px;
+  color: var(--action);
+  font-weight: 550;
+  gap: 7px;
+  width: 100%;
+}
+.office-open:hover { text-decoration: underline; }
+#office dialog {
+  width: min(92vw, 530px);
+  max-height: calc(94svh - var(--safe) - env(safe-area-inset-bottom, 0px));
+  border: 0;
+  border-radius: 22px;
+  color: var(--ink);
+  padding: 12px 20px 18px;
+  overscroll-behavior: contain;
+}
+html:has(#office dialog[open]) { overflow: hidden; }
+#office dialog[open] { display: flex; flex-direction: column; }
+#office dialog::backdrop { background: #0c1a3366; }
+#office dialog h3 { font-size: 1.05em; }
+.office-close { min-width: 44px; justify-content: center; margin-right: -10px; }
+#office pre {
+  min-height: 0;
+  margin: 8px 0 14px;
+  border: 1px solid #dce5ef;
+  background: var(--pale);
+  padding: 1em;
+  border-radius: 13px;
+  font: 410 15px/1.7 "Koretail Guide", Pretendard, "Apple SD Gothic Neo", sans-serif;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.office-copy {
+  flex: none;
+  min-height: 46px;
+  color: white;
+  background: var(--action);
+  border-radius: 24px;
+  font-size: 16px;
+  font-weight: 550;
+}
+#office [role=status] { text-align: center; font-size: 14px; color: var(--sub); }
+#office [role=status]:not(:empty) { margin-top: 8px; }
+@media (max-width: 1000px) {
+  .office-layout {
+    width: min(90vw, 510px);
+    grid-template-columns: 100%;
+    grid-template-areas: "intro" "paper" "action";
+    gap: 20px;
+  }
+  #office { padding: 32px 0 48px; }
+  .office-intro .office-label { font-size: 17px; margin-bottom: 12px; }
+  #office-title { font-size: clamp(26px, 7.1vw, 34px); }
+  .office-intro h2 ~ p, .office-action p {
+    font-size: clamp(14px, 3.8vw, 16px);
+    margin: 10px 0 0;
+    line-height: 1.55;
+  }
+  .office-action p { margin-top: 0; }
+  .office-action .go { margin-top: 16px; font-size: 15px; padding: 12px 17px; }
+  .office-sheet { padding: 16px; border-radius: 24px; font-size: 15px; }
+  .office-page { padding: 14px; }
+  .office-part { padding: .75em 0; }
+  .office-options { margin: 5px 0; font-size: clamp(12px, 3.47vw, 15px); }
+  .office-open { margin-top: 8px; }
+  .office-stats b { font-size: clamp(17px, 4.89vw, 21px); }
+}
+@media (max-width: 370px) {
+  .office-sheet { padding: 12px; font-size: 14px; }
+  .office-page { padding: 12px 10px; }
+  .office-options label { gap: 3px; }
+  .office-options input { font-size: 12px; }
+  .office-part ul { column-gap: 4%; }
+  .office-part li { column-gap: .24em; }
+  #office-comparison small { margin-left: 0; }
+  #office dialog { padding: 8px 14px 14px; }
+  #office pre { font-size: 14px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .office-sheet.visible { animation: brief-reveal .56s ease-out backwards; }
+  .vivid .office-sheet.visible { animation: office-unfold .72s cubic-bezier(.18,.74,.21,1) backwards; }
+  .office-sheet.visible .office-part:not([hidden]) { animation: brief-reveal .36s ease-out backwards; }
+  .office-sheet.visible li i { animation: extend-bar .56s .14s ease-out backwards; }
+  #office dialog[open] { animation: guide-sheet-in .26s ease-out backwards; }
+  @keyframes office-unfold {
+    from { opacity: .12; transform: perspective(850px) translateY(48px) rotateX(-19deg) scale(.92); }
+  }
+}
