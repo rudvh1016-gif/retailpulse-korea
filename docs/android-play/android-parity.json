@@ -1,5 +1,6 @@
 {
   "actual": {
+    "mode": "browser",
     "width": 412,
     "css": [
       "https://koretaildata.com/assets/airport-focus-preview-0JVScVZ_.css",
@@ -7,7 +8,7 @@
       "https://koretaildata.com/assets/airport-glance-preview-B_o4XFit.css",
       "https://koretaildata.com/assets/airport-scene-model-CaeZipb7.css",
       "https://koretaildata.com/assets/dynamic-OXYt4oL5.css",
-      "https://koretaildata.com/assets/index-DvOnEnJr.css",
+      "https://koretaildata.com/assets/index-C39dl2oM.css",
       "https://koretaildata.com/assets/month-range-picker-w4lqvI_U.css",
       "https://koretaildata.com/assets/retailpulse-app-D0QZvuGx.css",
       "https://koretaildata.com/assets/t2-integration-CW9tD9fy.css",
@@ -110,6 +111,7 @@
     ]
   },
   "expected": {
+    "mode": "browser",
     "width": 412,
     "css": [
       "https://koretaildata.com/assets/airport-focus-preview-0JVScVZ_.css",
@@ -117,7 +119,7 @@
       "https://koretaildata.com/assets/airport-glance-preview-B_o4XFit.css",
       "https://koretaildata.com/assets/airport-scene-model-CaeZipb7.css",
       "https://koretaildata.com/assets/dynamic-OXYt4oL5.css",
-      "https://koretaildata.com/assets/index-DvOnEnJr.css",
+      "https://koretaildata.com/assets/index-C39dl2oM.css",
       "https://koretaildata.com/assets/month-range-picker-w4lqvI_U.css",
       "https://koretaildata.com/assets/retailpulse-app-D0QZvuGx.css",
       "https://koretaildata.com/assets/t2-integration-CW9tD9fy.css",
@@ -219,28 +221,29 @@
       }
     ]
   },
+  "appTarget": "2B7ACEAA4DF12A4DD938F5AF2051B022",
+  "referenceTarget": "40AECC9DE6F81E8F2834BE0B611F76D5",
   "network": [
     "/api/live/summary",
     "/api/live/flights",
     "/api/live/airport-months",
     "/api/live/duty-free-exchange",
     "/api/airport/calendar",
-    "/api/airport/allowance-status",
     "/api/airport/weather",
     "/api/live/airport-passenger-stats",
     "/api/live/passenger-reference",
     "/api/live/glance-week-reference",
     "/api/live/airport-days",
-    "/api/live/airport-passenger-comparison"
+    "/api/live/airport-passenger-comparison",
+    "/api/airport/allowance-status"
   ],
   "environment": {
     "system": "Android API 36 emulator on Windows WHPX",
     "device": "1080x1920 @ 420 dpi",
     "browser": "Chrome 133.0.6943.137",
     "candidate": "com.koretaildata.worker.candidate",
-    "emulatorScreenshots": "Android system display",
-    "externalActivity": "ChromeTabbedActivity",
     "appActivity": "CustomTabActivity",
+    "referenceActivity": "ChromeTabbedActivity",
     "physicalGalaxyTested": false
   }
 }

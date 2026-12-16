@@ -111,19 +111,20 @@ async function run(){
     adb('shell','cmd','connectivity','airplane-mode','disable');adb('shell','svc','wifi','enable');adb('shell','svc','data','enable');
   }
   await page.waitForFunction(()=>navigator.onLine);
-  let recovered=false;
-  for(let attempt=0;attempt<8 && !recovered;attempt++){
+  // The emulator can report online and serve cached pages before DNS and TLS recover.
+  // Check a real HTTPS request as well as the reloaded home before comparing layouts.
+  for(let attempt=0;attempt<12;attempt++){
     try{
-      await page.goto(origin+'/ko/more',{waitUntil:'domcontentloaded',timeout:12000});
-      await page.locator('a[aria-label="한눈에"]').first().waitFor({timeout:6000});
-      recovered=true;
-    }catch(err){if(attempt===7)throw err;await wait(1000);}
+      await page.goto(origin+'/ko',{waitUntil:'domcontentloaded',timeout:12000});
+      await page.locator('#airport-insight-tab-briefing').waitFor({timeout:6000});
+      const online=await page.evaluate(async()=>(
+        await fetch('/api/live/summary',{cache:'no-store',signal:AbortSignal.timeout(8000)})
+      ).ok);
+      assert(online,'Live API after reconnect');
+      break;
+    }catch(err){if(attempt===11)throw err;await wait(1500);}
   }
-  console.log('Network restored and page loaded');
-  await page.locator('a[aria-label="한눈에"]').first().click();
-  await page.locator('#airport-insight-tab-briefing').waitFor();
-
-  await page.goto(origin+'/ko',{waitUntil:'domcontentloaded'});
+  console.log('Network restored and live API reachable');
   const actual=await homeLayout(page);
   // Open the canonical URL from Android's normal Chrome entry point as an independent baseline.
   const appTarget=(await (await context.newCDPSession(page)).send('Target.getTargetInfo')).targetInfo.targetId;

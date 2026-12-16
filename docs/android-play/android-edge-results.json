@@ -1,6 +1,6 @@
 {
   "platform": "installed Android candidate / API 36, Windows WHPX, Chrome 133",
-  "observedUtc": "2026-12-16T16:42:37.520160+00:00",
+  "observedUtc": "2026-12-16T17:00:45.039512+00:00",
   "appForeground": "com.android.chrome/org.chromium.chrome.browser.customtabs.CustomTabActivity",
   "systemBack": "https://koretaildata.com/ko",
   "delayedPartial": {
@@ -22,17 +22,11 @@
     "peak": "가장 붐빌 시간\n\n07:00–08:00\n· 5,028명"
   },
   "recoveredCount": "131\n편",
-  "waitingCard": {
-    "collectedUtc": "2026-12-16T16:43:21.617083+00:00",
-    "visibleText": "출국장 대기 시간\n전체 보기\n\n자료 미확인\n\n출국장 배치도와 관측 기준\n\nT1 · 관측 시각 미확인 · T1 공식 실시간 대기 ↗\n\nT2 · 관측 시각 미확인 · T2 공식 실시간 대기 ↗"
-  },
   "controlledStaleWaits": {
     "STALE": [
-      "T1 · 마지막 관측 12-17 00:44 KST · T1 공식 실시간 대기 ↗",
       "T2 · 마지막 관측 12-17 00:44 KST · T2 공식 실시간 대기 ↗"
     ],
     "FAILED": [
-      "T1 · 관측 시각 미확인 · T1 공식 실시간 대기 ↗",
       "T2 · 관측 시각 미확인 · T2 공식 실시간 대기 ↗"
     ],
     "fixtureObservation": "2026-12-17T00:44:58+09:00"
