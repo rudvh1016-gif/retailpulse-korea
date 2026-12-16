@@ -1,0 +1,162 @@
+/** Optional follow-up in the existing record job only. No collection, retry or scheduler. */
+import { isDeepStrictEqual } from 'node:util';
+import { publicAreaIds } from '../lib/areas';
+import { lookupAirline } from '../lib/airline-country';
+import { AIRPORT_STATS_SCHEMA_VERSION } from '../lib/airport-monthly-stats';
+import { decodeAirportStatsMonth, type StoredAirportMonth } from '../lib/airport-monthly-stats-read';
+import { historyBudget } from '../lib/d1-history';
+import { sha256 } from '../lib/hash';
+import { kstDayOf, shiftKstDay } from '../lib/kst';
+import { canonicalOperationalJob, fullyVerified, measureSource, matchPublicEvidence, type SourceMeasurement } from '../lib/operational-evidence';
+import { summarizeScheduledBriefing, type ScheduledBriefingRow } from '../lib/scheduled-briefing';
+import { SEOUL_SUBWAY_MAPPING_VERSION, SUBWAY_AREA_STATIONS } from '../lib/subway-ridership';
+import { summarizeSubwayTrend, SUBWAY_TREND_WINDOW_DAYS } from '../lib/subway-trend';
+
+const flight = 'INCHEON_FLIGHT_DETAIL', enrich = 'INCHEON_DUTY_FREE_ACTUAL', schedule = 'INCHEON_SCHEDULED_DUTY_FREE';
+const bands = 'INCHEON_TIME_BAND_PASSENGERS', subway = 'SEOUL_SUBWAY_RIDERSHIP';
+const schemas: Record<string,string> = {
+  [flight]: 'airport-flight-v1', [enrich]: 'airport-a2-enrichment-v1', [schedule]: 'airport-schedule-v1',
+  [bands]: AIRPORT_STATS_SCHEMA_VERSION, [subway]: 'seoul-subway-ridership-v1',
+};
+type Row = Record<string, unknown>;
+type PublicSummary = {mode?:string; readStatus?:{status?:string}; serviceDateKst?:string; generatedAt?:string;
+  airport?:Row; areas?:Record<string,Row>; sources?:Row[]};
+type Pending = {fingerprint:string; source_id:string; contract_version:string; last_seen:string};
+type Usage = {rowsRead:number; rowsWritten:number};
+const time = (value:unknown) => typeof value==='string' ? Date.parse(value) : NaN;
+
+function freshReceipt(m:SourceMeasurement, summary:PublicSummary, day:string) {
+  const {sourceId:id,run,health}=m;
+  const matches=summary.sources?.filter(row=>row.sourceId===id);
+  if (!run || !health || !m.runId || matches?.length!==1 || run.status!=='SUCCESS' || m.failureClass ||
+    health.schema_version!==schemas[id] || health.consecutive_failures!==0 ||
+    health.status!==(id===bands?'OFFICIAL_HISTORICAL':'LIVE') || run.detail!==health.detail) return false;
+  const published=matches[0], retrieved=time(health.last_retrieved_at), generated=time(summary.generatedAt);
+  return published.status===health.status && published.detail===health.detail && published.retrievedAt===health.last_retrieved_at &&
+    retrieved>=Date.parse(day+'T00:00:00+09:00') && retrieved<=generated &&
+    time(run.started_at)<=time(run.finished_at) && time(run.finished_at)<=generated &&
+    time(health.updated_at)<=generated && generated<=time(m.observedAt);
+}
+
+async function matchBands(db:D1Database, day:string, summary:PublicSummary, get:typeof fetch) {
+  const month=shiftKstDay(day.slice(0,7)+'-01',-1).slice(0,7);
+  const stored=await db.prepare(`SELECT operation_id AS operationId,month,payload,source_hash AS digest,retrieved_at AS retrievedAt
+    FROM airport_monthly_stats WHERE operation_id='TIME_BAND_PASSENGERS' AND month=? LIMIT 1`)
+    .bind(month).first<StoredAirportMonth & {digest:string}>();
+  if (!stored || !(time(stored.retrievedAt)<=time(summary.generatedAt)) || JSON.parse(stored.payload).schemaVersion!==schemas[bands]) return false;
+  const value=decodeAirportStatsMonth(stored);
+  if (!value) return false;
+  const {operationId,rows,completeness}=value;
+  const intervals=rows.filter(row=>row.aggregate===false);
+  if (intervals.length!==24 || !intervals.every((_,hour)=>intervals.some(row=>row.startHour===hour && row.endHour===hour+1 &&
+    row.label.trim() && Number.isSafeInteger(row.departures) && Number.isSafeInteger(row.arrivals))) ||
+    stored.digest!==await sha256({operationId,month,rows,completeness})) return false;
+  const requested=day.slice(0,7);
+  const response=await get('https://koretaildata.com/api/live/airport-passenger-stats?month='+requested,
+    {signal:AbortSignal.timeout(10000),redirect:'error'});
+  if(!response.ok)return false;
+  const data=await response.json() as {status?:string;requestedMonth?:string;current?:Row};
+  return data.status==='READY' && data.requestedMonth===requested && isDeepStrictEqual(data.current?.TIME_BAND_PASSENGERS,value);
+}
+
+async function matchSubway(db:D1Database, day:string, summary:PublicSummary, detail:string) {
+  const latest=/\blatest (\d{4}-\d{2}-\d{2})\b/.exec(detail)?.[1];
+  if (!latest || latest<shiftKstDay(day,-7) || latest>=day) return false;
+  for (const area of publicAreaIds) {
+    const station=SUBWAY_AREA_STATIONS[area][0];
+    const result=await db.prepare(`SELECT source_id AS sourceId,dataset_id AS datasetId,record_origin AS recordOrigin,area,
+      reference_date AS referenceDate,station_code AS stationCode,station_number AS stationNumber,station_name AS stationName,
+      line_name AS lineName,boarding_count AS boardingCount,alighting_count AS alightingCount,retrieved_at AS retrievedAt,
+      mapping_version AS mappingVersion,quality_status AS qualityStatus FROM seoul_subway_ridership
+      WHERE area=? AND mapping_version=? AND reference_date<=? AND station_code=? AND station_number=? AND station_name=?
+      AND line_name=? AND source_id=? AND dataset_id='OA-22723' AND record_origin='OFFICIAL_DAILY' AND quality_status='VALID'
+      AND schema_version=? ORDER BY reference_date DESC LIMIT ?`).bind(area,SEOUL_SUBWAY_MAPPING_VERSION,day,
+        station.stationCode,station.stationNumber,station.stationName,station.lineName,subway,schemas[subway],SUBWAY_TREND_WINDOW_DAYS).all<Row>();
+    if (!result.success || !result.results?.length || result.results.some(row=>!(time(row.retrievedAt)<=time(summary.generatedAt)))) return false;
+    const trend=summarizeSubwayTrend(area,result.results);
+    if (!trend || trend.latest.referenceDate!==latest ||
+      !isDeepStrictEqual(summary.areas?.[area]?.subwayRidership,{...trend.latest,trend:trend.trend})) return false;
+  }
+  return true;
+}
+
+async function matchSchedule(db:D1Database, day:string, summary:PublicSummary) {
+  // A higher-priority official schedule is not proof that the fallback was published.
+  if ((summary.airport?.scheduledBriefing as Row)?.basis!=='PARTIAL_SCHEDULE') return false;
+  const result=await db.prepare(`SELECT terminal,COALESCE(master_flight_number,flight_number) AS operatingFlight,
+    scheduled_time AS scheduledTime,weekdays,valid_from AS validFrom,valid_to AS validTo,retrieved_at AS retrievedAt,
+    schema_version,quality_status,source_id FROM airport_scheduled_flights WHERE valid_from<=? AND valid_to>=?
+    ORDER BY scheduled_time,physical_schedule_id LIMIT 2001`).bind(day,day).all<ScheduledBriefingRow & Row>();
+  if (!result.success || !result.results?.length || result.results.length>2000 ||
+    !result.results.every(row=>row.source_id===schedule && row.schema_version===schemas[schedule] &&
+      ['VALID','PARTIAL'].includes(String(row.quality_status)) && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(row.scheduledTime) &&
+      Array.isArray(JSON.parse(row.weekdays)) && time(row.retrievedAt)<=time(summary.generatedAt))) return false;
+  const expected=summarizeScheduledBriefing(result.results,day,lookupAirline);
+  return expected.scheduled.length>0 && isDeepStrictEqual(summary.airport?.scheduledBriefing,expected)
+    && isDeepStrictEqual(summary.airport?.scheduled,expected.scheduled);
+}
+
+// Re-read admission at the event INSERT. A newer failure or competing run must
+// win even if it arrived while the public request was in flight.
+function healthyEvent(db:D1Database, pending:Pending, m:SourceMeasurement, now:string) {
+  const id=m.sourceId, run=m.run!, health=m.health!;
+  return db.prepare(`INSERT INTO operational_incident_events
+    (event_id,fingerprint,source_id,failure_class,contract_version,logical_job,kind,run_id,at,evidence,verified,last_good_at)
+    SELECT ?,fingerprint,source_id,failure_class,contract_version,logical_job,'HEALTHY',?,?,?,1,?
+    FROM operational_incidents WHERE fingerprint=? AND last_seen=? AND current_state IN ('OPEN','DEGRADED')
+    AND EXISTS (SELECT 1 FROM source_health WHERE source_id=? AND updated_at=? AND status=? AND last_retrieved_at=?
+      AND schema_version=? AND consecutive_failures=0 AND detail=?)
+    AND EXISTS (SELECT 1 FROM collector_runs WHERE source_id=? AND run_id=? AND started_at=? AND finished_at=? AND status='SUCCESS')
+    AND NOT EXISTS (SELECT 1 FROM collector_runs WHERE source_id=? AND started_at>?)
+    ON CONFLICT(event_id) DO NOTHING`).bind(pending.fingerprint+'|HEALTHY|'+m.runId,m.runId,now,
+      'Daily source rechecked: newer successful receipt, bounded storage and current public projection agree',now,
+      pending.fingerprint,pending.last_seen,id,health.updated_at,health.status,health.last_retrieved_at,
+      health.schema_version,health.detail,id,m.runId,run.started_at,run.finished_at,id,run.started_at);
+}
+
+export async function recheckDaily(db:D1Database, now:string, body:unknown, usage:Usage|null, get:typeof fetch=fetch) {
+  const day=kstDayOf(now), summary=body as PublicSummary;
+  const results:Record<string,string>={};
+  if (!usage || !historyBudget(usage) || usage.rowsRead>2_950_000 || usage.rowsWritten>39_000) return {state:'BUDGET_UNVERIFIED_OR_RESERVED'};
+  if (summary?.mode!=='live-summary'||summary.serviceDateKst!==day||summary.readStatus?.status!=='COMPLETE'||
+      !Array.isArray(summary.sources)) return {state:'PUBLICATION_UNVERIFIED'};
+  const pending=await db.prepare(`SELECT fingerprint,source_id,contract_version,last_seen FROM operational_incidents
+    WHERE logical_job='collect-production.yml' AND source_id IN (?,?,?,?,?) AND current_state IN ('OPEN','DEGRADED')
+    AND failure_class IN ('EXECUTION_ERROR','HUMAN_REVIEW_REQUIRED') ORDER BY fingerprint LIMIT 17`)
+    .bind(flight,enrich,schedule,bands,subway).all<Pending>();
+  if(!pending.success || !pending.results || pending.results.length>16) return {state:'LEDGER_UNVERIFIED'};
+  let flights:SourceMeasurement|undefined;
+  for (const id of new Set(pending.results.map(row=>row.source_id))) {
+    results[id]='PENDING';
+    try {
+      if(id===flight || id===enrich) flights??=await measureSource(db,flight,now,{airportRecovery:true});
+      const m=id===flight ? flights! : await measureSource(db,id,now);
+      const eligible=pending.results.filter(row=>row.source_id===id && row.contract_version===m.contractVersion &&
+        time(row.last_seen)<time(m.run?.started_at) && time(row.last_seen)<time(m.health?.last_retrieved_at));
+      if (!eligible.length || canonicalOperationalJob(id)!=='collect-production.yml' || !freshReceipt(m,summary,day)) continue;
+      if(id===flight || id===enrich) {
+        const a1=flights!;
+        const expected=Number(/today unique physical (\d+);/.exec(String(a1.run?.detail))?.[1]);
+        if(!freshReceipt(a1,summary,day) || a1.sample.length!==expected || a1.sample.some(row=>row.schema_version!==schemas[flight]) ||
+           !fullyVerified({...a1,publicValid:matchPublicEvidence(a1,summary)})) continue;
+        // A2 enriches the same physical flights. Its own stored hash and public
+        // source receipt are required in addition to A1's complete projection.
+        if(id===enrich && (!m.storageValid || !a1.sample.some(row=>typeof row.a2_source_hash==='string' && /^[a-f0-9]{64}$/.test(row.a2_source_hash)))) continue;
+      } else if (id===schedule) {
+        if ((summary.airport?.scheduledBriefing as Row)?.basis==='OFFICIAL_DEPARTURE_SCHEDULE') {
+          results[id]='FALLBACK_NOT_PUBLISHED';
+          continue;
+        }
+        if(!await matchSchedule(db,day,summary)) continue;
+      } else if (id===subway) {
+        if(!await matchSubway(db,day,summary,String(m.run?.detail))) continue;
+      } else if (id!==bands || !await matchBands(db,day,summary,get)) continue;
+      const saved=await db.batch(eligible.map(row=>healthyEvent(db,row,m,now)));
+      results[id]=saved.length===eligible.length && saved.every(r=>r.success && r.meta?.changes===1) ? 'VERIFIED' : 'RECHECK_LEDGER';
+    } catch {
+      // Never retry an ambiguous D1 response or suppress other sources.
+      results[id]='UNVERIFIED';
+    }
+  }
+  return {state:'CHECKED',results};
+}

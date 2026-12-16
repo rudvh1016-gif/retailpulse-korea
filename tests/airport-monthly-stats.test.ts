@@ -19,7 +19,7 @@ import type { CollectorEnv } from "../lib/collector";
 const NOW = new Date("2026-10-15T21:07:00Z"); // 06:07 KST 10-16: latest complete month is 2026-09.
 const KEY = "SYNTHETIC+test/key==";
 
-function database() {
+function database(size: () => unknown = () => 100_000_000) {
   const sql = new DatabaseSync(":memory:");
   for (const file of readdirSync("drizzle").filter((name) => name.endsWith(".sql")).sort()) {
     for (const statement of readFileSync(`drizzle/${file}`, "utf8").split("--> statement-breakpoint")) {
@@ -30,7 +30,7 @@ function database() {
     let params: unknown[] = [];
     const statement = {
       bind(...values: unknown[]) { params = values; return statement; },
-      async all() { return { success: true, results: sql.prepare(text).all(...(params as never[])) }; },
+      async all() { return { success: true, meta: {size_after: size()}, results: sql.prepare(text).all(...(params as never[])) }; },
       async first() { return sql.prepare(text).get(...(params as never[])) ?? null; },
       async run() { const result = sql.prepare(text).run(...(params as never[])); return { success: true, meta: { changes: Number(result.changes) } }; },
     };
@@ -223,4 +223,25 @@ test('2026 stored catalog survives a 2027 latest selection without mixing pair p
  const result=await readAirportPassengerComparison(db,'2027-01','2026-12');
  assert.deepEqual(result.availableMonths,['2026-03','2026-09','2026-12']);assert.equal(result.selected?.month,'2027-01');assert.equal(result.baseline?.month,'2026-12');
  const chosen=await readAirportPassengerComparison(db,'2026-09','2026-03');assert.equal(chosen.selected?.month,'2026-09');assert.equal(chosen.baseline?.month,'2026-03');
+});
+
+test('free D1 pressure defers optional older months, keeps both latest tables and resumes without rewriting unchanged rows', async () => {
+  for (const size of [undefined, null, 0, -1, 425_000_000, 475_926_528, 500_000_000, 424_999_999]) {
+    let bytes = size;
+    const { db, sql } = database(() => bytes);
+    try {
+      const run = () => collectAirportMonthlyStats({DB: db, DATA_GO_KR_SERVICE_KEY: KEY}, NOW, {
+        fetchImpl: provider(op => ({ status: 200, body: okBody(op === 'country' ? countries() : bands()) })).fetchImpl,
+      });
+      const first = await run(), allow = size === 424_999_999;
+      assert.equal(first.providerRequests, allow ? 8 : 2);
+      assert.equal(first.records, allow ? 8 : 2);
+      assert.equal(sql.prepare("SELECT count(*) n FROM airport_monthly_stats WHERE month='2026-09'").get()!.n, 2);
+      if (!allow) {
+        assert.match(first.detail!, /older months deferred/);
+        bytes = 400_000_000;
+        assert.equal((await run()).records, 6);
+      }
+    } finally { sql.close(); }
+  }
 });

@@ -1,3 +1,4 @@
+import { d1StorageHeadroom } from '../lib/storage-inventory';
 /** GitHub Actions operator output, kept outside visitor-facing product copy. */
 type Usage = { rowsRead: number; rowsWritten: number };
 type Inventory = { table: string; sampledRows: number };
@@ -24,6 +25,13 @@ export function seoulCleanupSummary(evidence: CleanupEvidence) {
   const residual = remaining === undefined ? '미확인' : remaining.length
     ? remaining.map(row => `\`${row.table}\` (${row.sampledRows})`).join(', ')
     : '대상 테이블에서 발견되지 않음';
+  const start = before?.find(row => row.binding === 'DB')?.usedBytes;
+  const { level, usedBytes, remainingBytes } = d1StorageHeadroom(after?.find(row => row.binding === 'DB')?.usedBytes);
+  const target = 50_000_000;
+  const followUp = !usedBytes || remainingBytes == null
+    ? '주 DB 정리 후 크기 미확인 · 다음 측정 전까지 확보량 판단 보류'
+    : `주 DB ${level} · 남은 용량 ${format(remainingBytes)}바이트 · 50MB 목표까지 ${format(Math.max(0, target - remainingBytes))}바이트`;
+  const stalled = !!result?.deleted && (!start || !usedBytes || start <= usedBytes);
   return [
     '### 서울 기록 일일 정리',
     '',
@@ -37,6 +45,9 @@ export function seoulCleanupSummary(evidence: CleanupEvidence) {
     '| --- | ---: | ---: | ---: |',
     storage('Primary', 'DB'),
     storage('Overflow', 'A4_OVERFLOW_DB'),
+    '',
+    '- ' + followUp,
+    ...(stalled ? ['- 공간 확보 미확인 · 삭제 건수와 실제 DB 크기 변화를 분리해 확인하세요. 추가 자동 삭제 없음.'] : []),
     '',
   ].join('\n');
 }
