@@ -22,7 +22,7 @@ test('one airport-flow heading groups the original metrics followed immediately 
  assert.equal((glance.match(/className="glance-overview-extras"/g)??[]).length,1);
  const positions=markers.map(marker=>glance.indexOf(marker));
  assert.ok(positions.every((position,index)=>position>=0&&(index===0||position>positions[index-1])));
- assert.match(glance,/data-testid="glance-key-growth"[^\n]+<\/a>\}\s*\{overviewHeading&&!flowBelowForecast&&<AirportStaffBriefing /);
+ assert.match(glance,/data-testid="glance-key-growth"[^\n]+<\/a>\}\s*\{overviewHeading&&!compactHome&&<AirportStaffBriefing /);
  assert.equal((glance.match(/<AirportStaffBriefing /g)??[]).length,1);
  assert.doesNotMatch(briefing,/<h2|주목할 공항 흐름|aria-labelledby/,'the detail body must not create a second standalone title/region');
 });

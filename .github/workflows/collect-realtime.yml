@@ -127,6 +127,16 @@ jobs:
           ENABLE_PRODUCTION_COLLECTOR: 'true'
           CLOUDFLARE_D1_WRITE_TOKEN: ${{ secrets.CLOUDFLARE_D1_WRITE_TOKEN }}
 
+      - name: Refresh the shared three-day airport weather cache when due
+        if: github.ref == 'refs/heads/main' && github.run_attempt == '1'
+        timeout-minutes: 2
+        run: node --import tsx scripts/collect-airport-weather.ts
+        env:
+          ENABLE_PRODUCTION_COLLECTOR: 'true'
+          DATA_GO_KR_SERVICE_KEY: ${{ secrets.DATA_GO_KR_SERVICE_KEY }}
+          CLOUDFLARE_D1_WRITE_TOKEN: ${{ secrets.CLOUDFLARE_D1_WRITE_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
   # Read-only witness, independent of the collection jobs. Reuses their trigger
   # and existing credentials; never calls a provider or changes last-good health.
   airport_today_coverage:

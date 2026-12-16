@@ -89,11 +89,12 @@ export const STORAGE_TABLES: readonly TableInventory[] = [
     readers: "Stored, item-cleared airport/customs news API; indexed public list <=50", insertedAt: "received_at" },
   { table: "official_news_revision", recordClass: "B_OBSERVATION_DETAIL", retentionDays: null, prunedBy: null, readWindowDays: null,
     readers: "Meaningful article/permission revisions for audit, hard cap400; no raw payload snapshots", insertedAt: "received_at" },
-  // Prepared METAR storage: one RKSI current row and one bounded attempt row.
+  { table: "airport_weather_days", recordClass: "A_CURRENT", retentionDays: 3, prunedBy: "lib/airport-weather-days.ts", readWindowDays: 3,
+    readers: "KST yesterday, today, tomorrow only. Three fixed daily slots for the airport weather link", insertedAt: "updated_at" },
   { table: "airport_metar_current", recordClass: "A_CURRENT", retentionDays: null, prunedBy: null, readWindowDays: null,
     readers: "Stored RKSI ground observation API; no raw snapshot history", insertedAt: "retrieved_at" },
   { table: "airport_metar_attempt", recordClass: "A_CURRENT", retentionDays: null, prunedBy: null, readWindowDays: null,
-    readers: "Prepared hourly request budget and latest attempt; collector not activated", insertedAt: "claimed_at" },
+    readers: "Shared hourly airport weather request budget and latest attempt", insertedAt: "claimed_at" },
   // Bounded latest state: two vendors per table, no retained HTML or history.
   { table: "duty_free_exchange_current", recordClass: "A_CURRENT", retentionDays: null, prunedBy: null, readWindowDays: null,
     readers: "Stored official duty-free exchange snapshot API", insertedAt: "first_verified_at" },
