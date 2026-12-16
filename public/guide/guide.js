@@ -38,7 +38,7 @@ const $ = (s) => document.querySelector(s),
   fmt = (x) => x.toLocaleString("ko-KR"),
   time = (x) => String(x).padStart(2, "0") + ":00";
 const reduced = matchMedia("(prefers-reduced-motion: reduce)"),
-  narrow = matchMedia("(max-width:780px), (max-height:675px)"),
+  narrow = matchMedia("(max-width:780px), (max-height:599px)"),
   row = $(".row"),
   steps = all(".step"),
   screens = all(".screen"),
@@ -171,7 +171,7 @@ function paint(el, t = "", o = 1) {
 const tour = $("#briefing"),
   briefPanel = $(".brief-split"),
   briefCard = $(".shift-card");
-const scenes = all(".shift-scene"),
+const scenes = all(".shift-scene, #office"),
   choices = all(".brief-choices button"),
   words = all(".brief-words > div");
 const schedule = $("#shift-span"),
@@ -372,6 +372,9 @@ if (office) {
 }
 
 
+const briefLink = $(".brief-bottom .go");
+const shiftLink = briefLink.getAttribute("href");
+const shiftLabel = briefLink.firstChild.textContent;
 let briefStep = -1,
   scrollBrief = false;
 function displayBrief(index) {
@@ -383,10 +386,15 @@ function displayBrief(index) {
     button.setAttribute("aria-pressed", String(index === i));
     scenes[i].hidden = words[i].hidden = index !== i;
   });
-  $(".brief-next").firstChild.textContent = ["출발편 보기 ", "매장 준비 ", office ? "본사 보고 " : "처음부터 "][index];
+  briefCard.hidden = !office.hidden;
+  if (briefLink.dataset.reportHref) {
+    briefLink.href = office.hidden ? shiftLink : briefLink.dataset.reportHref;
+    briefLink.firstChild.textContent = office.hidden ? shiftLabel : "웹에서 브리핑 열기 ";
+  }
+  $(".brief-next").firstChild.textContent = ["출발편 보기 ", "매장 준비 ", "다음 ", "처음부터 "][index];
 }
 function pickBrief(index) {
-  if (scrollBrief) jump(tour, [0.075, 0.48, 0.86][index]);
+  if (scrollBrief) jump(tour, (index + 0.5) / choices.length);
   else if (tour.getBoundingClientRect().top < head.offsetHeight - 5)
     tour.scrollIntoView({ behavior: reduced.matches ? "instant" : "smooth" });
   displayBrief(index);
@@ -396,14 +404,21 @@ $("#edit-shift").onclick = () => {
   pickBrief(0);
   schedule.focus({ preventScroll: true });
 };
-$(".brief-next").onclick = () => {
-  if (briefStep !== 2 || !office) return pickBrief((briefStep + 1) % 3);
-  office.scrollIntoView();
-  $("#office-title").focus({ preventScroll: true });
-};
+$(".brief-next").onclick = () => pickBrief((briefStep + 1) % choices.length);
+
+// Existing report links now land on the last tab inside the tour.
+function followReportLink() {
+  if (location.hash === "#briefing" && !scrollBrief) displayBrief(0);
+  if (location.hash !== "#office") return;
+  pickBrief(choices.length - 1);
+  if (!scrollBrief) tour.scrollIntoView({ behavior: "instant" });
+}
+addEventListener("hashchange", followReportLink);
+addEventListener("pageshow", (event) => {
+  if (!event.persisted) document.fonts.ready.then(followReportLink);
+});
 function setupBrief() {
-  scrollBrief =
-    !reduced.matches && (handheld || matchMedia("(min-width:781px) and (min-height:670px)").matches);
+  scrollBrief = handheld || !simple;
   tour.classList.toggle("scrolling", scrollBrief);
   // Use the ordinary document flow when a short viewport or large type needs more room.
   // Reserve two wrapped lines for the longer store answers on very narrow phones.
@@ -416,11 +431,11 @@ function setupBrief() {
 }
 function drawBrief() {
   const box = tour.getBoundingClientRect();
-  if (handheld) tour.classList.toggle("in-view", box.top < innerHeight * 0.55 && box.bottom > 0);
+  if (!reduced.matches) tour.classList.toggle("in-view", box.top < innerHeight * 0.55 && box.bottom > 0);
   if (box.top > innerHeight || box.bottom < 0) return;
   if (scrollBrief) {
     const f = progress(tour);
-    displayBrief(f < 0.315 ? 0 : f < 0.65 ? 1 : 2);
+    displayBrief(Math.min(choices.length - 1, Math.floor(f * choices.length)));
   }
   if (!reduced.matches) {
     const u = ease(interval(box.top / innerHeight, 0.14, 0.88));
@@ -481,9 +496,17 @@ let anchor, writtenX, galleryMax;
 function styleCards() {
   if (!galleryMax) return;
   const fraction = row.scrollLeft / galleryMax;
+  // Several cards fit across a monitor. Turn them by distance from the viewport centre.
+  const center = row.scrollLeft + row.clientWidth / 2;
+  const width = cards[0].offsetWidth;
+  const firstCenter = cards[0].offsetLeft + width / 2;
+  const spacing = cards[1].offsetLeft - cards[0].offsetLeft;
   gallery.style.setProperty("--position", clamp(fraction) * 100 + "%");
   cards.forEach((card, i) => {
-    const side = Math.max(-1, Math.min(1, fraction * (cards.length - 1) - i));
+    const distance = handheld
+      ? fraction * (cards.length - 1) - i
+      : (center - firstCenter - i * spacing) / (width * 1.65);
+    const side = Math.max(-1, Math.min(1, distance));
     card.style.setProperty("--away", Math.abs(side));
     card.style.setProperty("--side", side);
   });
@@ -514,7 +537,7 @@ function drawCards(g) {
         : g > at
           ? value + (1 - value) * interval(g, at, Math.max(stop, at + 0.04))
           : value * interval(g, Math.min(start, at - 0.04), at);
-  } else {
+  } else if (handheld) {
     // Give each of the five cards a short, stationary reading interval.
     const x = fraction * (cards.length - 1);
     fraction = (Math.floor(x) + ease(interval(x % 1, 0.105, 0.895))) / (cards.length - 1);
@@ -525,7 +548,7 @@ function drawCards(g) {
 }
 
 let previousHero, previousBoard, previousCards, previousEnd, previousStory;
-function drawMobile(y, h, g, a) {
+function drawPanels(y, h, q, g, a) {
   // Skip off-screen work on long swipes and direct section links.
   const k = ease(clamp(y / $(".hero").offsetHeight));
   if (k !== previousHero) {
@@ -549,7 +572,9 @@ function drawMobile(y, h, g, a) {
     const intro = ease(interval(1 - top / h, 0.12, 0.56));
     const titleX = vivid ? (intro - 1) * 25 : 0;
     paint($(".stage > div"), `translate3d(${titleX}%,${(1 - intro) * 35}px,0)`, 0.18 + 0.82 * intro);
-    const rise = ease(interval(1 - (top + board.offsetTop) / h, 0.02, 0.64));
+    const rise = handheld
+      ? ease(interval(1 - (top + board.offsetTop) / h, 0.02, 0.64))
+      : ease(interval(1 - top / h + q, 0.32, 1.32));
     const tilt = (1 - rise) * (vivid ? 1.85 : 1);
     paint(
       board,
@@ -558,7 +583,9 @@ function drawMobile(y, h, g, a) {
       0.24 + 0.76 * rise,
     );
     // On small phones the bars enter well after the top edge of the board.
-    const seen = interval(1 - $(".large").getBoundingClientRect().top / h, 0, 0.34);
+    const seen = handheld
+      ? interval(1 - $(".large").getBoundingClientRect().top / h, 0, 0.34)
+      : interval(1 - top / h + q, 0.82, 1.86);
     chartBars.forEach((bar, i) => {
       const delay = i * (vivid ? 0.026 : 0.012);
       const growth = ease(interval(seen, delay, (vivid ? 0.4 : 0.72) + delay));
@@ -569,18 +596,20 @@ function drawMobile(y, h, g, a) {
   if (enter !== previousCards) {
     previousCards = enter;
     paint($(".gallery .line"), "translateY(" + (1 - enter) * 36 + "px)", 0.18 + 0.82 * enter);
-    const reach = (1 - enter) * (vivid ? 56 : 22);
+    const reach = (1 - enter) * (handheld ? (vivid ? 56 : 22) : 32);
     paint(row, `translate3d(${reach}vw,0,0) scale(${vivid ? 0.8 + enter * 0.2 : 1})`, 0.15 + 0.85 * enter);
   }
   drawCards(g);
 
+  // Keep the aperture opening through the first half of the desktop pin.
   const entering = 1 - end.getBoundingClientRect().top / h;
+  const approach = handheld ? entering : (entering + a * 0.5) * 0.78;
   const reveal = ease(interval(entering, 0.08, 1.25));
   // Continue the camera move while the passage is pinned, even after it fills the screen.
-  const frame = vivid ? clamp(entering / 1.2) + a : reveal;
+  const frame = vivid ? clamp(approach / 1.2) + a : reveal;
   if (frame === previousEnd) return;
   previousEnd = frame;
-  const aperture = vivid ? ease(interval(entering, 0.25, 0.94)) : reveal;
+  const aperture = vivid ? ease(interval(approach, 0.25, 0.94)) : reveal;
   const side = (1 - aperture) * (vivid ? 36 : 12);
   end.firstElementChild.style.clipPath =
     `inset(${(1 - aperture) * 15}% ${side}% round ${(1 - aperture) * 52}px)`;
@@ -588,7 +617,7 @@ function drawMobile(y, h, g, a) {
   paint($(".photoend"), `scale(${zoom})`, 0.66);
   [$(".end .wrap > img"), $(".end h2"), $(".end-actions")].forEach((el, i) => {
     const f = vivid
-      ? ease(interval(entering, 0.56 + i * 0.16, 0.94 + i * 0.1))
+      ? ease(interval(approach, 0.56 + i * 0.16, 0.94 + i * 0.1))
       : ease(interval(reveal + a * 0.24, 0.19 + i * 0.14, 0.68 + i * 0.1));
     const scale = vivid && !i ? 0.42 + 0.58 * f : 1;
     const inset = vivid ? side * (i ? 0.6 : 1.1) : 0;
@@ -614,7 +643,7 @@ function handOffKori(p) {
     y += (box.top + box.height / 2 - pin.top - y) * (1 - travel);
     scale = travel + box.width / target * (1 - travel);
     if (vivid) {
-      x -= arc * innerWidth * 0.18;
+      x -= arc * innerWidth * (handheld ? 0.18 : 0.085);
       y -= arc * pin.height * 0.09;
       scale *= 1 + arc * 0.35;
     }
@@ -644,17 +673,11 @@ function draw() {
               : 3),
     ),
   );
-  if (handheld) drawMobile(y, h, g, a);
-  else if (simple) return;
-  else {
-    let k = clamp(y / h);
-    paint($(".photo img"), "scale(" + (1 + k * 0.09) + ")");
-    paint($(".pass"), "translateY(" + -k * 95 + "px)", 1 - interval(k, 0.48, 0.87));
-    paint($(".copy"), "translateY(" + -k * 36 + "px)", 1 - interval(k, 0.25, 0.85));
-  }
+  if (simple && !handheld) return;
+  drawPanels(y, h, q, g, a);
 
   const entry = ease(clamp(story.getBoundingClientRect().top / h));
-  if (handheld && previousStory === p - entry) return;
+  if (previousStory === p - entry) return;
   previousStory = p - entry;
   const t = handheld ? ease(interval(p, 0.735, 0.855)) : ease(interval(p, 0.555, 0.74));
   const first = handheld ? 0.245 : 0.18,
@@ -662,77 +685,44 @@ function draw() {
   setStep(p < first ? 0 : p < first + gap ? 1 : 2);
   paint(spread, "translateY(" + (entry * 60 - t * 145) + "px)", vivid ? 1 - ease(interval(t, 0, 0.82)) : 1 - t);
   spread.inert = t > 0.7;
-  const radius = vivid ? 0.065 : handheld ? 0.045 : 0.025;
-  const transition = (center) => {
-    const amount = interval(p, center - radius, center + radius);
-    return handheld ? ease(amount) : amount;
-  };
+  const radius = handheld && vivid ? 0.065 : 0.045;
+  const transition = (center) => ease(interval(p, center - radius, center + radius));
   const next = transition(first), final = transition(first + gap);
-  if (handheld) {
-    // The device turns with the swipe and is square to the reader on each stop.
-    const yaw = vivid ? 19 * Math.sin(next * Math.PI) : 0;
-    const pitch = vivid ? 16 * Math.sin(final * Math.PI) : 0;
-    const into = entry * (vivid ? 1.8 : 1);
-    const scale = 1 - into * 0.18 - t * (vivid ? 0.32 : 0.12) - (yaw + pitch) * 0.004;
-    paint(phone, `perspective(900px) rotateX(${into * 17 - pitch}deg) rotateY(${yaw - into * 14}deg) scale(${scale})`);
-  }
+  // The device turns with the swipe and is square to the reader on each stop.
+  const yaw = vivid ? 19 * Math.sin(next * Math.PI) : 0;
+  const pitch = vivid ? 16 * Math.sin(final * Math.PI) : 0;
+  const into = entry * (vivid ? 1.8 : 1);
+  const scale = 1 - into * 0.18 - t * (vivid ? 0.32 : 0.12) - (yaw + pitch) * 0.004;
+  paint(phone, `perspective(900px) rotateX(${into * 17 - pitch}deg) rotateY(${yaw - into * 14}deg) scale(${scale})`);
   screens.forEach((el, i) => {
     const s = i === 0 ? 1 : i === 1 ? next : final;
     const f = i === 0 ? next : i === 1 ? final : 0;
-    if (handheld) {
-      // Forecast → wait time moves sideways. Destinations rise from the bottom.
-      const shift = 106 * (1 - s - f);
-      const vertical = vivid && (i === 2 || (i === 1 && final > 0));
-      const start = Math.max(0, -shift), stop = Math.max(0, shift);
-      el.style.clipPath = vertical ? `inset(${start}% 0 ${stop}% 0)` : `inset(0 ${stop}% 0 ${start}%)`;
-      const slide = vertical ? `translateY(${shift}%)` : `translateX(${shift}%)`;
-      paint(el, slide, 1 - 0.22 * Math.abs(1 - s - f));
-    } else paint(el, "translateY(" + (25 * (1 - s) - 22 * f) + "px)", Math.min(s, 1 - f));
+    // Forecast → wait time moves sideways. Destinations rise from the bottom.
+    const shift = 106 * (1 - s - f);
+    const vertical = vivid && (i === 2 || (i === 1 && final > 0));
+    const start = Math.max(0, -shift), stop = Math.max(0, shift);
+    el.style.clipPath = vertical ? `inset(${start}% 0 ${stop}% 0)` : `inset(0 ${stop}% 0 ${start}%)`;
+    const slide = vertical ? `translateY(${shift}%)` : `translateX(${shift}%)`;
+    paint(el, slide, 1 - 0.22 * Math.abs(1 - s - f));
   });
   handOffKori(p);
   if (handheld) paint(bridge, "translateY(" + 28 * (1 - t) + "px)", interval(p, vivid ? 0.818 : 0.795, 0.86));
   else paint(bridge, "translateY(" + (story.firstElementChild.offsetHeight * 0.09 + 55 * (1 - t)) + "px)", interval(p, 0.67, 0.745));
   types.forEach((e, i) => {
-    let f = handheld
+    const f = handheld
       ? interval(p, 0.836 + i * 0.065, 0.901 + i * 0.065)
       : interval(p, 0.738 + i * 0.11, 0.848 + i * 0.11);
     e.style.setProperty("--cut", 100 * f + "%");
     e.querySelector("i").style.opacity = f > 0 && f < 1 ? 1 : 0;
   });
-  if (handheld) return;
-  let m = ease(interval(q, 0, 0.65));
-  paint(
-    $(".board"),
-    "translate3d(" +
-      (1 - m) * innerWidth * 0.13 +
-      "px," +
-      (1 - m) * h * 0.16 +
-      "px,0) rotateX(" +
-      (1 - m) * 12 +
-      "deg) rotateY(" +
-      (m - 1) * 10 +
-      "deg) scale(" +
-      (1.09 - 0.09 * m) +
-      ")",
-  );
-  $(".board").style.transformOrigin = "center top";
-  if (g !== last) {
-    row.scrollLeft = interval(g, 0.065, 0.935) * (row.scrollWidth - row.clientWidth);
-    last = g;
-    arrowState();
-  }
-  let f = ease(interval(a, 0, 0.86));
-  $(".end .pin").style.clipPath =
-    "inset(" + (1 - f) * 12 + "% " + (1 - f) * 19 + "% round " + (1 - f) * 48 + "px)";
-  paint($(".end .wrap"), "translateY(" + (1 - f) * 46 + "px)", 0.14 + 0.86 * f);
 }
 function layout() {
   const wasMobile = handheld;
   const wasSimple = simple;
   const wasVivid = vivid;
   handheld = phoneViewport.matches && !reduced.matches;
-  vivid = handheld && preferVivid;
   simple = reduced.matches || narrow.matches;
+  vivid = handheld ? preferVivid : !simple;
   document.body.classList.toggle("static", simple);
   document.body.classList.toggle("handheld", handheld);
   document.body.classList.toggle("vivid", vivid);
@@ -752,7 +742,7 @@ function layout() {
   const pin = gallery.firstElementChild;
   // Avoid cutting off a row or its controls with enlarged system text.
   if (handheld && pin.scrollHeight > pin.clientHeight + 1) gallery.classList.remove("pinned");
-  const max = gallery.classList.contains("pinned") ? row.scrollWidth - row.clientWidth : 0;
+  const max = !simple || gallery.classList.contains("pinned") ? row.scrollWidth - row.clientWidth : 0;
   if (max !== galleryMax || wasMobile !== handheld) anchor = null;
   galleryMax = max;
   previousHero = previousBoard = previousCards = previousEnd = previousStory = undefined;
@@ -772,7 +762,6 @@ if ("IntersectionObserver" in window) {
     x.classList.add("appear");
     observer.observe(x);
   });
-  if (office) observer.observe($(".office-sheet"));
 }
 $('.links a[href="#forecast"]').onclick = (e) => {
   if (!simple) {

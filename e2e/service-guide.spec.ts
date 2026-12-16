@@ -181,7 +181,7 @@ for (const [width,height] of [[375,667],[390,844]]) {
     await expect.poll(current).toBe(3);
     await scroll('.end',.97);
     await expect(page.locator('.end-actions')).toHaveCSS('opacity','1');
-    for(const [index,f] of [.1,.48,.86].entries()){
+    for(const [index,f] of [.1,.38,.64,.9].entries()){
       await scroll('#briefing',f);
       await expect(page.locator('.brief-choices button').nth(index)).toHaveAttribute('aria-pressed','true');
       await expect(page.locator('.brief-bottom .go')).toBeInViewport({ratio:.98});
@@ -224,18 +224,26 @@ for (const [width,height] of [[375,667],[390,844]]) {
 }
 
 for (const width of [320, 390, 1440]) {
-  test('office report is a separate, interactive example at '+width, async ({page})=>{
+  test('office report follows store prep in the same row at '+width, async ({page})=>{
     await page.setViewportSize({width,height:width===320?568:844});
     if(width===320) await page.emulateMedia({reducedMotion:'reduce'});
     await page.addInitScript(()=>localStorage.setItem('koretail-report-v1-office','untouched'));
     await page.goto('/service-guide.html#briefing');
-    await page.locator('.brief-choices button').last().click();
-    await page.locator('.brief-next').click();
-    const report=page.locator('#office'), sheet=report.locator('.office-sheet');
-    await expect(report.getByRole('heading',{level:2})).toBeInViewport();
+    const tour=page.locator('#briefing');
+    const tabs=tour.locator('.brief-choices button');
+    await expect(tabs).toHaveText(['근무 시간','출발편','매장 준비','본사 보고']);
+    expect(await tabs.evaluateAll(items=>new Set(items.map(b=>b.getBoundingClientRect().top)).size)).toBe(1);
+    await expect(page.locator('main > #office')).toHaveCount(0);
+    const report=tour.locator('#office'), sheet=report.locator('.office-sheet');
+    await tabs.nth(2).click();
+    await expect(report).toBeHidden();
+    await tabs.last().click();
+    await expect(tabs.last()).toHaveAttribute('aria-pressed','true');
+    await expect(tour.locator('.store-scene')).toBeHidden();
+    await expect(tour.getByText('본사에 보낼 보고서도',{exact:false})).toBeInViewport();
     await expect(sheet).toContainText('224편');
     await expect(sheet).toContainText('09:00–10:00');
-    await expect(report.locator('.go')).toHaveAttribute('href','/ko?insight=briefing');
+    await expect(tour.locator('.brief-bottom .go')).toHaveAttribute('href','/ko?insight=briefing');
     const preview=page.getByRole('dialog'), open=report.getByRole('button',{name:'공유 문구 보기'});
     await open.click();
     await expect(preview).toBeVisible();
@@ -260,7 +268,49 @@ for (const width of [320, 390, 1440]) {
     expect(await preview.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
     await preview.getByRole('button',{name:'닫기'}).click();
     await expect(preview).toBeHidden();
+    await tour.locator('.brief-next').click();
+    await expect(tabs.first()).toHaveAttribute('aria-pressed','true');
+    await expect(report).toBeHidden();
+    await page.goto('/service-guide.html#office');
+    await expect(tabs.last()).toHaveAttribute('aria-pressed','true');
+    await expect(report).toBeInViewport();
     expect(await page.evaluate(()=>localStorage.getItem('koretail-report-v1-office'))).toBe('untouched');
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
   });
 }
+
+test('desktop motion follows scrolling in both directions and respects reduced motion',async({page})=>{
+  await page.setViewportSize({width:1440,height:900});
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.goto('/service-guide.html#office');
+  await expect(page.locator('#briefing #office')).toBeInViewport();
+  const seek=(section:string,at:number)=>page.locator(section).evaluate((el:HTMLElement,f)=>{
+    const pin=el.firstElementChild as HTMLElement;
+    window.scrollTo({top:el.offsetTop-document.querySelector('header')!.offsetHeight+f*(el.offsetHeight-pin.offsetHeight),behavior:'instant'});
+  },at);
+  const turn=(selector:string)=>page.locator(selector).evaluate(el=>Math.abs(new DOMMatrix(getComputedStyle(el).transform).m13));
+  for(const f of [.18,.29,.18]){
+    await seek('.story',f);
+    if(f===.29) await expect.poll(()=>turn('.phone')).toBeLessThan(.01);
+    else await expect.poll(()=>turn('.phone')).toBeGreaterThan(.2);
+  }
+  await seek('.story',.37);
+  await expect.poll(()=>page.locator('.screen').last().evaluate(el=>new DOMMatrix(getComputedStyle(el).transform).m42)).toBeGreaterThan(60);
+  await seek('.compare',.12);
+  const bars=page.locator('.large i');
+  const growth=()=>bars.evaluateAll(list=>list.map(b=>new DOMMatrix(getComputedStyle(b).transform).m22));
+  await expect.poll(async()=>{const v=await growth();return v[0]-v[v.length-1]}).toBeGreaterThan(.25);
+  await seek('.compare',.8);
+  await expect.poll(async()=>Math.min(...await growth())).toBe(1);
+  await seek('.gallery',.5);
+  await expect.poll(()=>turn('.gallery .card:first-child')).toBeGreaterThan(.1);
+  await seek('#briefing',.9);
+  await expect(page.locator('.office-open')).toBeInViewport();
+  await seek('#briefing',.64);
+  await expect(page.locator('.store-scene')).toBeVisible();
+  await expect(page.locator('#office')).toBeHidden();
+  await page.emulateMedia({reducedMotion:'reduce'});
+  for(const selector of ['.phone','.gallery .card:first-child','.photoend','.board','.large i:first-child']){
+    await expect(page.locator(selector)).toHaveCSS('transform','none');
+  }
+});
