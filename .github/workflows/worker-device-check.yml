@@ -139,7 +139,7 @@ jobs:
           pattern: koretail-*
           path: release-assets
       - run: |
-          cp docs/app-store/worker-{listing-ko,release-ko,help,privacy}.md release-assets/koretail-iphone-simulator/
+          cp docs/app-store/worker-{listing-ko,release-ko,help,privacy}.md release-assets/
           cp -R docs/android-play release-assets/android-play
       - uses: actions/upload-artifact@v4
         with:

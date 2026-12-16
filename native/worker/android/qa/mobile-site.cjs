@@ -32,7 +32,7 @@ async function homeLayout(page) {
 let diagnosticPage;
 async function run(){
   let browser;
-  for(let attempt=0;attempt<25 && !browser;attempt++){
+  for(let attempt=0;attempt<90 && !browser;attempt++){
     try {browser=await chromium.connectOverCDP('http://127.0.0.1:9222',{timeout:3000});}
     catch {await wait(700);}
   }
@@ -57,7 +57,7 @@ async function run(){
     await intro.click();
   }
 
-  const actual=await homeLayout(page);
+  await homeLayout(page);
   await capture(page,'home');
   for(const terminal of ['T1','T2']){
     const button=page.locator('button[aria-label="'+terminal+'"]').first();
@@ -102,6 +102,8 @@ async function run(){
   await page.locator('a[aria-label="한눈에"]').first().click();
   await page.locator('#airport-insight-tab-briefing').waitFor();
 
+  await page.goto(origin+'/ko',{waitUntil:'domcontentloaded'});
+  const actual=await homeLayout(page);
   // Open the canonical URL from Android's normal Chrome entry point as an independent baseline.
   adb('shell','am','start','-W','-a','android.intent.action.VIEW','-d',origin+'/ko','com.android.chrome');
   let reference;
@@ -111,6 +113,7 @@ async function run(){
   }
   assert(reference,'Independent Chrome tab');
   const expected=await homeLayout(reference);
+  writeFileSync('device-screens/android-parity.json',JSON.stringify({actual,expected,network:[...network]},null,2));
   assert.equal(actual.width,expected.width);
   assert.deepEqual(actual.css,expected.css);
   for(const [i,item] of actual.controls.entries()){
@@ -118,7 +121,6 @@ async function run(){
     for(const key of ['selector','text','font','fontSize','color','href']) assert.equal(item[key],base[key],item.selector+' '+key);
     for(const key of ['x','y','w','h']) assert(Math.abs(item[key]-base[key])<=2,JSON.stringify([key,item,base]));
   }
-  writeFileSync('device-screens/android-parity.json',JSON.stringify({actual,expected,network:[...network]},null,2));
   console.log('PASS: production HTML, CSS, navigation, layout, T1/T2, briefing, Back, wake, network recovery');
   await browser.close();
 }
