@@ -318,3 +318,36 @@ test('missing country days explain the exclusion and show the last complete day'
  await expect(frame.locator('.country-gap')).toContainText('목적지와 터미널');
  await expect(frame.locator('#finding-title')).toHaveText('선택한 두 기간을 비교할 수 없습니다');
 });
+
+for(const reduced of [false,true])test('comparison cards wait for scroll, stagger once and respect reduced motion '+reduced,async({page})=>{
+ await page.setViewportSize({width:1440,height:760});
+ await page.emulateMedia({reducedMotion:reduced?'reduce':'no-preference'});
+ await records(page);
+ await page.addInitScript(()=>{
+   const original=Element.prototype.animate;
+   Element.prototype.animate=function(keyframes,options){
+     if(this.matches('.time-slot')&&typeof options==='object'){
+       this.setAttribute('data-reveals',String(1+Number(this.getAttribute('data-reveals'))));
+       this.setAttribute('data-motion',[options.delay,options.duration].join('/'));
+     }
+     return original.call(this,keyframes,options);
+   };
+ });
+ await page.goto('/ko?date=2026-10-19&insight=rhythm');
+ const cards=page.frameLocator('.airport-period-frame').locator('#bands .time-slot');
+ await expect(cards).toHaveCount(4);
+ await expect(cards.first()).not.toBeInViewport();
+ await expect(cards.first()).not.toHaveAttribute('data-reveals','1');
+ await cards.first().scrollIntoViewIfNeeded();
+ await expect(cards.first()).toBeInViewport({ratio:.2});
+ if(!reduced){
+   for(let i=0;i<4;i++)await expect(cards.nth(i)).toHaveAttribute('data-motion',i*180+'/760');
+   await expect.poll(()=>cards.last().evaluate(n=>n.getAnimations().length)).toBe(0);
+ }
+ await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+ await expect(cards.first()).not.toBeInViewport();
+ await cards.last().scrollIntoViewIfNeeded();
+ await expect(cards.last()).toBeInViewport({ratio:.2});
+ await cards.last().evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+ expect(await cards.evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-reveals')))).toEqual(Array(4).fill(reduced?null:'1'));
+});

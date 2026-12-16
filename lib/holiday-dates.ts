@@ -1,4 +1,5 @@
-export const normalizeHolidayName=(name:string)=>name.trim().replace(/^(?:성탄절|기독탄신일|성탄일|성탄 연휴|크리스마스(?: 연휴)?|Christmas(?: Day)?)(?:\s*·\s*다음 날)?$/iu,'크리스마스');
+import {normalizeHolidayName} from './holiday-name.mjs';
+export {normalizeHolidayName};
 
 /** Shorten known long scope notes without losing half-day or eligibility limits. */
 export function holidayScope(scope:string) {
@@ -9,7 +10,7 @@ export function holidayScope(scope:string) {
  if(scope.startsWith('정부 행정기관 일정. 1월 2~3일은 주말'))return '정부 행정기관 휴무';
  return scope;
 }
-type Holiday = {id:string;countryLabel:string;name:string;start:string;end:string;kind?:string;type?:string};
+type Holiday = {id:string;country?:string;countryLabel:string;name:string;start:string;end:string;kind?:string;type?:string};
 
 /** Preserve regional scopes and source links internally, but show one country per date range. */
 export function groupHolidayDates<T extends Holiday>(events:readonly T[], korean=true) {
@@ -23,4 +24,29 @@ export function groupHolidayDates<T extends Holiday>(events:readonly T[], korean
     else groups.set(key,{title,events:[event]});
   }
   return [...groups.values()];
+}
+
+/** Calendar days keep their exact ranges. Upcoming cards group the same Christmas
+ * across countries, with the local dates retained in each section. */
+export function holidayCards<T extends Holiday>(events:readonly T[], korean=true) {
+ const cards=new Map<string, {title:string;events:T[];ranges:{title:string;events:T[]}[]}>();
+ for(const range of groupHolidayDates(events,korean)){
+  const first=range.events[0];
+  const christmas=first.start.slice(0,4)+'-12-25';
+  const shared=korean&&range.title==='크리스마스'&&first.start<=christmas&&first.end>=christmas;
+  const key=shared?'christmas:'+christmas+':'+(first.kind??first.type):first.id;
+  const card=cards.get(key);
+  if(card){
+   card.events.push(...range.events);
+   card.ranges.push(range);
+  }else cards.set(key,{title:range.title,events:[...range.events],ranges:[range]});
+ }
+ return [...cards.values()].map(card=>{
+  const dates=card.events.flatMap(event=>[event.start,event.end]).sort();
+  const compact=(iso:string)=>iso.slice(5).split('-').map(Number).join('/');
+  // The same country's local calendars (e.g. Hawaii and Guam) remain
+  // visible in the breakdown without inflating the country count.
+  const countryCount=new Set(card.events.map(event=>event.country||event.countryLabel)).size;
+  return {...card,countryCount,span:compact(dates[0])+(dates.at(-1)===dates[0]?'':'~'+compact(dates.at(-1)!))};
+ });
 }

@@ -32,8 +32,8 @@
 @media(max-width:660px){.app.lang-ko .k-home .k-hero .k-mascot{top:8px;right:4%;width:34%;height:111px}}
 @media(max-width:375px){.app.lang-ko .k-home .k-hero .k-mascot{top:12px;width:30%;height:94px}}
 .app.lang-ko .airport-insight-shell .kt-hub {position:relative;margin-bottom:18px;block-size:auto;overflow:visible}
-.app.lang-ko .airport-insight-shell .kt-hub #airport-glance-tabs {height:auto;max-height:none;min-height:70px;padding-block:5px;align-items:stretch;box-sizing:border-box;overflow:visible}
-.app.lang-ko .airport-insight-shell .kt-hub #airport-glance-tabs>button {height:auto;min-height:60px;padding-block:6px;line-height:1.35}
+.app.lang-ko .airport-insight-shell .kt-hub #airport-glance-tabs {height:auto;max-height:none;min-height:84px;padding-block:6px;align-items:stretch;box-sizing:border-box;overflow:visible}
+.app.lang-ko .airport-insight-shell .kt-hub #airport-glance-tabs>button {height:auto;min-height:72px;padding-block:14px;gap:4px;line-height:1.35}
 .app.lang-ko .kt-gates,.app.lang-ko .glance-future .kt-gates {border-block-start:0;margin-block-start:5px}
 .app.lang-ko #airport-insight-overview .glance-future {
  & .glance-window-time{display:flex;align-items:center;flex-wrap:wrap;gap:6px clamp(6px,2vw,16px);margin:11px 0 14px;font-variant-numeric:tabular-nums;line-height:1.4}
@@ -212,4 +212,63 @@
  .app.lang-ko #airport-monthly-flights .airport-country-heading{gap:5px;grid-template-columns:minmax(0,1fr) auto 44px}
  .app.lang-ko #airport-monthly-flights [data-testid=airport-month-zones]{padding:12px 5px}
  .app.lang-ko #airport-monthly-flights [data-testid=airport-month-zones] table :is(td,tbody th){font-size:14px}
+}
+
+/* The hover panel is a child of the trigger, so the pointer can enter it. */
+.app.lang-ko .kt-holiday-detail .holiday-range+.holiday-range {border-top:1px solid #dce6f4;padding-top:10px;margin-top:5px}
+.app.lang-ko .kt-holiday-detail .holiday-range>strong {font-size:14px;color:var(--k-blue)}
+.app.lang-ko #focus-holidays .focus-holiday-list li:has([data-preview]) {content-visibility:visible;overflow:visible;position:relative;z-index:3}
+.app.lang-ko #focus-holidays .focus-holiday-list[data-window-days] >li>.kt-holiday-detail[data-preview] {position:relative;padding-bottom:0}
+.app.lang-ko #focus-holidays .kt-holiday-detail[data-preview] .kt-holiday-explanation {
+ position:absolute;inset-inline:0;top:100%;padding:16px 18px;box-sizing:border-box;
+ max-height:42dvh;overflow:auto;background:white;border:1px solid #d9e5f6;border-radius:16px;box-shadow:0 9px 26px #12244b20
+}
+.app.lang-ko #focus-holidays .kt-holiday-detail[data-preview=above] .kt-holiday-explanation {top:auto;bottom:100%}
+
+/* Keep the selected quantity, previous figures and signed changes aligned. */
+.app.lang-ko .kt-compare-grid {
+  display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,315px),1fr));
+  margin:12px 0;padding:0;list-style:none;font-variant-numeric:tabular-nums;
+}
+.app.lang-ko .kt-compare-grid>li {
+  display:flex;flex-direction:column;align-items:stretch;min-width:0;background:#f4f8fd;border:1px solid #d9e6f7;
+  border-radius:18px;margin:0;padding:18px clamp(12px,2vw,24px) 10px;text-align:center;color:#162c46;
+}
+.app.lang-ko .kt-compare-grid>li:focus-within {border-color:#97beff;background:#f1f7ff}
+.app.lang-ko .kt-compare-grid h4,.app.lang-ko .kt-similar .similar-date>strong {
+  font:550 16px/1.4 var(--kr-type);margin:0;
+}
+.app.lang-ko .kt-compare-grid .kt-current {margin:6px 0 12px;font:690 30px/1.3 var(--kr-type);letter-spacing:-.03em}
+.app.lang-ko .kt-compare-grid .kt-current span {margin-left:3px;font-size:16px;font-weight:510}
+.app.lang-ko .kt-weekday>li .kt-difference {
+  display:grid;grid-template-columns:1.15fr 1fr .8fr;align-items:center;
+  gap:4px;min-height:45px;text-align:left;margin:0;border:0;border-top:1px solid #dce6f1;
+  font:490 14px/1.4 var(--kr-type);padding:8px 0;
+}
+.app.lang-ko .kt-weekday>li .kt-difference small {font:450 14px/1.4 var(--kr-type);color:#425675}
+.app.lang-ko .kt-weekday>li .kt-difference strong {font:620 15px/1.4 var(--kr-type);text-align:right}
+.app.lang-ko .kt-compare-grid [data-direction=up]{color:#065fda}
+.app.lang-ko .kt-compare-grid [data-direction=down]{color:#bf253e}
+.app.lang-ko .kt-compare-grid [data-direction=same],.app.lang-ko .kt-compare-grid [data-direction=neutral]{color:#596b83}
+.app.lang-ko .kt-similar>li {padding-inline:clamp(10px,1.2vw,18px)}
+.app.lang-ko .kt-similar .similar-date {justify-content:center}
+.app.lang-ko .kt-similar>li>.kt-fact-heading {border:0;width:100%;text-align:right}
+.app.lang-ko .kt-similar>li>.kt-fact-heading>span:first-child{text-align:left}
+.app.lang-ko .kt-similar .similar-highlights {margin:0;padding:0}
+.app.lang-ko .kt-similar :is(.kt-fact-heading,.similar-highlights>li) {
+  display:grid;grid-template-columns:1.3fr 1fr 1fr 1.2fr;align-items:center;gap:2px;
+  font:460 14px/1.4 var(--kr-type);text-align:right;padding:8px 0;margin:0;
+  border:0;border-top:1px solid #dce6f1;
+}
+.app.lang-ko .kt-similar .kt-fact-heading {border:0;padding:0 0 6px;font-size:12px;color:#50647d}
+.app.lang-ko .kt-similar :is(.kt-fact-heading,.similar-highlights>li)>:first-child{text-align:left}
+.app.lang-ko .kt-similar .similar-highlights>li>:nth-child(2){color:#566b83}
+.app.lang-ko .kt-similar .similar-highlights>li>:last-child {font-weight:610;white-space:nowrap}
+.app.lang-ko .kt-similar .similar-highlights .change-rate {font-size:inherit}
+.app.lang-ko .kt-similar>li>button {width:100%;margin-top:auto;font-size:14px!important}
+.app.lang-ko .kt-similar>li:has(button[aria-expanded=true]){grid-column:1/-1}
+.app.lang-ko .kt-similar [data-testid=similar-table] {text-align:left}
+@media(max-width:370px){
+ .app.lang-ko .kt-similar .similar-highlights>li{font-size:12px}
+ .app.lang-ko .kt-weekday>li .kt-difference :is(small,strong){font-size:13px}
 }

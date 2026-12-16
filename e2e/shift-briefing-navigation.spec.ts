@@ -84,7 +84,15 @@ for(const width of [320,430,701,1440])test(`shift briefing is the second reachab
  await expect(page.getByTestId('shift-briefing')).toHaveCount(0);await expect(page.locator('#airport-insight-overview')).toBeVisible();
  expect(await page.evaluate(key=>localStorage.getItem(key),checkKey)).toBeNull();
  await checkHeader(page);
- const tab=page.locator('#airport-insight-tab-briefing');await tab.click();await expect(tab).toHaveAttribute('aria-selected','true');await expect(tab).toHaveAttribute('aria-controls','airport-insight-briefing');
+ const tab=page.locator('#airport-insight-tab-briefing');
+ await tab.scrollIntoViewIfNeeded();
+ const interior=await tab.evaluate(button=>{
+   const box=button.getBoundingClientRect(),caption=button.lastElementChild!.getBoundingClientRect();
+   return {inset:box.bottom-caption.bottom,visible:document.elementFromPoint(box.x+box.width/2,box.bottom-2)?.closest('button')===button};
+ });
+ expect(interior.inset).toBeGreaterThanOrEqual(13);
+ expect(interior.visible).toBe(true);
+ await tab.click();await expect(tab).toHaveAttribute('aria-selected','true');await expect(tab).toHaveAttribute('aria-controls','airport-insight-briefing');
  expect(new URL(page.url()).searchParams.get('insight')).toBe('briefing');
  const panel=page.locator('#airport-insight-briefing');await expect(panel).toHaveAttribute('role','tabpanel');await expect(panel).toHaveAttribute('aria-labelledby','airport-insight-tab-briefing');await expect(panel).toBeVisible();
  await expect(panel.getByTestId('shift-briefing')).toHaveCount(1);await expect(page.locator('#airport-insight-overview')).toBeHidden();await expect(page.locator('.airport-period-frame')).toHaveCount(0);

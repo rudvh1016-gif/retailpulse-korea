@@ -1,6 +1,7 @@
 "use client";
 import { GlanceIcon } from "./glance-icons";
 import {unverifiedPurposeText} from '../lib/purpose-display';
+import {ComparisonCards} from './comparison-cards';
 import {AirportPeriodSentence} from './airport-period-sentence';
 import {RateText} from './change-rate';
 import Image from 'next/image';
@@ -1472,6 +1473,12 @@ export function AirportAtAGlance({summary,lang,terminal="all",showPassengers=tru
       </>}
   </>;
 
+  const passengerRows=showPassengers&&expectedTotal!==null&&([7,28] as const).map(days=>{
+    const change=comparisons?.[days]?.passengers;
+    return change?<AirportPeriodSentence key={days} current={expectedTotal} change={change} kind="people" days={days} lang={lang}/>:null;
+  });
+  const flightRows=showFlights&&flightsCount!==null&&flightChanges.map(({days,change})=>
+    <AirportPeriodSentence key={days} current={flightsCount} change={change} kind="flights" days={days} lang={lang}/>);
   return <section className="current-brief airport-current-brief" aria-label={`${scopeLabel} ${dayLabel}`}>
       {flow ? <div className="airport-hero">{lead}</div> : lead}
       {showPassengers&&<>
@@ -1519,10 +1526,18 @@ export function AirportAtAGlance({summary,lang,terminal="all",showPassengers=tru
       })}</p>}
       {lang==='ko'&&((showPassengers&&passengerChanges.length>0)||(showFlights&&flightChanges.length>0))&&<h3 className="kt-period-title" data-heading="subsection"><span className="heading-marker" aria-hidden="true"/>같은 요일과 비교</h3>}
       <div className="airport-comparison-mobile">
-       {lang==='ko'&&showPassengers&&expectedTotal!==null&&passengerChanges.length>0&&<h4>출국장 예상 승객</h4>}
-       {showPassengers&&expectedTotal!==null&&([7,28] as const).map(days=>{const change=comparisons?.[days]?.passengers;return change?<AirportPeriodSentence key={`people-${days}`} current={expectedTotal} change={change} kind="people" days={days} lang={lang}/>:null;})}
-       {lang==='ko'&&showFlights&&flightsCount!==null&&flightChanges.length>0&&<h4>출발편</h4>}
-       {showFlights&&flightsCount!==null&&flightChanges.map(({days,change})=><AirportPeriodSentence key={`flights-${days}`} current={flightsCount} change={change} kind="flights" days={days} lang={lang}/>)}
+       {lang==='ko' ? <ComparisonCards>
+         {showPassengers&&expectedTotal!==null&&passengerChanges.length>0&&<li>
+           <h4>출국장 예상 승객</h4>
+           <div className="kt-current">{expectedTotal.toLocaleString('ko-KR',{maximumFractionDigits:0})}<span>명</span></div>
+           {passengerRows}
+         </li>}
+         {showFlights&&flightsCount!==null&&flightChanges.length>0&&<li>
+           <h4>출발편</h4>
+           <div className="kt-current">{flightsCount.toLocaleString('ko-KR')}<span>편</span></div>
+           {flightRows}
+         </li>}
+       </ComparisonCards> : <>{passengerRows}{flightRows}</>}
        {showFlights&&flightsCount!==null&&flightChanges.length===0&&<p>{airportTodayText.flights[lang]} {flightsCount.toLocaleString(numberLocale)}{flightUnit}</p>}
       </div>
       {showFlights && flightsCount===null&&<>{officialSchedule&&planned&&planned.totalFlights>0?<><p>{pc('officialScheduledFlights',lang)} {planned.totalFlights.toLocaleString(numberLocale)}{flightUnit}</p><small>{pc('officialScheduleBasis',lang)}</small></>:<><p>{pc('schedulePending',lang)}</p>{planned&&planned.totalFlights>0&&<small>{pc('scheduledFlights',lang)} {planned.totalFlights.toLocaleString(numberLocale)}{flightUnit} · {pc('scheduleBasis',lang)}</small>}</>}</>}

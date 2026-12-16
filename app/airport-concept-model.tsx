@@ -13,7 +13,7 @@ import { AirportGateRegionRegister } from './airport-gate-region-register';
 
 
 
-export function AirportConceptModel({ map, lang, evidence,compactEvidence=false }: { map: DepartureMap; lang: Lang; evidence?: string;compactEvidence?:boolean }) {
+export function AirportConceptModel({ map, lang, evidence,compactEvidence=false,dayFlights,serviceDate }: { map: DepartureMap; dayFlights?:DepartureMap['flights']; serviceDate?:string; lang: Lang; evidence?: string;compactEvidence?:boolean }) {
   const artworkRoot=useContext(AirportSceneArtwork);
   const scope=map.buildingScope??map.terminal;
   const buildings: RegisteredBuilding[] = scope === 'all' ? ['T1','T2','CONCOURSE'] : [scope];
@@ -45,7 +45,7 @@ export function AirportConceptModel({ map, lang, evidence,compactEvidence=false 
       </div>;
     })}
     </AirportSceneModel>
-    {lang==='ko'?<GatePicker scope={scope} flights={map.flights} period={windowText(map.window,lang)}/>:exactRanges}
+    {lang==='ko'?<GatePicker key={serviceDate} scope={scope} flights={map.flights} dayFlights={dayFlights} endMin={map.window.endMin} period={windowText(map.window,lang)}/>:exactRanges}
     {!compactEvidence&&zoneNote}
     <AirportGateRegionRegister scope={scope} lang={lang}>
       {lang==='ko'&&exactRanges}

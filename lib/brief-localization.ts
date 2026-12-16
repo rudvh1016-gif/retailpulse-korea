@@ -1,3 +1,4 @@
+import {normalizeHolidayName} from './holiday-dates';
 import type {Lang} from '../app/retailpulse-data';
 import type {BriefHoliday} from './holiday-flight-brief';
 import {returnPlanningText} from './holiday-flight-brief';
@@ -19,7 +20,7 @@ export function briefHolidayText(value:string,lang:Lang){
  return (translations as Record<string,{en:string;zh:string}>)[value]?.[lang]??value;
 }
 export function briefHoliday(event:BriefHoliday,lang:Lang){return {
- name:briefHolidayText(event.name,lang),
+ name:lang==='ko'?normalizeHolidayName(event.name):briefHolidayText(event.name,lang),
  country:briefCountryName(event.country,event.countryLabel,lang),
  scope:briefHolidayText(event.scope,lang),
  meaning:briefHolidayText(event.meaning_ko||event.scope,lang),
