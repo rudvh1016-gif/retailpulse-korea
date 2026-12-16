@@ -76,8 +76,8 @@
     assert.equal(await page.evaluate(()=>localStorage.getItem('koretail:service-guide:entered')),null);
     await page.getByRole('button',{name:'매장 준비',exact:true}).click();
     const industries = page.locator('.industry-list button');
-    assert.deepEqual(await industries.allTextContents(), ['뷰티','패션','식음료','주류','담배']);
-    for (const [index,term] of ['테스터 밑면','품번','바리스타','700mL','도착지 세관'].entries()) {
+    assert.deepEqual(await industries.allTextContents(), ['뷰티','패션','주류','담배','식음료']);
+    for (const [index,term] of ['테스터 밑면','품번','700mL','도착지 세관','바리스타'].entries()) {
       await industries.nth(index).click();
       assert.ok((await page.locator('.check-lines').innerText()).includes(term));
       assert.match(await page.locator('#store-phrase').innerText(), /^“.+”$/);
@@ -273,6 +273,7 @@
     assert.match(await page.locator('#errors').innerText(), /근무시간/);
     await page.locator('#open').selectOption('07:00');
     await page.locator('#close').selectOption('15:30');
+    assert.equal(await page.locator('#sector option').last().getAttribute('value'), 'dining');
     await page.locator('#sector').selectOption('dutyFree');
     await page.locator('#position').selectOption('gate');
     await page.locator('#settings [type=submit]').click();

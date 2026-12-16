@@ -9,7 +9,7 @@
   const languages = ['ko', 'en', 'zh', 'ja'];
   const places = ['ALL', 'T1', 'CONCOURSE', 'T2'];
   const positions = ['any', 'landside', 'airside', 'gate'];
-  const sectors = ['any', 'dutyFree', 'store', 'dining', 'service'];
+  const sectors = ['any', 'dutyFree', 'store', 'service', 'dining'];
   const prefKey = 'koretail-worker-preview-preferences-v1';
   const taskKey = 'koretail-iphone-checks-v1';
   const dayMs = 86_400_000;
