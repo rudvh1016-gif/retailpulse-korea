@@ -222,3 +222,45 @@ for (const [width,height] of [[375,667],[390,844]]) {
     await expect(page.locator('.brief-pin')).toHaveCSS('position','static');
   });
 }
+
+for (const width of [320, 390, 1440]) {
+  test('office report is a separate, interactive example at '+width, async ({page})=>{
+    await page.setViewportSize({width,height:width===320?568:844});
+    if(width===320) await page.emulateMedia({reducedMotion:'reduce'});
+    await page.addInitScript(()=>localStorage.setItem('koretail-report-v1-office','untouched'));
+    await page.goto('/service-guide.html#briefing');
+    await page.locator('.brief-choices button').last().click();
+    await page.locator('.brief-next').click();
+    const report=page.locator('#office'), sheet=report.locator('.office-sheet');
+    await expect(report.getByRole('heading',{level:2})).toBeInViewport();
+    await expect(sheet).toContainText('224편');
+    await expect(sheet).toContainText('09:00–10:00');
+    await expect(report.locator('.go')).toHaveAttribute('href','/ko?insight=briefing');
+    const preview=page.getByRole('dialog'), open=report.getByRole('button',{name:'공유 문구 보기'});
+    await open.click();
+    await expect(preview).toBeVisible();
+    const text=preview.locator('pre');
+    for(const part of ['공항 매장 근무 보고','2026-12-16 · T2','09:00–10:00 · 28편','일본행 83편','중국 본토행 40편','미국행 20편','베트남행 15편','대만행 11편','태국행 9편','△ 21편 (△ 9%)','△ 18.4편 (△ 8%)','2026-12-16 18:28 KST']) {
+      await expect(text).toContainText(part);
+    }
+    await expect(text).not.toContainText('본사 요청 사항');
+    await page.keyboard.press('Escape');
+    await expect(open).toBeFocused();
+    await report.getByLabel('주요 목적지').uncheck();
+    await report.getByLabel('지난주·전월 비교').uncheck();
+    await report.getByLabel('현장 메모').check();
+    await expect(sheet.locator('#office-destinations')).toBeHidden();
+    await expect(sheet.locator('#office-comparison')).toBeHidden();
+    await expect(sheet.locator('#office-notes')).toBeVisible();
+    await expect(sheet.locator('#office-notes')).toContainText('본사 요청 사항');
+    await open.click();
+    await expect(text).not.toContainText('83편');
+    await expect(text).not.toContainText('지난주');
+    for(const title of ['현장 상황','완료한 조치','본사 요청 사항']) await expect(text).toContainText(title);
+    expect(await preview.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+    await preview.getByRole('button',{name:'닫기'}).click();
+    await expect(preview).toBeHidden();
+    expect(await page.evaluate(()=>localStorage.getItem('koretail-report-v1-office'))).toBe('untouched');
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
+  });
+}
