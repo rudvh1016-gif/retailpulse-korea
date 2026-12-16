@@ -95,10 +95,6 @@
       "    return ()=>{observer.disconnect();rail.removeEventListener('scroll',position);};\n  },[active,lastDate,days]);\n  if (!days.length) return null;\n"
     ],
     [
-      "  // stays outside the scroll region so it always fits the phone.\n  const plotStyle = { minWidth: days.length > 5 ? slots * (compact ? 32 : 44) : undefined };\n\n",
-      "  // stays outside the scroll region so it always fits the phone.\n  const plotStyle = { minWidth: days.length > 5 ? slots * 44 : undefined };\n\n"
-    ],
-    [
       "  const shownDay = days[shown];\n  const isToday = compact && shownDay.date === today;\n  // Day-of-month labels (the month is named by the card): the 1st, every fifth\n",
       "  const shownDay = days[shown];\n  // Day-of-month labels (the month is named by the card): the 1st, every fifth\n"
     ],
