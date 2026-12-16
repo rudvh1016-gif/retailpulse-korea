@@ -72,20 +72,22 @@ export function buildReport(kind:Audience,draft:Draft,facts:ReportFacts):ShareDo
   };
   add(draft.fixed);
   const shiftData=include('volume')||include('peak')||include('destinations')||include('comparison');
+  const missing:string[]=[];
   for(const key of Object.keys(topics) as Topic[]){
     if(key==='link'||!include(key))continue;
     const rows=facts.groups[key];
     if(rows.length)lines.push(...rows);
-    else lines.push({kind:'note',text:topics[key]+' · 확인 가능한 자료 없음'});
+    else missing.push(topics[key]);
   }
+  if(missing.length)lines.push({kind:'note',text:'자료 없음 · '+missing.join(' / ')});
   if(shiftData)lines.push(...facts.warning);
-  if(shiftData||include('upcoming'))lines.push(...facts.basis);
   const labels=entryLabels(kind);
   for(const key of Object.keys(labels) as (keyof Entry)[]){
     if(!draft.entry[key].trim())continue;
     lines.push({kind:'heading',text:labels[key]});
     add(draft.entry[key]);
   }
+  if(shiftData||include('upcoming'))lines.push(...facts.basis);
   if(include('link'))lines.push(...facts.groups.link);
   return {title:draft.title.trim()||titles[kind],lines};
 }

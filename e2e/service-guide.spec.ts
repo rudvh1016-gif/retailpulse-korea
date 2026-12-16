@@ -248,9 +248,12 @@ for (const width of [320, 390, 1440]) {
     await open.click();
     await expect(preview).toBeVisible();
     const text=preview.locator('pre');
-    for(const part of ['공항 매장 근무 보고','2026-12-16 · T2','09:00–10:00 · 28편','일본행 83편','중국 본토행 40편','미국행 20편','베트남행 15편','대만행 11편','태국행 9편','△ 21편 (△ 9%)','△ 18.4편 (△ 8%)','2026-12-16 18:28 KST']) {
+    for(const part of ['공항 매장 근무 보고','2026-12-16 · T2','09:00–10:00 · 28편','일본행 83편','중국 본토행 40편','미국행 20편','베트남행 15편','대만행 11편','태국행 9편','△ 21편 (△ 9%)','△ 18.4편 (△ 8%)','인천국제공항공사 운항자료 수집','2026년 12월 16일 18:28 KST']) {
       await expect(text).toContainText(part);
     }
+    expect(await text.textContent()).toContain('\n\n인천국제공항공사 운항자료 수집\n2026년 12월 16일 18:28 KST');
+    expect(await text.locator('.office-stamp').evaluate(el=>el.getClientRects().length)).toBe(1);
+    expect(await text.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
     await expect(text).not.toContainText('본사 요청 사항');
     await page.keyboard.press('Escape');
     await expect(open).toBeFocused();
