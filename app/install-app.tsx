@@ -10,21 +10,9 @@ import {
   type InstallPlatform,
 } from "../lib/install-guide";
 
-/**
- * The "앱처럼 설치하기" header button and its guide.
- *
- * Two things a reader needs, in this order:
- *
- *   1. If the browser will do it in one tap, offer that tap. Chrome fires
- *      `beforeinstallprompt` when the site meets its install criteria; the
- *      event is kept so the install can happen from a button the reader can
- *      actually find, instead of a banner they may never see.
- *   2. Otherwise, the manual steps — which is every iPhone, always, because
- *      Safari has no install API at all.
- *
- * Every platform's steps stay on screen; detection only decides which one is
- * listed first. A wrong guess must never hide the instructions that work.
- */
+import { GlanceIcon } from "./glance-icons";
+import { labels, SafariPreview, StepIcon } from "./install-preview";
+
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
@@ -32,6 +20,7 @@ interface BeforeInstallPromptEvent extends Event {
 
 const FOCUSABLE_SELECTOR = [
   "a[href]",
+  "summary",
   "button:not([disabled])",
   "input:not([disabled])",
   "select:not([disabled])",
@@ -60,7 +49,7 @@ export function dialogTabTargetIndex(
 /** Standalone means the page is already running as the installed app. */
 function runningInstalled(): boolean {
   const standalone = window.matchMedia?.("(display-mode: standalone)")?.matches ?? false;
-  // iOS Safari never matches display-mode; it sets this legacy flag instead.
+  // Older iOS versions expose only this flag.
   const iosStandalone = (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
   return standalone || iosStandalone;
 }
@@ -85,22 +74,73 @@ function subscribeToNothing() {
   return () => {};
 }
 
-export function InstallAppButton({ lang }: { lang: InstallLang }) {
-  const guide = installGuide(lang);
-  const compactLabel = { ko: '앱 설치', en: 'Install', zh: '安装', ja: '追加' }[lang];
-  const [open, setOpen] = useState(false);
-  const guideSeen = useRef(false);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const dialogRef = useRef<HTMLDivElement>(null);
+function CopyAddress({lang,ios}:{lang:InstallLang;ios:boolean}) {
+  const [result,setResult]=useState<"copied"|"manual"|null>(null);
+  const address="https://koretaildata.com/"+lang;
+  const t=labels[lang];
+  const hint=installGuide(lang).sections.find(section=>section.platform==="ios")?.note;
+  const copy=async()=>{
+    try { await navigator.clipboard.writeText(address);setResult("copied"); }
+    catch { setResult("manual"); }
+  };
+  return <div className="install-external">
+    <p>{ios?hint:t.external}</p>
+    {result==="manual"?<input readOnly aria-label="KORETAIL URL" value={address} onFocus={e=>e.currentTarget.select()}/>:
+      <button type="button" onClick={copy} aria-live="polite">{result==="copied"?t.copied:t.copy}</button>}
+  </div>;
+}
+
+function InstallSteps({lang,platform,userAgent,onInstall}:{lang:InstallLang;platform:InstallPlatform;userAgent:string;onInstall?:()=>void}) {
+  const [selected,select]=useState(platform);
+  const [layout,setLayout]=useState(0);
+  const guide=installGuide(lang);
+  const t=labels[lang];
+  const sections=orderedSections(guide,platform,userAgent);
+  const inApp=/KAKAOTALK|Instagram|FBAN|FBAV|NAVER\(inapp|Line\/|; wv\)/i.test(userAgent);
+  return <>
+    <div className="install-devices" role="group" aria-label={guide.title}>
+      {(["ios","android","desktop"] as const).map((device,index)=>
+        <button type="button" key={device} aria-pressed={device===selected} onClick={()=>{select(device);setLayout(0);}}>{t.devices[index]}</button>)}
+    </div>
+    <div className="install-scroll" key={selected}>
+      {onInstall && selected===platform && <button type="button" className="install-now" onClick={onInstall}>{guide.promptLabel}</button>}
+      {inApp && selected!=="desktop" && <CopyAddress lang={lang} ios={selected==="ios"}/>}
+      {sections.map(section=><section key={section.key} className="install-section" hidden={section.platform!==selected}>
+        <h3>{section.heading}</h3>
+        {section.platform==="ios" && selected==="ios" && <SafariPreview lang={lang} layout={layout} setLayout={setLayout}/>}
+        <ol>
+          {section.steps.map((step,i)=><li key={step.action}>
+            <StepIcon browser={section.key} index={i}/>
+            <div>{section.platform==="ios" && i===0 && layout>=2
+              ? <strong>{t.direct}</strong>
+              : <><strong>{step.action}</strong>{step.detail && <span>{step.detail}</span>}</>}</div>
+          </li>)}
+        </ol>
+        {section.note && section.platform!=="ios" && <p>{section.note}</p>}
+      </section>)}
+      <details className="install-help">
+        <summary>{guide.questionsTitle}<GlanceIcon name="down" size={16}/></summary>
+        <div className="install-section">
+          <h3>{guide.doneTitle}</h3>
+          <p>{guide.doneBody}</p>
+        </div>
+        <div className="install-section">
+          <dl>
+            {guide.questions.map(item=><div key={item.question}><dt>{item.question}</dt><dd>{item.answer}</dd></div>)}
+          </dl>
+        </div>
+      </details>
+    </div>
+  </>;
+}
+
+// The toolbar moves between the header and the home page. Keep the one-shot
+// browser event in the app shell so changing views cannot lose it.
+export function useInstallPrompt() {
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
   // Set when the install completes in THIS tab, which stays a browser tab —
   // its display mode does not change, so the event is the only evidence.
   const [justInstalled, setJustInstalled] = useState(false);
-  const platform = useSyncExternalStore<InstallPlatform>(
-    subscribeToNothing,
-    () => detectInstallPlatform(window.navigator.userAgent),
-    () => "android",
-  );
   const standalone = useSyncExternalStore(subscribeToDisplayMode, runningInstalled, () => false);
   const installed = standalone || justInstalled;
 
@@ -118,14 +158,41 @@ export function InstallAppButton({ lang }: { lang: InstallLang }) {
     };
   }, []);
 
+  return { installed, deferred, setDeferred, setJustInstalled };
+}
+
+export function InstallAppButton({ lang, prompt }: { lang: InstallLang; prompt: ReturnType<typeof useInstallPrompt> }) {
+  const guide = installGuide(lang);
+  const compactLabel = { ko: '앱 설치', en: 'Install', zh: '安装', ja: '追加' }[lang];
+  const [open, setOpen] = useState(false);
+  const guideSeen = useRef(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const userAgent = useSyncExternalStore(subscribeToNothing, () => navigator.userAgent, () => "");
+  const platform = detectInstallPlatform(userAgent,userAgent ? navigator.maxTouchPoints : 0);
+  const { installed, deferred, setDeferred, setJustInstalled } = prompt;
+
+  // A mobile reader can come here from the introduction menu. Wait for the
+  // actual home toolbar (the transient header can unmount during hydration).
   useEffect(() => {
-    if (!open) return;
+    const url=new URL(window.location.href);
+    if(url.searchParams.get("install")!=="1" || installed || !triggerRef.current?.closest(".kt-hub")) return;
+    const id=requestAnimationFrame(()=>{
+      url.searchParams.delete("install");
+      window.history.replaceState(window.history.state,"",url);
+      // Opening from a link does not grant user activation for an OS prompt.
+      setOpen(true);
+    });
+    return ()=>cancelAnimationFrame(id);
+  },[installed]);
+
+  useEffect(() => {
+    if (!open || installed) return;
     const dialog = dialogRef.current;
     if (!dialog) return;
     const trigger = triggerRef.current;
 
-    // Start at the top of this long guide. Focusing the last (close) button
-    // would immediately scroll a phone reader past all of the instructions.
+    dialog.showModal();
     dialog.focus({ preventScroll: true });
 
     const keepFocusInside = (event: KeyboardEvent) => {
@@ -154,28 +221,43 @@ export function InstallAppButton({ lang }: { lang: InstallLang }) {
     document.addEventListener("keydown", keepFocusInside);
     return () => {
       document.removeEventListener("keydown", keepFocusInside);
+      dialog.close();
       trigger?.focus({ preventScroll: true });
     };
-  }, [open]);
+  }, [open, installed]);
 
+  const pending = useRef(false);
   async function installNow() {
-    if (!deferred) return;
-    await deferred.prompt();
-    const choice = await deferred.userChoice;
-    // The event is single-use: Chrome will fire a fresh one if it still
-    // applies, so drop this one either way rather than re-prompting a
-    // reader who already said no.
-    setDeferred(null);
-    if (choice.outcome === "accepted") setJustInstalled(true);
+    if (pending.current) return;
+    if (!guideSeen.current) {
+      guideSeen.current = true;
+      trackPersonalEvent('pwa_install_prompt_seen', {language:lang});
+    }
+    if (deferred) {
+      // Keep the user gesture and consume the browser event just once.
+      pending.current=true;
+      setDeferred(null);
+      try {
+        await deferred.prompt();
+        if ((await deferred.userChoice).outcome==="accepted") setJustInstalled(true);
+        return;
+      } catch {
+        // An expired prompt can still fall back to this browser's manual steps.
+      } finally {
+        pending.current=false;
+      }
+    }
+    setOpen(true);
   }
 
+  if (installed) return null;
   return <>
     <button
       ref={triggerRef}
       type="button"
       className="install-app-button"
       aria-label={guide.buttonLabel}
-      onClick={() => { setOpen(true); if (!guideSeen.current) { guideSeen.current = true; trackPersonalEvent('pwa_install_prompt_seen', {language:lang}); } }}
+      onClick={installNow}
       aria-haspopup="dialog"
       aria-controls="install-dialog"
       aria-expanded={open}
@@ -183,62 +265,29 @@ export function InstallAppButton({ lang }: { lang: InstallLang }) {
       <span className="install-app-label">{guide.buttonLabel}</span>
       <span className="install-app-compact-label" aria-hidden="true">{compactLabel}</span>
     </button>
-    {open && <div className="modal-backdrop" onClick={() => setOpen(false)}>
-      <div
-        ref={dialogRef}
-        id="install-dialog"
-        className="modal install-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="install-title"
-        aria-describedby="install-description"
-        tabIndex={-1}
-        onClick={(event) => event.stopPropagation()}
-      >
-        <p className="eyebrow">KORETAIL · INSTALL</p>
-        <h2 data-heading="section" id="install-title"><span className="heading-marker" aria-hidden="true"/>{installed ? guide.installedTitle : guide.title}</h2>
-
-        {installed ? <p id="install-description" className="install-intro">{guide.installedBody}</p> : <>
-          <p id="install-description" className="install-intro">{guide.intro}</p>
-
-          <ul className="install-benefits">
-            {guide.benefits.map((benefit) => <li key={benefit}>{benefit}</li>)}
-          </ul>
-
-          {deferred && <div className="install-prompt">
-            <button className="install-prompt-action" onClick={installNow}>{guide.promptLabel}</button>
-            <p>{guide.promptNote}</p>
-          </div>}
-
-          {orderedSections(guide, platform).map((section) => <section key={section.key} className="install-section">
-            <h3>{section.heading}</h3>
-            <ol>
-              {section.steps.map((step) => <li key={step.action}>
-                <strong>{step.action}</strong>
-                {step.detail && <span>{step.detail}</span>}
-              </li>)}
-            </ol>
-            {section.note && <p className="install-note">{section.note}</p>}
-          </section>)}
-
-          <section className="install-section install-done">
-            <h3>{guide.doneTitle}</h3>
-            <p>{guide.doneBody}</p>
-          </section>
-
-          <section className="install-section">
-            <h3>{guide.questionsTitle}</h3>
-            <dl className="install-questions">
-              {guide.questions.map((item) => <div key={item.question}>
-                <dt>{item.question}</dt>
-                <dd>{item.answer}</dd>
-              </div>)}
-            </dl>
-          </section>
-        </>}
-
-        <button onClick={() => setOpen(false)}>{guide.closeLabel}</button>
+    {open && <dialog
+      ref={dialogRef}
+      id="install-dialog"
+      className="install-modal"
+      aria-modal="true"
+      aria-labelledby="install-title"
+      aria-describedby="install-description"
+      onCancel={()=>setOpen(false)}
+      onClick={event=>{if(event.target===event.currentTarget)setOpen(false);}}
+    >
+      <div className="install-sheet">
+        <div className="install-heading">
+          <span className="install-logo" aria-hidden="true"/>
+          <div>
+            <h2 data-heading="section" id="install-title"><span className="heading-marker" aria-hidden="true"/>{guide.title}</h2>
+            <p id="install-description">{guide.intro}</p>
+          </div>
+          <button type="button" className="install-close" aria-label={guide.closeLabel} onClick={()=>setOpen(false)}>
+            <GlanceIcon name="close" size={22}/>
+          </button>
+        </div>
+        <InstallSteps lang={lang} platform={platform} userAgent={userAgent} onInstall={deferred ? installNow : undefined}/>
       </div>
-    </div>}
+    </dialog>}
   </>;
 }

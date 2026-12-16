@@ -78,16 +78,18 @@ test("Android steps offer both menu labels, because Chrome shows one or the othe
   assert.match(text, /홈 화면에 추가/);
 });
 
-test("the iPhone steps insist on Safari and point at the share button", () => {
+test("iPhone steps cover the compact menu, missing actions and the web app switch", () => {
   const ios = installGuide("ko").sections.find((section) => section.key === "ios-safari");
   const text = ios.steps.map((step) => `${step.action} ${step.detail ?? ""}`).join(" ");
-  assert.match(text, /사파리/);
+  assert.equal(ios.steps.length, 3);
   assert.match(text, /공유/);
   assert.match(text, /홈 화면에 추가/);
-  assert.match(ios.note ?? "", /사파리/,
-    "iPhone readers who use Chrome must be told this one step needs Safari");
-  // The in-app browser trap: a link opened inside a messenger cannot install.
-  assert.match(text, /카카오톡|인스타그램/);
+  assert.match(text, /동작 편집/);
+  assert.match(text, /웹 앱으로 열기/);
+  assert.match(ios.note, /사파리/);
+  assert.doesNotMatch(ios.note, /사파리에서만/);
+  assert.equal(detectInstallPlatform('Mozilla/5.0 (Macintosh; Intel Mac OS X)',5),'ios');
+  assert.equal(detectInstallPlatform('Mozilla/5.0 (Macintosh; Intel Mac OS X)',0),'desktop');
 });
 
 test("a platform is read from the user agent, and an unknown one falls back to desktop", () => {
@@ -243,8 +245,8 @@ test("shared header keeps exchange visible with one install action in the Korean
   const signals = await read("../app/live-signals.tsx");
   const airportSignals = await read("../app/airport-live-signals.tsx");
   const css = await read("../app/globals.css");
-  assert.match(app, /className="header-meta">[\s\S]*?\(lang!=='ko'\|\|glanceSettings\)&&<InstallAppButton lang=\{lang\} \/>}\s*<AirportDutyFreeExchange lang=\{lang\}/);
-  assert.match(app, /lang==='ko'&&!glanceSettings\?<details[^>]*className="kt-preferences"[\s\S]*?<InstallAppButton lang=\{lang\}\/>\{languageMenu\}/);
+  assert.match(app, /className="header-meta">[\s\S]*?\(lang!=='ko'\|\|glanceSettings\)&&<InstallAppButton lang=\{lang\} prompt=\{installPrompt\} \/>}\s*<AirportDutyFreeExchange lang=\{lang\}/);
+  assert.match(app, /lang==='ko'&&!glanceSettings\?<details[^>]*className="kt-preferences"[\s\S]*?<InstallAppButton lang=\{lang\} prompt=\{installPrompt\}\/>\{languageMenu\}/);
   assert.doesNotMatch(`${signals}\n${airportSignals}`, /<InstallAppButton\b/,
     "the superseded date-row placement must not leave a duplicate guide");
   assert.match(css, /\.install-app-button \{/);

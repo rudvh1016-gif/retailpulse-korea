@@ -355,6 +355,10 @@ for(const [file,edits] of Object.entries(salesGuidePatches)){
 const wayfindingPatches=JSON.parse(readFileSync("tests/fixtures/airport-wayfinding-patches.json","utf8"));
 assert.deepEqual(Object.keys(wayfindingPatches),["app/airport-live-signals.tsx","app/live-signals.tsx","app/retailpulse-app.tsx"]);
 for(const [file,edits] of Object.entries(wayfindingPatches)) approvedCanonicalPatches[file].unshift(...edits);
+// Restore the previous installation UI before checking the original locked bytes.
+const installPatches=JSON.parse(readFileSync("tests/fixtures/mobile-install-patches.json","utf8"));
+assert.deepEqual(Object.keys(installPatches),["app/globals.css","app/install-app.tsx","app/retailpulse-app.tsx"]);
+for(const [file,edits] of Object.entries(installPatches)) (approvedCanonicalPatches[file]??=[]).unshift(...edits);
 function protectedUiBytes(file){
  const bytes=readFileSync(file);if(!approvedCanonicalPatches[file])return bytes;
  let source=bytes.toString('utf8');

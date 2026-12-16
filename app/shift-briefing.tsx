@@ -46,7 +46,7 @@ const copy={
  allDestinations:row('전체 목적지','All destinations','全部目的地','すべての目的地'),
  details:row('구역·목적지·비교 자세히','Area, destinations and comparisons','区域、目的地与比较详情','エリア・目的地・比較の詳細'),
  title:row('내 근무 브리핑','My shift briefing','我的当班简报','勤務ブリーフィング'),
- intro:row('터미널과 근무시간을 저장하면 출발편이 가장 많은 시간과 매장 준비사항을 볼 수 있어요.','Save your work location and hours to see relevant changes and preparation.','保存工作区域和时间，即可查看相关变化与准备事项。','勤務場所と時間を保存すると、関連する変化や準備をすぐ確認できます。'),
+ intro:row('근무 시간에 출발편이 가장 많은 때를 확인하세요','Save your work location and hours to see relevant changes and preparation.','保存工作区域和时间，即可查看相关变化与准备事项。','勤務場所と時間を保存すると、関連する変化や準備をすぐ確認できます。'),
  edit:row('설정 변경','Edit settings','修改设置','設定を変更'),
  terminal:row('터미널','Terminal','航站楼','ターミナル'),
  zone:row('매장 위치 (선택)','Store location (optional)','门店位置（选填）','店舗の位置（任意）'),
@@ -62,7 +62,7 @@ const copy={
  wholeDay:row('하루 전체','Whole day','全天','終日'),
  save:row('저장하고 보기','Save and view','保存并查看','保存して表示'),
  cancel:row('취소','Cancel','取消','キャンセル'),
- device:row('이 기기에 저장되며, 다음 방문에도 같은 조건으로 열립니다.','Saved on this device for your next visit.','保存在本设备，下次访问将使用相同条件。','この端末に保存し、次回も同じ条件で表示します。'),
+ device:row('이 기기에만 저장돼요','Saved on this device for your next visit.','保存在本设备，下次访问将使用相同条件。','この端末に保存し、次回も同じ条件で表示します。'),
  previewDevice:row('시안에서는 이번 화면에만 적용됩니다. 서비스 적용 시 이 기기에 저장됩니다.','Preview changes apply to this screen only; the service saves them on this device.','预览中仅应用于本画面；服务启用后将保存在本设备。','プレビューではこの画面にのみ適用します。サービスでは端末に保存します。'),
  failed:row('이 기기에 저장하지 못했습니다. 이번 방문에만 적용됩니다. 탭을 닫으면 사라집니다.','Could not save on this device. Applied for this visit only.','无法保存在本设备，仅在本次访问中使用。','この端末に保存できません。今回の訪問にのみ適用します。'),
  saved:row('근무 조건을 저장했습니다.','Shift settings saved.','已保存当班条件。','勤務条件を保存しました。'),
@@ -139,20 +139,22 @@ function ShiftSettings({chooseTerminal,lang,preferences,industry,configured,onSa
  const [slotStatus,setSlotStatus]=useState('');
  function chooseSlot(next:ShiftSlot|null) {
   setSlot(next);setError(false);setSlotStatus('');
-  if(!next)return;
+  if(!next){setWhole(false);return;}
   const saved=readSlot(next);
   setWhole(false);setOpen(saved?.open??'');setClose(saved?.close??'');
-  setSlotStatus(saved?'저장한 시간을 불러왔어요. 저장하고 보기를 눌러 적용하세요.':'시작과 종료를 선택하면 이 기기에 '+next+' 시간으로 함께 저장합니다.');
+  setSlotStatus(saved?'저장한 시간을 불러왔어요':'시작과 종료를 고르면 '+next+' 시간으로 저장해요');
  }
+ const wholeDay=<label className="shift-whole-day"><input type="checkbox" checked={whole} onChange={event=>{setWhole(event.target.checked);setSlot(null);setError(false);}}/>{copy.wholeDay[lang]}</label>;
  return <form className="shift-settings" data-testid="shift-settings" onSubmit={event=>{event.preventDefault();if(!terminal)return;if(!whole&&(!open||!close)){setError(true);return;}onSave({version:1,place:'airport',terminal,side:side==='EAST'||side==='WEST'?side:null,hours:whole?null:{open,close}},business||null,whole?null:slot);}}>
   <div className="shift-settings-place">
-   <label htmlFor={`${id}-terminal`}>{copy.terminal[lang]}<select id={`${id}-terminal`} value={terminal} required onChange={event=>setTerminal(event.target.value==='T2'?'T2':'T1')}>{chooseTerminal&&<option disabled value="">터미널 선택</option>}<option value="T1">T1</option><option value="T2">T2</option></select></label>
+   <label htmlFor={`${id}-terminal`}>{copy.terminal[lang]}<select id={`${id}-terminal`} value={terminal} required onChange={event=>setTerminal(event.target.value==='T2'?'T2':'T1')}>{chooseTerminal&&<option disabled value="">선택</option>}<option value="T1">T1</option><option value="T2">T2</option></select></label>
    <label htmlFor={`${id}-side`}>{copy.zone[lang]}<select id={`${id}-side`} value={side} onChange={event=>setSide(event.target.value==='EAST'?'EAST':event.target.value==='WEST'?'WEST':'')}><option value="">{copy.unspecified[lang]}</option><option value="WEST">{copy.west[lang]}</option><option value="EAST">{copy.east[lang]}</option></select></label>
    <label className="shift-industry-field" htmlFor={`${id}-industry`}>{copy.industry[lang]}<select id={`${id}-industry`} value={business} onChange={event=>setBusiness(event.target.value as IndustryId|'')}><option value="">{copy.selectIndustry[lang]}</option>{Object.entries(industryLabels).map(([value,label])=><option key={value} value={value}>{label[lang]}</option>)}</select></label>
   </div>
+  {lang==='ko'&&!preview&&<div className="shift-time-row"><strong>근무 시간</strong>{wholeDay}</div>}
   {lang==='ko'&&!preview&&<>
    <div className="shift-slot" role="group" aria-label="근무 시간대">
-    {([null,...shiftSlots] as const).map(name=><button key={name??'manual'} type="button" aria-pressed={slot===name}
+    {([null,...shiftSlots] as const).map(name=><button key={name??'manual'} type="button" aria-pressed={!whole&&slot===name}
        onClick={()=>chooseSlot(name)}>{name??'직접 지정'}</button>)}
    </div>
    {slot&&<div className="shift-slot-note"><span role="status">{slotStatus}</span>
@@ -165,7 +167,7 @@ function ShiftSettings({chooseTerminal,lang,preferences,industry,configured,onSa
   <div className="shift-settings-hours">
    <label htmlFor={`${id}-open`}>{copy.start[lang]}<select id={`${id}-open`} value={open} disabled={whole} required={!whole} onChange={event=>{setOpen(event.target.value);setError(false);}}><option value="">{copy.chooseTime[lang]}</option>{HOUR_CHOICES.map(value=><option key={value}>{value}</option>)}</select></label>
    <label htmlFor={`${id}-close`}>{copy.end[lang]}<select id={`${id}-close`} value={close} disabled={whole} required={!whole} onChange={event=>{setClose(event.target.value);setError(false);}}><option value="">{copy.chooseTime[lang]}</option>{HOUR_CHOICES.map(value=><option key={value}>{value}</option>)}</select></label>
-   <label className="shift-whole-day"><input type="checkbox" checked={whole} onChange={event=>{setWhole(event.target.checked);setSlot(null);}}/>{copy.wholeDay[lang]}</label>
+   {(lang!=='ko'||preview)&&wholeDay}
   </div>
   {error&&<p className="shift-setting-error" role="alert">{copy.required[lang]}</p>}
   <div className="shift-settings-footer"><p>{preview?copy.previewDevice[lang]:copy.device[lang]}</p><div><button className="shift-primary" type="submit">{copy.save[lang]}</button>{configured&&<button type="button" onClick={onCancel}>{copy.cancel[lang]}</button>}</div></div>
@@ -189,13 +191,29 @@ function destinationName(country:string,lang:Lang){
 }
 
 function UpcomingDepartures({data}:{data:ShiftWindowResult}){
- const line=windowLines(data);
+ const {current,next,terminal}=data;
+ const {area}=windowLines(data);
+ const change=next?next.total-current.total:null;
+ const band=(period:typeof current,label:string)=><div className="shift-hour">
+  <span>{label}</span>
+  <strong>{period.total.toLocaleString('ko-KR')}<small>편</small></strong>
+  <time>{time(period.startAt)}–{time(period.endAt)}</time>
+ </div>;
  return <div className="shift-upcoming" data-testid="shift-upcoming">
-  <h3>앞으로 60분 출발 예정 · {data.terminal==='all'?'T1 + T2':data.terminal+' 전체'}</h3>
-  <p>{line.range} KST</p>
-  <strong>{line.total}</strong>
-  {line.area?<p>{line.area}</p>:data.side?<p>구역별 편수 미확인</p>:null}
-  <p className="shift-data-note">{data.terminal!=='T2'?'T1은 탑승동 포함 · ':''}인천국제공항공사 운항 자료 · 수집 {stamp(data.retrievedAt)} KST{data.retrievedAt!==data.checkedAt?' · 최종 확인 '+stamp(data.checkedAt)+' KST':''}</p>
+  <div className="shift-window-title"><h3>출발 예정 <span>{terminal==='all'?'T1 + T2':terminal+' 전체'}</span></h3>
+   {change!==null&&<span className="shift-window-change" data-direction={change>0?'up':change<0?'down':'same'}>
+    {change===0?'변동 없음':Math.abs(change)+'편 '+(change>0?'증가':'감소')}
+   </span>}
+  </div>
+  <div className="shift-hours">
+   {band(current,'앞으로 60분')}
+   {next&&band(next,'다음 60분')}
+  </div>
+  {area?<p className="shift-window-area">{area}</p>:data.side?<p className="shift-window-area">구역별 편수 미확인</p>:null}
+  <details className="shift-window-source">
+   <summary>{terminal!=='T2'?'T1은 탑승동 포함 · ':''}운항 자료 {time(data.retrievedAt)} KST</summary>
+   <p>인천국제공항공사 · 수집 {stamp(data.retrievedAt)} KST{data.retrievedAt!==data.checkedAt?' · 최종 확인 '+stamp(data.checkedAt)+' KST':''}</p>
+  </details>
  </div>;
 }
 
@@ -276,7 +294,7 @@ export function ShiftBriefingView({chooseTerminal,lang,day,resources,tomorrowAct
   <div className="shift-heading"><h2 id={`${id}-title`} data-heading="section" className="shift-title"><span className="heading-marker" aria-hidden="true"/>{copy.title[lang]}</h2>{configured&&<button type="button" className="shift-edit" onClick={()=>{setEditing(value=>!value);setSaved(false);}} aria-expanded={editing}>{editing?copy.cancel[lang]:copy.edit[lang]}</button>}</div>
   {!editing&&switchTerminal}
   {!editing&&upcoming&&<UpcomingDepartures data={upcoming}/>}
-  {!configured&&<p className="shift-intro">{copy.intro[lang]}</p>}
+  {!configured&&!upcoming&&<p className="shift-intro">{copy.intro[lang]}</p>}
   {(!configured||editing)&&<ShiftSettings chooseTerminal={chooseTerminal} key={`${configured}:${editing}:${condition}`} lang={lang} preferences={preferences} industry={industry} configured={configured} preview={preview} onSave={(next,nextIndustry,slot)=>{onSave(next,nextIndustry,slot);setEditing(false);setSaved(true);}} onCancel={()=>setEditing(false)}/>}
   {saved&&<p className="shift-save-status" role="status">{storageFailed?copy.failed[lang]:copy.saved[lang]}</p>}
   {storageFailed&&!saved&&<p className="shift-save-status" role="status">{copy.failed[lang]}</p>}

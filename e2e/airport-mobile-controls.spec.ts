@@ -18,6 +18,8 @@ for (const width of [320,390,430]) test(`airport mobile selectors and gate text 
   await page.route('**/api/live/summary*',route=>route.fulfill({json:summary}));
   await page.route('**/api/live/flights*',route=>route.fulfill({json:{mode:'live-flights',basis:'OFFICIAL_DEPARTURE_SCHEDULE',flights,truncated:false,retrievedAt:base.retrievedAt}}));
   await page.goto('/ko/airport');
+  // The server overview can be replaced when the saved terminal loads.
+  await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
 
   const top=page.locator('.airport-view #airport-data-flow');
   await expect(top.getByRole('tab').first()).toContainText('T1 · T2');

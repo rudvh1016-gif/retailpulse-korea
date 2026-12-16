@@ -528,7 +528,9 @@ html:has(#kt-directory[open]) {overflow:hidden}
 .app.lang-ko .airport-insight-shell .kt-hub .airport-insight-tabs>button {min-width:max-content;padding-inline:14px;letter-spacing:-.025em}
 .app.lang-ko .kt-hub .airport-insight-tabs {scroll-padding-inline:4px}
 .app.lang-ko .kt-hub .kt-app-tools .language-control select {max-width:92px}
-.app.lang-ko .kt-hub .kt-app-tools .install-app-button {color:var(--k-blue)}
+.app.lang-ko .kt-hub .kt-app-tools .install-app-button {
+ color:var(--k-blue);background:#edf5ff;border-radius:12px;padding-inline:9px
+}
 :root body .app.lang-ko .airport-view>.airport-context-nav>button {
  display:flex;justify-content:center;align-items:center;gap:8px;letter-spacing:-.02em
 }

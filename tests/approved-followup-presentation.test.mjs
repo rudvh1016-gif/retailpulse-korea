@@ -7,11 +7,15 @@ test('only the passenger zone estimate render is removed; real maps, country cou
  for(const token of ['<AirportConceptModel','<AirportZoneCountries','<AirportFlightBrowser','const topReference = routePassengers'])assert.ok(source.includes(token),token);
  assert.match(read('lib/airport-top-reference.ts'),/export function topReferences/);
 });
-test('decorative heading dots and their dedicated space are removed while body bullets stay',()=>{
+test('decorative heading dots and their dedicated space are removed while body list markers stay',()=>{
  const css=read('app/heading-hierarchy.css');
  assert.match(css,/\[data-heading\] > \.heading-marker \{display:none!important\}/);assert.doesNotMatch(css,/content:'·'|width:\.35em|margin-inline-end:\.4em/);
  assert.match(read('app/airport-staff-briefing.css'),/\.airport-flow-item-title>\.heading-marker\{display:none\}/);
- const body=read('app/globals.css');for(const selector of ['install-benefits','tourism-limits'])assert.ok(new RegExp(selector+' li::before \\{ content: "·"').test(body));
+ const body=read('app/globals.css');
+ assert.match(body,/tourism-limits li::before \{ content: "·"/);
+ // Installation steps now use a different action icon for each row.
+ assert.match(body,/\.install-step-icon \{display:grid/);
+ assert.match(read('app/install-app.tsx'),/<li key=\{step.action\}>\s*<StepIcon browser=\{section.key\} index=\{i\}/);
  assert.match(read('app/airport-glance-preview.tsx'),/<h3 className="airport-flow-item-title"><span className="heading-marker" aria-hidden="true"\/>/);
 });
 test('desktop return group spans below both columns while mobile retains the existing source order',()=>{
