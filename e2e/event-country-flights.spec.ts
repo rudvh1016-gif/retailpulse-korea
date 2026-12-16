@@ -18,6 +18,7 @@ async function fixture(page:Page,{partial=false,baseline='full',multiple=false,t
  await page.route('**/api/airport/calendar',route=>route.fulfill({json:{status:'READY',events:multiple?[event('TH'),event(typography?'PH':'JP')]:[event('TH','2026-10-23')],sources:[],calendarReplacementScopes:[{country:'TH',year:2026,scope:'national'}],checkedAt:'2026-10-21'}}));
 }
 async function thaiHoliday(page:Page){
+ await expect(page.locator(".app")).toHaveAttribute("data-hydrated","true");
  await page.locator('#focus-holidays').scrollIntoViewIfNeeded();
  const holiday=page.locator('#focus-holidays li[data-country="TH"]').filter({hasText:'TH fixture holiday'});
  await holiday.locator('summary').click();

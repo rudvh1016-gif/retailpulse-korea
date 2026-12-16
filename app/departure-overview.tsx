@@ -25,6 +25,7 @@ const labels = {
 type Props = {
   checkpointDetails?:ReactNode;
   scopeNote?:string;
+  afterForecast?:ReactNode;
   comparisons?:ReactNode;
   comparisonContext?:GlanceOverviewContext;
   evidence?:ReactNode;
@@ -247,6 +248,7 @@ export function DepartureOverview(props:Props) {
             </div>
           </div>:<p className="k-note">{missing}</p>}
         </section>
+        {props.afterForecast}
       </div>
       {props.comparisons}
       <div className="k-sources">

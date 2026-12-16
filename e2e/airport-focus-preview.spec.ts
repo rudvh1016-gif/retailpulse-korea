@@ -201,7 +201,7 @@ for(const width of [390,1440])test(`approved notice has only bottom close ${widt
  await page.route('**/api/live/airport-months*',r=>r.fulfill({json:months}));
  await page.route('**/api/live/airport-passenger-stats*',r=>r.fulfill({json:passengerStats}));
  await page.route(/google-analytics\.com|googletagmanager\.com|analytics\.google\.com/,r=>r.abort());
- await page.goto('/ko/airport-focus-preview',{waitUntil:'domcontentloaded'});const dialog=page.getByRole('dialog',{name:'달라진 점'});
+ await page.goto('/ko/airport-focus-preview',{waitUntil:'domcontentloaded'});const dialog=page.getByRole('dialog',{name:'뉴 업데이트 공지사항'});
  await expect(dialog).toBeVisible();await expect(dialog.locator('.update-notice-x')).toHaveCount(0);
  await expect(dialog).toHaveCSS('background-color','rgb(255, 255, 255)');
  await expect(dialog).toHaveCSS('backdrop-filter','none');
@@ -275,7 +275,7 @@ for(const attempt of [1,2,3])test(`notice destinations cold load 390 attempt ${a
   await page.route('**/api/live/airport-passenger-stats*',r=>r.fulfill({json:passengerStats}));
   await page.route(/google-analytics\.com|googletagmanager\.com|analytics\.google\.com/,r=>r.abort());
   await page.goto('/ko/airport-focus-preview',{waitUntil:'domcontentloaded'});
-  const dialog=page.getByRole('dialog',{name:'달라진 점'});
+  const dialog=page.getByRole('dialog',{name:'뉴 업데이트 공지사항'});
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('link',{name})).toHaveAttribute('href',target);
   await dialog.getByRole('link',{name}).click();
@@ -288,9 +288,17 @@ for(const attempt of [1,2,3])test(`notice destinations cold load 390 attempt ${a
   await expect(page.locator('#arrival-allowances')).toBeInViewport();
   await page.evaluate(()=>document.fonts.ready);
   const assertAnchor=async()=>{
-   await expect.poll(()=>page.locator('#arrival-allowances').evaluate(node=>{const top=node.getBoundingClientRect().top+scrollY;const margin=parseFloat(getComputedStyle(node).scrollMarginTop)||0;const padding=parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)||0;const max=Math.max(0,document.documentElement.scrollHeight-innerHeight);return Math.abs(scrollY-Math.min(Math.max(0,top-margin-padding),max));})).toBeLessThan(3);
-   const geometry=await page.locator('#arrival-allowances').evaluate(node=>({headingTop:node.querySelector('h2')!.getBoundingClientRect().top,headingBottom:node.querySelector('h2')!.getBoundingClientRect().bottom,navTop:document.querySelector('.focus-mobile-navigation .bottom-nav')!.getBoundingClientRect().top}));
-   expect(geometry.headingTop).toBeGreaterThanOrEqual(0);expect(geometry.headingBottom).toBeLessThan(geometry.navTop);
+   // Resolve the scroll position and heading in the same layout after a cold navigation.
+   await expect.poll(()=>page.locator('#arrival-allowances').evaluate(node=>{
+    const top=node.getBoundingClientRect().top+scrollY;
+    const margin=parseFloat(getComputedStyle(node).scrollMarginTop)||0;
+    const padding=parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)||0;
+    const max=Math.max(0,document.documentElement.scrollHeight-innerHeight);
+    const offset=Math.abs(scrollY-Math.min(Math.max(0,top-margin-padding),max));
+    const heading=node.querySelector('h2')!.getBoundingClientRect();
+    const nav=document.querySelector('.focus-mobile-navigation .bottom-nav')!.getBoundingClientRect();
+    return {anchored:offset<3,visible:heading.top>=0&&heading.bottom<nav.top};
+   })).toEqual({anchored:true,visible:true});
   };
   await assertAnchor();
   await page.reload({waitUntil:'domcontentloaded'});

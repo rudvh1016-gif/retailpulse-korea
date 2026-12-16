@@ -151,6 +151,11 @@ html:lang(ko) {
  & .swatch:not(.before){background-color:#2867ba}
  & .evidence>summary {min-height:48px;font-size:15px}
  @media(max-width:600px){
+  & body, & .evidence>summary {font-size:14px}
+  & .section-heading h2, & .finding h3 {font-size:20px}
+  & .finding-metrics strong {font-size:23px}
+  & .figure-heading h4 {font-size:17px}
+  & :is(.range-form legend,.toolbar label,.finding-metrics span,.comparison-caption,.legend,#finding-subtitle,.boundary,.chart-help){font-size:13px}
   & :is(.finding,.range-form){padding:14px;border-radius:14px}
   & .range-form .apply{width:100%;justify-self:stretch}
   & :is(.scope,.measure) button {padding-inline:9px}
@@ -176,3 +181,59 @@ body .increase{color:#075de4!important}
 body .decrease{color:#c82741!important}
 body .neutral{color:#52647b!important}
 @media(max-width:850px){#bands:has(.time-slot){grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#bands .time-slot{padding:12px}.time-slot time{font-size:12px}#bands .time-slot strong{font-size:18px}.time-slot>div{font-size:14px}}
+
+.presets .preset-short {display:none}
+@media(max-width:600px){
+ html:lang(ko) {
+  & .embedded .page {padding:10px 0}
+  & .section-heading h2 {font-size:18px}
+  & .section-intro {display:none}
+  & .toolbar {margin:10px 0 8px}
+  & :is(.scope,.measure,.presets) {padding:3px;gap:2px;border-radius:13px;background:#f2f5fa}
+  & :is(.scope,.measure) button {min-height:38px;font-size:13px}
+  & .figure-options {flex-wrap:wrap;gap:4px}
+  & :is(.measure button,#peak-control) {white-space:nowrap}
+  & #peak-window {padding-inline:6px;margin-left:2px;border-radius:10px;background-color:#f2f5fa;border:0}
+  & .presets {flex-wrap:nowrap;margin-bottom:8px}
+  & .presets button {
+   flex:1 1 0;min-width:0;min-height:40px;padding:0;border:0;border-radius:10px;
+   background:transparent;color:var(--muted);font-size:13px;font-weight:590;white-space:nowrap;
+  }
+  & .presets #month-preset {flex-grow:1.45}
+  & .presets .preset-short {display:inline}
+  & .presets .preset-full {display:none}
+  & .presets button[aria-pressed=true] {background:var(--accent);color:white;box-shadow:0 1px 4px #142a521c}
+  & .presets button[aria-pressed=true]:focus-visible {outline-color:white}
+  & .range-form {padding:10px;gap:8px}
+  & .range-form legend {margin-bottom:3px;font-size:13px}
+  & .range-form fieldset>div {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  & .range-form fieldset>div>span {display:none}
+  & .range-form label {display:grid;gap:2px;font-size:11px}
+  & .range-form :is(input,button) {min-height:40px;font-size:14px;padding:5px}
+  & .range-form input {max-width:100%;margin:0}
+  & #panel[data-view="rhythm"] :is(.work-context,#boundary,#hourly-detail,#evidence),
+  & #panel[data-view="rhythm"] ~ .source-line {display:none}
+  & .embedded .page:has(#panel[data-view="rhythm"]) {padding-bottom:0}
+  & #bands:has(.time-slot) {margin:12px 0 0;gap:6px}
+  & #bands .time-slot {
+   padding:9px 10px;border-radius:13px;line-height:1.4;display:flex;
+   flex-wrap:wrap;align-content:flex-start;align-items:baseline;justify-content:space-between;gap:4px;
+  }
+  & #bands .time-slot header {width:100%}
+  & #bands .time-slot h5 {font-size:14px;font-weight:650}
+  & #bands .time-slot time {font-size:11px}
+  & #bands .time-slot>div {margin:0;white-space:nowrap;font-size:12px}
+  & #bands .time-slot>div span {display:inline;font-size:inherit;color:var(--muted)}
+  & #bands .time-slot strong {font-size:16px}
+  & #bands .time-slot>span {font-size:12px;font-weight:640;white-space:nowrap;margin-left:auto}
+ }
+}
+@media(max-width:319px){
+ html:lang(ko) .measure button {font-size:12px;padding-inline:6px}
+ html:lang(ko) #panel[data-view="rhythm"] .selection {font-size:11px;column-gap:6px}
+ html:lang(ko) #bands .time-slot {
+  padding-inline:7px;column-gap:2px;
+  & >div, & >span {font-size:11px}
+  & strong {font-size:15px}
+ }
+}

@@ -2,7 +2,7 @@ import {expect,type Page,type TestInfo} from '@playwright/test';
 
 export const passengerNoticeHref='/ko/airport-countries?mode=passengers#airport-route-passengers';
 export async function expectKoreanUpdateNotice(page:Page){
- const dialog=page.getByRole('dialog',{name:'달라진 점',exact:true});
+ const dialog=page.getByRole('dialog',{name:'뉴 업데이트 공지사항',exact:true});
  await expect(dialog).toBeVisible();
  await expect(dialog.locator('#update-notice-title')).toHaveCSS('color','rgb(18, 30, 53)');
  return dialog;

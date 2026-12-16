@@ -25,7 +25,7 @@ for(const width of [360,390,430,1440])test(`stored changes appear in the general
  await expect(dialog.locator('#update-notice-title')).toBeFocused();
  expect(await dialog.evaluate(element=>element.scrollWidth<=element.clientWidth+1)).toBe(true);
  await page.keyboard.press('Shift+Tab');await expect(dialog.getByRole('button',{name:'닫기',exact:true})).toBeFocused();
- await page.keyboard.press('Tab');await expect(dialog.getByRole('link',{name:'근무 브리핑 소개 보기 →',exact:true})).toBeFocused();
+ await page.keyboard.press('Tab');await expect(dialog.getByRole('link',{name:'서비스 소개 보기 →',exact:true})).toBeFocused();
  await page.keyboard.press('Tab');await expect(dialog.getByRole('link',{name:'출국장 대기 시간 보기 →',exact:true})).toBeFocused();
  await page.keyboard.press('Tab');await expect(dialog.getByRole('link',{name:'브리핑 보기 →',exact:true})).toBeFocused();
 

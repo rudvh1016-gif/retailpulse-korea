@@ -177,7 +177,8 @@ for (const width of [360, 390]) test(`owner UI lock across main screens ${width}
       // Approved glance root retains its existing compact type and flat tabs.
       await expect(page.getByTestId('airport-glance-preview')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
       await expect(page.locator('.glance-preview')).toHaveCSS('font-size', '12px');
-      await expect(page.locator('.glance-heading h1')).toHaveCSS('font-size', '28px');
+      await expect(page.locator('.glance-heading h1')).toHaveCSS('font-size', '26px');
+      await expect(page.getByRole('heading', { name: '인천공항 한눈에', exact: true })).toHaveCSS('font-weight', '700');
       for (const tab of await page.locator('.k-tabs button').all()) {
         await expect(tab).toHaveCSS('border-top-width', '0px');
         await expect(tab).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
@@ -187,8 +188,7 @@ for (const width of [360, 390]) test(`owner UI lock across main screens ${width}
     if (route === '/airport') {
       await page.locator('.kt-date-filter > button').click();
       await expect(page.locator('.airport-metric-value')).toBeVisible();
-      // The airport detail page keeps its approved large daily value.
-      expect(await page.locator('.airport-metric-value').evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(34);
+      await expect(page.locator('.airport-metric-value')).toHaveCSS('font-size', '32px');
     }
     // Reference controls are inside a closed disclosure; inspect them expanded.
 

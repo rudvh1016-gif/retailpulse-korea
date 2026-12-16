@@ -68,8 +68,16 @@ for(const width of [320,390,1440])test(`two comparison baselines stay separate a
  await expect(flight).not.toContainText('편/일');await expect(people).not.toContainText('명/일');
  await expect(report.locator('.focus-passenger-comparison .focus-comparison-basis')).toBeVisible();
  await expect(report.locator('.focus-flight-comparison .daily-comparison-basis')).toBeVisible();
- await expect(flight.locator('.focus-week-basis')).toHaveCSS('font-size','14px');
+ await expect(flight.locator('.focus-week-basis')).toHaveCSS('font-size',width===320?'11px':width===390?'12px':'14px');
  await expect(report.locator('.focus-week-change,.focus-comparison-change,.daily-comparison-change')).toHaveCount(0);
+ if(width<=600){
+  const lines=report.locator('.focus-core-metric :is(.focus-week-basis,.focus-comparison-basis,.daily-comparison-basis)');
+  await expect(lines).toHaveCount(4);
+  await page.evaluate(()=>document.fonts.ready);
+  for(const line of await lines.all()){
+   expect(await line.evaluate(e=>e.scrollWidth<=e.clientWidth+1&&e.getBoundingClientRect().height<=parseFloat(getComputedStyle(e).lineHeight)+1),await line.innerText()).toBe(true);
+  }
+ }
  const comparisonRows=page.locator('.kt-hero-comparison > table tbody td');
  await expect(comparisonRows).toHaveCount(4);
  for(const [index,row] of (await comparisonRows.all()).entries()){

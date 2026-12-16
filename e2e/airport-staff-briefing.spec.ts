@@ -34,7 +34,17 @@ for(const width of [320,390,701,1024,1440])test(`one airport-flow section joins 
  await expect(briefing.locator('.staff-brief-heading')).toContainText('2026-10-19');
  await expect(briefing.locator('.staff-brief-heading')).toContainText('KST 수집');
  expect(await flow.getByTestId('glance-key-growth').evaluate(e=>e.nextElementSibling?.classList.contains('airport-staff-briefing'))).toBe(true);
- expect(await briefing.evaluate(e=>e.nextElementSibling?.classList.contains('glance-overview-extras'))).toBe(true);
+ if(width<=600){
+  await expect(page.locator('.k-trend + .glance-insights')).toHaveCount(1);
+  await expect(flow.locator('#focus-holidays')).toHaveCount(0);
+  await expect(page.locator('.glance-overview-extras #focus-holidays')).toHaveCount(1);
+  await expect(briefing.locator('.staff-gate-summary').first()).toBeVisible();
+  for(const line of await briefing.locator('.staff-brief-grid p').all())await expect(line).not.toHaveText(/\.\s*$/);
+  expect((await page.locator('.k-countries').boundingBox())!.y).toBeGreaterThan((await flow.boundingBox())!.y);
+ }else{
+  expect(await briefing.evaluate(e=>e.nextElementSibling?.classList.contains('glance-overview-extras'))).toBe(true);
+  await expect(peerBody).toHaveText(/\.$/);
+ }
  const flowBox=await flow.boundingBox(),briefingBox=await briefing.boundingBox();
  expect(briefingBox!.width).toBeCloseTo(flowBox!.width,0);
  await expect(briefing.locator('.staff-brief-heading small')).toHaveCSS('font-size','12px');
@@ -105,5 +115,24 @@ for(const width of [390,650,1440])test(`home briefing links match the nearby cal
   expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await link.focus();
   await expect(link).toHaveCSS('outline-style','solid');
+ }
+});
+
+test('the briefing follows the forecast only on phones and stays unique across rotation',async({page})=>{
+ await staffBriefingFixtures(page);
+ await page.setViewportSize({width:390,height:844});
+ await page.goto('/ko?date=2026-10-19',{waitUntil:'domcontentloaded'});
+ const phoneFlow=page.locator('.k-trend + .glance-insights');
+ const gate=page.locator('.staff-gate-summary').first();
+ await expect(phoneFlow).toHaveCount(1);
+ await expect(gate).toBeVisible();
+ const compact=(await gate.innerText()).trim();
+ expect(compact).not.toMatch(/\.$/);
+ for(const width of [844,600]){
+  await page.setViewportSize({width,height:844});
+  await expect(phoneFlow).toHaveCount(width<=600?1:0);
+  await expect(page.locator('#airport-staff-briefing-title')).toHaveCount(1);
+  await expect(gate).toHaveText(width<=600?compact:compact+'.');
+  await expect(page.locator('#focus-holidays')).toHaveCount(1);
  }
 });

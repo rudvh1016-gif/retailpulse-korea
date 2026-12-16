@@ -49,7 +49,7 @@ async function verifyHeadings(page:Page,textScale=1){
   const approvedBand=node.matches('.airport-focus-shell .focus-report h3.focus-brief-band,.glance-insights[aria-labelledby="airport-staff-briefing-title"] h3.airport-flow-item-title');
   const icon=node.querySelector(':scope > svg.ui-line-icon');
   const korean=!!node.closest('.app.lang-ko');
-  return {newFlow:!!node.closest(".lang-ko #airport-insight-overview .glance-insights"),korean,mobileFlowRail:innerWidth<=600&&node.matches('.glance-insights[aria-labelledby="airport-staff-briefing-title"] .staff-brief-grid>section>.airport-flow-item-title'),serviceGuide:!!node.closest(".lang-ko .service-guide-layout"),compactGuide:!!node.closest('.site-usage-guide'),markerGlyph:marker?getComputedStyle(marker,"::before").content:null,connected:node.isConnected,fontDefined:!!font.weight&&!!font.size&&!!font.family,approvedBand,iconCount:node.querySelectorAll(':scope > svg.ui-line-icon').length,iconHidden:icon?.getAttribute('aria-hidden'),paddingEnd:parseFloat(style.paddingInlineEnd),border:style.borderInlineStartWidth,background:style.backgroundColor,figuresTitle:node.classList.contains('focus-figures-title'),blackMiddle:node.matches('.focus-report h3,.airport-top-reference > h3,.airport-month-flights > h3'),flowItem:node.classList.contains('airport-flow-item-title'),question:node.classList.contains('focus-trend-question'),text:node.textContent?.trim(),role:node.getAttribute('data-heading'),size:parseFloat(style.fontSize),
+  return {phoneTitle:innerWidth<=600&&node.matches('.lang-ko .airport-insight-shell>.glance-heading>h1'),newFlow:!!node.closest(".lang-ko :is(#airport-insight-overview,.glance-stage) .glance-insights"),korean,mobileFlowRail:innerWidth<=600&&node.matches('.glance-insights[aria-labelledby="airport-staff-briefing-title"] .staff-brief-grid>section>.airport-flow-item-title'),serviceGuide:!!node.closest(".lang-ko .service-guide-layout"),compactGuide:!!node.closest('.site-usage-guide'),markerGlyph:marker?getComputedStyle(marker,"::before").content:null,connected:node.isConnected,fontDefined:!!font.weight&&!!font.size&&!!font.family,approvedBand,iconCount:node.querySelectorAll(':scope > svg.ui-line-icon').length,iconHidden:icon?.getAttribute('aria-hidden'),paddingEnd:parseFloat(style.paddingInlineEnd),border:style.borderInlineStartWidth,background:style.backgroundColor,figuresTitle:node.classList.contains('focus-figures-title'),blackMiddle:node.matches('.focus-report h3,.airport-top-reference > h3,.airport-month-flights > h3'),flowItem:node.classList.contains('airport-flow-item-title'),question:node.classList.contains('focus-trend-question'),text:node.textContent?.trim(),role:node.getAttribute('data-heading'),size:parseFloat(style.fontSize),
    left:bounds.left,right:bounds.right,overflow:node.scrollWidth-node.clientWidth,paddingStart:parseFloat(style.paddingInlineStart),
    textLeft:textNode?range.getClientRects()[0]?.left:null,whiteSpace:style.whiteSpace,clipped:node.scrollHeight>node.clientHeight+1&&style.overflowY!=='visible',
    leftAligned:style.textAlign==='left'||(style.textAlign==='start'&&style.direction==='ltr'),contentLeft:bounds.left+parseFloat(style.borderLeftWidth),
@@ -67,6 +67,7 @@ async function verifyHeadings(page:Page,textScale=1){
   // The owner requested smaller guide copy; assert its exact hierarchy at both
   // normal size and 200% text enlargement, while retaining every overflow check.
   if(row.compactGuide)expect(row.size,`compact guide ${row.role}: ${row.text}`).toBe((row.serviceGuide?(row.role==='section'?21:18):(row.role==='section'?18:15))*textScale);
+  else if(row.korean&&page.viewportSize()!.width<=600)expect(row.size,`${row.role}: ${row.text}`).toBeGreaterThanOrEqual(row.flowItem?14:row.figuresTitle?15:row.approvedBand?16:row.role==='page'?26:row.role==='section'?19:17);
   else expect(row.size,`${row.role}: ${row.text}`).toBeGreaterThanOrEqual(row.flowItem&&page.viewportSize()!.width<=600?14:row.approvedBand?16:row.figuresTitle?(page.viewportSize()!.width<=600?15:18):row.question&&page.viewportSize()!.width<=380?17:row.role==='page'?26:row.role==='section'?21:18);
   expect(row.hidden,`decorative marker: ${row.text}`).toBe('true');
   expect(row.markerText).toBe('');
@@ -83,7 +84,7 @@ async function verifyHeadings(page:Page,textScale=1){
   expect(row.clipped,`unclipped heading: ${row.text}`).toBe(false);
   const palette={page:['rgb(34, 35, 38)','750'],section:['rgb(34, 35, 38)','700'],subsection:['rgb(34, 35, 38)','600']} as const;
   const [color,weight]=row.newFlow&&row.flowItem?['rgb(18, 30, 53)','700']:row.flowItem?[page.viewportSize()!.width<=600?'rgb(49, 87, 119)':'rgb(16, 39, 67)','700']:row.approvedBand?['rgb(34, 35, 38)','600']:row.blackMiddle?['rgb(34, 35, 38)','700']:palette[row.role as keyof typeof palette];
-  expect([row.color,row.weight]).toEqual([color,row.korean?'590':row.staticCjk?'600':weight]);
+  expect([row.color,row.weight]).toEqual([color,row.phoneTitle?'700':row.korean?'590':row.staticCjk?'600':weight]);
   expect(row.fontReady,`requested shipped font loaded: ${row.text}`).toBe(true);
   expect(row.opacity).toBe('1');
   expect(row.left,`left edge: ${row.text}`).toBeGreaterThanOrEqual(-1);
@@ -101,7 +102,7 @@ async function verifyAirportFlowTitles(page:Page,enlarged=false){
  const flow=page.locator('.glance-insights[aria-labelledby="airport-staff-briefing-title"]');
  const titles=flow.locator('.airport-flow-item-title');
  await expect(titles.first()).toBeVisible();await page.evaluate(()=>document.fonts.ready);
- const newFlow=await flow.evaluate(el=>!!el.closest('.lang-ko #airport-insight-overview'));
+ const newFlow=await flow.evaluate(el=>!!el.closest('.lang-ko :is(#airport-insight-overview,.glance-stage)'));
  const rows=await titles.evaluateAll(nodes=>nodes.map(node=>{
   const style=getComputedStyle(node),rect=node.getBoundingClientRect(),body=node.nextElementSibling?.getBoundingClientRect(),marker=node.querySelector(':scope > .heading-marker');
   return {staff:!!node.closest('.staff-brief-grid'),wait:!!node.closest('[data-testid="glance-key-wait"]'),markerDisplay:marker?getComputedStyle(marker).display:null,markerWidth:marker?.getBoundingClientRect().width,text:node.textContent?.trim(),tag:node.tagName,size:style.fontSize,weight:style.fontWeight,color:style.color,

@@ -98,7 +98,7 @@ test('the weekly review remains available with the removed entry and blocked sto
     Object.defineProperty(window, 'localStorage', { configurable: true, get: () => ({ getItem: deny, setItem: deny, removeItem: deny, key: deny, clear: deny, length: 0 }) });
   });
   const prep = await open(page);
-  const notice=page.getByRole('dialog',{name:'달라진 점'});await expect(notice).toBeVisible();await notice.getByRole('button',{name:'닫기',exact:true}).click();await expect(notice).not.toBeVisible();
+  const notice=page.getByRole('dialog',{name:'뉴 업데이트 공지사항'});await expect(notice).toBeVisible();await notice.getByRole('button',{name:'닫기',exact:true}).click();await expect(notice).not.toBeVisible();
   await page.getByTestId('industry-guide').getByRole('button', { name: industryLabels.beauty.ko, exact: true }).click();
   await expect(prep.getByTestId('feeling-log')).toHaveCount(0);
   await prep.getByTestId('weekly-review').locator('summary').first().click();

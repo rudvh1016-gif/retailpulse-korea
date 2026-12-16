@@ -37,8 +37,8 @@ for (const clock of ["11:57", "21:03", "23:59"]) {
       expect(Number(style.weight)).toBeGreaterThanOrEqual(600);
       // Black on the latest owner-approved white airport view (2026-10-03).
       expect(style.color).toBe("rgb(0, 0, 0)");
-      // The one big number: at least 34px on the airport page.
-      expect(await brief.locator(".airport-metric-value").first().evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(34);
+      // Mobile uses the 2rem headline for the daily passenger total.
+      await expect(brief.locator(".airport-metric-value").first()).toHaveCSS("font-size", "32px");
 
       const now = page.locator(".airport-flow .airport-flow-now");
       await expect(now).toHaveAttribute("data-now-label", `현재 시각 ${clock}`);

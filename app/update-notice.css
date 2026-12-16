@@ -13,12 +13,13 @@ dialog.update-notice::backdrop {background:rgba(16,33,56,.39)}
 .update-notice #update-notice-title:focus {outline:none}
 .update-notice .heading-marker {display:none}
 .update-notice .update-notice-items {overflow:auto;overscroll-behavior:contain;min-height:0;padding:0 22px;scroll-padding:6px}
-.update-notice section+section,.update-notice .reference-change-notices {border-top:1px solid #e5eaf1}
-.update-notice section[data-notice-item]>a {
-  display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:13px;
+.update-notice .update-notice-items>section,.update-notice .reference-change-notices {border-top:1px solid #e5eaf1}
+.update-notice :is(.notice-logo,section[data-notice-item]>a) {
+  display:grid;grid-template-columns:auto minmax(0,1fr) 15px;align-items:center;gap:13px;
   padding:17px 0;min-height:48px;text-decoration:none;color:#657790
 }
 .update-notice .notice-symbol {display:grid;place-items:center;width:40px;height:40px;border-radius:13px;background:#e9f2ff;color:#075de4}
+.update-notice .notice-logo .notice-symbol {box-sizing:border-box;background:#fff url("/icon-192-20261216.png") center/cover;border:1px solid #e3eaf5}
 .update-notice [data-notice-item=shift-briefing] .notice-symbol {background:#fff2de;color:#a55900}
 .update-notice [data-notice-item=monthly-passengers] .notice-symbol {background:#e1f6f4;color:#08766d}
 .update-notice .update-notice-items h3 {font:680 17px/1.35 "Pretendard Variable",sans-serif;color:#121e35;margin:0}
@@ -31,14 +32,21 @@ dialog.update-notice::backdrop {background:rgba(16,33,56,.39)}
 .update-notice .update-notice-close {flex:1;background:#075de4;color:white}
 .update-notice a:hover h3 {color:#075de4}
 .update-notice :is(a,button):focus-visible {outline:2px solid #075de4;outline-offset:-2px}
+@media(max-width:600px){
+ .update-notice .update-notice-top {padding-block:17px 8px;gap:4px 8px}
+ .update-notice #update-notice-title {font-size:20px!important}
+ .update-notice-top time {font-size:12px}
+ .update-notice :is(.notice-logo,section[data-notice-item]>a) {gap:12px;padding-block:14px}
+ .update-notice .notice-symbol {width:38px;height:38px;border-radius:12px}
+ .update-notice .update-notice-items h3 {font-size:16px}
+ .update-notice .update-notice-items p {font-size:13px;margin-top:3px}
+}
 @media(max-width:375px),(max-height:575px){
  .update-notice .update-notice-items,.update-notice-top,.update-notice footer {padding-inline:15px}
- .update-notice-top {padding-block:14px 5px}
- .update-notice section[data-notice-item]>a {gap:9px;padding-block:12px}
+ .update-notice .update-notice-top {padding-block:14px 5px}
+ .update-notice #update-notice-title {font-size:18px!important}
+ .update-notice-top time {font-size:11px}
+ .update-notice :is(.notice-logo,section[data-notice-item]>a) {gap:9px;padding-block:12px}
  .update-notice .notice-symbol {width:34px;height:34px}
  .update-notice footer button {font-size:14px;padding-inline:5px}
 }
-
-.update-notice .notice-logo{display:flex;gap:14px;align-items:center;padding:14px 0;border-bottom:1px solid #e6edf5}
-.update-notice .notice-logo>span{flex:0 0 54px;height:54px;background:white url("/icon-192-20261216.png") center/cover;border:1px solid #e3eaf5;border-radius:14px}
-.update-notice .notice-logo p{margin:4px 0 0;font-size:14px;line-height:1.45;color:#465d77;word-break:keep-all}

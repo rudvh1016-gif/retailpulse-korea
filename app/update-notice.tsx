@@ -80,13 +80,13 @@ export default function UpdateNotice({lang}:{lang:string}){
    <time dateTime="2026-12-16">{locale==='ko'?'2026년 12월 16일':'2026. 12. 16.'}</time>
   </div>
   <div className="update-notice-items">
-   {locale==='ko'&&<NoticeRow item="service-guide" icon="board" href="/service-guide.html#briefing"
-     copy={['서비스 소개 · 내 근무 브리핑','터미널과 근무 시간을 바꿔 보며 브리핑을 미리 살펴보세요','근무 브리핑 소개 보기']} onNavigate={()=>dismiss.current(false)}/>}
    <div className="notice-logo">
-    <span aria-hidden="true"/>
+    <span className="notice-symbol" aria-hidden="true"/>
     <div><h3>{{ko:'앱 아이콘이 바뀌었어요',en:'New app icon',zh:'新应用图标',ja:'新しいアプリアイコン'}[locale]}</h3>
      <p>{{ko:'코리테일 웹앱을 새로 설치하면 홈 화면에 새 로고가 표시돼요',en:'Install the web app again to see the new icon on your Home Screen.',zh:'重新安装网页应用，即可在主屏幕上看到新图标。',ja:'ウェブアプリを再インストールすると、ホーム画面に新しいアイコンが表示されます。'}[locale]}</p></div>
    </div>
+   {locale==='ko'&&<NoticeRow item="service-guide" icon="board" href="/service-guide.html"
+     copy={['서비스 소개 · 내 근무 브리핑','터미널과 근무 시간을 바꿔 보며 브리핑을 미리 살펴보세요','서비스 소개 보기']} onNavigate={()=>dismiss.current(false)}/>}
    <NoticeRow item="checkpoint-waits" icon="clock" href={`/${locale}/airport#airport-checkpoints-title`} copy={c.waits} onNavigate={()=>dismiss.current(false)}/>
    <NoticeRow item="shift-briefing" icon="tasks" href={`/${locale}?insight=briefing`} copy={c.brief} onNavigate={()=>dismiss.current(false)}/>
    {locale==='ko'&&<NoticeRow item="monthly-passengers" icon="hourly" href="/ko/airport-countries?mode=passengers#airport-route-passengers"

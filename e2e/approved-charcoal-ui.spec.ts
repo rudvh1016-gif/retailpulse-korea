@@ -27,14 +27,14 @@ for(const lang of ['ko','en','zh','ja'] as const)for(const width of [320,1440])t
  }else await expect(page.locator('.focus-report-date')).toContainText(date);
  await expect(page.locator('.focus-preparation-brief [data-line-icon="month"]')).toHaveCount(0);
  for(const band of await bands.all()){
-  await expect(band).toHaveCSS('background-color','rgba(0, 0, 0, 0)');await expect(band).toHaveCSS('border-top-width','0px');await expect(band).toHaveCSS('padding-left','0px');await expect(band).toHaveCSS('font-size',lang==='ko'?'18px':'16px');await expect(band).toHaveCSS('font-weight',lang==='ko'?'590':'600');
+  await expect(band).toHaveCSS('background-color','rgba(0, 0, 0, 0)');await expect(band).toHaveCSS('border-top-width','0px');await expect(band).toHaveCSS('padding-left','0px');await expect(band).toHaveCSS('font-size',lang==='ko'?(width<=600?'17px':'18px'):'16px');await expect(band).toHaveCSS('font-weight',lang==='ko'?'590':'600');
   await expect(band.locator('svg.ui-line-icon')).toHaveCount(0);
  }
  await expect(page.locator('.focus-passenger-total')).toHaveCSS('font-size',lang==='ko'?'23px':(width===320?'20px':'28px'));
  for(const sentence of await page.locator('.focus-selected-country-changes:not([aria-label])>p').all())expect((await sentence.innerText()).trim()).not.toMatch(/\.$/);
  const flow=page.locator('.glance-insights[aria-labelledby="airport-staff-briefing-title"]');await expect(flow.locator('.airport-flow-item-title')).toHaveCount(lang==='ko'?4:5);
  for(const heading of await flow.locator('.airport-flow-item-title').all()){await expect(heading.locator('.ui-line-icon')).toHaveCount(0);await expect(heading).toHaveCSS('font-size',width<=600?'14px':'16px');await expect(heading).toHaveCSS('font-weight',lang==='ko'?'590':lang==='zh'||lang==='ja'?'600':'700');}
- for(const metric of await flow.locator(':scope > a > strong').all()){const wait=await metric.evaluate(el=>el.parentElement?.getAttribute('data-testid')==='glance-key-wait');await expect(metric).toHaveCSS('font-size',lang==='ko'?'19px':width<=600?(wait?'21px':'19px'):'20px');await expect(metric).toHaveCSS('font-weight',lang==='ko'?'720':width<=600?(wait?'700':'650'):'650');}
+ for(const metric of await flow.locator(':scope > a > strong').all()){const wait=await metric.evaluate(el=>el.parentElement?.getAttribute('data-testid')==='glance-key-wait');await expect(metric).toHaveCSS('font-size',lang==='ko'?(width<=600?'17px':'19px'):width<=600?(wait?'21px':'19px'):'20px');await expect(metric).toHaveCSS('font-weight',lang==='ko'?'720':width<=600?(wait?'700':'650'):'650');}
  const content=flow.locator('.staff-brief-grid');
  for(const node of await content.locator('p:visible,h4:visible').all()){await expect(node).toHaveCSS('font-size','14px');await expect(node).toHaveCSS('font-weight',lang==='ko'?(await node.evaluate(n=>n.tagName==='H4')?'590':'420'):'400');}
  for(const node of await flow.locator(':scope > a > small,.staff-brief-grid small:visible').all()){

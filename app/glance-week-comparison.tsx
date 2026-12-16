@@ -18,8 +18,13 @@ export function GlanceWeekComparison({basisOnly=false,total,day,scope,reference,
    <small className="focus-week-basis" data-comparison-state="reference">{previousDay} · <strong>{t('지난주 같은 요일','Same weekday last week','上周同日','先週の同じ曜日')}</strong>{scope!=='all'&&<> · {area}</>}</small>
   </div>;
  }
+ const sharedT1=lang==='ko'&&kind==='people'&&(scope==='T1'||scope==='CONCOURSE');
+ // On narrow cards only a same-year date can omit its year.
+ const shortDate=sharedT1&&isValidKstDay(day)&&day.slice(0,4)===previousDay.slice(0,4);
+ const dateLabel=shortDate?<time dateTime={previousDay}><span className="week-year">{previousDay.slice(0,5)}</span>{previousDay.slice(5)}</time>:previousDay;
+ const areaLabel=sharedT1?<><span className="week-full-scope">{area}</span><abbr className="week-short-scope" title={area}>T1+탑승동</abbr></>:area;
  return <div className="focus-week-comparison" data-kind={kind}>
   {(!basisOnly||!change||change.percent===null)&&<p className="focus-week-change">① {change?<><CountChange integer delta={change.delta} format={number.format} lang={lang} unit={unit}/>{' '}{change.delta>0?t('증가','increase','增加','増加'):change.delta<0?t('감소','decrease','减少','減少'):t('차이 없음','no change','无变化','変化なし')}{' '}{change.percent===null?<span>{t('기준값 0 · 증감률 계산 불가','Zero baseline · percentage change unavailable','基准值为0 · 无法计算变化率','基準値0 · 増減率は算出不可')}</span>:<>(<ChangeRate value={change.percent} lang={lang}/>)</>}</>:pending?t('비교자료 확인 중','Checking comparison','正在确认对比资料','比較資料を確認中'):t('비교 불가','Comparison unavailable','无法比较','比較不可')}</p>}
-  <small className="focus-week-basis" data-comparison-state={change?"available":"unavailable"}>{previousDay} · <strong>{t('지난주 같은 요일','Same weekday last week','上周同日','先週の同じ曜日')}</strong>{scope!=='all'&&<> · {area}</>}{change?` · ${number.format(change.previous)}${unit}${t(' 대비', ' baseline','相比','比')}`:pending?t(' · 자료 확인 중',' · Checking data',' · 正在确认资料',' · 資料を確認中'):kind==='flights'?t(' · 전체 수집·저장 기록·화면 집계 확인 필요',' · Full scan, stored records and matching counts required',' · 需确认完整采集、已存记录与相同统计口径',' · 全件収集・保存記録と同じ集計の確認が必要'):t(' · 같은 기준의 완전한 예보 없음',' · Complete same-basis forecast unavailable',' · 缺少同口径的完整预测',' · 同じ基準の完全な予報なし')}</small>
+  <small className="focus-week-basis" data-comparison-state={change?"available":"unavailable"}>{dateLabel} · <strong>{t('지난주 같은 요일','Same weekday last week','上周同日','先週の同じ曜日')}</strong>{scope!=='all'&&<> · {areaLabel}</>}{change?` · ${number.format(change.previous)}${unit}${t(' 대비', ' baseline','相比','比')}`:pending?t(' · 자료 확인 중',' · Checking data',' · 正在确认资料',' · 資料を確認中'):kind==='flights'?t(' · 전체 수집·저장 기록·화면 집계 확인 필요',' · Full scan, stored records and matching counts required',' · 需确认完整采集、已存记录与相同统计口径',' · 全件収集・保存記録と同じ集計の確認が必要'):t(' · 같은 기준의 완전한 예보 없음',' · Complete same-basis forecast unavailable',' · 缺少同口径的完整预测',' · 同じ基準の完全な予報なし')}</small>
  </div>;
 }
