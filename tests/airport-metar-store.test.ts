@@ -89,3 +89,59 @@ test('indexed observation clock must match the validated serialized observation'
  const {db,sql}=setup(t);await save(db);sql.prepare('UPDATE airport_metar_current SET observed_at=?').run('2026-10-09T03:00:00.000Z');
  const body=await readAirportMetarSnapshot(db,new Date(start+1000));assert.equal(body.storage,'INVALID');assert.equal(body.observation,null);
 });
+
+import {weatherDates,saveDays,weatherForDay,homeWeather,hourlyForecast,type DayForecast} from '../lib/airport-weather-days';
+import {airportForecast,weatherRequest} from '../lib/airport-weather-provider';
+function dayCache(t:test.TestContext){
+ const f=setup(t);
+ f.sql.exec(readFileSync(new URL('../drizzle/0038_airport_weather_days.sql',import.meta.url),'utf8'));
+ return f;
+}
+test('daily weather rotates at KST midnight, retaining only three dates and one observation each',async t=>{
+ const {sql,db}=dayCache(t);
+ assert.deepEqual(weatherDates('2026-12-31T15:00:00Z'),['2026-12-31','2027-01-01','2027-01-02']);
+ for(let i=0;i<12;i++){
+  const at=new Date(start+86400000*i).toISOString(),dates=weatherDates(at);
+  const fc:DayForecast={issuedAt:at,hours:{'11':[0,'snow']}};
+  assert.ok(await claimAirportMetarAttempt(db,new Date(at),'f'));
+  await saveDays(db,'f',at,{status:'OK',retrievedAt:at,observation:null},new Map([[dates[1],fc],[dates[2],fc],['2099-12-12',fc]]));
+  const now=new Date(Date.parse(at)+3600001);
+  assert.ok(await claimAirportMetarAttempt(db,now,'a'));
+  const report=attempt(now.getTime(),now.toISOString());
+  await saveDays(db,'a',now.toISOString(),report,new Map());
+  assert.deepEqual(sql.prepare('SELECT day FROM airport_weather_days ORDER BY day').all().map(r=>r.day),dates.slice(i===0?1:0));
+  assert.equal((await homeWeather(db,now))?.status,'CURRENT');
+  assert.equal((await weatherForDay(db,dates[1])).forecast?.hours['11'][0],0);
+  assert.equal((await weatherForDay(db,dates[2])).observation,null);
+  assert.equal((await homeWeather(db,new Date(now.getTime()+5400001)))?.status,'STALE');
+  assert.equal(await claimAirportMetarAttempt(db,new Date(now.getTime()+3599999),'duplicate'),false);
+ }
+});
+test('unowned leases cannot rotate weather, rate limiting backs off for an entire day',async t=>{
+ const {db,sql}=dayCache(t);const at=new Date(start).toISOString();
+ assert.ok(await claimAirportMetarAttempt(db,new Date(start),'one'));
+ await assert.rejects(saveDays(db,'other',at,attempt(),new Map()));
+ assert.equal(sql.prepare('SELECT COUNT(*) n FROM airport_weather_days').get()!.n,0);
+ await saveDays(db,'one',at,{status:'RATE_LIMITED',retrievedAt:at,observation:null},new Map());
+ assert.equal(await claimAirportMetarAttempt(db,new Date(start+86399999),'two'),false);
+});
+test('airport grid, issue time, complete values, duplicate protection, temperature zero and forecast expiry',()=>{
+ const rows=['TMP','SKY','PTY'].map((category,i)=>({category,nx:51,ny:125,baseDate:'20261009',baseTime:'1100',fcstDate:'20261009',fcstTime:'1200',fcstValue:['0','1','3'][i]}));
+ const parse=(item:unknown[])=>airportForecast({items:{item}},new Date(start).toISOString());
+ const fc=parse(rows).get('2026-10-09')!;
+ assert.deepEqual(fc.hours['12'],[0,'snow']);
+ assert.equal(hourlyForecast(fc,'2026-10-09T03:05:00Z')?.temperature,0);
+ assert.equal(hourlyForecast(fc,'2026-10-10T03:05:00Z'),null);
+ for(const data of [rows.slice(0,2),[...rows,rows[0]],rows.map(r=>({...r,nx:60})),rows.map(r=>({...r,baseTime:'0200'}))])assert.equal(parse(data).size,0);
+});
+test('exactly one bounded request per weather lease, no reroute and no credentials in outcome',async()=>{
+ for(const grid of [false,true]){
+  let calls=0;
+  const {result}=await weatherRequest('fixture-only',grid,new Date(start),async(url,options)=>{
+   calls++;const u=new URL(String(url));assert.equal(u.hostname,'apis.data.go.kr');assert.equal(options?.redirect,'error');
+   assert.equal(u.searchParams.get(grid?'nx':'icao'),grid?'51':'RKSI');
+   return new Response(null,{status:429});
+  });
+  assert.equal(calls,1);assert.equal(result.status,'RATE_LIMITED');assert.ok(!JSON.stringify(result).includes('fixture-only'));
+ }
+});

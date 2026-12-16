@@ -70,6 +70,20 @@ function timePosition(property,root){
  return one(kids(instant,'timePosition'));
 }
 
+// Observation branch only. Never infer precipitation from temperature or a trend.
+function observedCondition(record) {
+ const weather=kids(record,'presentWeather').map(n=>n.attrs.href?.match(/^https?:\/\/codes\.wmo\.int\/306\/4678\/([+~-]?[A-Z]+)$/)?.[1]??'');
+ const rain=weather.some(code=>/^(?:[+~-])?(?:SH|TS|FZ)?(?:RA|DZ|RASN|SNRA)$/.test(code));
+ const snow=weather.some(code=>/^(?:[+~-])?(?:SH|TS)?(?:SN|RASN|SNRA)$/.test(code));
+ if(rain&&snow)return 'mixed';
+ if(snow)return 'snow';
+ if(rain)return 'rain';
+ if(weather.length)return;
+ const amounts=descendants(one(kids(record,'cloud')),'amount');
+ if(amounts.some(n=>/^https?:\/\/codes\.wmo\.int\/49-2\/CloudAmountReportedAtAerodrome\/(FEW|SCT|BKN|OVC)$/.test(n.attrs.href??'')))return 'cloudy';
+ if(!amounts.length&&record?.attrs.cloudAndVisibilityOK==='true')return 'clear';
+}
+
 function observationFromTree(root){
  const messageNode=reportMessage(root),message=scalar(messageNode);
  const tac=message?.match(/^(METAR|SPECI)\s+(?:COR\s+)?([A-Z]{4})\s+(\d{2})(\d{2})(\d{2})Z(?:\s|$)/);
@@ -110,7 +124,8 @@ function observationFromTree(root){
   const qualifier=name==='prevailingVisibility'?scalar(one(descendants(result,'prevailingVisibilityOperator'))):null;
   values[name]={value,unit,path:node.path,...(['ABOVE','BELOW'].includes(qualifier)?{qualifier}:{})};
  }
- return{observationLayout,observation:{station,reportType,observedAt,measurements:values,measurementScope:'GROUND_OBSERVATION',turbulenceRisk:'NOT_INFERRED'},fieldPaths};
+ const condition=flat?undefined:observedCondition(result);
+ return{observationLayout,observation:{station,reportType,observedAt,...(condition?{condition}:{}),measurements:values,measurementScope:'GROUND_OBSERVATION',turbulenceRisk:'NOT_INFERRED'},fieldPaths};
 }
 
 /** Only safe paths/types and validated public fields leave this function. */
