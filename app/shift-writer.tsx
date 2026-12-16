@@ -1,20 +1,22 @@
 'use client';
+import {Closing} from './seller-closing';
+import type {ClosingData} from '../lib/seller-report';
 import {useState} from 'react';
 import {buildReport,clearDraft,entryLabels,loadDraft,persistDraft,phrases,topics,type Audience,type Draft,type Entry,type ReportFacts,type Topic} from '../lib/report-writer';
 
 type Mode=Audience|'basic';
 const modes=[['basic','간단 전달'],['team','교대 인계'],['office','본사 보고']] as const;
 
-export function useShiftWriter(facts?:ReportFacts) {
-  const [mode,setMode]=useState<Mode>('basic');
-  const [drafts,setDrafts]=useState<Partial<Record<Audience,Draft>>>({});
+export function useShiftWriter(facts?:ReportFacts,closing?:ClosingData,reset?:()=>void,hidePack=false) {
+  const [mode,setMode]=useState<Mode>(()=>closing&&typeof location!=='undefined'&&location.hash==='#shift-report'?'office':'basic');
+  const [drafts,setDrafts]=useState<Partial<Record<Audience,Draft>>>(()=>mode==='office'&&facts?{office:loadDraft('office',facts.scope)}:{});
   const [confirm,setConfirm]=useState(false);
   if(!facts)return {};
   const scope=facts.scope;
   function select(value:Mode) {
     setConfirm(false);
     if(value!=='basic'&&!drafts[value])setDrafts({...drafts,[value]:loadDraft(value,scope)});
-    setMode(value);
+    reset?.();setMode(value);
   }
   const picker=<div className="writer-modes" role="group" aria-label="공유할 문구">
     {modes.map(([key,label])=><button key={key} type="button" aria-pressed={mode===key} onClick={()=>select(key)}>{label}</button>)}
@@ -29,7 +31,8 @@ export function useShiftWriter(facts?:ReportFacts) {
     update(draft.saved?persistDraft(kind,scope,next):next);
   }
   function fill(key:keyof Entry,value:string) {edit({entry:{...draft.entry,[key]:value}});}
-  const editor=<div className="writer-form">
+  const editor=<div className="writer-form" id="shift-report">
+    {kind==='office'&&closing&&<Closing data={closing}/>}
     <label>제목<input value={draft.title} autoComplete="off" maxLength={48} onChange={e=>edit({title:e.target.value})}/></label>
     <fieldset><legend>포함할 공항 자료</legend>
       {(Object.keys(topics) as Topic[]).map(key=><label key={key}>
@@ -41,10 +44,10 @@ export function useShiftWriter(facts?:ReportFacts) {
     <p className="writer-help">아래 내용은 {facts.date}의 선택 구역에만 남습니다. 고객 정보나 회사 기밀은 입력하지 마세요.</p>
     {(Object.keys(labels) as (keyof Entry)[]).map(key=><label key={key}>
       {labels[key]}<textarea rows={2} autoComplete="off" maxLength={360} value={draft.entry[key]} onChange={e=>fill(key,e.target.value)}
-        placeholder={key==='situation'?'예) 오후 포장 요청이 늘었습니다.':key==='action'?'예) 쇼핑백을 추가로 비치했습니다.':'직접 입력하거나 아래에서 문구를 골라 보세요.'}/>
+        placeholder={key==='situation'?'예) 오후 문의가 늘었습니다.':key==='action'?'예) 진열을 정리했습니다.':'직접 입력하거나 아래에서 문구를 골라 보세요.'}/>
     </label>)}
     <div className="writer-phrases" role="group" aria-label="확인·요청 문구 추가">
-      {phrases[kind].map(phrase=>{
+      {phrases[kind].filter(x=>!hidePack||!x.includes('포장재')).map(phrase=>{
         const next=[draft.entry.request,phrase].filter(Boolean).join('\n');
         const added=draft.entry.request.split('\n').includes(phrase);
         return <button type="button" key={phrase} disabled={added||next.length>360} onClick={()=>fill('request',next)}>{added?'✓':'＋'} {phrase}</button>;

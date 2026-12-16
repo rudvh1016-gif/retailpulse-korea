@@ -11,6 +11,7 @@ export interface AirportHistoryPayload {
   generatedAt?: string;
   history: ShiftHistoryRow[];
   rowsRead?: number;
+  countryDaysByTerminal?: Partial<Record<"T1"|"T2",import("../lib/holiday-period-comparison.mjs").DailyObservation[]>>;
   withoutProfile?: number;
   /** Client-side invalid rows remain missing from comparison coverage. */
   discardedRows?: number;

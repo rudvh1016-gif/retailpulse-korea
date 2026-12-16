@@ -72,6 +72,8 @@ export function SiteUsageGuide({ lang }: { lang: Lang }) {
   return <section className="site-usage-guide" aria-labelledby="site-usage-title">
     <h2 data-heading="section" id="site-usage-title"><span className="heading-marker" aria-hidden="true"/>{t.title}</h2>
     <p>{t.intro}</p>
+    {lang==='ko'&&<details><summary style={disclosureStyle}>내 근무 설정</summary><p>업무와 응대 기록은 이 브라우저에만 남아요. 같은 조건의 최근 90일, 최대 60건까지 보관해요.</p>
+    <p><a href={`/${lang}?insight=briefing#shift-records`}>이 기기의 근무 기록</a> · <a href={`/${lang}?insight=briefing#shift-alerts`}>근무 알림</a></p></details>}
     {lang==='ko'&&<a className="usage-briefing" href={`/${lang}?insight=briefing`}>
       <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round"><path d="M8 5H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3M8 3h8v4H8Z M8 14l3 3 5-6"/></svg>
       내 근무 브리핑<span aria-hidden="true">→</span>

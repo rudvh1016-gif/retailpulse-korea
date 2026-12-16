@@ -7,7 +7,10 @@ import type { Lang } from './retailpulse-data';
 import { shareCopy, shareText, type ShareDocument } from '../lib/prep-share';
 import {useShiftWriter} from './shift-writer';
 import type {ReportFacts} from '../lib/report-writer';
-import { handoffTasks } from '../lib/shift-handoff';
+import {KakaoHandoff} from './seller-kakao';
+import type {ClosingData} from '../lib/seller-report';
+import type {Task} from '../lib/seller-device';
+import { compactHandoff,handoffTasks } from '../lib/shift-handoff';
 import { wrapText } from '../lib/share-wrap';
 import { trackPersonalEvent } from '../lib/personal-analytics';
 
@@ -65,22 +68,25 @@ export async function renderShareImage(doc: ShareDocument, fontFamily: string): 
   return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('image_encode_failed'))), 'image/png'));
 }
 
-export function PrepShare({ lang, doc, handoff, facts, fileName, analytics = {}, compact = false, shift = false }: { facts?:ReportFacts; handoff?:ShareDocument; shift?: boolean; lang: Lang; doc: ShareDocument; fileName: string; analytics?: Record<string, string>; compact?: boolean }) {
+export function PrepShare({ closing,hidden=[],todos=[],lang, doc, handoff, facts, fileName, analytics = {}, compact = false, shift = false }: { closing?:ClosingData;hidden?:string[];todos?:Task[];facts?:ReportFacts; handoff?:ShareDocument; shift?: boolean; lang: Lang; doc: ShareDocument; fileName: string; analytics?: Record<string, string>; compact?: boolean }) {
   const id = useId();
   const section = useRef<HTMLDivElement>(null);
   const [detailed,setDetailed]=useState(false);
-  const [task,setTask]=useState(0);
-  const short=handoff&&lang==='ko'&&task!==0?{...handoff,lines:handoff.lines.map(line=>
-    line.text===handoffTasks[0]?{...line,text:handoffTasks[task]??handoffTasks[0]}:line)}:handoff;
-  const {picker,editor,report}=useShiftWriter(facts);
-  const selected=report??(short&&!detailed?short:doc);
+  const [task,setTask]=useState('');
+  const [next,setNext]=useState(false);
+  const personal=todos.find(t=>t.id===task);
+  const choices=['탑승구 변경 확인','포장재 확인','진열대 확인','대체 상품 확인'].map((label,i)=>({label,id:String(i),text:handoffTasks[i]})).filter((_,i)=>!hidden.includes(['gate','pack','shelf','alternate'][i]));
+  const selectedTask=personal?.name??choices.find(x=>x.id===task)?.text??'';
+  const {picker,editor,report}=useShiftWriter(facts,closing,()=>{setTask('');setNext(false);setDetailed(false)},hidden.includes('pack'));
+  const compactDoc=closing&&handoff&&!report&&!detailed?compactHandoff(handoff,closing.day,next,selectedTask,closing.zone.endsWith('+')):null;
+  const selected=report??compactDoc?.doc??(handoff&&!detailed?handoff:doc);
   const [detailChoice,warning,previewTitle]={
     ko:['근무시간과 업종을 포함한 상세 문구로 공유','아래 상세 문구에 내 근무 조건이 포함됩니다.','상세 문구 미리보기'],
     en:['Include shift hours and business type','The detailed message includes your shift settings.','Detailed preview'],
     ja:['勤務時間と業種を含めて共有','詳細には勤務条件が含まれます。','詳細を確認'],
     zh:['分享包含工作时间和行业的详细内容','详细内容包含你的工作设置。','预览详细内容'],
   }[lang];
-  const text = shareText(selected);
+  const text = compactDoc?.text??shareText(selected);
   const [documentText,setDocumentText]=useState(text);
   const [status, setStatus] = useState<ShareStatus>('idle');
   const [fallback, setFallback] = useState(false);
@@ -152,17 +158,22 @@ export function PrepShare({ lang, doc, handoff, facts, fileName, analytics = {},
     </section></div>}
     {handoff&&!report&&<div className="shift-handoff">
       {!detailed&&lang==='ko'&&<label className="shift-task">다음 조에 전달할 일
-       <select name="handoff-task" autoComplete="off" value={task} onChange={e=>setTask(Number(e.target.value))}>
-        {['탑승구 변경 확인','포장재 확인','진열대 확인','대체 상품 확인'].map((label,i)=><option key={label} value={i}>{label}</option>)}
+       <select name="handoff-task" autoComplete="off" value={task} onChange={e=>setTask(e.target.value)}>
+        <option value="">업무 제외</option>
+        {todos.map(t=><option value={t.id} key={t.id}>{t.name}</option>)}
+        {choices.map(x=><option key={x.id} value={x.id}>{x.label}</option>)}
        </select>
       </label>}
-      <label><input type="checkbox" name="detailed-share" checked={detailed} onChange={event=>setDetailed(event.target.checked)}/>{detailChoice}</label>
+      {compactDoc&&closing?.day===closing?.today&&<label><input type="checkbox" checked={next} onChange={e=>{setNext(e.target.checked);setTask('')}}/>내일 오픈</label>}
+      {!detailed&&personal&&<p>선택한 문구는 카카오톡 공유 시 카카오에 전달돼요.</p>}
+      <label><input type="checkbox" name="detailed-share"  checked={detailed} onChange={event=>{setTask('');setDetailed(event.target.checked)}}/>{detailChoice}</label>
       {detailed?<p role="status">{warning}</p>:<pre data-testid="handoff-preview" className="prep-share-preview">{text}</pre>}
+      {compactDoc&&<KakaoHandoff message={compactDoc.kakao}/>}
     </div>}
     <div className="prep-share-actions">
       <button type="button" className={styles.button} onClick={copy}>{shareCopy.copy[lang]}<svg ref={confirmation} className={styles.check} data-copied={status==='copied'} viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="m3 8 3 3 7-7" fill="none" stroke="currentColor" strokeWidth="1.5"/></svg></button>
       <button type="button" onClick={image}>{shareCopy.image[lang]}</button>
-      {canShare && <button type="button" onClick={share}>{shareCopy.share[lang]}</button>}
+      {canShare && <button type="button" onClick={share}>{compactDoc?'다른 앱 공유':shareCopy.share[lang]}</button>}
     </div>
     <p className="prep-note" role="status" aria-live="polite" data-testid="share-status" data-status={status}>{status === 'idle' ? '' : shareCopy[status][lang]}</p>
     {fallback && <label className="prep-share-fallback">{shareCopy.selectable[lang]}
