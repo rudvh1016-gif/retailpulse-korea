@@ -112,7 +112,7 @@ export function DepartureOverview(props:Props) {
   const format=new Intl.NumberFormat(lang).format;
   const retrieved=stamp(forecastAt);
   const asOf=stamp(props.generatedAt);
-  const change = lang==='ko' && scope==='T2' && props.scopeNote ? integrationDay(day,now) : null;
+  const change = lang==='ko' && (scope==='all'||scope==='T2') && props.scopeNote ? integrationDay(day,now) : null;
   const flightStamp = stamp(props.flightDate);
   const verifiedT2 = change && !pending && !props.interrupted && flightStamp && props.flightDate && props.verifiedFlightDay===day
     && props.scheduled===departures?.length && Date.parse(props.flightDate)<=now ? departures : undefined;
@@ -174,6 +174,8 @@ export function DepartureOverview(props:Props) {
     </>,actions)}
     <div className="k-home" aria-busy={pending}>
       <button className="k-date" data-day={day} aria-haspopup="dialog" onClick={()=>setSheet('date')}><Icon name="date" size={18}/>{dayText}<Icon name="down" size={14}/></button>
+      {change && <T2Integration key={day} day={day} change={change} departures={verifiedT2}
+        collected={flightStamp} chooseDate={props.onDate} openSearch={()=>search()}/>}
       <div className="k-tools">
         {props.scopeNote?<div role="group" className="k-tabs" aria-label="터미널">
           {(Object.keys(scopeNames) as GlanceScope[]).map(value=><button type="button" key={value}
@@ -190,8 +192,6 @@ export function DepartureOverview(props:Props) {
         {searchButton}
       </div>
       {props.scopeNote&&scope==='CONCOURSE'&&<p className="k-scope-hint" data-testid="glance-shared-processing">{props.scopeNote}</p>}
-      {change && <T2Integration key={day} day={day} change={change} departures={verifiedT2}
-        collected={flightStamp} chooseDate={props.onDate} openSearch={()=>search()}/>}
       {lang==='ko'&&isToday&&!pending&&<AirportWeather lang={lang} compact/>}
       <div className="k-grid">
         <div className="k-hero">

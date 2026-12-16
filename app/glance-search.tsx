@@ -52,7 +52,7 @@ export function GlanceSearch({lang,integration,currentMinute=null,departures,ini
       const code=dest?.country??null;
       const countryLabel=countryName(code,lang,names);
       // Codeshare labels can name a marketing partner even on the operating KE row.
-      const airline = integrated && /^KE\d{1,4}[A-Z]?$/.test(flight.flightNumber) ? '대한항공' : flight.airline;
+      const airline = integrated && flight.building==='T2' && /^KE\d{1,4}[A-Z]?$/.test(flight.flightNumber) ? '대한항공' : flight.airline;
       const fields=[flight.flightNumber,airline,flight.destinationCode,place,dest?.name,dest?.en,dest?.iata,
         countryLabel,code,code&&ko.of(code),code&&en.of(code)].map(field=>normalize(field??''));
       return {flight,airline,place,code,countryLabel,fields,time:kstNowIsoOf(flight.scheduledAt).slice(11,16)};
@@ -76,9 +76,9 @@ export function GlanceSearch({lang,integration,currentMinute=null,departures,ini
       aria-label={t('항공편 검색어','Search departures','搜索航班','出発便を検索')}
       placeholder={t('도시, 국가, 항공편명','City, country or flight number','城市、国家或航班号','都市・国・便名')}/>
     {integration && !country && <p className="k-note" role="status">{mapped ?
-      <>{term} → {mapped.flightNumber} · 선택일 출발 예정</> :
-      previous ? <>선택한 날짜의 변경편을 확인할 수 없어요. <a href={ozBulletin} target="_blank" rel="noopener noreferrer">편명 변경표 ↗</a></> :
-      '인천 출발편은 이전 아시아나 편명(예시 OZ132)으로도 찾을 수 있어요.'}</p>}
+      <>{term} → {mapped.flightNumber} · 출발 예정</> :
+      previous ? <>변경편 미확인 · <a href={ozBulletin} target="_blank" rel="noopener noreferrer">편명 변경표 ↗</a></> :
+      '이전 아시아나 편명 검색 · 예시 OZ132'}</p>}
     {currentMinute&&departures&&<button type="button" className="shift-edit" style={{minHeight:44}} aria-pressed={!!active}
       onClick={()=>{setFrom(active?null:currentMinute);setChosen(null);}}>
       {active?active.slice(11)+' KST · '+t('이전 출발편도 보기','Include earlier flights','也显示此前航班','以前の便も表示'):t('지금부터 출발편 보기','Show departures from now','查看现在起的航班','今からの出発便を表示')}
