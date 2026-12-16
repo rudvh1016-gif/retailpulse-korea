@@ -9,6 +9,13 @@ from archive_release import archive_command
 
 
 class CandidateChecks(unittest.TestCase):
+    def test_web_process_recovery_stays_wired(self):
+        source = (qa.IOS / "Koretail.swift").read_text()
+        self.assertIn("web.navigationDelegate = context.coordinator", source)
+        callback = source.split("func webViewWebContentProcessDidTerminate(", 1)[1].split("func webView(", 1)[0]
+        self.assertIn("webView.reload()", callback)
+        self.assertIn("webView.loadFileURL(entry, allowingReadAccessTo: root)", callback)
+
     def test_metadata_byte_limit(self):
         listing = qa.listing()
         listing["keywords"] = "가" * 34  # 34 characters but 102 UTF-8 bytes.

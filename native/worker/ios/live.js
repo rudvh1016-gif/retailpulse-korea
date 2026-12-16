@@ -97,6 +97,10 @@
     if (bridge) {
       const json = await bridge.postMessage(path);
       if (options.signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
+      if (typeof json !== 'string') {
+        const kind = ['offline','network','portal','server','limited'].includes(json?.failure) ? json.failure : 'invalid';
+        throw Object.assign(new Error('Forecast unavailable'), {kind});
+      }
       return {ok:true, json:() => JSON.parse(json)};
     }
     // Only the local preflight harness serves these files over HTTP.
@@ -594,7 +598,11 @@
     const scopeLine = scopeText(place);
     const source = [t('source'), forecast.asOf && stamp(forecast.asOf) + ' KST'].filter(Boolean).join(' · ');
     const saved = loaded?.status === 'saved' ? [t('failed'), stamp(loaded.savedAt), t('saved')].join(' · ') : '';
-    $('state').textContent = saved || (loaded?.status === 'error' ? t('retry') : loaded?.status === 'cleared' ? t('cleared') : '');
+    const reason = loaded?.failure;
+    const explanation = reason && reason !== 'invalid' ? t(reason) : '';
+    $('state').dataset.failure = reason || '';
+    $('state').textContent = saved ? [saved, explanation].filter(Boolean).join(' · ') :
+      loaded?.status === 'error' ? explanation || t('retry') : loaded?.status === 'cleared' ? t('cleared') : '';
     const relative = [-1,0,1].find(offset => dateOf(offset) === activeDay);
     const dateLabel = relative == null ? activeDay : t(['yesterday','today','tomorrow'][relative+1]);
     $('metric').textContent = (scope === 'T1' ? 'T1 ' : '') + t(settings.shift ? 'total' : 'daily');
@@ -690,16 +698,35 @@
     }
   }
 
-  // One foreground recovery when the first load has no cached forecast.
-  // A stale controller, navigation, backgrounding or reset cancels the retry.
+  // loadDay owns the date-checked cache. Keep failure evidence local to
+  // this request, never in storage or a later date's response.
   async function readSummary(date, controller) {
-    const options = {signal:controller.signal, fetcher:readApi, storage};
-    const first = await worker.loadDay(date, options);
-    if (first.status !== 'error' || controller.signal.aborted || document.hidden || !navigator.onLine) return first;
-    await new Promise(resolve => setTimeout(resolve, 1500));
-    if (controller !== request || controller.signal.aborted || document.hidden ||
-        !navigator.onLine || tab === 'countries' || date !== day()) return first;
-    return worker.loadDay(date, options);
+    const signal = controller.signal;
+    let failure;
+    async function fetcher(path, options) {
+      const response = await readApi(path, {...options, redirect:'manual'}).catch(error => {
+        failure = error.kind || (error instanceof TypeError || error.name === 'TimeoutError' ? 'network' : 'invalid');
+        throw error;
+      });
+      const status = response.status;
+      if (response.type === 'opaqueredirect' || status === 511 || (status >= 300 && status < 400) ||
+          (status === 200 && /^text\/html\b/i.test(response.headers.get('content-type') || ''))) failure = 'portal';
+      else if (status === 429) failure = 'limited';
+      else if (status === 408 || status >= 500) failure = 'server';
+      else if (!response.ok) failure = 'invalid';
+      if (failure) throw Error('Summary unavailable');
+      return response;
+    }
+    async function readOnce() {
+      failure = undefined;
+      const result = await worker.loadDay(date,{signal,fetcher,storage});
+      return result.status === 'live' ? result : {...result, failure:failure || 'invalid'};
+    }
+    const current = () => controller === request && !signal.aborted && !document.hidden && tab !== 'countries' && day() === date;
+    const first = await readOnce();
+    if (first.status !== 'error' || !['network','server'].includes(first.failure) || !current()) return first;
+    await new Promise(resolve => setTimeout(resolve,1500));
+    return current() ? readOnce() : first;
   }
 
   function refresh(force = false) {
@@ -720,7 +747,7 @@
     const recheck = loaded && loaded.status !== 'cleared' && !document.hidden &&
       (elapsed >= 20 * 60_000 || (elapsed >= 60_000 &&
         (Date.now() > firstWaitExpiry || loaded.status === 'saved' || loaded.status === 'error')));
-    if (next !== activeDay || force || recheck) {
+    if (next !== activeDay || force || recheck || (!loaded && !request)) {
       request?.abort();
       const controller = new AbortController();
       request = controller;
@@ -1072,21 +1099,27 @@
     document.querySelector('.shell').scrollTop = 0;
     window.scrollTo(0, 0);
   });
-  let wasOffline = false;
   window.addEventListener('online', () => {
-    // A real reconnect can supersede a failed offline read. Coalesce bursts.
-    if (request && !loaded && Date.now() - summaryRequestedAt < 1000 && !wasOffline) return;
-    wasOffline = false;
+    if (document.hidden || loaded?.status === 'cleared' || (request && !loaded)) return;
+    // A valid old response does not prove the newly connected network works.
     refresh(true);
     loadExchange();
   });
-  window.addEventListener('offline', () => { wasOffline = true; refresh(true); });
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) {
-      if (!$('fx').open) renderExchange();
-      refresh();
+  // iOS may deliver both events, or only pageshow on a restored page.
+  // Retire a suspended read so a frozen promise cannot leave a blank screen.
+  function resume() {
+    if (document.hidden) {
+      if (request && !loaded) {
+        request.abort();
+        request = null;
+      }
+      return;
     }
-  });
+    if (!$('fx').open) renderExchange();
+    refresh();
+  }
+  document.addEventListener('visibilitychange', resume);
+  window.addEventListener('pageshow', resume);
   // Expire old checkpoint observations and advance relative dates without
   // polling an API in the background.
   setInterval(() => {

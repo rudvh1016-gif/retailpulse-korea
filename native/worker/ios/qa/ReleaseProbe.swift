@@ -4,7 +4,7 @@ import WebKit
 final class OfflineBridge: NSObject, WKScriptMessageHandlerWithReply {
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage,
                                replyHandler: @escaping (Any?, String?) -> Void) {
-        replyHandler(nil, "시험 중 연결 끊김")
+        replyHandler(["failure": "offline"], nil)
     }
 }
 
@@ -138,7 +138,7 @@ final class IPhoneReleaseProbe {
             controller.removeScriptMessageHandler(forName:"forecast",contentWorld:.page)
             controller.addScriptMessageHandler(OfflineBridge(),contentWorld:.page,name:"forecast")
             try await run("window.dispatchEvent(new Event('online'))")
-            _ = try await check("document.getElementById('state').innerText.includes('저장본')","native-transport-failure-saved")
+            _ = try await check("document.getElementById('state').innerText.includes('저장본') && document.getElementById('state').dataset.failure==='offline'","native-transport-failure-saved")
             controller.removeScriptMessageHandler(forName:"forecast",contentWorld:.page)
             controller.addScriptMessageHandler(live,contentWorld:.page,name:"forecast")
             try await run("window.dispatchEvent(new Event('online'))")
@@ -158,5 +158,11 @@ final class IPhoneReleaseProbe {
         _ = try await check("document.querySelector('.shell').getBoundingClientRect().bottom <= document.querySelector('nav').getBoundingClientRect().top+1 && document.querySelector('#shift-hours').scrollWidth <= document.querySelector('#shift-hours').clientWidth+1 && document.querySelector('#shift-hours').offsetHeight < parseFloat(getComputedStyle(document.querySelector('#shift-hours')).lineHeight)*1.5","large-hours-and-menu")
         try await command("dark-large")
         _ = try await check("document.querySelectorAll('nav a').length===4 && [...document.querySelectorAll('nav a')].every(a=>a.innerText.trim().length>0) && document.querySelector('#prefs[aria-labelledby]')!==null","accessible-tab-and-dialog-names")
+        // Invoke the same delegate callback without forcing a real memory
+        // crash. A new JS context, the stored preference and a rendered
+        // forecast must all be present before this check can pass.
+        try await run("window.beforeTermination = true")
+        web.navigationDelegate?.webViewWebContentProcessDidTerminate?(web)
+        _ = try await check("!window.beforeTermination && document.documentElement.dataset.place==='T2' && document.querySelector('#peak.time')!==null","web-content-reload",seconds:35)
     }
 }
