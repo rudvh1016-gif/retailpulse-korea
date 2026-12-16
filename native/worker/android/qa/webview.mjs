@@ -57,11 +57,11 @@ adb('shell','input','keyevent','223');await pause(1200);adb('shell','input','key
 adb('shell','wm','dismiss-keyguard');await until(()=>js("!document.hidden"));
 assert.equal(await read('place-label'),'제2터미널');
 assert(observed.includes('/api/live/flights'));
-adb('shell','svc','wifi','disable');adb('shell','svc','data','disable');
+adb('shell','cmd','connectivity','airplane-mode','enable');adb('shell','svc','wifi','disable');
 await until(()=>js('!navigator.onLine'));
 await js("document.querySelector('#retry').click()");
 await until(async()=> (await read('state')).includes('저장본') || (await read('peak')).includes('불러오지 못'));
-adb('shell','svc','wifi','enable');adb('shell','svc','data','enable');
+adb('shell','cmd','connectivity','airplane-mode','disable');adb('shell','svc','wifi','enable');
 await until(()=>js('navigator.onLine'));
 await until(async()=>!(await read('state')).includes('저장본') && !(await read('peak')).includes('불러오지 못'));
 console.log('Emulator radios disabled and restored');
