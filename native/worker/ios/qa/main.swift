@@ -43,3 +43,16 @@ precondition(BridgePolicy.shareText("    ") == nil)
 precondition(BridgePolicy.shareText(String(repeating: "가", count: 1200)) != nil)
 precondition(BridgePolicy.shareText(String(repeating: "가", count: 1201)) == nil)
 print("Bridge policies passed")
+
+// No response body, credentials or redirect location crosses the bridge.
+precondition(BridgePolicy.failure(for: .notConnectedToInternet) == "offline")
+precondition(BridgePolicy.failure(for: .timedOut) == "network")
+precondition(BridgePolicy.failure(for: .networkConnectionLost) == "network")
+precondition(BridgePolicy.failure(for: .serverCertificateUntrusted) == "invalid")
+for code in [302, 307, 511, 200] {
+    precondition(BridgePolicy.failure(status: code, mime: "text/html") == "portal")
+}
+precondition(BridgePolicy.failure(status: 429, mime: "text/html") == "limited")
+precondition(BridgePolicy.failure(status: 502, mime: "text/html") == "server")
+precondition(BridgePolicy.failure(status: 403, mime: "application/json") == "invalid")
+precondition(BridgePolicy.failure(status: 200, mime: "application/json") == nil)

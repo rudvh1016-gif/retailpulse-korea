@@ -74,7 +74,11 @@ struct BriefingView: UIViewRepresentable {
         }
 
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-            webView.reload()
+            // reload() can return nil when WebKit lost its navigation item.
+            if webView.reload() == nil, let root = webRoot {
+                let entry = root.appendingPathComponent("worker-preview/live.html")
+                webView.loadFileURL(entry, allowingReadAccessTo: root)
+            }
         }
 
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
@@ -124,11 +128,19 @@ struct BriefingView: UIViewRepresentable {
                     var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
                     request.setValue("application/json", forHTTPHeaderField: "Accept")
                     let (data, response) = try await session.data(for: request)
-                    guard let http = response as? HTTPURLResponse, http.statusCode == 200, http.url == url,
-                          http.mimeType == "application/json", let json = String(data: data, encoding: .utf8)
-                    else { throw URLError(.badServerResponse) }
+                    guard let http = response as? HTTPURLResponse, http.url == url else {
+                        replyHandler(["failure": "invalid"], nil)
+                        return
+                    }
+                    if let failure = BridgePolicy.failure(status: http.statusCode, mime: http.mimeType) {
+                        replyHandler(["failure": failure], nil)
+                        return
+                    }
+                    guard let json = String(data: data, encoding: .utf8) else { throw URLError(.cannotDecodeContentData) }
                     replyHandler(json, nil)
-                } catch { replyHandler(nil, "자료를 불러올 수 없습니다.") }
+                } catch let error as URLError {
+                    replyHandler(["failure": BridgePolicy.failure(for: error.code)], nil)
+                } catch { replyHandler(["failure": "invalid"], nil) }
             }
         }
     }

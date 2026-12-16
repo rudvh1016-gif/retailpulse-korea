@@ -68,3 +68,21 @@ enum BridgePolicy {
         return text
     }
 }
+
+extension BridgePolicy {
+    // WKWebView connectivity hints cannot identify a failed URLSession read.
+    static func failure(for code: URLError.Code) -> String {
+        switch code {
+        case .notConnectedToInternet, .dataNotAllowed, .internationalRoamingOff: return "offline"
+        case .timedOut, .networkConnectionLost, .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed: return "network"
+        default: return "invalid"
+        }
+    }
+
+    static func failure(status: Int, mime: String?) -> String? {
+        if status == 511 || (300..<400).contains(status) || (status == 200 && mime == "text/html") { return "portal" }
+        if status == 429 { return "limited" }
+        if status == 408 || (500..<600).contains(status) { return "server" }
+        return status == 200 && mime == "application/json" ? nil : "invalid"
+    }
+}

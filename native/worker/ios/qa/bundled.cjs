@@ -4,6 +4,8 @@
   const { chromium } = playwright;
   const browser = await chromium.launch();
   try {
+    const { default: checkSummaryRecovery } = await import("./summary-recovery.cjs");
+    await checkSummaryRecovery(browser);
     const page = await browser.newPage({viewport: {width:320,height:640}, colorScheme:'dark', hasTouch:true});
     const failures = [];
     page.on('pageerror', e => failures.push(e.message));
