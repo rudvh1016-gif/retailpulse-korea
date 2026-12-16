@@ -12,7 +12,8 @@ const selectors = ['button[aria-label="항공편 검색"]','#airport-insight-tab
 async function capture(page,name) {
   await page.evaluate(()=>document.fonts.ready);
   await wait(900);
-  writeFileSync('device-screens/android-'+name+'.png',execFileSync('adb',['exec-out','screencap','-p'],{maxBuffer:16000000,timeout:15000}));
+  writeFileSync('device-screens/android-'+name+'.png',execFileSync('adb',['exec-out','screencap','-p'],{maxBuffer:16000000,timeout:35000}));
+  console.log('Captured',name);
 }
 async function homeLayout(page) {
   await page.locator('#airport-insight-tab-briefing').waitFor();
