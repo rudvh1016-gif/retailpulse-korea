@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compareBands, rankWindows, hourBands, type Point, shiftFacts } from '../lib/seller-shift';
+import { compareBands, rankWindows, hourBands, type Point, shiftFacts, rollingArea } from '../lib/seller-shift';
 import { AIRPORT_SIDES_VERSION } from '../lib/airport-sides';
 const points = (hour: number, e: number, w: number, c: number): Point[] =>
   ['EAST', 'WEST', 'CENTER'].flatMap((side, i) =>
@@ -91,6 +91,22 @@ test('complete physical rows use the same gate rules for primary and comparison'
   const result = shiftFacts(input as never, 'EAST+');
   assert.equal(result.area?.length, 74);
   assert.equal(result.all?.length, 151);
+  const window = {
+    day,
+    terminal: 'T2',
+    side: 'EAST',
+    checkedAt: nowIso,
+    retrievedAt: nowIso,
+    current: { startAt: day + 'T08:15:00+09:00', endAt: day + 'T09:15:00+09:00', total: 151, area: 74 },
+    next: null,
+  } as const;
+  const central = {
+    ...input,
+    flights: { ...input.flights, flights: rows.map((r, i) => (i === 0 ? { ...r, gate: '250' } : r)) },
+  };
+  assert.equal(rollingArea(central as never, 'EAST', window), '동편만 73편');
+  assert.equal(rollingArea(central as never, 'EAST+', window), undefined);
+  assert.equal(rollingArea(central as never, 'EAST', { ...window, day: '2026-12-15' }), null);
   assert.equal(shiftFacts({ ...input, day: '2026-12-15' } as never, 'EAST+').area, null);
   assert.ok(AIRPORT_SIDES_VERSION);
 });

@@ -87,7 +87,7 @@ export function SellerTalk({ industry }: { industry: IndustryId | null }) {
       </button>
       <dialog className="seller-talk" ref={dialog} aria-label="응대판" onClose={() => setAnswer(null)}>
         <div lang={['zh-Hans', 'ja', 'en'][lang - 4]}>
-          <h2>{text[0]}</h2>
+          <h2 data-heading="section"><span className="heading-marker" aria-hidden="true"/>{text[0]}</h2>
           {text.slice(1).map((s, i) => (
             <button type="button" key={s} aria-pressed={i === answer} onClick={() => setAnswer(i)}>
               {s}

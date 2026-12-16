@@ -196,3 +196,31 @@ export function counts(rows: Point[]) {
 }
 export const region = (code: string) =>
   /^[A-Z]{2}$/.test(code) ? (new Intl.DisplayNames(['ko'], { type: 'region' }).of(code) ?? code) : '미확인';
+
+// For a short handoff, use the exact rolling bands already on screen, including
+// minutes after this shift. A pure side must never inherit the central gates.
+export function rollingArea(
+  input: ShiftBriefingInput,
+  zone: Zone,
+  window: import('./shift-window').ShiftWindowResult | null,
+) {
+  if (!window || (zone !== 'EAST' && zone !== 'WEST')) return undefined;
+  if (
+    window.day !== input.day ||
+    window.terminal !== input.terminal ||
+    window.side !== zone ||
+    window.retrievedAt !== input.flights?.retrievedAt
+  )
+    return null;
+  const counts: number[] = [];
+  for (const band of [window.current, window.next]) {
+    if (!band) continue;
+    const start = minuteAt(input.day, band.startAt),
+      end = minuteAt(input.day, band.endAt);
+    if (start < 0 || end > 1440 || end - start !== 60) return null;
+    const result = shiftFacts({ ...input, hours: { open: clock(start), close: clock(end % 1440) } }, zone);
+    if (!result.area || result.all?.length !== band.total) return null;
+    counts.push(result.area.length);
+  }
+  return zones[zone] + '만 ' + counts.map((n) => n + '편').join(' → ');
+}

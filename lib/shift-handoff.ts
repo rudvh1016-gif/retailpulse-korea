@@ -36,7 +36,7 @@ export const handoffTasks = [
 ] as const;
 
 // Only fields below can enter the short message, including the image and share sheet.
-export function handoffDocument(day:string,terminal:Terminal,source:string|null,window:ShiftWindowResult|null,lang:'ko'|'en'|'zh'|'ja'='ko'):ShareDocument {
+export function handoffDocument(day:string,terminal:Terminal,source:string|null,window:ShiftWindowResult|null,lang:'ko'|'en'|'zh'|'ja'='ko',pure?:string|null):ShareDocument {
   if (lang!=='ko') {
     const [title,action]={
       en:['Shift handoff','Check gate changes before handover. Open today’s briefing with your settings.'],
@@ -55,7 +55,8 @@ export function handoffDocument(day:string,terminal:Terminal,source:string|null,
   if(data){
     const {range,total,area}=windowLines(data);
     lines.push({kind:'text',text:range+' KST'},{kind:'item',text:'전체 출발 예정 '+total});
-    if(area)lines.push({kind:'item',text:area});
+    const local=pure===undefined?area:pure;
+    if(local)lines.push({kind:'item',text:local});
   }
   const collected=kstMinute(data?.retrievedAt??source),checked=kstMinute(data?.checkedAt);
   lines.push({kind:'note',text:'인천국제공항공사 운항 자료 · '+(collected?'수집 '+collected+' KST':'수집 시각 미확인')});

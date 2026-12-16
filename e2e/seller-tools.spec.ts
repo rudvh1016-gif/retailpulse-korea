@@ -175,3 +175,49 @@ for (const result of ['granted', 'denied', 'default'] as const)
     } else if (result === 'denied') await expect(page.getByText(/사이트 설정이나 기기 설정/)).toBeVisible();
     else await expect(page.getByText('알림이 꺼져 있어요.', { exact: true })).toBeVisible();
   });
+
+test('temporary use, blocked local records, changing area and deleting a task cannot leak into later visits', async ({
+  page,
+}) => {
+  await fixtures(page);
+  await page.setViewportSize({ width: 320, height: 768 });
+  await page.clock.setFixedTime(new Date(day + 'T14:40:00+09:00'));
+  await page.goto(url);
+  await saveShift(page);
+  const list = page.getByTestId('seller-tasks');
+  const task = '작은 시계 관리';
+  const add = async () => {
+    await list.locator('summary').click();
+    await btn(page, '＋ 직접 입력').click();
+    await page.getByRole('textbox', { name: '업무 이름' }).fill(task);
+    await btn(page, '저장하고 선택').click();
+    await expect(list).toContainText(task);
+  };
+  const books = () =>
+    page.evaluate(() => Object.keys(localStorage).filter((k) => /^koretail-shift-(tasks|recall)/.test(k)));
+  await page.getByLabel(/이번만 보기 · 업무/).check();
+  await add();
+  await btn(page, '09:00–10:00').click();
+  expect(await books()).toEqual([]);
+  await page.reload();
+  await expect(list).not.toContainText(task);
+  await add();
+  await page.getByLabel('서편만 보기').check();
+  await expect(list).not.toContainText(task);
+  await page.getByLabel('서편만 보기').uncheck();
+  await list.locator('summary').click();
+  await list.locator('.seller-line').filter({ hasText: task }).getByRole('button', { name: '삭제' }).click();
+  await page.reload();
+  await expect(list).not.toContainText(task);
+  await page.evaluate(() => {
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key.startsWith('koretail-shift-')) throw new DOMException('Storage blocked', 'QuotaExceededError');
+      return write.call(this, key, value);
+    };
+  });
+  await add();
+  await expect(page.getByText('저장하지 못했어요. 이번 화면에서만 유지돼요.', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(list).not.toContainText(task);
+});

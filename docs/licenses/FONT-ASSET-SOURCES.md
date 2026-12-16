@@ -303,3 +303,7 @@ Hangul fixture carries the updated file hash, and both existing coverage
 tests pass. No font family, size, weight or loading-policy change is made.
 Preserve all earlier approval records and protected paths when synchronizing
 the existing font lock hash and scoped approval record.
+
+## Seller briefing review · 2026-12-16
+
+The SHA-256 verified Pretendard 1.3.9 TTF above was subset with FontTools 4.66.0 and Brotli 1.2.0. The previous 1,539 codepoints are retained. The ten additions are 곗꺼껐뛰뜁암웠쳤켜헐. The layout feature set, KORETAIL name table, STAT and fvar are preserved. Decomposed outlines and advance widths matched for all prior characters at weights 100, 400 and 900. The resulting WOFF2 has 1,549 codepoints and 234,388 bytes. Its SHA-256 is `c222706c7fb3a22ba993cdf70599a28cb23a61ada29a1e1d8808f84bcdccaf95`. Both coverage and protected-file fixtures use this same hash.

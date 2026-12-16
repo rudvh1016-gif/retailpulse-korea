@@ -180,7 +180,7 @@ export function Tasks({ book, day, update, closing }: { closing: boolean } & Pro
   );
 }
 type Times = { start: number; end: number; now: number };
-export function Recall({ book, day, update, start, end, now }: Props & Times) {
+export function Recall({ book, day, update, start, end, now, temporary }: Props & Times & { temporary: boolean }) {
   const [editing, edit] = useState<string | null>(null);
   const [custom, setCustom] = useState(false);
   const [other, setOther] = useState({ start, end: Math.min(start + 60, end) });
@@ -220,8 +220,10 @@ export function Recall({ book, day, update, start, end, now }: Props & Times) {
         <>
           <h3>{target === day ? '오늘' : target} 응대가 가장 많이 겹친 시간은 언제였나요?</h3>
           <p>
-            시간을 고르면 이 기기에만 저장하고 다음 근무에 보여드려요. 직원 평가나 다른 매장 통계에 사용하지
-            않아요.
+            {temporary
+              ? '이번 화면에서만 유지돼요.'
+              : '시간을 고르면 이 기기에만 저장하고 다음 근무에 보여드려요.'}{' '}
+            직원 평가나 다른 매장 통계에 사용하지 않아요.
           </p>
           {slots.map((s) => (
             <button type="button" key={s.start} onClick={() => save({ start: s.start, end: s.end })}>
@@ -248,7 +250,7 @@ export function Recall({ book, day, update, start, end, now }: Props & Times) {
                 disabled={!(other.start >= start && other.start < other.end && other.end <= until)}
                 onClick={() => save(other)}
               >
-                이 기기에 저장
+                {temporary ? '이번만 선택' : '이 기기에 저장'}
               </button>
             </div>
           )}
@@ -266,52 +268,54 @@ export function Recall({ book, day, update, start, end, now }: Props & Times) {
           </button>
         </>
       )}
-      <details
-        id="shift-records"
-        open={(typeof location !== 'undefined' && location.hash === '#shift-records') || undefined}
-      >
-        <summary>이 기기의 근무 기록</summary>
-        <p>
-          같은 근무 조건에서 90일 이내 최대 60건 · 다른 기기와 동기화하지 않아요. 사이트 데이터 삭제나 비공개 창
-          종료 시 사라질 수 있어요.
-        </p>
-        <label>
-          <input
-            type="checkbox"
-            checked={book.consent}
-            onChange={(e) =>
-              update({
-                ...book,
-                consent: e.target.checked,
-                entries: book.entries.map((r) => ({ ...r, compare: false })),
-              })
-            }
-          />
-          이후 새 기록을 반복 시간 비교에 사용
-        </label>
-        {book.entries.map((r) => (
-          <div className="seller-line" key={r.day}>
-            {r.day} · {r.span ? interval(r.span) : '기억 안 남'}
-            <button type="button" onClick={() => edit(r.day)}>
-              변경
+      {!temporary && (
+        <details
+          id="shift-records"
+          open={(typeof location !== 'undefined' && location.hash === '#shift-records') || undefined}
+        >
+          <summary>이 기기의 근무 기록</summary>
+          <p>
+            같은 근무 조건에서 90일 이내 최대 60건 · 다른 기기와 동기화하지 않아요. 사이트 데이터 삭제나 비공개 창
+            종료 시 사라질 수 있어요.
+          </p>
+          <label>
+            <input
+              type="checkbox"
+              checked={book.consent}
+              onChange={(e) =>
+                update({
+                  ...book,
+                  consent: e.target.checked,
+                  entries: book.entries.map((r) => ({ ...r, compare: false })),
+                })
+              }
+            />
+            이후 새 기록을 반복 시간 비교에 사용
+          </label>
+          {book.entries.map((r) => (
+            <div className="seller-line" key={r.day}>
+              {r.day} · {r.span ? interval(r.span) : '기억 안 남'}
+              <button type="button" onClick={() => edit(r.day)}>
+                변경
+              </button>
+              <button type="button" onClick={() => remove(r.day)}>
+                삭제
+              </button>
+            </div>
+          ))}
+          {book.entries.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                update({ ...book, entries: [], skip: day, consent: false });
+                edit(null);
+              }}
+            >
+              이 조건 기록 전체 삭제
             </button>
-            <button type="button" onClick={() => remove(r.day)}>
-              삭제
-            </button>
-          </div>
-        ))}
-        {book.entries.length > 0 && (
-          <button
-            type="button"
-            onClick={() => {
-              update({ ...book, entries: [], skip: day, consent: false });
-              edit(null);
-            }}
-          >
-            이 조건 기록 전체 삭제
-          </button>
-        )}
-      </details>
+          )}
+        </details>
+      )}
     </div>
   );
 }

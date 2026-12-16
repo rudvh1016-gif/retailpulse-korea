@@ -74,11 +74,12 @@ export function PrepShare({ closing,hidden=[],todos=[],lang, doc, handoff, facts
   const [detailed,setDetailed]=useState(false);
   const [task,setTask]=useState('');
   const [next,setNext]=useState(false);
-  const personal=todos.find(t=>t.id===task);
+  const [includedName,include]=useState('');
+  const personal=todos.find(t=>t.id===task&&t.name===includedName);
   const choices=['탑승구 변경 확인','포장재 확인','진열대 확인','대체 상품 확인'].map((label,i)=>({label,id:String(i),text:handoffTasks[i]})).filter((_,i)=>!hidden.includes(['gate','pack','shelf','alternate'][i]));
   const selectedTask=personal?.name??choices.find(x=>x.id===task)?.text??'';
   const {picker,editor,report}=useShiftWriter(facts,closing,()=>{setTask('');setNext(false);setDetailed(false)},hidden.includes('pack'));
-  const compactDoc=closing&&handoff&&!report&&!detailed?compactHandoff(handoff,closing.day,next,selectedTask,closing.zone.endsWith('+')):null;
+  const compactDoc=closing&&handoff&&!report&&!detailed?compactHandoff(handoff,closing.day,next,selectedTask,closing.zone!=='ALL'):null;
   const selected=report??compactDoc?.doc??(handoff&&!detailed?handoff:doc);
   const [detailChoice,warning,previewTitle]={
     ko:['근무시간과 업종을 포함한 상세 문구로 공유','아래 상세 문구에 내 근무 조건이 포함됩니다.','상세 문구 미리보기'],
@@ -158,7 +159,7 @@ export function PrepShare({ closing,hidden=[],todos=[],lang, doc, handoff, facts
     </section></div>}
     {handoff&&!report&&<div className="shift-handoff">
       {!detailed&&lang==='ko'&&<label className="shift-task">다음 조에 전달할 일
-       <select name="handoff-task" autoComplete="off" value={task} onChange={e=>setTask(e.target.value)}>
+       <select name="handoff-task" autoComplete="off" value={personal||choices.some(x=>x.id===task)?task:''} onChange={e=>{setTask(e.target.value);include(todos.find(t=>t.id===e.target.value)?.name??'')}}>
         <option value="">업무 제외</option>
         {todos.map(t=><option value={t.id} key={t.id}>{t.name}</option>)}
         {choices.map(x=><option key={x.id} value={x.id}>{x.label}</option>)}

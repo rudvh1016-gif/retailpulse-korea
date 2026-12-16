@@ -14,6 +14,7 @@ import {CountryFlag} from './airport-country-flag';
 import {PrepShare} from './prep-share';
 import type {ReportFacts} from '../lib/report-writer';
 import {buildShiftWindow,type ShiftWindowResult} from '../lib/shift-window';
+import {rollingArea} from '../lib/seller-shift';
 import {handoffDocument,resolveShiftView,windowLines} from '../lib/shift-handoff';
 import {shiftSlots,readSlot,writeSlot,type ShiftSlot} from '../lib/shift-presets';
 import {ShiftUsage} from './shift-usage';
@@ -263,7 +264,7 @@ export function ShiftBriefingView({sellerInput,chooseTerminal,lang,day,resources
   {kind:'note',text:copy.limits[lang]},{kind:'note',text:copy.savedCopy[lang]},
   ...(preview?[]:[{kind:'note' as const,text:`https://koretaildata.com/${lang}?insight=briefing&via=team`}]),
  ]};
- const handoff=preview?undefined:handoffDocument(day,preferences.terminal,current?.retrievedAt??null,upcoming,lang);
+ const handoff=preview?undefined:handoffDocument(day,preferences.terminal,current?.retrievedAt??null,upcoming,lang,seller&&sellerInput?rollingArea(sellerInput,seller.zone,upcoming):undefined);
  const facts:ReportFacts|undefined=lang==='ko'&&handoff?{
   scope:[day,preferences.terminal,preferences.side??'all'].join('/'),
   date:handoff.lines[0].text,

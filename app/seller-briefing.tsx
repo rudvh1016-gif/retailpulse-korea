@@ -200,7 +200,7 @@ export function useSeller(input: SellerInput | undefined, industry: IndustryId |
   const start = facts.win.startMin,
     end = facts.win.endMin,
     now = minuteAt(day, nowIso!);
-  const closing = now >= end - 30 && day === today,
+  const closing = now >= end - 30 && day === today && book.off !== day,
     off = book.off === day,
     valid = day >= today && !off;
   const tomorrow = shiftKstDay(today, 1);
@@ -212,7 +212,8 @@ export function useSeller(input: SellerInput | undefined, industry: IndustryId |
   const prior = book.entries.filter((r) => r.day < day && r.span);
   const pattern = book.consent ? repeated(prior) : null;
   const peaks = rows ? peakOf(hourBands(rows, start, end)) : [];
-  const stamp = kstMinute(at) || '미확인';
+  const stamp = at && Date.parse(at) <= Date.parse(nowIso!) ? kstMinute(at) : '';
+  const forecasts = hourlyForecast(day, terminal, summary, nowIso!);
   const shared = { book, day, update },
     times = { start, end, now };
   const slot = getLocal('koretail-shift-slot:' + hours?.open + '-' + hours?.close);
@@ -292,7 +293,7 @@ export function useSeller(input: SellerInput | undefined, industry: IndustryId |
         {valid && facts.all && now < end && (
           <Direction key={day + scope} all={facts.all} zone={zone} terminal={terminal} {...times} />
         )}
-        {diff && (
+        {valid && diff && (
           <p>
             {zones[zone]} · {region(diff.code)}행 {diff.a}편 → {diff.b}편 · {kstMinute(diff.at)}과 {stamp} 수집본
             비교
@@ -312,7 +313,8 @@ export function useSeller(input: SellerInput | undefined, industry: IndustryId |
         {side && (
           <p>
             같은 시간 {terminal} 전체{terminal === 'T1' ? '(탑승동 포함)' : ''} ·{' '}
-            {facts.all ? facts.all.length + '편' : '확인 중'} · 인천국제공항공사 {stamp} KST
+            {facts.all ? facts.all.length + '편' : '확인 중'} · 인천국제공항공사{' '}
+            {stamp ? stamp + ' KST' : '수집 시각 미확인'}
           </p>
         )}
         {closing && (
@@ -332,10 +334,12 @@ export function useSeller(input: SellerInput | undefined, industry: IndustryId |
             {...shared}
             {...times}
             rows={rows ?? null}
-            source={stamp}
-            forecasts={hourlyForecast(day, terminal, summary, nowIso!)}
+            source={stamp || '미확인'}
+            forecasts={forecasts}
             forecastTime={
-              kstMinute(summary?.airport.passengerForecastRetrievedAtByTerminal?.[terminal]) || '미확인'
+              forecasts.size
+                ? kstMinute(summary?.airport.passengerForecastRetrievedAtByTerminal?.[terminal])
+                : '미확인'
             }
           />
         )}
@@ -347,6 +351,25 @@ export function useSeller(input: SellerInput | undefined, industry: IndustryId |
         {local && (
           <details open={saved || undefined}>
             <summary>내 근무 설정</summary>
+            {!memory && (
+              <p>
+                <a
+                  href="#shift-records"
+                  onClick={() => document.getElementById('shift-records')?.setAttribute('open', '')}
+                >
+                  이 기기의 근무 기록
+                </a>
+                {' · '}
+                <a
+                  href="#shift-alerts"
+                  onClick={() => document.querySelector('#shift-alerts details')?.setAttribute('open', '')}
+                >
+                  근무 알림
+                </a>
+                <br />
+                업무와 응대 기록은 이 브라우저에만 남아요. 같은 조건의 최근 90일, 최대 60건까지 보관해요.
+              </p>
+            )}
             <label>
               <input
                 type="checkbox"
@@ -383,7 +406,7 @@ export function useSeller(input: SellerInput | undefined, industry: IndustryId |
         {failed && <p role="status">저장하지 못했어요. 이번 화면에서만 유지돼요.</p>}
       </div>
     ),
-    beforeShare: <Recall {...shared} {...times} now={off ? -1 : now} key={scope + day} />,
+    beforeShare: <Recall {...shared} {...times} temporary={memory} now={off ? -1 : now} key={scope + day} />,
     talk: <SellerTalk industry={industry} />,
   };
 }
