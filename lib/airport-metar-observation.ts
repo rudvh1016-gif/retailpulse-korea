@@ -22,6 +22,7 @@ export interface AirportMetarObservation {
   sourceId: typeof AIRPORT_METAR_SOURCE;
   station: 'RKSI';
   reportType: 'METAR' | 'SPECI';
+  condition?: 'rain'|'snow'|'mixed'|'clear'|'cloudy';
   observedAt: string;
   measurements: Partial<Record<AirportMetarField, AirportMetarMeasurement>>;
   measurementScope: 'GROUND_OBSERVATION';
@@ -58,6 +59,7 @@ function publicObservation(input: RksiObservation): AirportMetarObservation {
     sourceId: AIRPORT_METAR_SOURCE, station: input.station, reportType: input.reportType,
     observedAt: utc(input.observedAt)!, measurementScope: 'GROUND_OBSERVATION',
     turbulenceRisk: 'NOT_INFERRED',
+    ...(input.condition?{condition:input.condition}:{}),
     measurements: Object.fromEntries(Object.entries(input.measurements).sort(([a], [b]) => a.localeCompare(b))
       .map(([name, measure]) => [name, { value: measure.value, unit: measure.unit,
         ...(measure.qualifier ? { qualifier: measure.qualifier } : {}) }])),
@@ -145,6 +147,8 @@ export function verifiedStoredMetarAttempt(input: unknown): AirportMetarAttempt 
     ||!['METAR','SPECI'].includes(String(observation.reportType))||!observedAt
     ||Date.parse(observedAt)>Date.parse(retrievedAt)+5*MINUTE_MS
     ||observation.measurementScope!=='GROUND_OBSERVATION'||observation.turbulenceRisk!=='NOT_INFERRED')return null;
+  const condition=observation.condition;
+  if(condition!==undefined && !['rain','snow','mixed','clear','cloudy'].some(c=>c===condition))return null;
   const original=object(observation.measurements);if(!original)return null;
   const bounds: Record<AirportMetarField,[string[],number,number]>={airTemperature:[['Cel'],-100,100],dewpointTemperature:[['Cel'],-100,100],qnh:[['hPa'],100,1200],meanWindDirection:[['deg'],0,360],meanWindSpeed:[['m/s','[kn_i]'],0,500],windGustSpeed:[['m/s','[kn_i]'],0,500],prevailingVisibility:[['m'],0,100000]};
   const measurements: AirportMetarObservation['measurements']={};
@@ -154,5 +158,5 @@ export function verifiedStoredMetarAttempt(input: unknown): AirportMetarAttempt 
     if(value.qualifier!==undefined&&(name!=='prevailingVisibility'||!['ABOVE','BELOW'].includes(String(value.qualifier))))return null;
     measurements[name as AirportMetarField]={value:value.value,unit:String(value.unit),...(value.qualifier?{qualifier:value.qualifier as 'ABOVE'|'BELOW'}:{})};
   }
-  return {status,retrievedAt,observation:{sourceId:AIRPORT_METAR_SOURCE,station:'RKSI',reportType:observation.reportType as 'METAR'|'SPECI',observedAt,measurements,measurementScope:'GROUND_OBSERVATION',turbulenceRisk:'NOT_INFERRED'}};
+  return {status,retrievedAt,observation:{sourceId:AIRPORT_METAR_SOURCE,station:'RKSI',reportType:observation.reportType as 'METAR'|'SPECI',observedAt,...(condition?{condition:condition as AirportMetarObservation['condition']}:{}),measurements,measurementScope:'GROUND_OBSERVATION',turbulenceRisk:'NOT_INFERRED'}};
 }

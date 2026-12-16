@@ -897,12 +897,45 @@ html:has(#kt-directory[open]) {overflow:hidden}
 .app.lang-ko #kt-compare-evidence .focus-report .focus-core-metric :is(.focus-flight-comparison,.focus-passenger-part,.focus-week-comparison,.focus-comparison) {
  background:#f3f7fd;border-radius:10px;box-shadow:none
 }
-.app.lang-ko .glance-weather {margin:0 0 16px;background:#eef6ff;border-radius:12px;padding:0 14px}
-.app.lang-ko .glance-weather summary {display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;font:580 14px/1.45 var(--kr-type);min-height:46px;padding:9px 0;color:#234064}
-.app.lang-ko .glance-weather summary svg {color:#0865d7}
-.app.lang-ko .glance-weather b {font-size:18px;color:var(--k-ink)}
-.app.lang-ko .glance-weather time {margin-left:auto}
-.app.lang-ko .glance-weather p {margin:0;padding:5px 0 15px;font-size:14px}
+/* Keep the date, notice and terminal controls in place even without a fresh report. */
+.app.lang-ko .kt-hub .kt-app-tools:has(.glance-weather-entry) {
+ display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:0 6px
+}
+.app.lang-ko .kt-app-tools .glance-weather-entry {
+ display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:2px 5px;
+ min-height:44px;text-decoration:none;cursor:pointer;font:620 14px/1.4 var(--kr-type);
+ color:var(--k-ink);letter-spacing:-.025em;word-break:keep-all;overflow-wrap:anywhere
+}
+.app.lang-ko .kt-app-tools .glance-weather-entry {justify-self:center;max-width:100%;min-width:0}
+.app.lang-ko .kt-app-tools .glance-weather-entry svg:first-child {color:var(--k-blue)}
+.app.lang-ko .kt-app-tools .glance-weather-entry:is(:focus-visible,:hover) {color:var(--k-blue);text-decoration:underline;text-underline-offset:4px}
+.app.lang-ko .glance-weather-entry b {font:680 1.16em/1.35 var(--kr-type);font-variant-numeric:tabular-nums;white-space:nowrap}
+.app.lang-ko .glance-weather-entry small {font-size:.87em;white-space:nowrap}
+.app.lang-ko .glance-weather-entry svg {flex-shrink:0}
+@media (max-width:365px) {
+ .app.lang-ko .kt-app-tools .glance-weather-entry {font-size:13px;column-gap:3px}
+}
+
+/* Large text must reflow before dates, ranges and passenger counts collide. */
+@media(max-width:600px) {
+ .app.lang-ko .airport-insight-shell:has(.glance-stage) {container:glanceWidth / inline-size}
+ @container glanceWidth (width < 17rem) {
+  .app.lang-ko .airport-insight-shell:has(.glance-stage)>.glance-heading {max-width:100%;text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere}
+  .app.lang-ko .k-home button.k-date {position:static;display:flex;margin-left:auto;max-width:100%}
+  .app.lang-ko .k-home .k-tabs {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .app.lang-ko .k-home .k-forecast .k-label {min-height:95px;max-width:62%;word-break:keep-all}
+  .app.lang-ko .k-home .k-forecast {min-width:0;padding-left:0}
+  .app.lang-ko .k-home .departure-reading {max-width:100%;flex-wrap:wrap}
+  .app.lang-ko .k-home .k-hero {grid-template-columns:minmax(0,1fr)}
+  .app.lang-ko .glance-zone-main>span {white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+  .app.lang-ko .kt-picker .kt-sides {grid-template-columns:1fr}
+  .app.lang-ko .kt-picker .kt-sides button {flex-direction:row;justify-content:space-evenly;flex-wrap:wrap}
+  .app.lang-ko .k-forecast p {max-width:none}
+  .app.lang-ko .k-home .k-hero .k-mascot {max-height:89px}
+  .app.lang-ko .k-home .k-hero .k-metrics {grid-template-columns:1fr;padding-inline:10px}
+  .app.lang-ko .k-home .k-hero .k-metrics button {flex-direction:row;justify-content:space-between;border:0;flex-wrap:wrap;min-height:48px}
+ }
+}
 
 .app:not(.lang-ko) #kt-directory,.app:not(.lang-ko) #kt-flyout {--menu-type:var(--font-ui)}
 .app:not(.lang-ko) .site-header .topbar {column-gap:8px}

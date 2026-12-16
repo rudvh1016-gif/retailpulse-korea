@@ -14,7 +14,7 @@ import {CountryFlag} from './airport-country-flag';
 import {PrepShare} from './prep-share';
 import type {ReportFacts} from '../lib/report-writer';
 import {buildShiftWindow,type ShiftWindowResult} from '../lib/shift-window';
-import {handoffDocument,resolveShiftView,shiftReportSections,windowLines} from '../lib/shift-handoff';
+import {briefingLink,sourceLines,kstMinute,handoffDocument,resolveShiftView,shiftReportSections,windowLines} from '../lib/shift-handoff';
 import {shiftSlots,readSlot,writeSlot,type ShiftSlot} from '../lib/shift-presets';
 import {ShiftUsage} from './shift-usage';
 import {shareLink,type ShareDocument} from '../lib/prep-share';
@@ -272,9 +272,9 @@ export function ShiftBriefingView({chooseTerminal,lang,day,resources,tomorrowAct
   ...(current?.status==='PARTIAL'?[{kind:'note' as const,text:detailNote?`${partialNote} · ${detailNote}`:partialNote}]:[]),
   ...(lastUnchanged?[{kind:'note' as const,text:copy.unchanged[lang]}]:[]),
   ...destinationRows,...comparisonRows,...actionRows,
-  {kind:'note',text:`${copy.source[lang]} ${stamp(current?.checkedAt??current?.retrievedAt)} KST`},
+  ...sourceLines(kstMinute(current?.retrievedAt),kstMinute(current?.checkedAt),lang),
   {kind:'note',text:copy.limits[lang]},{kind:'note',text:copy.savedCopy[lang]},
-  ...(preview?[]:[{kind:'note' as const,text:`https://koretaildata.com/${lang}?insight=briefing&via=team`}]),
+  ...(preview?[]:[briefingLink(lang)]),
  ]};
  const handoff=preview?undefined:handoffDocument(day,preferences.terminal,current?.retrievedAt??null,upcoming,lang);
  const sections=lang==='ko'&&handoff?shiftReportSections(day,preferences.terminal,current?.retrievedAt??null,upcoming):null;
@@ -283,13 +283,13 @@ export function ShiftBriefingView({chooseTerminal,lang,day,resources,tomorrowAct
   date:sections.date,
   groups:{
    upcoming:sections.upcoming,
-   volume:count===null?[]:[{kind:'item',text:'선택 근무 · '+preferences.terminal+' 전체 '+(current?.total==null?'확인된 출발편 ':'출발 예정 ')+format(count)+'편'}],
+   volume:count===null?[]:[{kind:'item',text:(current?.total==null?'근무 중 확인된 출발편 ':'선택 근무 · '+preferences.terminal+' 전체 출발 예정 ')+format(count)+'편'}],
    peak:peak?[{kind:'item',text:copy.peak.ko+' '+time(peak.startAt)+'–'+time(peak.endAt)+' · '+peak.count+'편'+(peak.ties>1?' (공동 최다)':'')}]:[],
    destinations:leading.length?destinationRows:[],comparison:comparisonRows,actions:actionRows,
    hours:[{kind:'text',text:condition}],link:sections.link,
   },
   basis:[...sections.basis,{kind:'note',text:copy.limits.ko}],
-  warning:current?.status==='PARTIAL'?[{kind:'note',text:[partialNote,detailNote].filter(Boolean).join(' · ')}]:[]
+  warning:current?.status==='PARTIAL'?[{kind:'note',text:current.total===null?'일부 자료만 확인돼 전체 편수와 최다 시간은 미집계':partialNote},...(detailNote?[{kind:'note' as const,text:detailNote}]:[])]:[]
  }:undefined;
  return <section className="shift-briefing" lang={lang} aria-labelledby={`${id}-title`} data-testid="shift-briefing" data-configured={configured}>
   <div className="shift-heading"><h2 id={`${id}-title`} data-heading="section" className="shift-title"><span className="heading-marker" aria-hidden="true"/>{copy.title[lang]}</h2>{configured&&<button type="button" className="shift-edit" onClick={()=>{setEditing(value=>!value);setSaved(false);}} aria-expanded={editing}>{editing?copy.cancel[lang]:copy.edit[lang]}</button>}</div>

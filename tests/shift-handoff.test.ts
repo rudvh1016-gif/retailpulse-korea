@@ -30,8 +30,8 @@ test('short handoff keeps each window with its own counts and one action',()=>{
   '[2026-12-15 T2 출발 예정]',
   '18:00–19:00  23편 (동편·중앙 9편)',
   '19:00–20:00  16편 (동편·중앙 9편)',
-  '교대 전 탑승구 변경 여부 확인',
-  '인천국제공항공사 · 수집 17:00 · 확인 18:00 KST',
+  '','교대 전 탑승구 변경 여부 확인','',
+  '인천국제공항공사 운항자료 수집','2026년 12월 15일 17:00 KST','최종 확인','2026년 12월 15일 18:00 KST',
  ].join('\n'));
  assert.doesNotMatch(message,/06:30|17:30|증가|매장명|근무시간|https?:|terminal=|side=|industry=|memo=/);
 });
@@ -41,7 +41,7 @@ test('short handoff distinguishes unknown areas, prior dates and genuine zeroes'
   retrievedAt:source,checkedAt:source,current:{...current,area:null},next:{...next,area:0}}));
  assert.match(message,/T1 \(탑승동 포함\) 출발 예정/);
  assert.match(message,/23편\n19:00–20:00  16편 \(서편·중앙 0편\)/);
- assert.match(message,/수집 2026-12-14 23:00 KST$/);
+ assert.match(message,/수집\n2026년 12월 14일 23:00 KST$/);
  assert.doesNotMatch(message,/확인 23:00/);
 });
 test('the report editor keeps full data provenance, time bands and the optional link',()=>{
@@ -51,9 +51,9 @@ test('the report editor keeps full data provenance, time bands and the optional 
   '18:00–19:00 → 19:00–20:00 KST','전체 출발 예정 23편 → 16편','동편·중앙 포함 9편 → 9편',
  ]);
  assert.deepEqual(sections.basis.map(row=>row.text),[
-  '인천국제공항공사 운항 자료 · 수집 2026-12-15 17:00 KST','최종 확인 2026-12-15 18:00 KST',
+  '인천국제공항공사 운항자료 수집','2026년 12월 15일 17:00 KST','최종 확인','2026년 12월 15일 18:00 KST',
  ]);
- assert.equal(sections.link[1].text,'https://koretaildata.com/ko?insight=briefing&via=team');
+ assert.equal(sections.link[0].url,'https://koretaildata.com/ko?insight=briefing&via=team');
  assert.deepEqual(shiftReportSections(day,'T1',null,windowData).upcoming,[]);
 });
 test('missing time windows do not leak a previous day or convert missing data to zero',()=>{

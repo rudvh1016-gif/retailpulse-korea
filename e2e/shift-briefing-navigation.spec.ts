@@ -424,9 +424,13 @@ test('reports share exactly the preview, save on request, keep the two formats s
  expect((await download).suggestedFilename()).toMatch(/\.png$/);
  await area.getByRole('button',{name:'교대 인계',exact:true}).click();
  await expect(preview).not.toContainText('진열대 정리 완료');
- await expect(preview).toContainText('via=team');
+ await expect(preview.getByRole('link')).toHaveAttribute('href','https://koretaildata.com/ko?insight=briefing&via=team');
+ await expect(preview).not.toContainText('https://');
+ await area.getByRole('button',{name:'문구 복사'}).click();
+ expect(await page.evaluate(()=>Reflect.get(window,'copiedValue'))).toMatch(/\n\n오늘 브리핑 열기 · 받는 분 설정 기준\nhttps:\/\/koretaildata\.com\/ko\?insight=briefing&via=team$/);
+ await expect(preview.locator('.preview-time').first()).toHaveCSS('white-space','nowrap');
  await expect(preview).toContainText('전체 출발 예정');
- await expect(preview).toContainText('인천국제공항공사 운항 자료');
+ await expect(preview).toContainText('인천국제공항공사 운항자료 수집');
  await area.getByLabel('현장 상황').fill('인계 전용');
  await area.getByRole('button',{name:'이 기기에 저장'}).click();
  await page.reload();

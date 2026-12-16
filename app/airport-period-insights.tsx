@@ -1,5 +1,6 @@
 'use client';
 import {useBusinessPreferences} from './business-preferences';
+import {AirportWeather} from './airport-weather';
 import {GlanceIcon} from './glance-icons';
 import {GlanceStage,GlanceSlots} from './glance-slots';
 import {useContext,useEffect,useLayoutEffect,useRef,useState,useSyncExternalStore,type ReactNode,type KeyboardEvent} from 'react';
@@ -93,6 +94,7 @@ function LocalizedGlance({children,briefing,date,lang}:{children:ReactNode;brief
     <script dangerouslySetInnerHTML={{__html:firstVisit}}/>
     <div className="kt-app-tools">
       <a className="kt-tools-heading kt-guide-link" href="/service-guide.html">서비스 소개<GlanceIcon name="right" size={14}/></a>
+      {view==='overview'&&<AirportWeather lang={lang} compact/>}
       <div ref={mountSettings} className="k-settings-row"/>
     </div>
     <GlanceTabNavigation view={active} lang={lang}/>
