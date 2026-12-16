@@ -1,12 +1,28 @@
+import {confirmInitialRate} from './exchange-evidence';
 import {test,expect,type Page,type TestInfo} from '@playwright/test';
 import {dutyFreeDatedPresentation,kstExchangeDate,validDutyFreeSnapshot} from '../lib/duty-free-exchange';
 import {validDutyFreeRecent,type DutyFreeRecent} from '../lib/duty-free-recent';
 
 // Real public reads only: no fixtures, mocked responses, clock changes or provider requests.
-async function openPanel(page:Page){
+async function openPanel(page:Page,checkInitial=false){
  const response=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/live/duty-free-exchange');
- await page.goto('/ko/airport');await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
- const received=await response,snapshot=await received.json().catch(()=>null);
+ const documentResponse=await page.goto('/ko/airport');await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
+ const received=await response;
+ let snapshot:unknown=await received.json().catch(()=>null);
+ if(checkInitial&&documentResponse?.ok()&&received.ok()){
+  // Inspect the original document before client hydration, with no additional page load.
+  const initialAt=await page.evaluate(html=>{
+   const original=new DOMParser().parseFromString(html,'text/html');
+   return original.querySelector('[data-rate-day="today"][data-state="VERIFIED"] .duty-free-day-basis time')?.getAttribute('datetime')??null;
+  },await documentResponse.text());
+  snapshot=await confirmInitialRate(snapshot,initialAt,Date.now(),async()=>{
+   const fresh=await page.request.get('/api/live/duty-free-exchange',{
+    params:{visual_check:String(Date.now())},headers:{'Cache-Control':'no-cache'},maxRedirects:0,timeout:12000
+   });
+   expect(fresh.ok()).toBe(true);
+   return fresh.json();
+  });
+ }
  const panel=page.getByTestId('airport-duty-free-exchange');await panel.locator('.duty-free-rate-sources>summary').click();
  await expect(panel.locator('[data-rate-day="today"]')).toBeVisible();
  // Previous verified evidence has its own dated line when today's quote is absent.
@@ -55,7 +71,7 @@ async function openHistory(page:Page,info:TestInfo){
 const exact=(data:DutyFreeRecent,i:number)=>`${data.days[i].date} · ${new Intl.NumberFormat('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2}).format(data.days[i].krwPerUsd!)} KRW / USD`;
 
 test('live exchange summary shows only genuine today evidence',async({page},info)=>{
- await page.setViewportSize({width:390,height:844});const {panel,snapshot,httpStatus}=await openPanel(page);
+ await page.setViewportSize({width:390,height:844});const {panel,snapshot,httpStatus}=await openPanel(page,true);
  const today=panel.locator('[data-rate-day="today"]');
  if(httpStatus===200&&validDutyFreeSnapshot(snapshot)){
   const current=dutyFreeDatedPresentation(snapshot,Date.now()).find(row=>row.current);
