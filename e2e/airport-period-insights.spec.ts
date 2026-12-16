@@ -34,7 +34,7 @@ for(const width of [320,1440])test(`country comparison switches actual terminal 
  await expect(frame.locator('.country-pairs').first()).toContainText('40');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
-for(const width of [360,390,430,1440])test(`airport period comparison preserves the glance and supports two ranges ${width}`,async({page})=>{
+for(const width of [320,360,390,430,1440])test(`airport period comparison preserves the glance and supports two ranges ${width}`,async({page})=>{
  await page.setViewportSize({width,height:950});await records(page);
  // The existing country-trend widgets also read this endpoint in the parent.
  // Count only additional requests from the new analysis document.
@@ -45,25 +45,54 @@ for(const width of [360,390,430,1440])test(`airport period comparison preserves 
  await expect(page.locator('.airport-period-frame')).toHaveCount(0);expect(historyRequests).toBe(0);
  await expect(async()=>{const tab=page.getByRole('tab',{name:'출발편 비교',exact:true});await tab.click();await expect(tab).toHaveAttribute('aria-selected','true',{timeout:500});}).toPass();
  const frame=page.frameLocator('.airport-period-frame');
- await expect(frame.getByText('기준 기간과 비교 기간의 시간대별 출발편 비중입니다.')).toBeVisible();
- await expect(frame.locator('#takeaway')).toContainText('하루 평균 출발편');
- await expect(frame.locator('#boundary')).toContainText('출발 예정 시각 기준');
- await expect(frame.locator('#bands .time-slot')).toHaveCount(4);
- await frame.locator('#hourly-detail summary').click();
- await expect(frame.locator('#hourly-table tbody tr')).toHaveCount(24);
- await expect(frame.locator('#hourly-table .increase').first()).toHaveCSS('color','rgb(7, 93, 228)');
- await expect(frame.locator('#hourly-table .decrease').first()).toHaveCSS('color','rgb(200, 39, 65)');
+ const slots=frame.locator('#bands .time-slot');
+ await expect(slots).toHaveCount(4);
+ if(width<=600){
+  const presets=frame.locator('.presets button:visible');
+  await expect(presets).toHaveCount(6);
+  expect(await presets.allInnerTexts()).toEqual(['당일','1주','2주','4주','6주','월 비교']);
+  expect(await presets.evaluateAll(nodes=>new Set(nodes.map(n=>n.getBoundingClientRect().top)).size)).toBe(1);
+  expect(await presets.evaluateAll(nodes=>nodes.every(n=>n.scrollWidth<=n.clientWidth+1))).toBe(true);
+  await expect(frame.locator('#month-preset')).toHaveAttribute('aria-pressed','true');
+  for(const selector of ['#section-intro','.work-context','#boundary','#hourly-detail','#evidence','.source-line']){
+   await expect(frame.locator(selector)).toBeHidden();
+  }
+  await expect(page.locator('.site-footer')).toBeHidden();
+  await expect(page.locator('.bottom-nav')).toBeVisible();
+  await expect.poll(()=>frame.locator('#bands').evaluate(n=>document.body.getBoundingClientRect().bottom-n.getBoundingClientRect().bottom)).toBeLessThan(5);
+  await frame.getByRole('button',{name:'최근 2주',exact:true}).click();
+  await expect(frame.locator('[data-weeks="2"]')).toHaveAttribute('aria-pressed','true');
+  await expect(frame.locator('#month-preset')).toHaveAttribute('aria-pressed','false');
+  for(const measure of ['share','count']){
+   await frame.locator('[data-measure="'+measure+'"]').click();
+   expect(await slots.evaluateAll(nodes=>nodes.every(n=>n.clientHeight<100&&n.scrollWidth<=n.clientWidth+1))).toBe(true);
+  }
+  await frame.locator('#month-preset').click();
+  await expect(frame.locator('#month-preset')).toHaveAttribute('aria-pressed','true');
+ }else{
+  await expect(frame.getByText('기준 기간과 비교 기간의 시간대별 출발편 비중입니다.')).toBeVisible();
+  await expect(frame.locator('#takeaway')).toContainText('하루 평균 출발편');
+  await expect(frame.locator('#boundary')).toContainText('출발 예정 시각 기준');
+  await expect(page.locator('.site-footer')).toBeVisible();
+  await frame.locator('#hourly-detail summary').click();
+  await expect(frame.locator('#hourly-table tbody tr')).toHaveCount(24);
+  await expect(frame.locator('#hourly-table .increase').first()).toHaveCSS('color','rgb(7, 93, 228)');
+  await expect(frame.locator('#hourly-table .decrease').first()).toHaveCSS('color','rgb(200, 39, 65)');
+ }
  await frame.getByLabel('기준 기간 시작일').fill('2026-09-12');await frame.getByLabel('기준 기간 종료일').fill('2026-09-18');
  await frame.getByLabel('비교 기간 시작일').fill('2026-10-01');await frame.getByLabel('비교 기간 종료일').fill('2026-10-30');
  await frame.getByRole('button',{name:'기간 적용',exact:true}).click();
  await expect(frame.locator('#comparison-caption')).toContainText('기준 7/7일 · 비교 18/30일 포함');
  await expect(page).toHaveURL(/aStart=2026-09-12/);
+ await expect(frame.locator('.presets button[aria-pressed=true]')).toHaveCount(0);
  await expect(frame.locator('.series.current')).toHaveCSS('stroke','rgb(36, 73, 103)');
  await expect(frame.locator('.series.before')).toHaveCount(1);
  for(const [key,name] of [['weekday','요일별 출발편'],['terminal','터미널별 출발편'],['holiday','연휴 전후 출발편']]){
   await page.locator('.comparison-view select').selectOption(key);await expect(frame.locator('#section-title')).toHaveText(name);
   await expect(frame.getByLabel('기준 기간 시작일')).toHaveValue('2026-09-12');
   if(name==='요일별 출발편'){
+   await expect(page.locator('.site-footer')).toBeVisible();
+   await expect(frame.locator('#takeaway')).toBeVisible();
    await expect(frame.locator('#takeaway')).toContainText('출발편이 가장 많은 요일');
    await expect(frame.locator('#boundary')).toContainText(/요일 \d+일 평균 · 휴일·계절 영향 미분리/);
   }
@@ -105,6 +134,7 @@ test('당일 비교 uses an explicitly provisional snapshot and one chosen basel
  await expect(frame.locator('#panel')).toBeVisible();expect(chunks).toBe(0);
  await frame.getByRole('button',{name:'당일 비교',exact:true}).click();await expect.poll(()=>chunks).toBe(1);
  await expect(frame.locator('#comparison-caption')).toContainText('당일 미확정');
+ await expect(frame.locator('#today-preset')).toHaveAttribute('aria-pressed','true');
  await expect(frame.getByLabel('비교 기간 시작일')).toHaveValue('2026-10-19');
  await frame.getByLabel('오늘과 비교할 날짜').fill('2026-10-05');
  await expect(frame.getByLabel('기준 기간 시작일')).toHaveValue('2026-10-05');

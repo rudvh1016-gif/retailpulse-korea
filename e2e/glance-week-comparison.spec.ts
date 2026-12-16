@@ -75,7 +75,7 @@ for(const width of [320,390,1440])test(`two comparison baselines stay separate a
   await expect(lines).toHaveCount(4);
   await page.evaluate(()=>document.fonts.ready);
   for(const line of await lines.all()){
-   expect(await line.evaluate(e=>e.scrollWidth<=e.clientWidth+1&&e.offsetHeight<=parseFloat(getComputedStyle(e).lineHeight)+1),await line.innerText()).toBe(true);
+   expect(await line.evaluate(e=>e.scrollWidth<=e.clientWidth+1&&e.getBoundingClientRect().height<=parseFloat(getComputedStyle(e).lineHeight)+1),await line.innerText()).toBe(true);
   }
  }
  const comparisonRows=page.locator('.kt-hero-comparison > table tbody td');

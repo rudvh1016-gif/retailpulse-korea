@@ -85,3 +85,18 @@
  .app.lang-ko .k-hero .kt-hero-comparison {margin-inline:-6px;padding-inline:4px}
  .app.lang-ko .kt-hero-comparison table th:first-child {width:36%}
 }
+
+@media (max-width:600px) {
+ .app.lang-ko #airport-insight-analysis .comparison-view {
+  margin:10px 0 4px;font-size:.8125rem;line-height:1.35;
+  & select {
+   appearance:none;min-height:40px;padding:6px 32px 6px 13px;font-size:.875rem;font-weight:600;
+   background:#edf5ff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' stroke='%23075bd6' fill='none' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right 9px center no-repeat;
+  }
+ }
+ .app.lang-ko .page-shell:has(#airport-insight-analysis[data-period-view="rhythm"]) {
+  /* Leave room for the 74px floating navigation and the device safe area. */
+  padding-bottom:calc(82px + var(--safe-area-bottom));
+  & > .site-footer {display:none}
+ }
+}

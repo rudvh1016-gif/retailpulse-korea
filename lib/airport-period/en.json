@@ -1,4 +1,7 @@
 {
+  "주": "w",
+  "당일": "Today",
+  "월 비교": "Months",
   "<p class=\"country-gap\">하루 전체 출발편의 목적지와 터미널이 확인된 날만 집계합니다. 아래에서 기간별 포함 날짜를 확인하세요.</p>": "<p class=\"country-gap\">Only days with a destination and terminal for every departure are included. Check the dates below.</p>",
   "국가별 출발편 집계 기준": "Country coverage",
   "최근 집계일 · ": "Last complete day · ",
