@@ -162,6 +162,12 @@
   & .focus-event-weekday {font:var(--kr-caption);color:var(--k-sub)}
   & .focus-event-details {grid-column:1/-1;margin:0}
   & .focus-event-details>summary {display:flex;align-items:center;justify-content:space-between;min-height:44px;color:var(--k-blue);font:570 14px/1.4 var(--kr-type)}
+  & .focus-forward {margin:0;padding:0;display:block}
+  & .focus-forward :is(.focus-calendar,.focus-staff-links) {margin:12px 0 0;padding:22px 0 6px;border-top:var(--kr-rule)}
+  & .focus-forward .focus-staff-links a {color:var(--k-blue)}
+}
+/* The phone layout places this same section in the forecast stage. */
+.app.lang-ko :is(#airport-insight-overview,.glance-stage) {
   & .glance-insights[aria-labelledby] {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:24px 0 0;padding:22px 0 0;border:0;border-top:var(--kr-rule)}
   & .glance-insights>:is(h2,div) {grid-column:1/-1;min-width:0}
   & .glance-insights[aria-labelledby]>a[data-testid] {
@@ -190,22 +196,19 @@
   & .staff-brief-grid section :is(p,h4) {font:400 14px/var(--staff-brief-body-leading,1.7) var(--kr-type);margin:4px 0;color:var(--k-ink);padding:0}
   & .staff-brief-grid p:has(.staff-terminal-label) {margin-bottom:12px}
   & .staff-brief-grid>section>a {display:flex;align-items:center;min-height:44px;margin:4px 0 0;color:var(--k-blue);font:610 14px var(--kr-type)}
-  & .focus-forward {margin:0;padding:0;display:block}
-  & .focus-forward :is(.focus-calendar,.focus-staff-links) {margin:12px 0 0;padding:22px 0 6px;border-top:var(--kr-rule)}
-  & .focus-forward .focus-staff-links a {color:var(--k-blue)}
 }
 @media(max-width:600px){
- .app.lang-ko #airport-insight-overview .staff-brief-heading {margin-bottom:24px}
- .app.lang-ko #airport-insight-overview .glance-insights[aria-labelledby] .airport-flow-item-title {font-size:14px!important}
+ .app.lang-ko :is(#airport-insight-overview,.glance-stage) .staff-brief-heading {margin-bottom:24px}
+ .app.lang-ko :is(#airport-insight-overview,.glance-stage) .glance-insights[aria-labelledby] .airport-flow-item-title {font-size:14px!important}
 }
 @media(forced-colors:active){
- .app.lang-ko #airport-insight-overview .glance-insights[aria-labelledby] :is(a[data-testid],section)>.airport-flow-item-title {color:CanvasText!important}
+ .app.lang-ko :is(#airport-insight-overview,.glance-stage) .glance-insights[aria-labelledby] :is(a[data-testid],section)>.airport-flow-item-title {color:CanvasText!important}
  .app.lang-ko .kt-scope #airport-data-flow button[aria-selected=true] {border-color:Highlight}
  .app.lang-ko .airport-view .airport-context-nav>button.active {outline:2px solid Highlight}
 }
 @media(max-width:960px){
- .app.lang-ko #airport-insight-overview .staff-brief-grid {grid-template-columns:minmax(0,1fr)}
- .app.lang-ko #airport-insight-overview .glance-insights[aria-labelledby] {grid-template-columns:minmax(0,1fr);gap:10px}
+ .app.lang-ko :is(#airport-insight-overview,.glance-stage) .staff-brief-grid {grid-template-columns:minmax(0,1fr)}
+ .app.lang-ko :is(#airport-insight-overview,.glance-stage) .glance-insights[aria-labelledby] {grid-template-columns:minmax(0,1fr);gap:10px}
 }
 @media(max-width:700px){
  .app.lang-ko #airport-insight-overview .focus-report[data-brief-cards] {grid-template-columns:1fr;align-items:start}
@@ -511,7 +514,7 @@ html:has(#kt-directory[open]) {overflow:hidden}
 .kt-route-change>div:nth-child(2)>strong {display:flex;flex-wrap:wrap;align-items:baseline;justify-content:flex-end;gap:0 4px;text-align:right}
 .kt-route-change .change-rate {font-size:15px;font-weight:660}
 .app.lang-ko #today-changes .kt-route-change .focus-preparation-event {margin-top:10px;border-radius:0;border-top:1px solid var(--k-line);padding:10px 0 0;background:none}
-.app.lang-ko #airport-insight-overview .glance-insights[aria-labelledby]>a[data-testid]:only-of-type {grid-column:1/-1}
+.app.lang-ko :is(#airport-insight-overview,.glance-stage) .glance-insights[aria-labelledby]>a[data-testid]:only-of-type {grid-column:1/-1}
 .app .airport-flow svg {touch-action:pan-y pinch-zoom}
 .app .airport-flow .airport-flow-band[data-active=true] {fill:#005cff;fill-opacity:.09}
 .kt-hour-reading {display:flex;align-items:center;justify-content:center;font:540 14px/1.4 var(--font-ui);font-variant-numeric:tabular-nums;color:#46627c;background:#f1f6fc;gap:14px;min-height:44px;border-radius:12px;text-align:center;padding:6px 10px}
@@ -685,9 +688,9 @@ html:has(#kt-directory[open]) {overflow:hidden}
 .app.lang-ko #airport-insight-overview .glance-future .glance-future-cards details>summary {justify-content:space-between;min-height:48px;font-size:15px;border-top:1px solid #e4eaf2;margin-top:8px}
 .app.lang-ko #airport-insight-overview .glance-future .glance-context {border-block-start:1px solid #e4eaf2;padding-top:4px;margin-top:12px}
 .app.lang-ko #airport-insight-overview .glance-future .glance-context summary {min-height:44px;align-content:center;color:#465e7c;font-size:14px}
-.app.lang-ko #airport-insight-overview .staff-brief-grid[data-integrated] {grid-template-columns:1fr;gap:0}
-.app.lang-ko #airport-insight-overview .staff-brief-grid[data-integrated]>section {padding:16px 18px;background:#f4f7fc;border-radius:16px;border:0}
-.app.lang-ko #airport-insight-overview .staff-brief-grid[data-integrated] a {display:flex;justify-content:flex-end;align-items:center;min-height:44px;margin-inline-start:auto;width:fit-content}
+.app.lang-ko :is(#airport-insight-overview,.glance-stage) .staff-brief-grid[data-integrated] {grid-template-columns:1fr;gap:0}
+.app.lang-ko :is(#airport-insight-overview,.glance-stage) .staff-brief-grid[data-integrated]>section {padding:16px 18px;background:#f4f7fc;border-radius:16px;border:0}
+.app.lang-ko :is(#airport-insight-overview,.glance-stage) .staff-brief-grid[data-integrated] a {display:flex;justify-content:flex-end;align-items:center;min-height:44px;margin-inline-start:auto;width:fit-content}
 @media(max-width:720px){
  .app.lang-ko #airport-insight-overview .glance-future .glance-future-heading [role=group]{max-width:none}
  .app.lang-ko #airport-insight-overview .glance-future .glance-future-heading button {font-size:14px}

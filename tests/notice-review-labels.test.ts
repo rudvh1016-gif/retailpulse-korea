@@ -6,7 +6,7 @@ import {UPDATE_NOTICE_TITLE} from '../lib/update-notice-preference';
 import {arrivalManualReviewLabel,arrivalReviewDateLabel,arrivalReviewSentence} from '../lib/arrival-review-date';
 const read=(path:string)=>koreanCompatibilitySource(readFileSync(new URL(`../${path}`,import.meta.url),'utf8'));
 test('notices have concise localized titles, destinations and no decorative badges',()=>{
- assert.deepEqual(UPDATE_NOTICE_TITLE,{ko:'달라진 점',en:'What’s new',zh:'更新内容',ja:'更新内容'});
+ assert.deepEqual(UPDATE_NOTICE_TITLE,{ko:'뉴 업데이트 공지사항',en:'What’s new',zh:'更新内容',ja:'更新内容'});
  const source=read('app/update-notice.tsx');
  assert.match(source,/UPDATE_NOTICE_TITLE\[locale\]/);
  assert.match(source,/aria-labelledby="update-notice-title"/);

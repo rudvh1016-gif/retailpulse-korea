@@ -1,4 +1,4 @@
-export const UPDATE_NOTICE_TITLE = {ko:'달라진 점',en:'What’s new',zh:'更新内容',ja:'更新内容'} as const;
+export const UPDATE_NOTICE_TITLE = {ko:'뉴 업데이트 공지사항',en:'What’s new',zh:'更新内容',ja:'更新内容'} as const;
 // A new notice must not inherit the previous release's dismiss/snooze choice.
 export const UPDATE_NOTICE_VERSION = 'service-guide-20261216-v1';
 export const UPDATE_NOTICE_SESSION_KEY = `koretail-notice:${UPDATE_NOTICE_VERSION}:closed`;

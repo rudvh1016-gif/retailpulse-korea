@@ -1,4 +1,5 @@
 @import "./airport-wayfinding.css";
+@import "./airport-phone-type.css";
 /* Airport operations use the type, ink and accent of the departure overview. */
 .app .airport-mtd, .app .airport-mtd>.airport-month-chart {min-width:0}
 .app .airport-mtd .airport-month-scroll {overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:#adc5ef transparent;padding-top:4px}

@@ -201,7 +201,7 @@ for(const width of [390,1440])test(`approved notice has only bottom close ${widt
  await page.route('**/api/live/airport-months*',r=>r.fulfill({json:months}));
  await page.route('**/api/live/airport-passenger-stats*',r=>r.fulfill({json:passengerStats}));
  await page.route(/google-analytics\.com|googletagmanager\.com|analytics\.google\.com/,r=>r.abort());
- await page.goto('/ko/airport-focus-preview',{waitUntil:'domcontentloaded'});const dialog=page.getByRole('dialog',{name:'달라진 점'});
+ await page.goto('/ko/airport-focus-preview',{waitUntil:'domcontentloaded'});const dialog=page.getByRole('dialog',{name:'뉴 업데이트 공지사항'});
  await expect(dialog).toBeVisible();await expect(dialog.locator('.update-notice-x')).toHaveCount(0);
  await expect(dialog).toHaveCSS('background-color','rgb(255, 255, 255)');
  await expect(dialog).toHaveCSS('backdrop-filter','none');
@@ -275,7 +275,7 @@ for(const attempt of [1,2,3])test(`notice destinations cold load 390 attempt ${a
   await page.route('**/api/live/airport-passenger-stats*',r=>r.fulfill({json:passengerStats}));
   await page.route(/google-analytics\.com|googletagmanager\.com|analytics\.google\.com/,r=>r.abort());
   await page.goto('/ko/airport-focus-preview',{waitUntil:'domcontentloaded'});
-  const dialog=page.getByRole('dialog',{name:'달라진 점'});
+  const dialog=page.getByRole('dialog',{name:'뉴 업데이트 공지사항'});
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('link',{name})).toHaveAttribute('href',target);
   await dialog.getByRole('link',{name}).click();

@@ -18,6 +18,10 @@ for(const lang of ['ko','en','zh','ja'] as const)for(const width of[360,390,430,
  const vendorRequests:string[]=[];page.on('request',r=>{if(/shilladfs|ssgdfs|hddfs/.test(r.url()))vendorRequests.push(r.url());});
  await page.goto(`/${lang}/airport`);const strip=page.getByTestId('airport-duty-free-exchange');
  await expect(strip).toHaveAttribute('data-state','VERIFIED_TODAY');await expect(strip.getByTestId('duty-free-rate')).toHaveText(lang==='ko'?'1 USD = 1,343.40원':'1 USD = 1,343.40 KRW');
+  if(lang==='ko'&&width<=600){
+   await expect(strip.locator('.duty-free-trigger-closed')).toHaveCSS('font-size','12px');
+   await expect(strip.locator('.duty-free-rate-line .duty-free-rate-value')).toHaveCSS('font-size','12px');
+  }
   expect(await strip.evaluate(node=>node.closest('.topbar') !== null)).toBe(true);
   await expect(page.locator('.topbar .install-app-button')).toHaveCount(1);
   await expect(page.locator('.date-nav-tools .install-app-button, .comparison-date .install-app-button')).toHaveCount(0);
@@ -186,7 +190,7 @@ test('midnight stored reads are bounded at twelve, and recover on an existing sc
 test('blocked browser storage still reads today and retains it in memory after failure',async({page})=>{
  await page.addInitScript(()=>{Object.defineProperty(window,'localStorage',{get(){throw new Error('unavailable');}});});
  await page.clock.install({time:new Date('2026-10-08T03:00:00Z')});await fixtures(page);await page.goto('/ko/airport');
-  const notice=page.getByRole('dialog',{name:'달라진 점'});await expect(notice).toBeVisible();await notice.getByRole('button',{name:'닫기',exact:true}).click();await expect(notice).not.toBeVisible();
+  const notice=page.getByRole('dialog',{name:'뉴 업데이트 공지사항'});await expect(notice).toBeVisible();await notice.getByRole('button',{name:'닫기',exact:true}).click();await expect(notice).not.toBeVisible();
  const strip=page.getByTestId('airport-duty-free-exchange');await expect(strip).toHaveAttribute('data-state','VERIFIED_TODAY');
  await page.route('**/api/live/duty-free-exchange',r=>r.abort());await page.clock.runFor(15*60_000+100);
  await strip.locator('summary').click();await expect(strip.locator('[role=status]')).toBeVisible();await expect(strip).toHaveAttribute('data-state','VERIFIED_TODAY');
@@ -240,7 +244,7 @@ for (const width of [320, 393, 1440]) test(`home header shows a dated rate witho
   await expect(summary).toBeInViewport({ratio: 1});
   await expect(header.locator('.k-exchange details')).not.toHaveAttribute('open');
   const heading = page.locator('.airport-insight-shell > .glance-heading h1');
-  await expect(heading).toHaveCSS('font-weight', '590');
+  await expect(heading).toHaveCSS('font-weight', width<=600?'700':'590');
   await expect(heading).toHaveCSS('font-family', /Pretendard/);
   const decorations = await header.evaluate(node => {
     const mark = node.querySelector('.k-asof');

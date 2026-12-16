@@ -16,7 +16,10 @@ test('one airport-flow heading groups the original metrics followed immediately 
  assert.doesNotMatch(glance,/오늘 업무에서 먼저 확인|선택일 업무 지표/);
  assert.match(glance,/<section className="glance-insights"[^>]+aria-labelledby=\{overviewHeading\?'airport-staff-briefing-title':undefined\}/);
  assert.match(glance,/<h2 data-heading="section" id="airport-staff-briefing-title" className="glance-workday-heading"><span className="heading-marker" aria-hidden="true"\/>주목할 공항 흐름<\/h2>/);
- const markers=['id="airport-staff-briefing-title"','data-testid="glance-key-wait"','data-testid="glance-key-upcoming"','data-testid="glance-key-growth"','<AirportStaffBriefing ','className="glance-overview-extras"'];
+ const markers=['id="airport-staff-briefing-title"','data-testid="glance-key-wait"','data-testid="glance-key-upcoming"','data-testid="glance-key-growth"','<AirportStaffBriefing ','{!flowBelowForecast&&extras}'];
+ assert.ok(glance.includes('afterForecast={flowBelowForecast?flow:null}'));
+ assert.ok(glance.includes('{flowBelowForecast?extras:flow}'));
+ assert.equal((glance.match(/className="glance-overview-extras"/g)??[]).length,1);
  const positions=markers.map(marker=>glance.indexOf(marker));
  assert.ok(positions.every((position,index)=>position>=0&&(index===0||position>positions[index-1])));
  assert.match(glance,/data-testid="glance-key-growth"[^\n]+<\/a>\}\s*\{overviewHeading&&<AirportStaffBriefing /);
@@ -48,7 +51,8 @@ test('merged details span the summary grid while retaining readable source-note 
 test('peak briefing reuses the existing departures and localizes zone counts without a new request',()=>{
  assert.match(glance,/const peak=staffDeparturePeak\(day,data\?\.departures\?\?null\)/);
  assert.match(glance,/peak=\{peak\} samePeak=\{samePeak\}/);
- assert.ok(briefing.includes('staffDepartureGateLines(peak,lang).map(line=>'));
+ assert.ok(briefing.includes('staffDepartureGateLines(peak,lang).map(raw=>'));
+ assert.ok(briefing.includes("phone?raw.replace(/\\.$/,''):raw"));
  assert.ok(briefing.includes('className="staff-terminal-label"'));
  assert.ok(briefing.includes("data-terminal={label==='T1'?'T1':label==='T2'?'T2':'CONCOURSE'}"));
  assert.ok(briefing.includes('line.slice(label.length)'));

@@ -1,0 +1,87 @@
+/* Follow the mobile briefing breakpoint. Only type changes, leaving tap targets,
+   form controls, the wordmark and small source notes at their original sizes. */
+@media (max-width:600px) {
+ @layer airportType {
+  .app.lang-ko {
+   /* Shared heading roles. Compact labels already have their own smaller scale. */
+   & .airport-insight-shell>.glance-heading>h1 {font-weight:700!important}
+   & :where([data-heading="page"]) {font-size:1.625rem!important}
+   & :where([data-heading="section"]:not(.site-usage-guide *)) {font-size:1.25rem!important}
+   & :where([data-heading="subsection"]:not(.airport-flow-item-title,.site-usage-guide *),.kt-period-title,.focus-brief-band) {font-size:1.0625rem!important}
+   & :where(.k-home .k-heading) {font-size:1.125rem!important}
+   & :where(.k-countries .k-heading,.k-home .glance-ranking h2,.k-sheet:has(.k-country) #k-title) {font-size:1.1875rem!important}
+
+   /* Exchange strip and its expanded reading */
+   & .duty-free-rate-line :where(strong,strong span,.prep-note,.duty-free-rate,.duty-free-rate span) {font-size:.75rem!important}
+   & .duty-free-rate-line :where(.k-rate-time,.k-rate-time span,.k-rate-time time) {font-size:.6875rem!important}
+   & :where(.duty-free-panel-heading strong) {font-size:1.0625rem!important}
+   & :where(.duty-free-today-value strong) {font-size:1.3125rem!important}
+   & :where(.duty-free-today-value span) {font-size:.875rem!important}
+
+   /* Overview, destinations and both rankings */
+   & :where(.k-forecast .departure-reading,.k-empty-count) {font-size:clamp(2rem,9.3vw,2.25rem)!important}
+   & :where(.k-forecast .departure-reading small,.k-metrics button b) {font-size:1rem!important}
+   & :where(.k-tabs button,.k-country,.k-country>b,.k-country>span:nth-last-child(2),.departure-peak b,
+            .glance-ranking tbody :is(th,td,.kt-rank-name,.glance-country-name,.glance-count-change span)) {font-size:.875rem!important}
+   & :where(.k-date,.k-label,.k-note,.glance-detail-link,.glance-insights>a[data-testid]>small) {font-size:.8125rem!important}
+   & :where(.glance-insights>a[data-testid]>strong,.kt-route-change>div:first-child>b,.glance-zone-main strong,.glance-zone-main>span) {font-size:1.0625rem!important}
+   & :where(.kt-route-change>div:first-child>strong,.kt-gates>summary,.glance-window-time b) {font-size:1rem!important}
+   & :where(.kt-route-change .change-rate,.kt-gates button strong,.kt-gates time,.glance-zone-destinations span) {font-size:.875rem!important}
+   & :where(.kt-gates .kt-numbers button,.focus-event-row h4,.focus-event-country) {font-size:.9375rem!important}
+
+   /* Airport, country comparisons, preparation and More */
+   & :where(.airport-metric-value) {font-size:2rem!important}
+   & :where(.airport-mtd-total,.kt-compare-grid .kt-current) {font-size:1.75rem!important}
+   & :where(.gate-visual-count strong) {font-size:1.375rem!important}
+   & :where(.airport-month-zone-title) {font-size:1.125rem!important}
+   & :where(.kt-current-mean,.airport-country-changes h4,.preparation-list-title) {font-size:1.0625rem!important}
+   & :where(.airport-day-reference strong,.airport-model-band,.airport-month-readout b,.kt-holiday-detail summary>span>strong,
+            .airport-map-shortcut,.preference-block label,.preference-block .truth-note) {font-size:1rem!important}
+   & :where(.airport-sum-value,.airport-concept-zone-values strong,.airport-month-total,.airport-month-total strong,
+            .kt-holiday-detail summary>span>strong span,.more-section-links a,.update-notice-trigger) {font-size:.9375rem!important}
+   & :where(.airport-metric-label,.airport-concept-zone-name,.airport-time-control>span,.airport-composition-tabs button,
+            .airport-comparison-sentence span,.airport-comparison-sentence strong,.airport-month-readout small,.airport-period-modes button,
+            .ranking-name,.airport-country-toggle,.preparation-day time,.preference-block p,.collection-result) {font-size:.875rem!important}
+  }
+ }
+
+ .app.lang-ko .k-grid .staff-brief-grid>section>a {letter-spacing:normal}
+ .app.lang-ko :is(#airport-insight-overview,.glance-stage) .k-grid>.glance-insights[aria-labelledby] {
+  margin:18px 0;padding:0;border:0;min-width:0;
+ }
+}
+
+.week-short-scope {display:none}
+
+/* The four comparison lines share the space inside the passenger card. */
+@media (max-width:600px) {
+ .app.lang-ko #kt-compare-evidence .focus-report .focus-core-metric {
+  container:comparison / inline-size;
+  & :is(.focus-week-comparison,.focus-flight-comparison,.focus-passenger-comparison-core) {
+   margin-top:8px;padding:10px 7px 10px 31px;
+   &::before {width:14px;height:14px;left:9px;top:12px}
+  }
+  & .focus-week-comparison::after {left:15px;top:15px;height:5px;width:3px}
+  & :is(.focus-week-basis,.daily-comparison-basis,.focus-comparison-basis) {
+   font-size:.75rem!important;line-height:1.5!important;letter-spacing:-.03em!important;word-spacing:-.04em;
+   overflow-wrap:normal;word-break:keep-all;font-variant-numeric:proportional-nums;
+   & :is(.week-year,.week-full-scope) {display:none}
+   & .week-short-scope {display:inline;text-decoration:none}
+   & :is(time,strong) {font-size:inherit;letter-spacing:inherit}
+  }
+  @container comparison (max-width:300px) {
+   & :is(.focus-week-basis,.daily-comparison-basis,.focus-comparison-basis) {font-size:.6875rem!important}
+  }
+  @container comparison (max-width:297px) {
+   & :is(.focus-week-comparison,.focus-flight-comparison,.focus-passenger-comparison-core) {
+    padding-inline:6px;margin-inline:-6px;
+    &::before,&::after {display:none}
+   }
+  }
+ }
+}
+
+@media(max-width:350px) {
+ .app.lang-ko .k-hero .kt-hero-comparison {margin-inline:-6px;padding-inline:8px}
+ .app.lang-ko .kt-hero-comparison table th:first-child {width:36%}
+}

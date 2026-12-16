@@ -113,7 +113,7 @@ for(const [width,height]of [[1440,1000],[320,568],[360,568],[390,844],[430,700],
  const box=await dialog.boundingBox();expect(box!.x).toBeGreaterThanOrEqual(0);expect(box!.y).toBeGreaterThanOrEqual(0);expect(box!.width).toBeLessThanOrEqual(width);expect(box!.height).toBeLessThanOrEqual(height);
  expect(await dialog.evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true);
  await page.screenshot({path:testInfo.outputPath('notice-no-top-close.png')});
- await page.keyboard.press('Shift+Tab');await expect(dialog.getByRole('button',{name:'닫기',exact:true})).toBeFocused();await page.keyboard.press('Tab');await expect(dialog.getByRole('link',{name:'근무 브리핑 소개 보기 →',exact:true})).toBeFocused();
+ await page.keyboard.press('Shift+Tab');await expect(dialog.getByRole('button',{name:'닫기',exact:true})).toBeFocused();await page.keyboard.press('Tab');await expect(dialog.getByRole('link',{name:'서비스 소개 보기 →',exact:true})).toBeFocused();
  await page.keyboard.press('Escape');await expect(dialog).not.toBeVisible();expect(await page.evaluate(()=>document.documentElement.style.overflow)).not.toBe('hidden');
  await page.reload();await expect(dialog).not.toBeVisible();expect(await page.evaluate(key=>sessionStorage.getItem(key),UPDATE_NOTICE_SESSION_KEY)).toBe('1');expect(errors).toEqual([]);
 });
@@ -226,19 +226,32 @@ test('a fresh shift QR reaches the selected panel without clearing the normal no
 
 for(const locale of ['ko','en','zh','ja'])test(`localized notice heading and accessible dialog in ${locale}`,async({page})=>{
  await page.goto(`/${locale}`);
- const dialog=page.getByRole('dialog',{name:({ko:'달라진 점',en:'What’s new',zh:'更新内容',ja:'更新内容'})[locale],exact:true});
+ const dialog=page.getByRole('dialog',{name:({ko:'뉴 업데이트 공지사항',en:'What’s new',zh:'更新内容',ja:'更新内容'})[locale],exact:true});
  await expect(dialog).toBeVisible();
- await expect(dialog.getByRole('heading',{name:({ko:'달라진 점',en:'What’s new',zh:'更新内容',ja:'更新内容'})[locale],exact:true})).toBeFocused();
+ await expect(dialog.getByRole('heading',{name:({ko:'뉴 업데이트 공지사항',en:'What’s new',zh:'更新内容',ja:'更新内容'})[locale],exact:true})).toBeFocused();
  await expect(dialog.locator('.update-notice-new')).toHaveCount(0);
  await page.keyboard.press('Escape');
  await expect(dialog).not.toBeVisible();
 });
 
-test('new notice opens the interactive shift tour above the footer',async({page})=>{
+for(const width of [320,390,1440])test(`logo first, aligned notice rows and introduction at the top ${width}`,async({page})=>{
+ await page.setViewportSize({width,height:844});
  await page.goto('/ko');
- const notice=page.getByRole('dialog').getByRole('link').first();
- await expect(notice).toHaveAttribute('href','/service-guide.html#briefing');
+ const dialog=await expectKoreanUpdateNotice(page);
+ await expect(dialog.locator('.update-notice-items>.notice-logo:first-child')).toBeVisible();
+ const rows=dialog.locator('.update-notice-items>.notice-logo,.update-notice-items>section[data-notice-item]>a');
+ await expect(rows).toHaveCount(5);
+ const sizes=await rows.evaluateAll(items=>items.map(item=>{
+  const symbol=item.querySelector('.notice-symbol')!.getBoundingClientRect();
+  const title=item.querySelector('h3')!,copy=item.querySelector('p')!;
+  return [symbol.width,symbol.height,title.getBoundingClientRect().left,copy.getBoundingClientRect().left,
+   getComputedStyle(title).fontSize,getComputedStyle(copy).fontSize,getComputedStyle(copy).lineHeight];
+ }));
+ for(const row of sizes)expect(row).toEqual(sizes[0]);
+ const notice=dialog.getByRole('link',{name:'서비스 소개 보기 →'});
+ await expect(notice).toHaveAttribute('href','/service-guide.html');
  await notice.click();
- await expect(page.locator('#brief-title')).toBeInViewport();
- await expect(page.locator('#high-num')).toHaveText('5,223명');
+ await expect(page).toHaveURL(/\/service-guide(?:\.html)?$/);
+ await expect(page.locator('h1')).toBeInViewport();
+ await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBe(0);
 });

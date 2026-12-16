@@ -22,11 +22,13 @@ for(const lang of ['ko','en'])for(const width of [390,1440])test(`first day uses
   const row=destinations.locator('.k-country[data-country=JP]');
   const title=destinations.locator('.k-heading');
   const size=await title.evaluate(node=>getComputedStyle(node).fontSize);
+  if(width<=600)expect(size).toBe('19px');
   for(const heading of await ranking.locator('h2').all()){
    await expect(heading).toHaveCSS('font-size',size);
    await expect(heading).toHaveCSS('font-weight','590');
   }
   for(const name of [row.locator('b'),jp.locator('.kt-rank-name')]){
+   if(width<=600)await expect(name).toHaveCSS('font-size','14px');
    await expect(name).toHaveCSS('font-family',/^"Pretendard Variable"/);
    await expect(name).toHaveCSS('font-weight','510');
   }

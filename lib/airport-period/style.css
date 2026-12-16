@@ -107,6 +107,11 @@ html:lang(ko) {
  & .swatch:not(.before){background-color:#2867ba}
  & .evidence>summary {min-height:48px;font-size:15px}
  @media(max-width:600px){
+  & body, & .evidence>summary {font-size:14px}
+  & .section-heading h2, & .finding h3 {font-size:20px}
+  & .finding-metrics strong {font-size:23px}
+  & .figure-heading h4 {font-size:17px}
+  & :is(.range-form legend,.toolbar label,.finding-metrics span,.comparison-caption,.legend,#finding-subtitle,.boundary,.chart-help){font-size:13px}
   & :is(.finding,.range-form){padding:14px;border-radius:14px}
   & .range-form .apply{width:100%;justify-self:stretch}
   & :is(.scope,.measure) button {padding-inline:9px}
