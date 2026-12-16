@@ -118,8 +118,20 @@ for (const width of [320,390,1440]) test('one-line peak and shift preview at '+w
   await expect(page.locator('#shift-flights')).toHaveText('122편');
   await expect(page.locator('.country-list b')).toHaveText(['42편','16편','11편']);
   await page.locator('.brief-next').click();
-  await page.locator('.industry-list button').last().click();
-  await expect(page.locator('.check-lines')).toContainText('주문·픽업 준비');
+  const tabs=page.locator('.industry-list button');
+  await expect(tabs).toHaveText(['뷰티','패션','식음료','주류','담배']);
+  const replies=new Set<string>();
+  for (const [index,term] of ['테스터 밑면','품번','바리스타','700mL','도착지 세관'].entries()){
+    await tabs.nth(index).click();
+    await expect(tabs.nth(index)).toHaveAttribute('aria-pressed','true');
+    await expect(page.locator('.industry-list [aria-pressed=true]')).toHaveCount(1);
+    await expect(page.locator('.check-lines strong')).toHaveCount(2);
+    await expect(page.locator('.check-lines')).toContainText(term);
+    const reply=await page.locator('#store-phrase').innerText();
+    expect(reply).toMatch(/^“.+”$/);
+    replies.add(reply);
+  }
+  expect(replies.size).toBe(5);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await expect(page.locator('.brief-bottom a')).toHaveAttribute('href','/ko?insight=briefing');
 });

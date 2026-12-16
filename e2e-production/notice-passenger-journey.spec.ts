@@ -7,7 +7,18 @@ test.use({storageState:analyticsOptOutState(process.env.PLAYWRIGHT_BASE_URL??'ht
 for(const width of [390,1440])test(`notice passenger journey · real click and visible results ${width}`,async({page},info)=>{
  test.setTimeout(120_000);await page.setViewportSize({width,height:width<600?844:900});
  const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
+ // Complete the introduction in a separate tab. Reopening the home shares
+ // the saved entry choice but starts a new session for the automatic notice.
+ const first=await page.context().newPage();
+ first.on('pageerror',error=>errors.push(error.message));
+ await first.setViewportSize(page.viewportSize()!);
+ await first.goto('/ko');
+ await expect(first).toHaveURL(/\/service-guide(?:\.html)?$/);
+ await first.getByRole('link',{name:'한눈에 열기',exact:true}).click();
+ await expect(first.getByTestId('airport-glance-preview')).toBeVisible();
+ await first.close();
  await page.goto('/ko');await expectKoreanUpdateNotice(page);
+ await expect(page.locator('dialog[open] .update-notice-items > :first-child a')).toHaveAttribute('href','/service-guide.html#briefing');
  await clickPassengerNotice(page,width);const target=await expectPassengerNoticeLanding(page,info);
  const reply=await page.request.get('/api/live/airport-passenger-stats');expect(reply.ok()).toBe(true);
  const stats=await reply.json(),month=stats.current?.ROUTE_COUNTRY_PASSENGERS;

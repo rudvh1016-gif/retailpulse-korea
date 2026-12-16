@@ -182,6 +182,25 @@ for(const width of [320,390,1440])test(`shift briefing shows six destinations an
  await page.screenshot({path:info.outputPath(`shift-six-destinations-fifo-${width}.png`),fullPage:true});
 });
 
+test('existing liquor and tobacco preference opens two distinct store checks',async({page})=>{
+ await page.setViewportSize({width:320,height:720});
+ await fixtures(page);
+ await page.addInitScript(({key,value})=>{
+  localStorage.setItem(key,JSON.stringify(value));
+  localStorage.setItem('retailpulse-preferences',JSON.stringify({industry:'liquor'}));
+ },{key:BUSINESS_KEY,value:shift});
+ await page.goto(`/ko?insight=briefing&date=${day}&terminal=T2`);
+ const panel=page.getByTestId('shift-preparation');
+ for(const [id,label,detail] of [['product-packing','주류','두 병의 총액'],['tobacco-pack','담배','도착지 세관']]){
+  const check=panel.getByTestId('shift-store-check-'+id);
+  await expect(check.locator('summary')).toContainText(label);
+  await check.locator('summary').click();
+  await expect(check.locator('li')).toHaveCount(3);
+  await expect(check.locator('ol')).toContainText(detail);
+ }
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});
+
 for(const width of [390,1440])test(`tomorrow shows only comparable terminal forecast and its one advice line ${width}`,async({page})=>{
  await page.setViewportSize({width,height:950});await fixtures(page);
  const tomorrow='2026-11-02';

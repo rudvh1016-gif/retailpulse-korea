@@ -1968,7 +1968,32 @@ nav .go,
 }
 .industry-list {
   font-size: 1em;
-  gap: 26px;
+  justify-content: space-between;
+  gap: 2px;
+}
+.industry-list button {
+  min-width: 44px;
+  padding: 0 2px;
+}
+.store-scene:not([hidden]) {
+  justify-content: flex-start;
+}
+.store-example {
+  display: grid;
+  gap: 5px;
+  line-height: 1.48;
+  margin-top: auto;
+}
+.store-example span:first-child {
+  color: var(--blue);
+  font-weight: 550;
+}
+#store-phrase {
+  font-size: 1.1em;
+}
+.check-lines strong {
+  font-weight: 580;
+  line-height: 1.45;
 }
 .check-lines {
   display: grid;
@@ -2170,11 +2195,18 @@ nav .go,
   .brief-visual:before {
     inset: -14%;
   }
+  /* Keep the five buttons in place when a reply wraps onto another line. */
+  .store-scene:not([hidden]) {
+    min-height: 312px;
+  }
   .check-lines {
     gap: 14px;
   }
 }
 @media (max-width: 370px) {
+  .store-scene:not([hidden]) {
+    min-height: 328px;
+  }
   .brand {
     font-size: 17px;
   }

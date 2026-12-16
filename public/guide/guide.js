@@ -219,22 +219,48 @@ function updateShift() {
 workplace.onchange = schedule.onchange = updateShift;
 updateShift();
 const preparation = [
-  [
-    ["테스터·판매 재고", "색상별 재고와 테스터를 맞춰 보고 증정품을 챙기세요"],
-    ["가격·혜택 안내", "행사 기간과 할인 대상 상품을 확인하세요"],
-  ],
-  [
-    ["진열 상품·재고", "색상과 사이즈별 수량을 확인하고 품절 시 보여 줄 상품을 정해 두세요"],
-    ["가격·혜택 안내", "진열대 가격과 계산대에서 적용되는 할인 금액을 대조하세요"],
-  ],
-  [
-    ["주문·픽업 준비", "주문과 픽업을 맡을 사람을 정하고 포장 용기를 채워 두세요"],
-    ["메뉴 가격·안내", "오늘 주문할 수 있는 메뉴와 가격을 확인하세요"],
-  ],
+  {
+    checks: [
+      ["이 색상으로 새 제품 있나요?", "테스터 밑면과 새 제품 상자의 색상 번호를 맞춰 보고, 품절이면 비슷한 색을 하나 골라 두세요"],
+      ["쿠폰을 써도 사은품을 받을 수 있나요?", "사은품을 드리는 기준이 쿠폰 적용 전 금액인지 할인 후 금액인지 살펴보고, 남은 수량도 세어 두세요"],
+    ],
+    phrase: "쿠폰을 적용해 보고 사은품도 받으실 수 있는지 알려 드릴게요",
+  },
+  {
+    checks: [
+      ["같은 사이즈로 새 옷이 있나요?", "옷 안쪽 라벨의 품번으로 재고를 찾고, 같은 색상과 사이즈 중 예약된 옷은 따로 빼 두세요"],
+      ["이 색상도 할인되나요?", "행사에 포함된 색상인지 살펴보고 손님이 고른 옷의 바코드를 찍어 최종 가격을 확인하세요"],
+    ],
+    phrase: "입어 보신 옷과 같은 색상으로 새 상품이 있는지 볼게요",
+  },
+  {
+    checks: [
+      ["지금 주문하면 얼마나 걸리나요?", "주문이 몇 잔 밀려 있는지 보고 바리스타에게 지금 주문하면 언제 나오는지 물어보세요"],
+      ["포장한 음료는 어디서 받나요?", "포장 음료를 놓을 곳을 정하고 결제할 때 수령 위치와 주문 번호를 함께 알려 주세요"],
+    ],
+    phrase: "탑승 시간이 빠듯하시면 음료가 언제 나올지 먼저 알아봐 드릴게요",
+  },
+  {
+    checks: [
+      ["이 위스키는 한 병에 몇 mL인가요?", "같은 위스키도 700mL와 1L가 있으니 병과 상자, 가격표에 적힌 용량을 맞춰 보세요"],
+      ["두 병을 사면 얼마인가요?", "서로 다른 제품도 묶음 할인이 되는지 확인한 뒤 한 병 가격과 두 병의 총액을 알려 주세요"],
+    ],
+    phrase: "고르신 두 병에 할인이 적용되는지 확인해 드릴게요",
+  },
+  {
+    checks: [
+      ["이 가격은 한 갑 기준인가요?", "가격표가 한 갑 기준인지 한 보루 기준인지 살펴보고, 한 보루에 몇 갑이 들었는지 확인하세요"],
+      ["도착지에 몇 갑까지 가져갈 수 있나요?", "어느 나라로 가시는지 여쭤본 뒤 도착지 세관 안내에서 담배 종류별 수량과 단위를 확인하세요"],
+    ],
+    phrase: "도착하시는 나라의 세관 안내를 같이 확인해 볼게요",
+  },
 ];
+const industries = all(".industry-list button");
 function setIndustry(i) {
-  all(".industry-list button").forEach((b, n) => b.setAttribute("aria-pressed", String(i === n)));
-  $(".check-lines").innerHTML = preparation[i]
+  industries.forEach((b, n) => b.setAttribute("aria-pressed", String(i === n)));
+  const { checks, phrase } = preparation[i];
+  $("#store-phrase").textContent = "“" + phrase + "”";
+  $(".check-lines").innerHTML = checks
     .map(
       ([title, body]) =>
         '<div><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="currentColor" opacity=".11"/><path d="m7 12 3 3 7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><strong>' +
@@ -245,7 +271,7 @@ function setIndustry(i) {
     )
     .join("");
 }
-all(".industry-list button").forEach((button, i) => (button.onclick = () => setIndustry(i)));
+industries.forEach((button, i) => (button.onclick = () => setIndustry(i)));
 setIndustry(0);
 let briefStep = -1,
   scrollBrief = false;
