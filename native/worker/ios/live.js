@@ -156,11 +156,19 @@
     $('shift-hours').textContent = shiftText();
   }
 
+  function percentMagnitude(value) {
+    const abs = Math.abs(value);
+    return (abs > 0 && abs < 0.5 ? '<1' : number(Math.round(abs))) + '%';
+  }
+  function reportChange({label,value}) {
+    if (!Number.isFinite(value)) return label + ' · ' + t('unknown');
+    const direction = value > 0 ? ' ' + t('increase') : value < 0 ? ' ' + t('decrease') : '';
+    return label + ' 대비 ' + percentMagnitude(value) + direction;
+  }
   function change(value) {
     const item = node('span', t('unknown'));
     if (!Number.isFinite(value)) return item;
-    const abs = Math.abs(value);
-    const magnitude = (abs > 0 && abs < 0.5 ? '<1' : number(Math.round(abs))) + '%';
+    const magnitude = percentMagnitude(value);
     const direction = value > 0 ? '+' : value < 0 ? '△ ' : '';
     const formatted = node('span', direction + magnitude);
     formatted.setAttribute('aria-hidden', 'true');
@@ -613,7 +621,10 @@
     $('forecast-basis').textContent = !total ? headline : scope === 'T1' ? t('t1Scope') : t('hourlyBasis');
     graph(whole,allHours ? whole : forecast);
     waits(place);
-    const comparisons = [7,28].map(days => stat(t(days === 7 ? 'previousWeek' : 'previousFour'), change(total ? comparison(scope, days) : null)));
+    const periods = [7,28].map(days => ({
+      label:t(days === 7 ? 'previousWeek' : 'previousFour'), value:total ? comparison(scope, days) : null
+    }));
+    const comparisons = periods.map(({label,value}) => stat(label, change(value)));
     const daily = total ? total + t('people') : t('unknown');
     $('day-summary').replaceChildren(
       stat(t('total'), daily, source),
@@ -637,7 +648,7 @@
       peak:t(briefingShift() ? 'shiftPeak' : 'dayPeak')+' '+headline+' · '+highest+t('people'),
       daily:t('total')+' '+daily,
       subtotal:shiftText()+' '+t('subtotal')+' '+people(sum),
-      compare:comparisons.map(el=>Array.from(el.children,c=>c.textContent).join(' ')).join('\n'),
+      compare:periods.map(reportChange).join('\n'),
       basis:[source, saved, '예상 출국객은 실제 이용객 수와 다를 수 있습니다.'].filter(Boolean).join('\n')
     } : null);
   }
