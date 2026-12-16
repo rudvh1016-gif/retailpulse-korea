@@ -88,6 +88,11 @@ jobs:
       - run: |
           "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0"
           gradle -p native/worker/android :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: koretail-galaxy-test-apk
+          path: native/worker/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -105,11 +110,6 @@ jobs:
         with:
           name: koretail-android-emulator
           path: device-screens/android*
-      - uses: actions/upload-artifact@v4
-        with:
-          name: koretail-galaxy-test-apk
-          path: native/worker/android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
   store-media:
     runs-on: ubuntu-latest
     steps:

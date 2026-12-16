@@ -66,6 +66,7 @@ public final class BriefingActivity extends Activity {
                         String date = uri.getQueryParameter("date");
                         if (dated && (date == null || !date.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}"))) return unavailable();
                         HttpURLConnection api = (HttpURLConnection) new URL("https://koretaildata.com" + path + (dated ? "?date=" + date : "")).openConnection();
+                        api.setUseCaches(false);
                         api.setConnectTimeout(10000);
                         api.setReadTimeout(15000);
                         api.setInstanceFollowRedirects(false);

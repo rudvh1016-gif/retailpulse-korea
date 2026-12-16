@@ -240,6 +240,7 @@
     byId('more-airport').href = url.pathname + url.search;
   }
   async function readApi(path, options) {
+    if (navigator.onLine === false) throw new Error('Offline');
     const bridge = window.webkit?.messageHandlers?.forecast;
     if (bridge && document.querySelector('meta[name="koretail-native"]')) {
       const json = await bridge.postMessage(path);
@@ -398,6 +399,7 @@
     settings = {...settings,place:byId('shift-place').value,shift:full ? null : {open,close}};persist();byId('prefs').close();render();
   });
   touch(window,'hashchange',navigate);
+  touch(window,'offline',()=>{if(tab!=='guide') refresh();});
   touch(window,'online',()=>{if(tab!=='guide') refresh();});
   touch(document,'visibilitychange',()=>{if(!document.hidden){byId('fx-open').textContent='면세환율';if(activeDay!==dateOf(dayOffset)||tab==='work'||tab==='airport'||tab==='briefing') refresh();else render();}});
   if (!document.querySelector('meta[name="koretail-native"]') && 'serviceWorker' in navigator && window.isSecureContext) {
