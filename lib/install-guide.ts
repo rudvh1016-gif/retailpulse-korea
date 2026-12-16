@@ -73,7 +73,7 @@ const GUIDE: Record<InstallLang, InstallGuide> = {
   ko: {
     buttonLabel: "앱처럼 설치",
     title: "앱처럼 설치하기",
-    intro: "KORETAIL은 웹으로 만들어졌습니다. 설치하면 홈 화면에 아이콘이 생기고, 주소창 없이 전체 화면으로 열립니다. 플레이스토어나 앱스토어에서 내려받는 앱은 아니며, 설치해도 용량은 거의 차지하지 않습니다.",
+    intro: "앱스토어 없이 홈 화면에 추가하는 웹앱이에요",
     benefits: [
       "홈 화면 아이콘을 한 번 눌러 바로 열립니다",
       "주소창과 탭이 사라져 화면을 더 넓게 씁니다",
@@ -81,7 +81,7 @@ const GUIDE: Record<InstallLang, InstallGuide> = {
       "설치해도 계정 가입이나 결제는 없습니다",
     ],
     promptLabel: "지금 설치하기",
-    promptNote: "이 버튼은 지금 쓰는 브라우저가 바로 설치를 지원할 때만 보입니다. 보이지 않으면 아래 순서대로 따라 하시면 됩니다.",
+    promptNote: "설치 창이 열리지 않으면 아래 메뉴를 이용하세요",
     installedTitle: "이미 설치되어 있습니다",
     installedBody: "지금 설치된 앱으로 보고 계십니다. 다시 설치할 필요는 없습니다. 삭제하려면 홈 화면 아이콘을 길게 눌러 제거하시면 됩니다.",
     sections: [
@@ -90,10 +90,9 @@ const GUIDE: Record<InstallLang, InstallGuide> = {
         platform: "android",
         heading: "갤럭시 · 크롬",
         steps: [
-          { action: "크롬으로 koretaildata.com 을 엽니다", detail: "카카오톡이나 인스타그램 안에서 열린 화면이라면 설치가 안 됩니다. 오른쪽 위 ⋮ 를 눌러 '다른 브라우저로 열기'를 선택하세요." },
-          { action: "오른쪽 위 ⋮ (점 세 개)를 누릅니다", detail: "주소창 오른쪽 끝에 세로로 놓인 점 세 개입니다." },
-          { action: "'앱 설치'를 누릅니다", detail: "메뉴에 '앱 설치'가 없으면 '홈 화면에 추가'를 누르세요. 둘 중 하나는 반드시 있습니다." },
-          { action: "'설치'를 한 번 더 누릅니다", detail: "이름을 바꿀 수 있는 창이 뜨면 그대로 두고 설치를 누르면 됩니다." },
+          { action: "주소창 옆 점 세 개 누르기", detail: null },
+          { action: "홈 화면에 추가 선택", detail: "앱 설치가 바로 보이면 눌러도 돼요" },
+          { action: "설치 누르기", detail: "바로가기 만들기만 보이면 홈 화면에 링크를 추가할 수 있어요" },
         ],
         note: null,
       },
@@ -102,52 +101,50 @@ const GUIDE: Record<InstallLang, InstallGuide> = {
         platform: "android",
         heading: "갤럭시 · 삼성 인터넷",
         steps: [
-          { action: "삼성 인터넷으로 koretaildata.com 을 엽니다", detail: null },
-          { action: "화면 아래쪽 메뉴 버튼(줄 세 개)을 누릅니다", detail: "삼성 인터넷은 메뉴가 화면 아래에 있습니다." },
-          { action: "'현재 페이지 추가'를 누릅니다", detail: "버전에 따라 '페이지 추가' 또는 다운로드 모양 아이콘으로 보일 수 있습니다." },
-          { action: "'홈 화면'을 고릅니다", detail: "'북마크'가 아니라 '홈 화면'이어야 아이콘이 생깁니다." },
+          { action: "아래쪽 세 줄 메뉴 누르기", detail: null },
+          { action: "현재 페이지 추가 선택", detail: "버전에 따라 페이지 추가로 표시돼요" },
+          { action: "홈 화면을 누른 뒤 추가", detail: null },
         ],
-        note: "주소창에 설치 아이콘이 바로 보이는 버전도 있습니다. 그때는 그 아이콘만 눌러도 됩니다.",
+        note: null,
       },
       {
         key: "ios-safari",
         platform: "ios",
         heading: "아이폰 · 사파리",
         steps: [
-          { action: "반드시 사파리로 koretaildata.com 을 엽니다", detail: "카카오톡·인스타그램·네이버 앱 안에서 열린 화면에서는 홈 화면 추가가 나오지 않습니다. 오른쪽 위 또는 아래의 '사파리로 열기'를 먼저 누르세요." },
-          { action: "화면 아래 공유 버튼을 누릅니다", detail: "네모 상자에서 위쪽으로 화살표가 나온 모양입니다. 화면 맨 아래 가운데에 있습니다. 안 보이면 화면을 한 번 아래로 쓸어내리면 나타납니다." },
-          { action: "목록을 위로 올려 '홈 화면에 추가'를 찾습니다", detail: "공유 목록의 중간쯤에 있습니다. 조금 스크롤해야 보입니다." },
-          { action: "오른쪽 위 '추가'를 누릅니다", detail: "이름은 그대로 두셔도 됩니다." },
+          { action: "사파리 메뉴에서 공유 선택", detail: "주소창 옆 세 줄이나 점 세 개를 누르세요" },
+          { action: "홈 화면에 추가", detail: "없으면 공유 목록 맨 아래 동작 편집에서 추가하세요" },
+          { action: "웹 앱으로 열기 선택 후 추가", detail: "스위치가 없으면 바로 추가를 누르세요" },
         ],
-        note: "아이폰은 사파리에서만 홈 화면에 추가할 수 있습니다. 크롬을 쓰시더라도 이 과정만 사파리로 해주시면 됩니다.",
+        note: "카카오톡이나 인스타그램에서 열었다면 주소를 복사해 사파리에서 여세요",
       },
       {
         key: "desktop",
         platform: "desktop",
         heading: "컴퓨터 · 크롬 / 엣지",
         steps: [
-          { action: "주소창 오른쪽 끝의 설치 아이콘을 누릅니다", detail: "화면과 아래쪽 화살표가 겹쳐진 모양입니다." },
-          { action: "아이콘이 없으면 ⋮ 메뉴에서 '캐스트, 저장 및 공유'를 열고 '페이지를 앱으로 설치'를 누릅니다", detail: "엣지는 ··· 메뉴에서 '앱'을 열고 '이 사이트를 앱으로 설치'를 누릅니다." },
-          { action: "'설치'를 누릅니다", detail: null },
+          { action: "주소창 오른쪽 설치 아이콘 선택", detail: null },
+          { action: "아이콘이 없으면 점 세 개 누르기", detail: "크롬은 전송, 저장 및 공유에서 페이지를 앱으로 설치를 선택하세요" },
+          { action: "설치 선택", detail: "엣지는 앱 메뉴에서 이 사이트를 앱으로 설치를 선택하세요" },
         ],
         note: null,
       },
     ],
-    questionsTitle: "자주 막히는 곳",
+    questionsTitle: "자주 하는 질문",
     questions: [
-      { question: "메뉴에 '앱 설치'가 없어요", answer: "'홈 화면에 추가'를 누르시면 됩니다. 결과는 같습니다. 두 항목 모두 없다면 카카오톡이나 인스타그램 안의 브라우저일 가능성이 큽니다. 크롬이나 사파리로 다시 열어주세요." },
-      { question: "설치하면 요금이 나가나요?", answer: "아니요. KORETAIL은 무료이고, 설치에 가입·결제·광고가 없습니다. 앱 용량도 거의 차지하지 않습니다." },
-      { question: "인터넷이 없어도 볼 수 있나요?", answer: "자료를 불러오려면 인터넷 연결이 필요합니다. 관측·공식 예측·과거 통계는 기준 시각과 갱신 주기가 다르므로 각 지표의 출처와 시각을 확인하세요." },
-      { question: "지우고 싶어요", answer: "홈 화면의 아이콘을 길게 누른 뒤 '삭제' 또는 '앱 제거'를 누르세요. 아이콘 제거만으로 브라우저에 저장된 사이트 설정·기록이 지워지는 것은 아닙니다. 해당 데이터는 브라우저의 사이트 데이터 설정에서 관리할 수 있습니다." },
+      { question: "설치 메뉴가 안 보여요", answer: "카카오톡이나 인스타그램에서 열었다면 주소를 복사해 사파리나 크롬으로 열어 주세요" },
+      { question: "비용이 드나요?", answer: "가입이나 결제 없이 무료로 이용할 수 있어요" },
+      { question: "오프라인에서도 되나요?", answer: "자료를 불러오려면 인터넷 연결이 필요해요" },
+      { question: "어떻게 지우나요?", answer: "홈 화면에서 아이콘을 길게 눌러 삭제하세요. 저장한 설정은 브라우저의 사이트 데이터에서 지울 수 있어요" },
     ],
     closeLabel: "닫기",
-    doneTitle: "잘 됐는지 확인하는 법",
-    doneBody: "홈 화면에 KORETAIL 아이콘이 생겼다면 성공입니다. 아이콘을 눌렀을 때 위쪽에 주소창이 보이지 않으면 앱처럼 설치된 것입니다.",
+    doneTitle: "설치 확인",
+    doneBody: "홈 화면의 KORETAIL 아이콘을 누르면 열려요",
   },
   en: {
     buttonLabel: "Install app",
     title: "Install like an app",
-    intro: "KORETAIL is a web app. Installing it puts an icon on your home screen and opens full screen with no address bar. It is not a Play Store or App Store download, and it uses almost no storage.",
+    intro: "Add this web app to your home screen without an App Store download.",
     benefits: [
       "Opens in one tap from your home screen",
       "No address bar or tabs, so more of the screen is the data",
@@ -188,12 +185,11 @@ const GUIDE: Record<InstallLang, InstallGuide> = {
         platform: "ios",
         heading: "iPhone · Safari",
         steps: [
-          { action: "Open koretaildata.com in Safari — it must be Safari", detail: "A page opened inside KakaoTalk, Instagram or another app will not offer Add to Home Screen. Use \"Open in Safari\" first." },
-          { action: "Tap the Share button at the bottom", detail: "A square with an arrow pointing up, centred at the very bottom. If it is hidden, swipe down once to bring it back." },
-          { action: "Scroll the list up and find \"Add to Home Screen\"", detail: "It sits partway down the share sheet, so you need to scroll a little." },
-          { action: "Tap \"Add\" at the top right", detail: "You can leave the name as it is." },
+          { action: "Open Share in Safari", detail: "Tap the lines or dots beside the address bar." },
+          { action: "Add to Home Screen", detail: "Missing? Scroll to Edit Actions at the bottom of the share sheet." },
+          { action: "Turn on Open as Web App and tap Add", detail: "If there is no switch, tap Add." },
         ],
-        note: "On iPhone, only Safari can add to the home screen. If you normally use Chrome, do just this one step in Safari.",
+        note: "In a messaging app? Copy the link and open it in Safari.",
       },
       {
         key: "desktop",
@@ -221,7 +217,7 @@ const GUIDE: Record<InstallLang, InstallGuide> = {
   zh: {
     buttonLabel: "安装为应用",
     title: "像应用一样安装",
-    intro: "KORETAIL 是网页应用。安装后会在主屏幕生成图标，并以全屏方式打开，没有地址栏。它不是从应用商店下载的应用，几乎不占用存储空间。",
+    intro: "直接添加到主屏幕，无需从应用商店下载。",
     benefits: [
       "从主屏幕一键打开",
       "没有地址栏和标签页，屏幕可以完整用来看数据",
@@ -262,12 +258,11 @@ const GUIDE: Record<InstallLang, InstallGuide> = {
         platform: "ios",
         heading: "iPhone · Safari",
         steps: [
-          { action: "务必用 Safari 打开 koretaildata.com", detail: "在 KakaoTalk、Instagram 等应用内打开的页面不会出现「添加到主屏幕」，请先选择「在 Safari 中打开」。" },
-          { action: "点击屏幕底部的分享按钮", detail: "方框中带有向上箭头的图标，位于屏幕最下方中间。若未显示，向下轻扫一次即可出现。" },
-          { action: "向上滑动列表，找到「添加到主屏幕」", detail: "它在分享列表的中间位置，需要稍微滚动。" },
-          { action: "点击右上角「添加」", detail: "名称保持默认即可。" },
+          { action: "在 Safari 菜单中选择共享", detail: "轻点地址栏旁的菜单或三个点。" },
+          { action: "添加到主屏幕", detail: "如未显示，请在共享列表底部选择编辑操作。" },
+          { action: "打开作为网页 App 打开，然后轻点添加", detail: "如无开关，请直接轻点添加。" },
         ],
-        note: "iPhone 只能通过 Safari 添加到主屏幕。即使平时使用 Chrome，这一步也请在 Safari 中完成。",
+        note: "在其他应用内打开时，请复制网址并在 Safari 中打开。",
       },
       {
         key: "desktop",
@@ -295,7 +290,7 @@ const GUIDE: Record<InstallLang, InstallGuide> = {
   ja: {
     buttonLabel: "アプリとして追加",
     title: "アプリのようにインストール",
-    intro: "KORETAIL はウェブアプリです。インストールするとホーム画面にアイコンができ、アドレスバーのない全画面で開きます。ストアからダウンロードするアプリではなく、容量もほとんど使いません。",
+    intro: "ストアからのダウンロード不要でホーム画面に追加できます。",
     benefits: [
       "ホーム画面から一度のタップで開けます",
       "アドレスバーとタブが消え、画面を広く使えます",
@@ -336,12 +331,11 @@ const GUIDE: Record<InstallLang, InstallGuide> = {
         platform: "ios",
         heading: "iPhone · Safari",
         steps: [
-          { action: "必ず Safari で koretaildata.com を開きます", detail: "KakaoTalk や Instagram の中で開いた画面には「ホーム画面に追加」が出ません。先に「Safari で開く」を押してください。" },
-          { action: "画面下部の共有ボタンをタップします", detail: "四角から上向きの矢印が出た形で、画面いちばん下の中央にあります。見えないときは一度下にスワイプすると出てきます。" },
-          { action: "リストを上にスクロールして「ホーム画面に追加」を探します", detail: "共有リストの中ほどにあるので、少しスクロールが必要です。" },
-          { action: "右上の「追加」をタップします", detail: "名前はそのままで構いません。" },
+          { action: "Safari のメニューで共有を選択", detail: "アドレスバー横のメニューをタップします。" },
+          { action: "ホーム画面に追加", detail: "見つからないときは共有メニューの一番下のアクションを編集から追加します。" },
+          { action: "Web アプリとして開くをオンにして追加", detail: "スイッチがなければ追加をタップします。" },
         ],
-        note: "iPhone では Safari からのみホーム画面に追加できます。普段 Chrome をお使いでも、この操作だけは Safari で行ってください。",
+        note: "アプリ内ではリンクをコピーし、Safari で開いてください。",
       },
       {
         key: "desktop",
@@ -372,28 +366,21 @@ export function installGuide(lang: InstallLang): InstallGuide {
   return GUIDE[lang];
 }
 
-/**
- * Which section to open first, from the user agent alone.
- *
- * Only ever chooses an ORDER. Every section stays on screen, because a
- * reader on a Galaxy may be installing for someone else's iPhone, and a
- * mis-detected browser must never hide the instructions that would have
- * worked.
- */
-export function detectInstallPlatform(userAgent: string): InstallPlatform {
+/** Choose the initial device tab. Readers can switch to any device. */
+export function detectInstallPlatform(userAgent: string, touchPoints = 0): InstallPlatform {
   const ua = userAgent.toLowerCase();
-  // iPadOS reports itself as a Mac; the touch check is what separates them,
-  // so callers that can see `maxTouchPoints` should pass it through the UA
-  // string they build. Here the plain markers are enough.
-  if (/iphone|ipad|ipod/.test(ua)) return "ios";
+  // iPadOS in desktop mode uses a Mac user agent.
+  if (/iphone|ipad|ipod/.test(ua) || (ua.includes("macintosh") && touchPoints > 1)) return "ios";
   if (/android/.test(ua)) return "android";
   return "desktop";
 }
 
 /** Sections with the reader's own platform first, everything else after. */
-export function orderedSections(guide: InstallGuide, platform: InstallPlatform): InstallSection[] {
+export function orderedSections(guide: InstallGuide, platform: InstallPlatform, userAgent = ""): InstallSection[] {
+  const current = guide.sections.filter((section) => section.platform === platform);
+  if (platform === "android" && /SamsungBrowser/i.test(userAgent)) current.reverse();
   return [
-    ...guide.sections.filter((section) => section.platform === platform),
+    ...current,
     ...guide.sections.filter((section) => section.platform !== platform),
   ];
 }

@@ -261,7 +261,10 @@ test('a first airport visit shows verified rolling departures before saving, wit
  const card=page.getByTestId('shift-upcoming');
  await expect(card).toContainText('T2 전체');
  await expect(card).toContainText('13:00–14:00');
- await expect(card).toContainText('0편 → 0편');
+ await expect(card.locator('.shift-hour strong')).toHaveText(['0편','0편']);
+ await expect(card.locator('.shift-window-change')).toHaveText('변동 없음');
+ await expect(card.locator('.shift-window-change')).toHaveAttribute('data-direction','same');
+ await expect(card.locator('.shift-hour time')).toHaveText(['13:00–14:00','14:00–15:00']);
  await expect(page.getByTestId('shift-settings').getByRole('combobox',{name:'터미널',exact:true})).toHaveValue('T2');
  expect(await page.evaluate(key=>localStorage.getItem(key),BUSINESS_KEY)).toBeNull();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
@@ -271,6 +274,29 @@ test('a first airport visit shows verified rolling departures before saving, wit
  await page.goto('/ko?insight=briefing&terminal=T2&date=2026-10-31');
  await expect(page.getByTestId('shift-settings')).toBeVisible();
  await expect(card).toHaveCount(0);
+});
+
+test('mobile shift compares consecutive hours without filling in missing departures at midnight',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await fixtures(page);
+ const card=page.getByTestId('shift-upcoming');
+ const bands=card.locator('.shift-hour strong');
+ const change=card.locator('.shift-window-change');
+ for(const [hour,values,delta] of [
+  ['07:00',['1편','2편'],'1편 증가'],
+  ['08:00',['2편','0편'],'2편 감소'],
+  ['22:30',['0편'],null],
+ ] as const) {
+  await page.clock.setFixedTime(new Date(day+'T'+hour+':00+09:00'));
+  await page.goto('/ko?insight=briefing&terminal=T2&date='+day);
+  await expect(bands).toHaveText([...values]);
+  if(delta) await expect(change).toHaveText(delta);
+  else await expect(change).toHaveCount(0);
+  const button=page.getByTestId('shift-settings').getByRole('button',{name:'저장하고 보기'});
+  await expect(button).toBeVisible();
+  const top=await card.boundingBox(),bottom=await button.boundingBox();
+  expect(bottom!.y+bottom!.height-top!.y).toBeLessThan(590);
+ }
 });
 
 test('a temporary building change preserves the saved store and sharing starts with the short handoff',async({page})=>{

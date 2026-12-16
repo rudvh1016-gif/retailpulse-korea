@@ -189,9 +189,6 @@
  #airport-insight-briefing .shift-briefing[lang=ko] .shift-peak strong {font-size:16px}
  #airport-insight-briefing .shift-briefing[lang=ko] .shift-destinations li {gap:8px;grid-template-columns:minmax(5em,auto) 1fr auto}
 }
-#airport-insight-briefing .shift-upcoming {padding-block:10px 15px;border-bottom:1px solid #e5eaf1;margin-bottom:14px;font-variant-numeric:tabular-nums}
-#airport-insight-briefing .shift-upcoming>p {margin-block-start:4px;overflow-wrap:anywhere}
-#airport-insight-briefing .shift-upcoming>strong {display:block;font-size:20px;font-weight:700;line-height:1.5}
 #airport-insight-briefing .shift-visit {display:flex;align-items:center;flex-wrap:wrap;gap:0 12px;font-size:14px;padding-block:4px}
 #airport-insight-briefing .shift-visit button {font-size:inherit;color:#075bd6;min-height:48px}
 #airport-insight-briefing .shift-handoff label {display:flex;align-items:center;gap:9px;min-height:48px;font-size:14px;cursor:pointer}
@@ -229,3 +226,69 @@
 #airport-insight-briefing .writer-result {min-width:0;color:inherit}
 #airport-insight-briefing .writer-result pre {white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f7fc;border-radius:12px;font:inherit;line-height:1.65;padding:16px;margin-block:9px}
 @media (min-width:1024px) {#airport-insight-briefing .writer-result {position:sticky;top:125px}}
+
+/* Live briefing. Each departure total stays beside its own time range. */
+#airport-insight-briefing .shift-briefing[lang=ko] {
+ & .shift-upcoming {
+  padding:15px 18px 4px;border-radius:20px;background:linear-gradient(115deg,#edf6ff,#deedff);
+  margin:6px 0 14px;font-variant-numeric:tabular-nums
+ }
+ & .shift-window-title,& .shift-window-title h3,& .shift-time-row {display:flex;align-items:center;justify-content:space-between;gap:8px}
+ & .shift-window-title h3 {margin:0;font-size:16px;font-weight:700}
+ & .shift-window-title h3 span {font-size:13px;color:#425e81;font-weight:540}
+ & .shift-window-change {font-size:13px;color:#48607e;background:white;border-radius:9px;padding:4px 9px;font-weight:650}
+ & .shift-window-change[data-direction=up] {color:#075bd6}
+ & .shift-window-change[data-direction=down] {color:#bd2844}
+ & .shift-hours {display:flex;margin-top:11px;background:white;padding-block:12px;border-radius:15px}
+ & .shift-hour {flex:1;text-align:center;color:#506581;font-size:13px}
+ & .shift-hour+.shift-hour {border-left:1px solid #e0e9f4}
+ & .shift-hour strong {display:block;font-size:27px;line-height:1.25;color:#112848;font-weight:700;letter-spacing:-.03em}
+ & .shift-hour small {font-size:15px;margin-left:2px;font-weight:600}
+ & .shift-hour time {font-size:13px;letter-spacing:0}
+ & .shift-window-area {margin-top:8px;font-size:14px;text-align:center;font-weight:600}
+ & .shift-window-source {margin:0;padding:0;border:none;color:#475f7d;font-size:12px}
+ & .shift-window-source summary {display:flex;align-items:center;gap:7px;min-height:36px;font-size:12px;cursor:pointer;list-style:none}
+ & .shift-window-source summary::-webkit-details-marker {display:none}
+ & .shift-window-source summary::after {content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:-3px 3px 0 auto}
+ & .shift-window-source[open] summary::after {transform:rotate(225deg)}
+ & .shift-window-source p {margin:0 0 8px;font-size:12px}
+ & .shift-intro {font-size:14px;margin:0 0 9px}
+ & .shift-settings {padding:16px;background:#f3f6fb;border-radius:20px}
+ & .shift-settings label {color:#405879;font-size:13px;line-height:1.4;gap:4px}
+ & .shift-settings select {
+  appearance:none;padding:7px 28px 7px 12px;min-height:44px;font-size:16px;border:1px solid #d9e3ef;border-radius:12px;
+  background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' stroke='%23445f7f' fill='none' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right 10px center no-repeat
+ }
+ & .shift-settings select:disabled {background-color:#e9eef6;color:#71819a}
+ & .shift-time-row {margin-top:6px;font-size:14px}
+ & .shift-time-row .shift-whole-day {margin:0;padding:0;min-height:44px;gap:7px;cursor:pointer}
+ & .shift-whole-day input {width:17px;height:17px;accent-color:#075bd6}
+ & .shift-slot {display:grid;grid-template-columns:1.4fr repeat(3,1fr);gap:3px;padding:3px;margin:0;background:#e6edf7;border-radius:13px}
+ & .shift-slot button {font-size:14px;min-height:44px;color:#405775;cursor:pointer;border:0;border-radius:10px;padding:0}
+ & .shift-slot button[aria-pressed=true] {background:#fff;color:#075bd6;box-shadow:0 1px 4px #142a5217;font-weight:650}
+ & .shift-slot-note {font-size:13px}
+ & .shift-settings-hours {grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px}
+ & .shift-settings-footer p {font-size:12px;color:#526581}
+ & .shift-settings-footer button {scroll-margin-bottom:calc(95px + env(safe-area-inset-bottom))}
+ & .shift-settings-footer .shift-primary {font-size:15px;border-radius:13px;min-height:48px}
+}
+@media(max-width:800px){
+ #airport-insight-briefing .shift-briefing[lang=ko] {
+  &[data-configured=false] .shift-heading {min-height:38px}
+  & .shift-settings {padding:12px}
+  & .shift-settings label {gap:3px}
+  & .shift-time-row {margin-top:2px}
+  & .shift-settings-hours {margin-top:7px}
+  & .shift-upcoming {padding:12px 12px 1px;margin-bottom:10px}
+  & .shift-hours {padding-block:7px;margin-top:6px}
+  & .shift-hour strong {font-size:24px}
+  & .shift-hour time,& .shift-hour>span {font-size:12px}
+  & .shift-intro {font-size:13px}
+  & .shift-settings-place,& .shift-settings-hours {grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  & .shift-settings-footer {display:flex;flex-direction:column-reverse;gap:5px;margin-top:10px}
+  & .shift-settings-footer p {margin:0;line-height:1.4}
+  & .shift-settings-footer>div {margin:0;width:100%}
+  & .shift-settings-footer .shift-primary {min-height:44px}
+  & .shift-slot button {font-size:13px}
+ }
+}

@@ -2402,3 +2402,8 @@ nav .go,
 .handheld .actions {
   animation-delay: 0.16s;
 }
+
+nav .links .guide-install {display:none}
+@media(max-width:900px) and (display-mode:browser) {
+  nav .links .guide-install {display:flex;color:var(--blue);font-weight:650}
+}

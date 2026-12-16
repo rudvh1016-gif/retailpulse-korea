@@ -237,15 +237,11 @@ test("the install guide keeps body weights separate from its semantic section ti
     return { sizes: [...sizes].sort(), weights: [...weights].sort(), headingWeights: [...headingWeights].sort(), heights: [...heights].sort() };
   });
 
-  // 24px section title · 13px anything the reader must read · 12px the note beneath
-  // it, plus the 10px eyebrow every panel in the product already uses.
-  expect(used.sizes).toEqual(["10px", "12px", "13px", "24px"]);
-  // Body weights stay unchanged; the Korean section title uses a supported
-  // variable-font bold, independently of body emphasis.
-  expect(used.weights).toEqual(["400","420","590","600"]);
+  // 24px title, 15px actions, smaller controls and explanatory text.
+  expect(used.sizes).toEqual(["12px","13px","14px","15px","24px"]);
+  expect(used.weights).toEqual(["400","420","500","590","600"]);
   expect(used.headingWeights).toEqual(["590"]);
-  // Prose shares one rhythm; the title is the only exception.
-  expect(used.heights, `line-height ratios in use: ${used.heights.join(", ")}`).toEqual(["1.38", "1.70"]);
+  expect(used.heights).toEqual(["1.35","1.38","1.50"]);
 });
 
 /**

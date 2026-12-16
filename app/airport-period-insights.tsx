@@ -133,6 +133,7 @@ export function AirportCountryInsights({lang,...props}:{lang:Lang;children:React
 const firstVisit = `(() => {
   try {
     if (!/^\\/ko\\/?$/.test(location.pathname) || location.search || location.hash || !navigator.onLine) return;
+    if (navigator.standalone || window.matchMedia('(display-mode: standalone)').matches) return;
     if (document.referrer && new URL(document.referrer).origin === location.origin) return;
     if (localStorage.getItem("koretail:service-guide:entered") === "1") return;
     // A blocked or read-only store must never trap someone in the introduction.

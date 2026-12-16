@@ -1195,17 +1195,21 @@ test("the header offers an install guide with real steps for Galaxy and iPhone",
   const dialog = page.locator(".install-modal");
   await expect(dialog).toBeVisible();
   // What it is, said before how to do it.
-  await expect(dialog).toContainText("플레이스토어나 앱스토어에서 내려받는 앱은 아니며");
+  await expect(dialog).toContainText("앱스토어 없이 홈 화면에 추가하는 웹앱");
   // Both phones, with the step that actually trips people up.
   for (const heading of ["갤럭시 · 크롬", "갤럭시 · 삼성 인터넷", "아이폰 · 사파리", "컴퓨터 · 크롬 / 엣지"]) {
     await expect(dialog.locator(".install-section h3", { hasText: heading })).toHaveCount(1);
   }
-  await expect(dialog).toContainText("'앱 설치'를 누릅니다");
-  await expect(dialog).toContainText("'홈 화면에 추가'를 찾습니다");
-  await expect(dialog).toContainText("공유 버튼");
-  // And it never promises offline use, because there is no service worker.
-  await expect(dialog).toContainText("자료를 불러오려면 인터넷 연결이 필요합니다");
-  await expect(dialog).toContainText("갱신 주기가 다르므로");
+  await dialog.getByRole('button',{name:'갤럭시',exact:true}).click();
+  await expect(dialog.getByText("갤럭시 · 크롬")).toBeVisible();
+  await expect(dialog.getByText("갤럭시 · 삼성 인터넷")).toBeVisible();
+  await expect(dialog).toContainText("앱 설치");
+  await dialog.getByRole('button',{name:'아이폰',exact:true}).click();
+  await expect(dialog.getByText('홈 화면에 추가',{exact:true})).toBeVisible();
+  await expect(dialog.getByText(/동작 편집/)).toBeVisible();
+  await expect(dialog.getByText(/웹 앱으로 열기/)).toBeVisible();
+  await dialog.locator('summary').click();
+  await expect(dialog.getByText(/인터넷 연결이 필요/)).toBeVisible();
 
   await dialog.getByRole("button", { name: "닫기" }).click();
   await expect(dialog).toHaveCount(0);
@@ -1227,11 +1231,13 @@ test("the install guide keeps keyboard focus inside and restores the trigger", a
   await expect(page.locator("#install-description")).toBeVisible();
 
   const close = dialog.getByRole("button", { name: "닫기" });
-  const firstControl = dialog.locator("button:not([disabled])").first();
+  const lastControl = dialog.locator("summary");
   await page.keyboard.press("Shift+Tab");
-  await expect(close).toBeFocused();
+  await expect(lastControl).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(firstControl).toBeFocused();
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(lastControl).toBeFocused();
 
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
@@ -1265,6 +1271,7 @@ test("the guide leads with the reader's own device and still lists the others", 
   for (const [userAgent, first] of [
     ["Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1", "아이폰 · 사파리"],
     ["Mozilla/5.0 (Linux; Android 14; SM-S928N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36", "갤럭시 · 크롬"],
+    ["Mozilla/5.0 (Linux; Android 14) SamsungBrowser/26.0 Chrome/131.0.0.0 Mobile Safari/537.36", "갤럭시 · 삼성 인터넷"],
   ] as const) {
     const context = await browser.newContext({storageState:noticeDismissedState(test.info().project.use.baseURL), userAgent });
     const page = await context.newPage();
@@ -1272,11 +1279,70 @@ test("the guide leads with the reader's own device and still lists the others", 
     await page.goto("/ko");
     await expect(page.locator(".app")).toHaveAttribute("data-hydrated", "true");
     await page.locator(".header-meta .install-app-button").click();
-    const headings = page.locator(".install-modal .install-section h3");
+    const headings = page.locator(".install-modal .install-section:not([hidden]) h3");
     await expect(headings.first()).toHaveText(first);
-    await expect(headings, "every section stays on screen whatever the device is").toHaveCount(6);
+    await expect(page.locator(".install-modal .install-section > ol")).toHaveCount(4);
+    await expect(page.locator(".install-modal .install-section:visible > ol")).toHaveCount(first.includes("사파리")?1:2);
     await context.close();
   }
+});
+
+test("the install guide opens from the mobile introduction with a fixed upper-right close button", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.route("**/api/live/summary*", routeSummary(SUMMARY_FIXTURE));
+  await page.goto("/service-guide.html");
+  await page.locator(".menu-toggle").click();
+  await page.locator(".guide-install").click();
+  const dialog = page.getByRole("dialog", { name: "앱처럼 설치하기" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "아이폰", exact: true }).click();
+  const close = dialog.getByRole("button", { name: "닫기" });
+  const start = await close.boundingBox();
+  expect(start?.x).toBeGreaterThan(240);
+  expect(start?.y).toBeLessThan(60);
+  for (const name of ["점 세 개", "하단", "상단", "세 줄"]) {
+    const tab = dialog.getByRole("button", { name, exact: true });
+    await tab.click();
+    await expect(tab).toHaveAttribute("aria-pressed", "true");
+    expect(await dialog.locator(".install-scroll").evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+  }
+  await dialog.locator("summary").click();
+  await dialog.locator(".install-scroll").evaluate(el => { el.scrollTop = el.scrollHeight; });
+  expect(await close.boundingBox()).toEqual(start);
+  await close.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page).not.toHaveURL(/install=1/);
+});
+
+test("the install guide uses a native prompt once and hides after installation", async ({ page }) => {
+  await page.route("**/api/live/summary*", routeSummary(SUMMARY_FIXTURE));
+  await page.goto("/ko");
+  await expect(page.locator(".app")).toHaveAttribute("data-hydrated", "true");
+  const trigger = page.locator(".header-meta .install-app-button");
+  await expect(trigger).toBeVisible();
+  const offer = (expired: boolean) => page.evaluate(expired => {
+    const event = Object.assign(new Event("beforeinstallprompt", { cancelable: true }), {
+      async prompt() {
+        if (expired) throw new Error("Expired");
+        document.body.dataset.prompted = "yes";
+      },
+      userChoice: Promise.resolve({ outcome: "dismissed" }),
+    });
+    return !window.dispatchEvent(event);
+  }, expired);
+  expect(await offer(false)).toBe(true);
+  await trigger.click();
+  await expect(page.locator("body")).toHaveAttribute("data-prompted", "yes");
+  await expect(page.locator(".install-modal")).toHaveCount(0);
+  await trigger.click();
+  await expect(page.locator(".install-modal")).toBeVisible();
+  await page.keyboard.press("Escape");
+  expect(await offer(true)).toBe(true);
+  await trigger.click();
+  await expect(page.locator(".install-modal")).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event("appinstalled")));
+  await expect(page.locator(".install-modal")).toHaveCount(0);
+  await expect(trigger).toHaveCount(0);
 });
 
 /** The manifest and icons an install depends on are actually served. */

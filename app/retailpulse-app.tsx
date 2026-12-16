@@ -133,7 +133,7 @@ import { canonicalSlug, pageDescription, pageTitle, seoLocales, seoSlugs, siteOr
 import { KstTodayChip } from "./live-summary";
 import type { AreaCurrentBrief as AreaCurrentBriefComponent, DateNavigator as DateNavigatorComponent, TodaySignals as TodaySignalsComponent } from "./live-signals";
 import AnalyticsConsent from './analytics-consent';
-import { InstallAppButton } from "./install-app";
+import { InstallAppButton, useInstallPrompt } from "./install-app";
 import type {WhereToView as WhereToViewComponent,ConsumptionView as ConsumptionViewComponent} from './seoul-comparison';
 // Their stylesheet ships with the shell, at the place the screens' import held,
 // so the cascade on every page is unchanged (it also styles the bottom bar).
@@ -591,16 +591,17 @@ export default function Home({ initialLang = "ko", initialView = "airport-glance
             </select>
           </label>
   );
+  const installPrompt = useInstallPrompt();
   const headerTools=(
         <div className="header-meta">
           <KstTodayChip lang={lang} date={view==='where-to'||view==='consumption'?null:serviceDate} />
-          {(lang!=='ko'||glanceSettings)&&<InstallAppButton lang={lang} />}
+          {(lang!=='ko'||glanceSettings)&&<InstallAppButton lang={lang} prompt={installPrompt} />}
           <AirportDutyFreeExchange lang={lang} slot={glanceRate} date={serviceDate} initialRate={initialTravelSnapshot?.rate} initialAt={initialTravelAt}/>
           {lang==='ko'&&!glanceSettings?<details ref={preferences} className="kt-preferences" key={view}
             onKeyDown={e=>{if(e.key==='Escape'&&!e.currentTarget.querySelector('.install-modal')){e.currentTarget.open=false;e.currentTarget.querySelector('summary')?.focus();}}}
             onBlur={e=>{if(e.relatedTarget instanceof Node&&!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open=false;}}>
             <summary aria-label="언어 및 앱 설치"><GlanceIcon name="settings" size={20}/></summary>
-            <div><InstallAppButton lang={lang}/>{languageMenu}</div>
+            <div><InstallAppButton lang={lang} prompt={installPrompt}/>{languageMenu}</div>
           </details>:languageMenu}
         </div>
   );
