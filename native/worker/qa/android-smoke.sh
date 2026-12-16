@@ -6,7 +6,7 @@ adb shell wm size 720x1280
 adb shell wm density 300
 adb shell pm path com.android.chrome | grep -q '^package:'
 adb shell am set-debug-app --persistent com.android.chrome
-adb shell 'echo "chrome --disable-fre --no-first-run --no-default-browser-check --disable-features=DefaultBrowserPromo" > /data/local/tmp/chrome-command-line'
+adb shell 'echo "chrome --disable-gpu --disable-fre --no-first-run --no-default-browser-check --disable-features=DefaultBrowserPromo" > /data/local/tmp/chrome-command-line'
 adb shell am force-stop com.android.chrome
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
