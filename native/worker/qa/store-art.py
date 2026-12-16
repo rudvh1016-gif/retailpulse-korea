@@ -7,7 +7,7 @@ from fontTools.ttLib import TTFont
 root = Path(__file__).resolve().parents[3]
 dest = Path('store-media')
 dest.mkdir(exist_ok=True)
-icon = Image.open(root / 'assets-src/app-icons-20261007/render/koretail-flight-runway-1024.png').convert('RGBA')
+icon = Image.open(root / 'assets-src/kori/icon-1024.png').convert('RGBA')
 base = Image.new('RGBA', icon.size, 'white')
 base.alpha_composite(icon)
 base.convert('RGB').save(dest / 'apple-icon-1024.png')

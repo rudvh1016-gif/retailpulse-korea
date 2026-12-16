@@ -144,9 +144,14 @@
     <button id="language" data-name="language" data-dialog="languages" aria-haspopup="dialog"></button>
     <button id="refresh" data-t="refresh"></button>
   </div>
-  <a class="row" href="./service-guide.html">서비스 소개 <span aria-hidden="true">→</span></a>
+  <div class="intro-actions">
+    <a href="./service-guide.html">서비스 소개 <span aria-hidden="true">→</span></a>
+    <button type="button" data-share-guide aria-label="서비스 소개 공유">공유</button>
+    <input hidden readonly aria-label="서비스 소개 링크" value="https://koretaildata.com/service-guide.html">
+  </div>
   <details id="notice">
     <summary data-t="help"></summary>
+    <a class="row" href="./service-guide.html#briefing">내 근무 브리핑 소개 보기 →</a>
     <p class="note" data-t="method"></p>
     <a class="row" href="../worker-iphone/support.html" data-t="support"></a>
     <a class="row" href="../worker-iphone/privacy.html" data-t="privacy"></a>
@@ -235,7 +240,11 @@
 </dialog>
 <dialog id="menu" aria-labelledby="menu-title">
   <h2 id="menu-title" data-t="menu"></h2>
-  <a class="row" href="./service-guide.html">서비스 소개 <span aria-hidden="true">→</span></a>
+  <div class="intro-actions">
+    <a href="./service-guide.html">서비스 소개 <span aria-hidden="true">→</span></a>
+    <button type="button" data-share-guide aria-label="서비스 소개 공유">공유</button>
+    <input hidden readonly aria-label="서비스 소개 링크" value="https://koretaildata.com/service-guide.html">
+  </div>
   <p class="note" data-t="browser"></p>
   <div id="web-links"></div>
   <a class="row" href="../worker-iphone/support.html" data-t="support"></a>

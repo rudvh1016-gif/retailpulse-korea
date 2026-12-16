@@ -73,7 +73,8 @@
     await page.goto('http://127.0.0.1:4183/worker-preview/live.html');
     await page.waitForURL('**/worker-preview/service-guide.html');
     assert.equal(await page.locator('.brand img').getAttribute('src'), './kori-welcome.webp');
-    await page.getByRole('link', {name:'페이지로 이동'}).click();
+    assert.equal(await page.evaluate(()=>localStorage.getItem('koretail:service-guide:entered')),null);
+    await page.getByRole('link', {name:'한눈에 열기'}).click();
     await page.locator('#peak.time').waitFor();
     assert.match(await page.locator('#peak').textContent(), /06–07/);
     assert.equal(await page.locator('#day-summary dd').nth(1).innerText(), '6편');
@@ -313,6 +314,9 @@
     assert.match(shared, /214명/);
     assert.doesNotMatch(shared, /면세점|07:00|15:30|탑승구|http|api/);
     assert.match(await page.locator('#share-state').innerText(), /취소/);
+    assert.equal(await page.evaluate(()=>localStorage.getItem('koretail:service-guide:entered')),'1');
+    await page.locator('#menu [data-share-guide]').evaluate(button=>button.click());
+    assert.equal(await page.evaluate(()=>window.shared),'코리테일 서비스 소개\nhttps://koretaildata.com/service-guide.html');
     await selectTab('work');
     assert.equal(await page.locator('html').getAttribute('data-place'), 'CONCOURSE');
     assert.equal(await page.locator('[data-offset="0"]').getAttribute('aria-pressed'), 'true');

@@ -1053,3 +1053,19 @@
   refresh();
   loadExchange();
 })();
+
+document.querySelectorAll('[data-share-guide]').forEach(button => {
+  button.addEventListener('click', async () => {
+    const link = button.nextElementSibling;
+    button.disabled = true;
+    try {
+      await window.webkit.messageHandlers.shareBriefing.postMessage('코리테일 서비스 소개\n' + link.value);
+    } catch {
+      link.hidden = false;
+      link.focus();
+      link.select();
+    } finally {
+      button.disabled = false;
+    }
+  });
+});

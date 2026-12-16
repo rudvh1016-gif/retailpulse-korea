@@ -9,13 +9,13 @@ for attempt in {1..16}; do
   adb shell uiautomator dump /sdcard/koretail-ui.xml >/dev/null || continue
   adb pull /sdcard/koretail-ui.xml "$RUNNER_TEMP/koretail-ui.xml" >/dev/null
   if [[ "$opened" == 0 ]]; then
-    if ! grep -q '페이지로 이동' "$RUNNER_TEMP/koretail-ui.xml"; then continue; fi
+    if ! grep -q '한눈에 열기' "$RUNNER_TEMP/koretail-ui.xml"; then continue; fi
     adb exec-out screencap -p > device-screens/android-intro.png
     coords=$(python3 - "$RUNNER_TEMP/koretail-ui.xml" <<'PYTHON'
 import re, sys
 import xml.etree.ElementTree as ET
 for node in ET.parse(sys.argv[1]).iter("node"):
-    if any("페이지로 이동" in node.get(key, "") for key in ("text", "content-desc")):
+    if any("한눈에 열기" in node.get(key, "") for key in ("text", "content-desc")):
         bounds = re.findall(r"-?[0-9]+", node.get("bounds", ""))
         if len(bounds) != 4: continue
         left, top, right, bottom = map(int, bounds)
