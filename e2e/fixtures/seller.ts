@@ -48,4 +48,3 @@ export async function saveShift(page:Page){
  await expect(page.getByTestId('shift-briefing')).toHaveAttribute('data-configured','true');
  await expect(page.getByTestId('shift-count').locator('strong')).toHaveText('4');
 }
-

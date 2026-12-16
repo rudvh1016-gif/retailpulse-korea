@@ -36,6 +36,7 @@ import { kstMinute } from '../lib/shift-handoff';
 import { Planner, Tasks, Recall } from './seller-work';
 import { SellerTalk } from './seller-talk';
 import './seller.css';
+import { ShiftAlerts } from './shift-alert-settings';
 
 export type SellerInput = ShiftBriefingInput & {
   countryDays?: import('../lib/holiday-period-comparison.mjs').DailyObservation[];
@@ -368,6 +369,15 @@ export function useSeller(input: SellerInput | undefined, industry: IndustryId |
               이번만 보기 · 업무와 기록을 저장하지 않음
             </label>
           </details>
+        )}
+        {!memory && (
+          <ShiftAlerts
+            key={scope + ':alerts'}
+            {...{ day, today, terminal, zone, start, end, scope }}
+            tasks={todo.length > 0}
+            off={book.off}
+            suggest={valid && !!rows && (saved || !!diff)}
+          />
         )}
         {failed && <p role="status">저장하지 못했어요. 이번 화면에서만 유지돼요.</p>}
       </div>

@@ -97,3 +97,81 @@ test('two visits keep tasks and records private, scope them and explicitly share
   await expect(list).not.toContainText(task);
   expect(requests.join(' ')).not.toContain(task);
 });
+for (const result of ['granted', 'denied', 'default'] as const)
+  test('push permission requires direct activation and server success ' + result, async ({ page }) => {
+    await fixtures(page);
+    const calls: string[] = [];
+    await page.route('**/api/shift-push', (route) => {
+      const req = route.request(),
+        method = req.method();
+      calls.push(method);
+      if (method === 'POST') expect(Object.keys(req.postDataJSON()).sort()).toEqual(['device', 'owner', 'plan']);
+      return route.fulfill({
+        json:
+          method === 'GET'
+            ? { state: 'ready', key: 'A'.repeat(87) }
+            : { state: method === 'POST' ? 'active' : 'off' },
+      });
+    });
+    await page.addInitScript((decision) => {
+      const stats = { requests: 0, activated: false, subscriptions: 0, cancelled: 0 };
+      Reflect.set(window, 'pushFixture', stats);
+      let permission: NotificationPermission = 'default';
+      const fixture = {
+        get permission() {
+          return permission;
+        },
+        requestPermission() {
+          stats.requests++;
+          stats.activated = navigator.userActivation.isActive;
+          permission = decision;
+          return Promise.resolve(decision);
+        },
+      };
+      Object.defineProperty(window, 'Notification', { value: fixture });
+      const sub = {
+        toJSON: () => ({ endpoint: 'https://example.invalid/fixture' }),
+        unsubscribe: async () => {
+          stats.cancelled++;
+          return true;
+        },
+      };
+      const pushManager = {
+        getSubscription: async () => (stats.subscriptions ? sub : null),
+        subscribe: async () => {
+          stats.subscriptions++;
+          return sub;
+        },
+      };
+      const reg = { active: true, pushManager };
+      Object.defineProperty(window, 'PushManager', { value: class {} });
+      Object.defineProperty(navigator, 'serviceWorker', {
+        value: {
+          register: async () => reg,
+          getRegistration: async () => reg,
+          addEventListener() {},
+          removeEventListener() {},
+        },
+      });
+    }, result);
+    await page.goto(url);
+    await saveShift(page);
+    const stats = () => page.evaluate(() => Reflect.get(window, 'pushFixture'));
+    await expect(btn(page, '알림 켜기')).toBeEnabled();
+    expect((await stats()).requests).toBe(0);
+    await btn(page, '알림 켜기').click();
+    expect(await stats()).toMatchObject({ requests: 1, activated: true, subscriptions: 0 });
+    expect(calls).not.toContain('POST');
+    if (result === 'granted') {
+      await page.getByLabel('받을 근무일').fill('2026-11-02');
+      await page.getByLabel('오전 7시 전에도 받기').check();
+      await btn(page, '알림 설정 저장').click();
+      await expect(btn(page, '알림 켜짐')).toBeVisible();
+      expect(await stats()).toMatchObject({ requests: 1, subscriptions: 1 });
+      await btn(page, '알림 전체 끄기').click();
+      await expect(page.getByText('알림을 껐어요.', { exact: true })).toBeVisible();
+      expect(calls.filter((m) => m !== 'GET')).toEqual(['POST', 'DELETE']);
+      expect((await stats()).cancelled).toBe(1);
+    } else if (result === 'denied') await expect(page.getByText(/사이트 설정이나 기기 설정/)).toBeVisible();
+    else await expect(page.getByText('알림이 꺼져 있어요.', { exact: true })).toBeVisible();
+  });
