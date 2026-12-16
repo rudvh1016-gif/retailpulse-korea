@@ -592,16 +592,17 @@ export default function Home({ initialLang = "ko", initialView = "airport-glance
           </label>
   );
   const installPrompt = useInstallPrompt();
+  const headerInstall = view !== "airport-glance" && view !== "more";
   const headerTools=(
         <div className="header-meta">
           <KstTodayChip lang={lang} date={view==='where-to'||view==='consumption'?null:serviceDate} />
-          {(lang!=='ko'||glanceSettings)&&<InstallAppButton lang={lang} prompt={installPrompt} />}
+          {lang!=='ko'&&headerInstall&&<InstallAppButton lang={lang} prompt={installPrompt} />}
           <AirportDutyFreeExchange lang={lang} slot={glanceRate} date={serviceDate} initialRate={initialTravelSnapshot?.rate} initialAt={initialTravelAt}/>
           {lang==='ko'&&!glanceSettings?<details ref={preferences} className="kt-preferences" key={view}
             onKeyDown={e=>{if(e.key==='Escape'&&!e.currentTarget.querySelector('.install-modal')){e.currentTarget.open=false;e.currentTarget.querySelector('summary')?.focus();}}}
             onBlur={e=>{if(e.relatedTarget instanceof Node&&!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open=false;}}>
-            <summary aria-label="언어 및 앱 설치"><GlanceIcon name="settings" size={20}/></summary>
-            <div><InstallAppButton lang={lang} prompt={installPrompt}/>{languageMenu}</div>
+            <summary aria-label={headerInstall?"언어 및 앱 설치":"언어 설정"}><GlanceIcon name="settings" size={20}/></summary>
+            <div>{headerInstall&&<InstallAppButton lang={lang} prompt={installPrompt}/>}{languageMenu}</div>
           </details>:languageMenu}
         </div>
   );
@@ -683,6 +684,7 @@ export default function Home({ initialLang = "ko", initialView = "airport-glance
         {view === "tourism-desk" && <TourismDeskView lang={lang} area={selected} onAreaChange={selectArea} />}
         {view === "about" && <AirportAboutView lang={lang} />}
         {view === "more" && <MoreView
+          installPrompt={installPrompt}
           lang={lang}
           setLang={changeLanguage}
           selected={selected}
@@ -1000,8 +1002,9 @@ function AirportAboutView({lang}:{lang:Lang}) {
 }
 
 function MoreView({
-  lang, setLang, selected, businessPlace, industry, businessHref, onAbout, onNavigate,
+  installPrompt, lang, setLang, selected, businessPlace, industry, businessHref, onAbout, onNavigate,
 }: {
+  installPrompt: ReturnType<typeof useInstallPrompt>;
   lang: Lang; setLang: (value: Lang) => void; selected: AreaId; businessPlace: PrepPlace; industry: IndustryId | null; businessHref: string;
   onAbout: () => void;
   onNavigate: (view: View) => void;
@@ -1021,6 +1024,7 @@ function MoreView({
   }, []);
   return (
     <section className="view-section more-view">
+      <InstallAppButton lang={lang} prompt={installPrompt} more />
       <SiteShare key={lang} lang={lang} />
       <div className="view-intro">
         <div>

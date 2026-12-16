@@ -69,7 +69,8 @@ function HourBars({ lang, current, other }: { lang: Lang; current: TerminalDay; 
   </svg>;
 }
 
-export default function DayRadarBlock({ lang, date, dayRelation, terminal, nowIso, holidays, isHoliday }: {
+export default function DayRadarBlock({ similarOnly=false, lang, date, dayRelation, terminal, nowIso, holidays, isHoliday }: {
+  similarOnly?: boolean;
   lang: Lang; date: string; dayRelation: 'PAST' | 'TODAY' | 'FUTURE'; terminal: ViewTerminal; nowIso: string;
   holidays: ReadonlyArray<{ country: string; name: string }>;
   /** CN/JP official holiday status of any date, or null when the calendar does not cover it. */
@@ -84,38 +85,37 @@ export default function DayRadarBlock({ lang, date, dayRelation, terminal, nowIs
     if (!rows.length) return null;
     return terminalDay(dailyFlightProfile(rows, date, dayRelation === 'PAST'), terminal);
   }, [flights, date, dayRelation, terminal]);
-  const [lastSeen] = useState(() => (typeof window === 'undefined' ? null : readLastSeen(date, terminal)));
+  const [lastSeen] = useState(() => (similarOnly || typeof window === 'undefined' ? null : readLastSeen(date, terminal)));
   useEffect(() => {
-    if (current && dayRelation === 'TODAY') writeLastSeen(lastSeenOf(current, terminal, nowIso));
+    if (!similarOnly && current && dayRelation === 'TODAY') writeLastSeen(lastSeenOf(current, terminal, nowIso));
     // Remember only the values; re-render with the same values writes the same entry.
-  }, [current, dayRelation, terminal, nowIso]);
+  }, [current, dayRelation, terminal, nowIso, similarOnly]);
 
   if (flights === undefined || history === undefined) return <p className="prep-note" data-testid="radar-loading">{copy.loading[lang]}</p>;
   if (history.status === 'FAILED' || flights.status === 'FAILED') return <p className="prep-note" data-testid="radar-failed">{copy.failed[lang]}</p>;
   if (flights.payload.truncated) return <p className="prep-note" data-testid="radar-incomplete">{copy.incomplete[lang]}</p>;
   if (!current) return <p className="prep-note" data-testid="radar-no-current">{copy.noCurrent[lang]}</p>;
 
-  const complete = history.days.filter((day) => day.complete);
-  const { items, weekdayDays } = radar({ current, history: history.days, lastSeen: lastSeen && lastSeen.checkedAt < nowIso ? lastSeen : null, terminal, holidays });
+  const changes = similarOnly ? null : radar({ current, history: history.days, lastSeen: lastSeen && lastSeen.checkedAt < nowIso ? lastSeen : null, terminal, holidays });
   const similar = similarDays({ current, history: history.days, isHoliday });
   const eligible = history.days.filter((day) => day.complete && day.day < current.day && day.total > 0 && day.hours.some((value) => value > 0))
     .sort((a, b) => a.day.localeCompare(b.day));
-  const comparable = items.some((item) => item.kind.startsWith('WEEKDAY'));
 
   return <div data-testid="day-radar">
-    <h3 data-heading="subsection"><span className="heading-marker" aria-hidden="true"/>{copy.radarTitle[lang]}</h3>
-    <ol className="prep-facts" data-testid="radar-items">
-      {items.map((item, index) => <li key={index} data-kind={item.kind}><strong>{radarLine(item, terminal, lang, kstClock, current.day)}</strong></li>)}
-    </ol>
-    {!weekdayDays.length && <p className="prep-note" data-testid="radar-no-history">{copy.noHistory(complete.length, lang)}</p>}
-    {weekdayDays.length > 0 && !comparable && <p className="prep-note" data-testid="radar-within">{copy.withinRange(weekdayDays.length, lang)}</p>}
-    <details className="prep-evidence"><summary>{copy.evidence[lang]}</summary>
-      <p className="prep-note">{copy.rule[lang]}</p>
-      <p className="prep-note" data-testid="radar-days">{weekdayDays.map((day) => dayLabel(day.day, lang)).join(', ') || '—'}</p>
-      <p className="prep-note">{copy.basis[lang]}</p>
-    </details>
-
-    <h3 data-heading="subsection" style={{ marginTop: 18 }}><span className="heading-marker" aria-hidden="true"/>{dayRelation==='TODAY'?copy.conciseSimilarTitle[lang]:`${copy.selectedSimilarTitle[lang]} · ${current.day}`} · {terminal}</h3>
+    {changes && <>
+      <h3 data-heading="subsection"><span className="heading-marker" aria-hidden="true"/>{copy.radarTitle[lang]}</h3>
+      <ol className="prep-facts" data-testid="radar-items">
+        {changes.items.map((item, index) => <li key={index} data-kind={item.kind}><strong>{radarLine(item, terminal, lang, kstClock, current.day)}</strong></li>)}
+      </ol>
+      {!changes.weekdayDays.length && <p className="prep-note" data-testid="radar-no-history">{copy.noHistory(history.days.filter(day=>day.complete).length, lang)}</p>}
+      {changes.weekdayDays.length > 0 && !changes.items.some(item=>item.kind.startsWith('WEEKDAY')) && <p className="prep-note" data-testid="radar-within">{copy.withinRange(changes.weekdayDays.length, lang)}</p>}
+      <details className="prep-evidence"><summary>{copy.evidence[lang]}</summary>
+        <p className="prep-note">{copy.rule[lang]}</p>
+        <p className="prep-note" data-testid="radar-days">{changes.weekdayDays.map((day) => dayLabel(day.day, lang)).join(', ') || '—'}</p>
+        <p className="prep-note">{copy.basis[lang]}</p>
+      </details>
+    </>}
+    <h3 data-heading="subsection" style={changes ? { marginTop: 18 } : undefined}><span className="heading-marker" aria-hidden="true"/>{dayRelation==='TODAY'?copy.conciseSimilarTitle[lang]:`${copy.selectedSimilarTitle[lang]} · ${current.day}`} · {terminal}</h3>
     <details className="prep-evidence"><summary>{copy.evidence[lang]}</summary>
       <p className="prep-note" data-testid="similar-scope">{copy.similarScope(current.day, eligible[0]?.day ?? null, eligible.at(-1)?.day ?? null, eligible.length, lang)}</p>
       <p className="prep-note">{copy.similarRule[lang]}</p><p className="prep-note">{copy.similarNote[lang]}</p>

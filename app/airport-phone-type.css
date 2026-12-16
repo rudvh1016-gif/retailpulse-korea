@@ -26,12 +26,17 @@
    & :where(.k-date,.k-label,.k-note,.glance-detail-link,.glance-insights>a[data-testid]>small) {font-size:.8125rem!important}
    & :where(.glance-insights>a[data-testid]>strong,.kt-route-change>div:first-child>b,.glance-zone-main strong,.glance-zone-main>span) {font-size:1.0625rem!important}
    & :where(.kt-route-change>div:first-child>strong,.kt-gates>summary,.glance-window-time b) {font-size:1rem!important}
+   & .kt-growth .glance-window-time b {font-size:clamp(.875rem,4.1vw,1rem)!important}
+   & .kt-growth .glance-country-name span {font-weight:550!important}
    & :where(.kt-route-change .change-rate,.kt-gates button strong,.kt-gates time,.glance-zone-destinations span) {font-size:.875rem!important}
    & :where(.kt-gates .kt-numbers button,.focus-event-row h4,.focus-event-country) {font-size:.9375rem!important}
 
    /* Airport, country comparisons, preparation and More */
    & :where(.airport-metric-value) {font-size:2rem!important}
-   & :where(.airport-mtd-total,.kt-compare-grid .kt-current) {font-size:1.75rem!important}
+   & :where(.airport-mtd-total,.kt-similar .kt-current) {font-size:1.75rem!important}
+   & .kt-weekday .kt-current {font-size:1.375rem!important}
+   & .kt-weekday .kt-difference :is(span,strong) {font-size:.8125rem!important}
+   & .airport-month-chart .airport-month-readout small {font-size:.8125rem!important}
    & :where(.gate-visual-count strong) {font-size:1.375rem!important}
    & :where(.airport-month-zone-title) {font-size:1.125rem!important}
    & :where(.kt-current-mean,.airport-country-changes h4,.preparation-list-title) {font-size:1.0625rem!important}

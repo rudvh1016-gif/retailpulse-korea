@@ -149,12 +149,13 @@ for (const count of [22, 31]) {
       const plot = (await chart.locator('.airport-month-plot').boundingBox())!;
       const ticks = (await chart.locator('.airport-month-ticks').boundingBox())!;
       const figure = (await chart.boundingBox())!;
-      expect(plot.width).toBeCloseTo(Math.max(figure.width, count * 44), 0);
+      const pitch = width<=600 ? 32 : 44;
+      expect(plot.width).toBeCloseTo(Math.max(figure.width, count * pitch), 0);
       expect((await chart.locator('.airport-month-scroll').boundingBox())!.width).toBeCloseTo(figure.width,0);
       expect(ticks.width).toBeCloseTo(plot.width, 0);
       const first = (await bars.first().boundingBox())!;
       const second = (await bars.nth(1).boundingBox())!;
-      expect(second.x - first.x).toBeGreaterThanOrEqual(43.9);
+      expect(second.x - first.x).toBeGreaterThanOrEqual(pitch-.1);
       expect(first.width).toBeCloseTo((second.x - first.x) * .36, 1);
       expect(first.width).toBeGreaterThan(5.5);
       expect(first.width).toBeLessThan(second.x-first.x);
@@ -179,3 +180,22 @@ for (const count of [22, 31]) {
     });
   }
 }
+
+test('the Korean phone chart opens on the KST date even with a later forecast', async ({page})=>{
+  const summary = fiveDays();
+  Object.assign(summary,{todayKst:'2026-09-04',serviceDateKst:'2026-09-04',generatedAt:'2026-09-04T10:00:00+09:00'});
+  await page.setViewportSize({width:390,height:844});
+  await page.clock.setFixedTime(new Date(summary.generatedAt));
+  await page.route('**/api/live/summary**',routeSummary(summary));
+  await page.goto('/ko/airport');
+  const chart=page.getByTestId('airport-mtd').locator('.airport-month-chart');
+  const today=chart.locator('button[aria-current="date"]');
+  await expect(today).toHaveAttribute('aria-pressed','true');
+  await expect(today).not.toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  await expect(chart.locator('.month-chart-tip')).toContainText('오늘 9/4 101,000명');
+  await expect(chart.locator('.airport-month-readout small')).toContainText('403,000명');
+  expect((await chart.boundingBox())!.height).toBeLessThan(250);
+  await chart.locator('.airport-month-picks button').first().click();
+  await expect(chart.locator('.month-chart-tip')).toContainText('9/1 100,000명');
+  await expect(today).toHaveAttribute('aria-pressed','false');
+});

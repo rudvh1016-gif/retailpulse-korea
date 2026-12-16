@@ -161,7 +161,7 @@ export function useInstallPrompt() {
   return { installed, deferred, setDeferred, setJustInstalled };
 }
 
-export function InstallAppButton({ lang, prompt }: { lang: InstallLang; prompt: ReturnType<typeof useInstallPrompt> }) {
+export function InstallAppButton({ lang, prompt, more = false }: { lang: InstallLang; prompt: ReturnType<typeof useInstallPrompt>; more?: boolean }) {
   const guide = installGuide(lang);
   const compactLabel = { ko: '앱 설치', en: 'Install', zh: '安装', ja: '追加' }[lang];
   const [open, setOpen] = useState(false);
@@ -172,19 +172,18 @@ export function InstallAppButton({ lang, prompt }: { lang: InstallLang; prompt: 
   const platform = detectInstallPlatform(userAgent,userAgent ? navigator.maxTouchPoints : 0);
   const { installed, deferred, setDeferred, setJustInstalled } = prompt;
 
-  // A mobile reader can come here from the introduction menu. Wait for the
-  // actual home toolbar (the transient header can unmount during hydration).
+  // The introduction menu links directly to the installation guide in More.
   useEffect(() => {
     const url=new URL(window.location.href);
-    if(url.searchParams.get("install")!=="1" || installed || !triggerRef.current?.closest(".kt-hub")) return;
+    if(!more || url.searchParams.get("install")!=="1") return;
     const id=requestAnimationFrame(()=>{
       url.searchParams.delete("install");
       window.history.replaceState(window.history.state,"",url);
       // Opening from a link does not grant user activation for an OS prompt.
-      setOpen(true);
+      if (!installed) setOpen(true);
     });
     return ()=>cancelAnimationFrame(id);
-  },[installed]);
+  },[installed,more]);
 
   useEffect(() => {
     if (!open || installed) return;
@@ -262,8 +261,19 @@ export function InstallAppButton({ lang, prompt }: { lang: InstallLang; prompt: 
       aria-controls="install-dialog"
       aria-expanded={open}
     >
-      <span className="install-app-label">{guide.buttonLabel}</span>
-      <span className="install-app-compact-label" aria-hidden="true">{compactLabel}</span>
+      {more ? <>
+        <span className="install-logo" aria-hidden="true"/>
+        <span className="install-copy">
+          <strong>{guide.buttonLabel}</strong>
+          <span>{platform === "desktop"
+            ? {ko:"컴퓨터에 코리테일 설치",en:"Install KORETAIL on your computer",zh:"将 KORETAIL 安装到电脑",ja:"パソコンに KORETAIL を追加"}[lang]
+            : {ko:"홈 화면에 코리테일 추가",en:"Add KORETAIL to your home screen",zh:"将 KORETAIL 添加到主屏幕",ja:"ホーム画面に KORETAIL を追加"}[lang]}</span>
+        </span>
+        <span className="install-action" aria-hidden="true"><GlanceIcon name="download" size={21}/></span>
+      </> : <>
+        <span className="install-app-label">{guide.buttonLabel}</span>
+        <span className="install-app-compact-label" aria-hidden="true">{compactLabel}</span>
+      </>}
     </button>
     {open && <dialog
       ref={dialogRef}

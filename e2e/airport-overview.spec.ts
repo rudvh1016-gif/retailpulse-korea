@@ -59,7 +59,8 @@ test('the Airport page keeps one visible model and both daily histories with sha
   await expect(overview.getByTestId('overview-T2')).toHaveCount(0);
   await expect(t1.getByTestId('day-radar-section')).toHaveCount(2);
   await t1.getByTestId('day-radar-section').first().scrollIntoViewIfNeeded();
-  await expect(t1.getByTestId('radar-no-history').first()).toBeVisible();
+  await expect(t1.getByTestId('similar-none').first()).toBeVisible();
+  await expect(t1.getByTestId('radar-items')).toHaveCount(0);
   // Switching to T2 shows T2 only, reusing the same two reads.
   await page.getByRole('tab', { name:'T2',exact:true }).click();
   await expect(overview).toHaveAttribute('data-terminals', 'T2');
@@ -68,7 +69,9 @@ test('the Airport page keeps one visible model and both daily histories with sha
   await expect(map.getByTestId('model-whole-day')).toContainText('편');
   await expect(overview.getByTestId('overview-T1')).toHaveCount(0);
   await t2.getByTestId('day-radar-section').scrollIntoViewIfNeeded();
-  await expect(t2.getByTestId('radar-no-history')).toBeVisible();
+  await expect(t2.getByTestId('similar-none')).toBeVisible();
+  await expect(t2).not.toContainText('오늘 달라진 것');
+  await expect(t2.getByTestId('day-radar').locator('.prep-evidence')).toHaveCount(1);
   expect(flightRequests.length, 'one flights read per date, shared by both terminals').toBe(1);
   expect(historyRequests.length, 'one stored-history read per date, shared by both terminals').toBe(1);
   // The intro says what the counts are not; the data blocks never call flights customers.

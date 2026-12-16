@@ -49,7 +49,7 @@ const COMMON_ORDER = [
 
 // Both fixtures cover 13 days. Only the chart's own scrollport can overflow.
 // Test its width and the actual reachability of the edge labels and day controls.
-async function expectMonthScroll(mtd: Locator) {
+async function expectMonthScroll(mtd: Locator, pitch: number) {
   const strip = mtd.locator(".airport-month-chart > .airport-month-scroll");
   await expect(strip).toHaveCSS("overflow-x", "auto");
   const controls = strip.locator(".airport-month-picks button");
@@ -74,7 +74,7 @@ async function expectMonthScroll(mtd: Locator) {
     }
   });
   expect(geometry.start && geometry.end, "both edge dates must fit when reached").toBe(true);
-  expect(Math.abs(geometry.full - Math.max(geometry.width, 13 * 44))).toBeLessThanOrEqual(1);
+  expect(Math.abs(geometry.full - Math.max(geometry.width, 13 * pitch))).toBeLessThanOrEqual(1);
 }
 
 for (const lang of ["ko", "en", "zh", "ja"] as const) {
@@ -197,7 +197,7 @@ for (const lang of ["ko", "en", "zh", "ja"] as const) {
       }
 
       // All descendants of the scrollport still participate in the clipping check.
-      await expectMonthScroll(mtd);
+      await expectMonthScroll(mtd,lang==='ko' && width<=600 ? 32 : 44);
       const clipped = await page.locator('.airport-sum-formula *, .airport-mtd *:not(.airport-month-chart > .airport-month-scroll)').evaluateAll(els => els
         .map(el => ({ text: (el.textContent ?? "").trim().slice(0, 40), over: el.scrollWidth - el.clientWidth }))
         .filter(x => x.over > 1));
@@ -284,7 +284,7 @@ for (const lang of ["ko", "en", "zh", "ja"] as const) {
       expect(cumulativeText, "no cumulative figure may be reported past a gap").not.toMatch(/[0-9]/);
       expect(cumulativeText).toContain(mtdCopy.cumulative[lang]);
 
-      await expectMonthScroll(mtd);
+      await expectMonthScroll(mtd,lang==='ko' && width<=600 ? 32 : 44);
       expect(await page.locator('.airport-mtd *:not(.airport-month-chart > .airport-month-scroll)').evaluateAll(els => els
         .map(el => ({ text: (el.textContent ?? "").trim().slice(0, 40), over: el.scrollWidth - el.clientWidth }))
         .filter(x => x.over > 1)), "no clipped text in the partial month block").toEqual([]);

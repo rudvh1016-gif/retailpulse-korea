@@ -10,7 +10,14 @@ for(const [width,height,scale,file] of [[360,800,3,1100],[390,844,3,1100],[430,9
  await page.route('**/api/live/summary*',routeSummary(SUMMARY_FIXTURE));
  await page.route('**/api/live/flights*',route=>route.fulfill({json:{mode:'live-flights',serviceDateKst:SUMMARY_FIXTURE.serviceDateKst,flights:[],truncated:false}}));
  await page.route('**/api/live/airport-months*',route=>route.fulfill({json:{status:'MISSING',month:null,months:[],calculatedAt:null,data:null}}));
+ const artwork:string[]=[];
+ page.on('request',request=>{if(request.url().includes('/images/airport-glance/'))artwork.push(request.url());});
  await page.goto('/ko');
+ await expect(page.getByTestId('glance-future')).toBeVisible();
+ await expect(page.locator('.glance-art-frame,.kt-map')).toHaveCount(0);
+ expect(artwork).toEqual([]);
+ // Other locales retain the illustrated layout.
+ await page.goto('/en');
  const img=page.locator('.glance-art-frame>img');
  await expect.poll(()=>img.evaluate(e=>(e as HTMLImageElement).complete&&(e as HTMLImageElement).naturalWidth>0)).toBe(true);
  const {src,rendered}=await img.evaluate(e=>{const image=e as HTMLImageElement;return {src:new URL(image.currentSrc).pathname,rendered:image.getBoundingClientRect().width};});

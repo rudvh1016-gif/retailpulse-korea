@@ -53,8 +53,8 @@ export function AirportDepartureOverview({ lang, terminal, date }: { lang: Lang;
       ? <><p className="prep-note" data-testid="overview-no-flights">{copy.noFlights[lang]}</p><DepartureMapSection lang={lang} summary={summary} terminal={shown} nowIso={nowIso} holidays={holidays} defaultBuildingScope={terminal} modelPlacement="airport-departure-model-slot"/></>
       : <div key={shown} data-testid={`overview-${shown}`}>
         <DepartureMapSection lang={lang} summary={summary} terminal={shown} nowIso={nowIso} holidays={holidays} defaultBuildingScope={terminal} modelPlacement="airport-departure-model-slot"/>
-        <DayRadarSection lang={lang} summary={summary} terminal={shown} nowIso={nowIso} holidays={holidays} isHoliday={cnJpHoliday}/>
-        {terminal==='all'&&<DayRadarSection lang={lang} summary={summary} terminal="T2" nowIso={nowIso} holidays={holidays} isHoliday={cnJpHoliday}/>}
+        <DayRadarSection similarOnly={lang==='ko'} lang={lang} summary={summary} terminal={shown} nowIso={nowIso} holidays={holidays} isHoliday={cnJpHoliday}/>
+        {terminal==='all'&&<DayRadarSection similarOnly={lang==='ko'} lang={lang} summary={summary} terminal="T2" nowIso={nowIso} holidays={holidays} isHoliday={cnJpHoliday}/>}
       </div>}
     <p className="prep-note" data-testid="sides-notice">{copy.notice[lang]}</p>
   </>);

@@ -26,8 +26,13 @@ for (const width of [320, 390, 1440]) for (const locale of ['ko', 'en', 'zh', 'j
     await prepare(page);
     await page.goto(`/${locale}/more?terminal=T2&email=private#settings`, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
+    const install = page.locator('.more-view > .install-app-button');
+    await expect(install).toBeVisible();
     const share = page.getByTestId('site-share');
     await expect(share).toBeVisible();
+    const buttonBox = await install.boundingBox();
+    expect(buttonBox!.height).toBeGreaterThanOrEqual(44);
+    expect(buttonBox!.y+buttonBox!.height).toBeLessThanOrEqual((await share.boundingBox())!.y);
     const bounds = await share.boundingBox(), intro = await page.locator('.more-view > .view-intro').boundingBox();
     expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(intro!.y + 1);
     const button = share.getByRole('button').first();

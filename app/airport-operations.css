@@ -157,8 +157,10 @@
 @media(max-width:860px){
  .app.lang-ko .airport-facilities .facility-list {grid-template-columns:minmax(0,1fr)}
  .app.lang-ko .airport-facilities .facility-card {padding:16px}
- .app.lang-ko .airport-facilities .facility-filter-row button {font-size:14px;padding:0 6px}
- .app.lang-ko .airport-facilities .facility-filter-row:nth-child(2) {display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+ .app.lang-ko .airport-facilities .facility-filter-row button {font-size:clamp(12px,3.6vw,14px);padding:0 2px;min-width:0}
+ .app.lang-ko .airport-facilities .facility-filter-row {display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+ .app.lang-ko .airport-facilities .facility-filter-row button.active::after {background:#075bcc}
+ .app.lang-ko .airport-facilities .facility-filter-row:nth-child(2) button.active::after {display:none}
 }
 
 /* Distinguish full-month route totals from the daily means in the comparison. */
