@@ -135,3 +135,53 @@ for (const width of [320,390,1440]) test('one-line peak and shift preview at '+w
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await expect(page.locator('.brief-bottom a')).toHaveAttribute('href','/ko?insight=briefing');
 });
+
+for (const [width,height] of [[375,667],[390,844]]) {
+  test('mobile scroll advances and reverses the tour at '+width, async ({page})=>{
+    await page.setViewportSize({width,height});
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await page.goto('/service-guide.html');
+    await page.evaluate(()=>document.fonts.ready);
+    const scroll = (selector:string, fraction:number) => page.locator(selector).evaluate((node:HTMLElement,f)=>{
+      const pin = node.firstElementChild as HTMLElement;
+      const top = node.offsetTop - document.querySelector('header')!.offsetHeight;
+      window.scrollTo({top:top + (node.offsetHeight-pin.offsetHeight)*f, behavior:'instant'});
+    },fraction);
+    const story = page.locator('.story .pin');
+    await expect(story).toHaveCSS('position','sticky');
+    for(const [index,f] of [.1,.38,.68].entries()){
+      await scroll('.story',f);
+      await expect(story.locator('.step').nth(index)).toHaveAttribute('aria-pressed','true');
+      await expect(story.locator('.screen.on strong')).toHaveText(['96,447명','11분','528편'][index]);
+    }
+    await scroll('.story',.99);
+    await expect(story.locator('.float')).toHaveCSS('opacity','1');
+    await expect(story.locator('.bridge')).toHaveCSS('opacity','1');
+    const row = page.locator('.gallery .row');
+    const current = () => row.evaluate(el=>Math.round(el.scrollLeft/(el.scrollWidth-el.clientWidth)*4));
+    await expect(page.locator('.gallery .pin')).toHaveCSS('position','sticky');
+    for(const [index,f] of [.03,.28,.5,.72,.96].entries()){
+      await scroll('.gallery',f);
+      await expect.poll(current).toBe(index);
+      await expect(row.locator('a').nth(index)).toBeInViewport({ratio:.95});
+    }
+    await scroll('.gallery',.5);
+    await expect.poll(current).toBe(2);
+    await page.getByRole('button',{name:'다음 카드'}).click();
+    await expect.poll(current).toBe(3);
+    await scroll('.end',.97);
+    await expect(page.locator('.end-actions')).toHaveCSS('opacity','1');
+    for(const [index,f] of [.1,.48,.86].entries()){
+      await scroll('#briefing',f);
+      await expect(page.locator('.brief-choices button').nth(index)).toHaveAttribute('aria-pressed','true');
+      await expect(page.locator('.brief-bottom .go')).toBeInViewport({ratio:.98});
+    }
+    await scroll('.story',.03);
+    await expect(story.locator('.screen.on strong')).toHaveText('96,447명');
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await expect(story).toHaveCSS('position','relative');
+    await expect(page.locator('.gallery .pin')).toHaveCSS('position','relative');
+    await expect(page.locator('.gallery .row')).toHaveCSS('transform','none');
+    await expect(page.locator('.brief-pin')).toHaveCSS('position','static');
+  });
+}
