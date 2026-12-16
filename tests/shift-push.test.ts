@@ -6,7 +6,8 @@ import { createECDH, randomBytes, createDecipheriv, hkdfSync, createPublicKey, v
 import { due, changes, validPlan, scopeOf, type AlertPlan } from '../lib/shift-alerts';
 import { shiftKstDay } from '../lib/kst';
 import { subscriptions, knownProvider, type PushEnv } from '../lib/shift-subscriptions';
-import { sendPush, dispatchDue } from '../scripts/shift-push';
+import { runInNewContext } from 'node:vm';
+import { sendPush, dispatchDue, sendCollectedBatch } from '../scripts/shift-push';
 const plan: AlertPlan = {
   day: '2026-12-16',
   when: 'morning',
@@ -217,6 +218,8 @@ test('registration off by default, bounded and encrypted. Concurrent runs claim 
   );
   await call({ owner }, 'DELETE');
   assert.equal(records().length, 0);
+  assert.equal((await call(undefined, 'PATCH')).status, 409);
+  assert.equal(records().length, 0);
   assert.equal((await dispatchDue(opts)).accepted, 0);
   sql.close();
 });
@@ -240,4 +243,83 @@ test('expired endpoints removed, ambiguous provider errors never replayed, cance
   });
   assert.equal(r.accepted, 0);
   sql.close();
+});
+
+test('collected batch delivers a single encrypted reminder to a stub without flight data, gated by verified budget', async () => {
+  const { call, opts, sql, owner } = context();
+  assert.equal((await call({ owner, device, plan: { ...plan, task: true } })).status, 200);
+  let seen = 0;
+  const send: typeof fetch = async (endpoint, request) => {
+    seen++;
+    assert.equal(endpoint, device.endpoint);
+    assert.equal(new Headers(request!.headers).get('content-encoding'), 'aes128gcm');
+    assert.equal(Buffer.from(request!.body as Uint8Array).includes('task'), false);
+    return new Response(null, { status: 201 });
+  };
+  for (const budget of [
+    { ...opts.budget, largestBytes: 350000000 },
+    { ...opts.budget, checkedAt: now - 900001 },
+  ]) {
+    assert.equal((await sendCollectedBatch({ ...opts, budget }, {}, keys, send)).accepted, 0);
+  }
+  assert.equal(seen, 0);
+  assert.equal((await sendCollectedBatch(opts, {}, keys, send)).accepted, 1);
+  assert.equal((await sendCollectedBatch(opts, {}, keys, send)).accepted, 0);
+  assert.equal(seen, 1);
+  sql.close();
+});
+test('closed app push opens a fixed same-origin briefing without exposing settings or accepting a supplied URL', async () => {
+  const handlers: Record<string, (e: object) => void> = {};
+  const urls: string[] = [],
+    posted: object[] = [];
+  const message = {
+    day: plan.day,
+    events: ['peak'],
+    at: now,
+    source: 'https://example.org/calendar',
+    url: 'https://example.org/foreign',
+  };
+  let shown: { body: string; data: object } | undefined;
+  const self = {
+    location: { origin: 'https://koretaildata.com' },
+    addEventListener: (type: string, fn: (e: object) => void) => {
+      handlers[type] = fn;
+    },
+    registration: {
+      showNotification: async (_title: string, options: typeof shown) => {
+        shown = options;
+      },
+    },
+    clients: {
+      matchAll: async () => [],
+      openWindow: async (url: string) => {
+        urls.push(url);
+        return { postMessage: (v: object) => posted.push(v) };
+      },
+    },
+  };
+  runInNewContext(readFileSync('public/shift-push.js', 'utf8'), { self, URL });
+  assert.equal(handlers.fetch, undefined);
+  let outcome: Promise<void> | undefined;
+  const waitUntil = (p: Promise<void>) => {
+    outcome = p;
+  };
+  handlers.push({ data: { json: () => message }, waitUntil });
+  await outcome;
+  assert.equal(shown?.body, '다음 근무에 확인할 변화가 있어요');
+  const click = (data: object) => handlers.notificationclick({ notification: { close() {}, data }, waitUntil });
+  click({ ...message, day: '../path' });
+  assert.equal(urls.length, 0);
+  click(shown!.data);
+  await outcome;
+  assert.deepEqual(urls, ['https://koretaildata.com/ko?insight=briefing&via=push&date=' + plan.day]);
+  const request = (url: string) =>
+    handlers.message({
+      source: { url, postMessage: (v: object) => posted.push(v) },
+      data: { type: 'shift-reason', day: plan.day },
+    });
+  request(message.url);
+  assert.equal(posted.length, 1);
+  request(urls[0]);
+  assert.equal(posted.length, 2);
 });

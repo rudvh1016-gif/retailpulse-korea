@@ -35,16 +35,12 @@ export async function fixtures(page:Page){
   return route.fulfill({json:{status:'READY',month:date.slice(0,7),data:{day:date,previousDay,passengers:{all:null,T1:null,T2:null},flights:null,selectedFlights:{all:6,T1:1,T2:5,CONCOURSE:0},...(date===day?{selectedFlightSnapshot:{day:date,retrievedAt:`${date}T06:00:00+09:00`,provisional:true}}:{})}}});
  });
 }
-export async function saveShift(page:Page){
- const settings=page.getByTestId('shift-settings');await expect(settings).toBeVisible();
- // The label-text matcher includes nested options; the accessible combobox
- // name remains the field label, as confirmed by the browser's ARIA snapshot.
- await settings.getByRole('combobox',{name:'터미널',exact:true}).selectOption('T2');
- await settings.getByRole('combobox',{name:'매장 위치 (선택)',exact:true}).selectOption('WEST');
- await settings.getByRole('combobox',{name:'업종',exact:true}).selectOption('fashion');
- await settings.getByRole('combobox',{name:'근무 시작',exact:true}).selectOption('07:00');
- await settings.getByRole('combobox',{name:'근무 종료',exact:true}).selectOption('15:00');
- await settings.getByRole('button',{name:'저장하고 보기',exact:true}).click();
+export async function saveShift(page:Page, industry='fashion'){
+ const fields=page.getByTestId('shift-settings');
+ for(const [name,value] of [['터미널','T2'],['매장 위치 (선택)','WEST'],['업종',industry],['근무 시작','07:00'],['근무 종료','15:00']]){
+   await fields.getByRole('combobox',{name,exact:true}).selectOption(value);
+ }
+ await fields.getByRole('button',{name:'저장하고 보기',exact:true}).click();
  await expect(page.getByTestId('shift-briefing')).toHaveAttribute('data-configured','true');
  await expect(page.getByTestId('shift-count').locator('strong')).toHaveText('4');
 }

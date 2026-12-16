@@ -176,7 +176,7 @@ export function useSeller(input: SellerInput | undefined, industry: IndustryId |
   const book = draft?.scope === scope ? draft.book : memory || !today ? empty() : readBook(scope, today);
   const facts = input && today ? shiftFacts(input, zone) : null;
   const rows = facts?.area;
-  const at = input?.flights?.retrievedAt ?? '';
+  const at = input?.flights?.serviceDateKst === day ? (input.flights.retrievedAt ?? '') : '';
   const diff = useDifference(
     day,
     scope + AIRPORT_SIDES_VERSION,
@@ -227,6 +227,7 @@ export function useSeller(input: SellerInput | undefined, industry: IndustryId |
     top: (
       <div className="seller" data-testid="seller-brief">
         {explanation && <p>{explanation}</p>}
+        {via === 'push' && <AlertReason key={day} day={day} />}
         {day !== today && (
           <button type="button" onClick={() => input.onDate?.(today)}>
             오늘로 돌아가기
@@ -372,8 +373,8 @@ export function useSeller(input: SellerInput | undefined, industry: IndustryId |
         )}
         {!memory && (
           <ShiftAlerts
-            key={scope + ':alerts'}
-            {...{ day, today, terminal, zone, start, end, scope }}
+            key={scope + ':alerts:' + day}
+            {...{ today, terminal, zone, start, end, scope }}
             tasks={todo.length > 0}
             off={book.off}
             suggest={valid && !!rows && (saved || !!diff)}
@@ -385,4 +386,33 @@ export function useSeller(input: SellerInput | undefined, industry: IndustryId |
     beforeShare: <Recall {...shared} {...times} now={off ? -1 : now} key={scope + day} />,
     talk: <SellerTalk industry={industry} />,
   };
+}
+
+function AlertReason({ day }: { day: string }) {
+  const [reason, setReason] = useState('');
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    const names: Record<string, string> = {
+      task: '직접 설정한 준비사항',
+      peak: '출발편 집중 시간 이동',
+      increase: '최근 같은 요일 대비 목적지 증가',
+      mix: '목적지 비중 변화',
+      holiday: '관심 국가의 연휴 시작',
+    };
+    function receive({ data }: MessageEvent) {
+      if (data?.type !== 'shift-alert' || data.day !== day || !Array.isArray(data.events)) return;
+      const list = data.events.filter((x: string) => Object.hasOwn(names, x)).map((x: string) => names[x]);
+      if (Number.isFinite(data.at)) list.push('운항 자료 ' + kstMinute(new Date(data.at).toISOString()) + ' KST');
+      if (data.events.includes('holiday') && typeof data.source === 'string' && data.source.startsWith('https://'))
+        list.push(day + ' · ' + data.source);
+      setReason(list.join(' · '));
+    }
+    navigator.serviceWorker.addEventListener('message', receive);
+    navigator.serviceWorker
+      .getRegistration('/shift-notifications/')
+      .then((r) => r?.active?.postMessage({ type: 'shift-reason', day }))
+      .catch(() => {});
+    return () => navigator.serviceWorker.removeEventListener('message', receive);
+  }, [day]);
+  return <p role="status">{reason}</p>;
 }

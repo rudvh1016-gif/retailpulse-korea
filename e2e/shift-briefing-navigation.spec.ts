@@ -2,11 +2,25 @@ import {test,expect,type Page} from '@playwright/test';
 import summary from './fixtures/airport-focus/summary.json' with {type:'json'};
 import {BUSINESS_KEY} from '../lib/business-preferences';
 
-import {day,now,fixtures,saveShift,flightData} from './fixtures/seller';
+import {day,now,fixtures,flightData} from './fixtures/seller';
 const checkKey='koretail-shift-check-v1';
 const tabOrder=['overview','briefing','rhythm'];
 const tabLabels=['공항한눈에','내 근무 브리핑','출발편 비교'];
 const shift={version:1,place:'airport',terminal:'T2',side:'WEST',hours:{open:'07:00',close:'15:00'}};
+async function saveShift(page:Page){
+ const settings=page.getByTestId('shift-settings');await expect(settings).toBeVisible();
+ // The label-text matcher includes nested options; the accessible combobox
+ // name remains the field label, as confirmed by the browser's ARIA snapshot.
+ await settings.getByRole('combobox',{name:'터미널',exact:true}).selectOption('T2');
+ await settings.getByRole('combobox',{name:'매장 위치 (선택)',exact:true}).selectOption('WEST');
+ await settings.getByRole('combobox',{name:'업종',exact:true}).selectOption('fashion');
+ await settings.getByRole('combobox',{name:'근무 시작',exact:true}).selectOption('07:00');
+ await settings.getByRole('combobox',{name:'근무 종료',exact:true}).selectOption('15:00');
+ await settings.getByRole('button',{name:'저장하고 보기',exact:true}).click();
+ await expect(page.getByTestId('shift-briefing')).toHaveAttribute('data-configured','true');
+ await expect(page.getByTestId('shift-count').locator('strong')).toHaveText('4');
+}
+
 async function checkHeader(page:Page){
  await page.evaluate(()=>document.fonts.ready);
  const links=page.locator('.site-header .top-nav a:visible');

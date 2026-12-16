@@ -93,7 +93,7 @@ export async function subscriptions(request: Request, env: PushEnv, now = Date.n
   if (url.search || url.origin !== 'https://koretaildata.com') return reply(403, 'blocked');
   if (request.method === 'GET') return active ? reply(200, 'ready', pub) : reply(503, 'off');
   if (
-    !['POST', 'DELETE'].includes(request.method) ||
+    !['POST', 'DELETE', 'PATCH'].includes(request.method) ||
     request.headers.get('Origin') !== url.origin ||
     request.headers.get('content-type') !== 'application/json'
   )
@@ -134,6 +134,21 @@ export async function subscriptions(request: Request, env: PushEnv, now = Date.n
     }
     const device = { endpoint, keys: { p256dh: keys.p256dh, auth: keys.auth } };
     const fingerprint = await digest(endpoint);
+    const existing = await db
+      .prepare('SELECT body,device FROM shift_opt_in WHERE owner=?')
+      .bind(id)
+      .first<{ body: string; device: string }>();
+    // A verification after re-opening a tab must not resurrect a cancelled schedule or write unchanged data.
+    if (existing) {
+      const old = await reveal(existing.body, secret, id);
+      if (
+        existing.device === fingerprint &&
+        JSON.stringify(old.device) === JSON.stringify(device) &&
+        JSON.stringify(old.plan) === JSON.stringify(plan)
+      )
+        return reply(200, 'active');
+    }
+    if (request.method === 'PATCH') return reply(409, 'refresh');
     const payload = await seal({ plan, device }, secret, id);
     // Each new registration needs both a free slot and a unique endpoint.
     // Only the random device capability may renew it or cancel it.

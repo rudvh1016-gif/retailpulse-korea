@@ -12,7 +12,6 @@ const api = '/api/shift-push',
   cancelling = 'koretail-push-remove-v1';
 type State = { owner: string; plan: AlertPlan; scope: string };
 type Props = {
-  day: string;
   today: string;
   terminal: 'T1' | 'T2';
   zone: Zone;
@@ -38,7 +37,7 @@ function capability() {
   if (!setLocal(ownerKey, secret)) throw Error('storage');
   return secret;
 }
-async function post(method: 'POST' | 'DELETE', data: object) {
+async function post(method: 'POST' | 'PATCH' | 'DELETE', data: object) {
   const response = await fetch(api, {
     method,
     headers: { 'Content-Type': 'application/json' },
@@ -47,7 +46,7 @@ async function post(method: 'POST' | 'DELETE', data: object) {
     referrerPolicy: 'no-referrer',
     signal: AbortSignal.timeout(8000),
   });
-  if (!response.ok || (await response.json()).state !== (method === 'POST' ? 'active' : 'off'))
+  if (!response.ok || (await response.json()).state !== (method === 'DELETE' ? 'off' : 'active'))
     throw Error('registration');
 }
 async function unsubscribe(owner: string) {
@@ -77,7 +76,7 @@ function support() {
   return '';
 }
 const denied = '브라우저의 사이트 설정이나 기기 설정에서 알림 권한을 확인해 주세요.';
-export function ShiftAlerts({ day, today, terminal, zone, start, end, tasks, off, scope, suggest }: Props) {
+export function ShiftAlerts({ today, terminal, zone, start, end, tasks, off, scope, suggest }: Props) {
   const [setup, ready] = useState<Setup | null>(null),
     [notice, say] = useState('알림 지원 확인 중'),
     [linked, link] = useState<State | null>(null);
@@ -90,7 +89,7 @@ export function ShiftAlerts({ day, today, terminal, zone, start, end, tasks, off
     previous?.scope === scope && due(previous.plan) > Date.now()
       ? previous.plan
       : {
-          day: day > today ? day : '',
+          day: '',
           terminal,
           zone,
           start,
@@ -170,7 +169,7 @@ export function ShiftAlerts({ day, today, terminal, zone, start, end, tasks, off
         // Reconcile only a consented registration, with the same date and settings.
         if (state.scope === scope) {
           try {
-            await post('POST', { owner: state.owner, device: sub.toJSON(), plan: state.plan });
+            await post('PATCH', { owner: state.owner, device: sub.toJSON(), plan: state.plan });
             if (alive) link(state);
           } catch {
             if (alive) say('서버 등록을 확인하지 못했어요. 다시 연결해 주세요.');
@@ -210,19 +209,19 @@ export function ShiftAlerts({ day, today, terminal, zone, start, end, tasks, off
   async function enable() {
     if (busy || !setup || blocked) return;
     // No awaited work, analytics or intermediate dialog before user activation.
-    const permission =
-      Notification.permission === 'default'
-        ? Notification.requestPermission()
-        : Promise.resolve(Notification.permission);
-    wait(true);
     try {
+      const permission =
+        Notification.permission === 'default'
+          ? Notification.requestPermission()
+          : Promise.resolve(Notification.permission);
+      wait(true);
       const decision = await permission;
       if (decision !== 'granted') {
         block(decision === 'denied');
         say(decision === 'denied' ? denied : '알림이 꺼져 있어요.');
         return;
       }
-      if (!planned || due(plan) <= Date.now()) {
+      if (!planned || due(plan) <= Date.now() || (plan.task && !tasks)) {
         requestDate(true);
         expand(true);
         say('수신할 근무일과 가능한 시간을 정해 주세요.');
@@ -313,7 +312,7 @@ export function ShiftAlerts({ day, today, terminal, zone, start, end, tasks, off
     <button
       type="button"
       className="shift-primary"
-      disabled={busy || !setup || blocked || removePending || !!active}
+      disabled={busy || !setup || blocked || removePending || !!active || (needDate && !planned)}
       onClick={enable}
     >
       {active ? '알림 켜짐' : linked || needDate ? '알림 설정 저장' : '알림 켜기'}

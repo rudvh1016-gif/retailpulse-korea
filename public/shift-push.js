@@ -16,6 +16,18 @@ self.addEventListener('push', (event) => {
     }),
   );
 });
+let lastReason;
+self.addEventListener('message', (event) => {
+  if (
+    event.data?.type !== 'shift-reason' ||
+    !lastReason ||
+    lastReason.until < Date.now() ||
+    event.data.day !== lastReason.value.day ||
+    event.source?.url !== lastReason.url
+  )
+    return;
+  event.source.postMessage(lastReason.value);
+});
 self.addEventListener('notificationclick', (event) => {
   const { day, events, at, source } = event.notification.data ?? {};
   event.notification.close();
@@ -24,6 +36,11 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(
     (async () => {
       // Keep reasons, sources and device data out of URLs and analytics.
+      lastReason = {
+        url: url.href,
+        until: Date.now() + 60000,
+        value: { type: 'shift-alert', day, events, at, source },
+      };
       const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
       const tab = all.find((x) => x.url === url.href);
       const next = tab ? await tab.focus() : await self.clients.openWindow(url.href);

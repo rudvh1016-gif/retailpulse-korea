@@ -180,3 +180,26 @@ export async function dispatchDue({ db, secret, now, approved, budget: b, eviden
   }
   return result;
 }
+
+// This exported entry point is deliberately not connected to a production timer.
+// Its caller must supply evidence from the collection it has already performed.
+type CollectedBatch = {
+  current?: ShiftBriefingInput;
+  previous?: ShiftBriefingInput;
+  history?: ShiftBriefingInput[];
+  holidays?: NonNullable<Evidence['holiday']>[];
+};
+export function sendCollectedBatch(
+  options: Omit<Options, 'deliver' | 'evidence'>,
+  batch: CollectedBatch,
+  keys: Vapid,
+  transport: typeof fetch = fetch,
+) {
+  const evidence = async (plan: AlertPlan): Promise<Evidence> => ({
+    current: batch.current && collected(plan, batch.current),
+    previous: batch.previous && collected(plan, batch.previous),
+    history: batch.history?.flatMap((day) => collected(plan, day) ?? []),
+    holiday: batch.holidays?.find((h) => h.country === plan.country && h.first === plan.day && h.verified),
+  });
+  return dispatchDue({ ...options, evidence, deliver: (device, data) => sendPush(device, data, keys, transport) });
+}

@@ -11,7 +11,8 @@ export function Tasks({ book, day, update, closing }: { closing: boolean } & Pro
   const chosen = tasks.map((t) => t.id);
   function change(t: Task, remove = false) {
     const tasks = book.tasks.filter((x) => x.id !== t.id);
-    if (!remove) tasks.push(t);
+    const index = book.tasks.findIndex((x) => x.id === t.id && x.chosen === t.chosen);
+    if (!remove) tasks.splice(index < 0 ? tasks.length : index, 0, t);
     const drop = remove || t.hidden || !t.chosen || t.done === day;
     update({
       ...book,
@@ -111,6 +112,10 @@ export function Tasks({ book, day, update, closing }: { closing: boolean } & Pro
                   return;
                 }
                 const item = { ...edit, id: edit.id || crypto.randomUUID(), name };
+                if (item.repeat !== 'favorite' && !chosen.includes(item.id) && chosen.length >= 3) {
+                  say('업무는 세 개까지 고를 수 있어요.');
+                  return;
+                }
                 if (item.repeat !== 'favorite' && !chosen.includes(item.id)) toggle(item);
                 else change(item);
                 setEdit(null);
