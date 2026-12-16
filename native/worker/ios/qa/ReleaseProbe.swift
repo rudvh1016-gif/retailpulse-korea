@@ -59,6 +59,10 @@ final class IPhoneReleaseProbe {
     func testInstalledRelease() async throws {
         folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("iphone-review")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        guard try await check("location.pathname.endsWith('/service-guide.html') && document.querySelector('header .go')?.textContent.includes('한눈에 열기') && document.querySelectorAll('.hour-chart i').length===24", "first-launch-service-intro", seconds: 30) else { return }
+        try await run("document.getElementById('later').click()")
+        guard try await check("document.getElementById('people').textContent==='8,421명'", "intro-hour-selection") else { return }
+        try await run("document.querySelector('header .go').click()")
         for _ in 0..<100 {
             if (try? await value("document.getElementById('title') !== null")) == "true" { break }
             try await Task.sleep(nanoseconds: 250_000_000)

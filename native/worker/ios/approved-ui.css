@@ -100,7 +100,7 @@ header {
   background: var(--paper);
 }
 .brand { flex: none; font-size: min(1.25rem, 6vw); letter-spacing: -.055em; font-weight: 820; gap: 4px }
-.brand img { width: 30px; height: 30px }
+.brand img { width: 30px; height: 30px; object-fit: contain }
 header .actions { flex: none; margin-left: auto; gap: 1px }
 #fx-head { flex: 0 1 auto; flex-direction: column; gap: 0; align-items: flex-end; min-width: 6.85rem; text-align: right; line-height: 1.4 }
 #fx-label { color: var(--muted); font-size: .75rem; font-weight: 530 }
@@ -414,3 +414,8 @@ dialog .dismiss { float: right; font-size: 1.5rem; font-weight: 400 }
 }
 :root[data-large] #flight-sections .country { grid-template-columns: 18px 26px 1fr auto }
 :root[data-large] #flight-sections .country span:last-child { grid-column:4; grid-row:2 }
+
+.intro-actions { display:flex; align-items:center; flex-wrap:wrap; padding-block:6px; border-top:1px solid var(--rule); font-size:.95rem }
+.intro-actions a { flex:1; padding:12px 0; font-weight:550 }
+.intro-actions button { min-height:44px; padding:0 14px; color:#054abd; background:#edf4ff; border-radius:16px }
+.intro-actions input { width:100%; min-width:0; font-size:16px }

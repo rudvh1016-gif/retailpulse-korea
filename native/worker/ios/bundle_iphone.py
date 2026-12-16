@@ -5,6 +5,7 @@ import json
 import re
 import shutil
 import sys
+import subprocess
 
 here = Path(__file__).resolve().parent
 root = here.parents[2]
@@ -16,7 +17,7 @@ pages.mkdir(parents=True, exist_ok=True)
 
 # Keep the Android and public preview UI, example datasets and terminal renders out.
 shared = root / "public/worker-preview"
-for asset in ("worker-data.js", "kori.svg", "kori-welcome.webp", "fonts/PretendardVariable.woff2", "fonts/OFL.txt"):
+for asset in ("worker-data.js", "kori-welcome.webp", "fonts/PretendardVariable.woff2", "fonts/OFL.txt"):
     dest = screens / asset
     dest.parent.mkdir(exist_ok=True)
     shutil.copyfile(shared / asset, dest)
@@ -49,3 +50,5 @@ for item in target.rglob("*"):
         raise SystemExit("Preview artifact in iPhone bundle: " + item.name)
     if item.suffix in {".js", ".html"} and re.search(r"(?<!\d)4,?213(?!\d)", item.read_text()):
         raise SystemExit("Design sample count in iPhone bundle: " + item.name)
+
+subprocess.run([sys.executable, str(here.parent / "service-guide/bundle.py"), str(target), "ios"], check=True)

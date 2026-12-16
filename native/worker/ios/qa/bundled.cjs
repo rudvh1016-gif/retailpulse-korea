@@ -71,6 +71,18 @@
       }}});
     });
     await page.goto('http://127.0.0.1:4183/worker-preview/live.html');
+    await page.waitForURL('**/worker-preview/service-guide.html');
+    assert.equal(await page.locator('.brand img').getAttribute('src'), './kori-welcome.webp');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('koretail:service-guide:entered')),null);
+    await page.getByRole('button',{name:'매장 준비',exact:true}).click();
+    const industries = page.locator('.industry-list button');
+    assert.deepEqual(await industries.allTextContents(), ['뷰티','패션','주류','담배','식음료']);
+    for (const [index,term] of ['테스터 밑면','품번','700mL','도착지 세관','바리스타'].entries()) {
+      await industries.nth(index).click();
+      assert.ok((await page.locator('.check-lines').innerText()).includes(term));
+      assert.match(await page.locator('#store-phrase').innerText(), /^“.+”$/);
+    }
+    await page.getByRole('link', {name:'한눈에 열기'}).click();
     await page.locator('#peak.time').waitFor();
     assert.match(await page.locator('#peak').textContent(), /06–07/);
     assert.equal(await page.locator('#day-summary dd').nth(1).innerText(), '6편');
@@ -212,6 +224,9 @@
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'horizontal overflow '+tab);
     }
     await page.locator('#notice summary').click();
+    const introduction = page.locator('#notice').getByRole('link', {name:'서비스 소개',exact:true});
+    assert.equal(await introduction.getAttribute('href'), './service-guide.html');
+    assert.doesNotMatch(await page.locator('#notice').innerText(), /근무 브리핑/);
     await page.getByRole('link',{name:/앱 도움말/}).click();
     await page.getByRole('heading',{name:'도움말 및 문의'}).waitFor();
     await page.getByRole('link',{name:'개인정보 처리 안내'}).click();
@@ -261,6 +276,7 @@
     assert.match(await page.locator('#errors').innerText(), /근무시간/);
     await page.locator('#open').selectOption('07:00');
     await page.locator('#close').selectOption('15:30');
+    assert.equal(await page.locator('#sector option').last().getAttribute('value'), 'dining');
     await page.locator('#sector').selectOption('dutyFree');
     await page.locator('#position').selectOption('gate');
     await page.locator('#settings [type=submit]').click();
@@ -310,6 +326,9 @@
     assert.match(shared, /214명/);
     assert.doesNotMatch(shared, /면세점|07:00|15:30|탑승구|http|api/);
     assert.match(await page.locator('#share-state').innerText(), /취소/);
+    assert.equal(await page.evaluate(()=>localStorage.getItem('koretail:service-guide:entered')),'1');
+    await page.locator('#menu [data-share-guide]').evaluate(button=>button.click());
+    assert.equal(await page.evaluate(()=>window.shared),'코리테일 서비스 소개\nhttps://koretaildata.com/service-guide.html');
     await selectTab('work');
     assert.equal(await page.locator('html').getAttribute('data-place'), 'CONCOURSE');
     assert.equal(await page.locator('[data-offset="0"]').getAttribute('aria-pressed'), 'true');

@@ -9,7 +9,7 @@
   const languages = ['ko', 'en', 'zh', 'ja'];
   const places = ['ALL', 'T1', 'CONCOURSE', 'T2'];
   const positions = ['any', 'landside', 'airside', 'gate'];
-  const sectors = ['any', 'dutyFree', 'store', 'dining', 'service'];
+  const sectors = ['any', 'dutyFree', 'store', 'service', 'dining'];
   const prefKey = 'koretail-worker-preview-preferences-v1';
   const taskKey = 'koretail-iphone-checks-v1';
   const dayMs = 86_400_000;
@@ -71,7 +71,8 @@
   }).format(new Date(iso));
   const checked = read(taskKey);
   let checks = checked && typeof checked === 'object' && !Array.isArray(checked) ? checked : {};
-  let tab = 'work', activeDay, request, loaded, shareText;
+  let tab = Object.hasOwn(tabs, location.hash.slice(1)) ? location.hash.slice(1) : 'work';
+  let activeDay, request, loaded, shareText;
   let summaryRequestedAt = 0, firstWaitExpiry = Infinity;
   let routeMonths = null, routeState = 'idle', expanded = false;
   let exchange = null, exchangeRequest = 0, exchangeDay, exchangeLoading = false, exchangeFailed = false;
@@ -1052,3 +1053,19 @@
   refresh();
   loadExchange();
 })();
+
+document.querySelectorAll('[data-share-guide]').forEach(button => {
+  button.addEventListener('click', async () => {
+    const link = button.nextElementSibling;
+    button.disabled = true;
+    try {
+      await window.webkit.messageHandlers.shareBriefing.postMessage('코리테일 서비스 소개\n' + link.value);
+    } catch {
+      link.hidden = false;
+      link.focus();
+      link.select();
+    } finally {
+      button.disabled = false;
+    }
+  });
+});

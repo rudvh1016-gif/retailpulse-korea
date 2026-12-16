@@ -15,6 +15,7 @@ import java.util.Collections;
 public final class BriefingActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String START = "https://" + HOST + "/worker-preview/live.html";
+    private static final String GUIDE = "https://" + HOST + "/worker-preview/service-guide.html";
     private WebView web;
 
     @Override public void onCreate(Bundle saved) {
@@ -33,7 +34,20 @@ public final class BriefingActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
-                if (uri.toString().split("#",2)[0].equals(START)) return false;
+                String page = uri.toString().split("#",2)[0];
+                if (page.equals(START) || page.equals(GUIDE)) return false;
+                if (("https://" + HOST + "/worker-preview/share-intro").equals(uri.toString())
+                        && request.isForMainFrame() && request.hasGesture()
+                        && START.equals(String.valueOf(view.getUrl()).split("#", 2)[0])) {
+                    Intent share = new Intent(Intent.ACTION_SEND).setType("text/plain")
+                            .putExtra(Intent.EXTRA_TEXT, "https://koretaildata.com/service-guide.html");
+                    try { startActivity(Intent.createChooser(share, "서비스 소개 공유")); }
+                    catch (ActivityNotFoundException ignored) {
+                        android.widget.Toast.makeText(BriefingActivity.this, "공유할 앱을 찾을 수 없어요",
+                                android.widget.Toast.LENGTH_SHORT).show();
+                    }
+                    return true;
+                }
                 if ("https".equals(uri.getScheme()) && !HOST.equals(uri.getHost()) && request.isForMainFrame()) {
                     try { startActivity(new Intent(Intent.ACTION_VIEW,uri)); } catch (ActivityNotFoundException ignored) {}
                 }
