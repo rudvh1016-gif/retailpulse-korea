@@ -137,8 +137,6 @@
 .airport-month-cap { fill: #e5f5fc; }
 .airport-month-compare-model { display: block; width: min(100%, 360px); height: auto; margin: 14px auto; }
 .airport-month-compare-model text { font-family: inherit; }
-.similar-calendar { float: left; width: 56px; height: 70px; margin: 0 12px 6px 0; }
-.similar-calendar text { font-family: inherit; font-size: 12px; fill: #000; }
 @media (max-width: 365px) { .airport-concept-label { font-size: 11px; padding: 3px; } }
 
 /* Owner screenshot review: larger readable building, compact graphs, unchanged text tokens. */

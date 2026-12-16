@@ -18,6 +18,7 @@ import { dailyFlightProfile, type ProfileRow } from '../lib/airport-day-profile'
 import { lastSeenOf, radar, similarDays, terminalDay, type LastSeen, type TerminalDay, type ViewTerminal } from '../lib/airport-day-compare';
 import { dayCopy as copy, dayEastShare, dayHourSpan, dayLabel, shortDayLabel, radarLine, similarLines, similarHighlights, topGroups } from '../lib/airport-day-copy';
 import {ComparisonCards} from './comparison-cards';
+import {GlanceIcon} from './glance-icons';
 import { CountChange, RateText } from './change-rate';
 import './airport-day-radar.css';
 
@@ -124,16 +125,10 @@ export default function DayRadarBlock({ lang, date, dayRelation, terminal, nowIs
         const lines = similarLines(item, current, lang);
         const isOpen = open === item.day.day;
         return <li key={item.day.day} data-day={item.day.day}>
-          <div className="similar-date"><svg className="similar-calendar" viewBox="0 0 56 70" width="28" height="35" aria-hidden="true">
-            <path d="M4 12 L45 12 L51 6 L10 6 Z" fill="#e5f5fc"/>
-            <path d="M45 12 L51 6 L51 58 L45 64 Z" fill="#81b3cd"/>
-            <path d="M4 12 H45 V64 H4 Z" fill="#d5ecf8"/>
-            <path d="M4 12 H45 V22 H4 Z" fill="#b5d8d0"/>
-            <path d="M13 5 V16 M34 5 V16" stroke="#81b3cd" strokeWidth="3"/>
-            <text x="24" y="36" textAnchor="middle">{Number(item.day.day.slice(5,7))}</text>
-            <text x="24" y="53" textAnchor="middle">{Number(item.day.day.slice(8,10))}</text>
-          </svg>
-          <strong>{shortDayLabel(item.day.day,current.day,lang)}</strong></div>
+          <div className="similar-date">
+            <span className="similar-calendar" aria-hidden="true"><GlanceIcon name="date" size={20}/></span>
+            <strong><time dateTime={item.day.day}>{shortDayLabel(item.day.day,current.day,lang)}</time></strong>
+          </div>
           {lang==='ko'?<>
             <div className="kt-current">{item.day.total.toLocaleString('ko-KR')}<span>편</span></div>
             <div className="kt-fact-heading"><span>항목</span><span>그날</span><span>{dayRelation==='TODAY'?'오늘':'선택일'}</span><span>증감</span></div>

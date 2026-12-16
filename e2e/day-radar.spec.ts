@@ -74,7 +74,11 @@ test('days like today: numbers, not a similarity score, and the table opens', as
   const { section } = await open(page);
   const similar = section.getByTestId('similar-days').locator(':scope > li');
   await expect(similar.first()).toHaveAttribute('data-day', '2026-08-25');
-  await expect(similar.first()).toContainText('8월 25일');
+  const header=similar.first().locator('.similar-date');
+  await expect(header.locator('time[datetime="2026-08-25"]')).toContainText('8월 25일');
+  await expect(header.locator('.similar-calendar')).toHaveCSS('width','32px');
+  await expect(header.locator('.similar-calendar svg[aria-hidden="true"]')).toBeVisible();
+  await expect(header.locator('.similar-calendar')).toHaveText('');
   await expect(similar.first().locator('.kt-fact-heading span')).toHaveText(['항목','그날','오늘','증감']);
   await expect(similar.first().locator('.kt-current')).toHaveText('36편');
   await expect(section.getByTestId('similar-scope')).toContainText('2026-08-03 ~ 2026-08-25');
@@ -105,9 +109,12 @@ test('desktop similar calendar stays beside its date and selected-day facts rema
   const geometry=await card.evaluate(node=>{
     const icon=node.querySelector('.similar-calendar')!.getBoundingClientRect();
     const date=node.querySelector('.similar-date > strong')!.getBoundingClientRect();
-    return {width:icon.width,gap:date.x-icon.right};
+    return {width:icon.width,height:icon.height,gap:date.x-icon.right,offset:Math.abs(icon.y+icon.height/2-date.y-date.height/2)};
   });
-  expect(geometry.width).toBe(44);
+  expect(geometry.width).toBe(36);
+  expect(geometry.height).toBe(36);
+  expect(geometry.offset).toBeLessThanOrEqual(1);
+  expect(geometry.gap).toBeGreaterThanOrEqual(7);
   expect(geometry.gap).toBeLessThanOrEqual(9);
   await card.screenshot({path:'test-results/similar-card-desktop.png'});
 });
