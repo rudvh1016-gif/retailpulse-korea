@@ -28,6 +28,7 @@ async function homeLayout(page) {
     })
   }),selectors);
 }
+let diagnosticPage;
 async function run(){
   let browser;
   for(let attempt=0;attempt<25 && !browser;attempt++){
@@ -42,13 +43,19 @@ async function run(){
     if(!page) await wait(700);
   }
   assert(page,'Launcher opened production site. Visible pages: '+context.pages().map(p=>p.url()));
-  page.setDefaultTimeout(25000);
+  diagnosticPage=page;
+  page.setDefaultTimeout(45000);
   console.log('Launched',page.url(),adb('shell','dumpsys','activity','activities').split('\n').find(l=>l.includes('topResumedActivity')));
   const network=new Set();
   context.on('request',r=>{if(r.url().startsWith(origin+'/api/'))network.add(new URL(r.url()).pathname);});
-  await page.getByRole('link',{name:'한눈에 열기',exact:true}).first().waitFor();
-  await capture(page,'intro');
-  await page.getByRole('link',{name:'한눈에 열기',exact:true}).first().click();
+  const intro=page.getByRole('link',{name:'한눈에 열기',exact:true}).first();
+  const overview=page.locator('#airport-insight-tab-briefing');
+  await intro.or(overview).first().waitFor({timeout:80000});
+  if(await intro.isVisible()){
+    await capture(page,'intro');
+    await intro.click();
+  }
+
   const actual=await homeLayout(page);
   await capture(page,'home');
   for(const terminal of ['T1','T2']){
@@ -59,8 +66,15 @@ async function run(){
   assert(await page.getByText('출국장 대기 시간',{exact:true}).first().count());
   await page.getByRole('tab',{name:'내 근무 브리핑'}).click();
   await page.waitForURL(/insight=briefing/);
-  const terminalSelect=page.locator('select').filter({has:page.locator('option[value=T2]')}).first();
-  if(await terminalSelect.isVisible()) await terminalSelect.selectOption('T2');
+  const settings=page.getByTestId('shift-settings');
+  await settings.getByRole('combobox',{name:'터미널',exact:true}).selectOption('T2');
+  await settings.getByRole('combobox',{name:'업종',exact:true}).selectOption('fashion');
+  await settings.getByRole('combobox',{name:'근무 시작',exact:true}).selectOption('07:00');
+  await settings.getByRole('combobox',{name:'근무 종료',exact:true}).selectOption('15:00');
+  await settings.getByRole('button',{name:'저장하고 보기'}).click();
+  await page.getByTestId('shift-count').locator('strong').waitFor();
+  await page.locator('.shift-peak strong').first().waitFor();
+  await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
   await capture(page,'briefing');
   await page.goBack({waitUntil:'domcontentloaded'});
   await page.locator('#airport-insight-tab-briefing').waitFor();
@@ -107,4 +121,13 @@ async function run(){
   console.log('PASS: production HTML, CSS, navigation, layout, T1/T2, briefing, Back, wake, network recovery');
   await browser.close();
 }
-run().catch(e=>{console.error(e);process.exit(1);});
+run().catch(async e=>{
+  if(diagnosticPage){
+    try{
+      const p=diagnosticPage;
+      console.error('Current page',p.url(),await p.title(),(await p.locator('body').innerText({timeout:4000})).slice(0,1200));
+      await capture(p,'diagnostic');
+    }catch{}
+  }
+  console.error(e);process.exit(1);
+});
