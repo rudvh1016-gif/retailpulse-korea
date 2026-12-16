@@ -18,7 +18,7 @@ if sys.argv[2] == "android":
     # flight page for this shortcut and its linked briefing for shift settings.
     guide = guide.replace('./live.html#countries', 'https://koretaildata.com/ko/airport-countries?mode=flights')
     guide = guide.replace('./live.html#guide', 'https://koretaildata.com/ko?insight=briefing')
-    reader = reader.replace('</summary>', '</summary><a class="row" href="./service-guide.html#briefing">내 근무 브리핑 소개 보기 →</a>', 1)
+    reader = reader.replace('</summary>', '</summary><a class="row" href="./service-guide.html">서비스 소개 <span aria-hidden="true">→</span></a>', 1)
     reader = reader.replace('<details id="notice">', """
 <details id="more-intro"><summary>더보기</summary>
   <a class="row" href="./service-guide.html">서비스 소개 <span>→</span></a>

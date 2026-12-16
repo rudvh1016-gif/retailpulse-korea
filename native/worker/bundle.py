@@ -26,3 +26,7 @@ html.write_text(html.read_text().replace('<script defer src="./operating-content
                 .replace('<head>', '<head><meta name="koretail-native" content="true">'))
 
 subprocess.run([sys.executable, "-X", "utf8", str(root / "native/worker" / "service-guide/bundle.py"), str(target), "android"], check=True)
+
+# The shared tour's ordinary briefing links now have an Android reader.
+guide = target / "worker-preview/service-guide.html"
+guide.write_text(guide.read_text().replace(' href="https://koretaildata.com/ko?insight=briefing"', ' href="./live.html#briefing"'))

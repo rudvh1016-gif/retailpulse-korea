@@ -41,6 +41,7 @@
     flat:['모든 시간대의 예보가 같아요','시간대별 예상 인원은 공항 현황에서 볼 수 있어요']
   };
   // Validate every zone with the shared source, duplicate and freshness rules.
+  byId('checkpoint').before(byId('departures'));
   let expiry;
   function renderWaits(place){
     clearTimeout(expiry);
@@ -71,7 +72,7 @@
         code.textContent=zone;
         if(wait.status==='current'&&wait.minutes>=0){
           times.push(Date.parse(wait.observedAt));
-          duration.textContent=wait.minutes+(wait.lowerBound?'+':'')+'분';
+          duration.textContent=wait.minutes===0?'0분 · 운영 확인':wait.minutes+(wait.lowerBound?'+':'')+'분';
           item.toggleAttribute('data-wait-alert',wait.minutes>=45);
           item.title=stamp.format(new Date(wait.observedAt))+' 관측';
         }else{

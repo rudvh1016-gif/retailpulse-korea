@@ -11,8 +11,10 @@ const until = async fn=>{
 const pkg='com.koretaildata.worker.candidate';
 const pid=adb('shell','pidof',pkg);
 adb('forward','tcp:9222','localabstract:webview_devtools_remote_'+pid);
-const targets=await (await fetch('http://127.0.0.1:9222/json')).json();
-const ws=new WebSocket(targets.find(t=>t.url.includes('live.html')).webSocketDebuggerUrl);
+const target=await until(async()=>{
+  try {return (await (await fetch('http://127.0.0.1:9222/json')).json()).find(t=>t.type==='page');} catch {return null;}
+});
+const ws=new WebSocket(target.webSocketDebuggerUrl);
 await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j;});
 let seq=0, pending=new Map(), fixture=false, observed=[];
 const command=(method,params={})=>new Promise((resolve,reject)=>{
@@ -38,12 +40,21 @@ async function terminal(id){
   assert.equal(await read('place-label'),id==='T1'?'제1터미널':'제2터미널');
 }
 await command('Network.enable');
-await js("location.hash='work'");
+await until(()=>js("location.pathname.endsWith('service-guide.html') && Array.from(document.links).some(a=>a.getAttribute('aria-label')==='한눈에 열기')"));
+shot('intro');
+await js("Array.from(document.links).find(a=>a.getAttribute('aria-label')==='한눈에 열기').click()");
+await until(()=>js("document.querySelector('#title')?.textContent==='인천공항 한눈에'"));
+shot('home');
+await js("document.querySelector('[data-tab=guide]').click()");
+await until(()=>js("document.querySelector('#guide')?.hidden===false"));
+shot('guide');
+await js("document.querySelector('[data-tab=work]').click()");
 await until(()=>js("!document.getElementById('forecast').hidden"));
 await terminal('T1');
 await until(async()=>!(await read('peak')).includes('불러오는 중'));
 await js("document.getElementById('departures').open=true");
 await until(async()=>!(await read('flight-status')).includes('조회 중') && (await read('flight-status')).length);
+await js("document.getElementById('departures').scrollIntoView()");await pause(350);shot('flights');
 console.log('Live T1:',await read('day-summary'),await read('flight-status'),await read('wait-line'));
 await js("document.getElementById('departures').open=false;window.scrollTo(0,0)");shot('t1');
 await terminal('T2');await click('shift-briefing');
@@ -58,11 +69,13 @@ adb('shell','wm','dismiss-keyguard');await until(()=>js("!document.hidden"));
 assert.equal(await read('place-label'),'제2터미널');
 assert(observed.includes('/api/live/flights'));
 adb('shell','cmd','connectivity','airplane-mode','enable');adb('shell','svc','wifi','disable');
-await until(()=>js('!navigator.onLine'));
+assert.equal(adb('shell','settings','get','global','airplane_mode_on'),'1');
+await pause(2200);
 await js("document.querySelector('#retry').click()");
 await until(async()=> (await read('state')).includes('저장본') || (await read('peak')).includes('불러오지 못'));
 adb('shell','cmd','connectivity','airplane-mode','disable');adb('shell','svc','wifi','enable');
 await until(()=>js('navigator.onLine'));
+await js("document.querySelector('#retry').click()");
 await until(async()=>!(await read('state')).includes('저장본') && !(await read('peak')).includes('불러오지 못'));
 console.log('Emulator radios disabled and restored');
 fixture=true;
