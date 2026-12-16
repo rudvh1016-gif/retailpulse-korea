@@ -10,3 +10,13 @@ export function noticeDeadline(value:string|null,now:number):number|null {
   const until=Number(value);
   return Number.isSafeInteger(until)&&until>now?until:null;
 }
+
+/** Arrive at the requested briefing without dismissing notices for future visits. */
+export function isShiftShortcut(pathname:string,search:string) {
+  if (!/^\/(ko|en|zh|ja)\/?$/.test(pathname)) return false;
+  const params=new URLSearchParams(search);
+  if (params.getAll('insight').length!==1 || params.get('insight')!=='briefing') return false;
+  const via=params.getAll('via'),from=params.getAll('from');
+  return (via.length===1 && ['qr','kakao','team'].includes(via[0]) && !from.length)
+      || (!via.length && from.length===1 && from[0]==='airport');
+}

@@ -261,7 +261,7 @@ export function DepartureOverview(props:Props) {
     }}>
       {sheet&&<>
         <div className="k-between"><strong id="k-title">{titles[sheet]}</strong><button className="k-round" onClick={()=>dialog.current?.close()} aria-label={t('닫기','Close','关闭','閉じる')}><Icon name="close"/></button></div>
-        {sheet==='search'&&<GlanceSearch lang={lang} departures={departures} scopeLabel={dayText+' · '+scopeNames[scope]} initialCountry={country} collectedAt={props.flightDate} pending={pending}/>}
+        {sheet==='search'&&<GlanceSearch currentMinute={isToday&&Number.isFinite(now)?kstNowIsoOf(new Date(now).toISOString()).slice(0,16):null} lang={lang} departures={departures} scopeLabel={dayText+' · '+scopeNames[scope]} initialCountry={country} collectedAt={props.flightDate} pending={pending}/>}
         {sheet==='countries'&&<div className="k-results">
           <p className="k-sheet-caption">{dayText} · {scopeNames[scope]} · {t('출발편 기준 · 승객 국적 아님','Departure routes, not passenger nationality','按出发航线，非旅客国籍','出発路線別・旅客の国籍ではありません')}</p>
           {destinationsList(true)}

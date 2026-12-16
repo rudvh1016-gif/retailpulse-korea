@@ -306,6 +306,25 @@ for(const width of [390,1440])test(`empty comparison copy stays small without sh
  await page.screenshot({path:testInfo.outputPath(`empty-comparison-copy-${width}.png`),fullPage:true});
 });
 
+test('a repeated frame ready message cannot overwrite unsaved dates',async({page})=>{
+ await records(page);
+ await page.goto('/ko?date=2026-10-19&insight=rhythm');
+ const frame=page.frameLocator('.airport-period-frame');
+ const first=frame.getByLabel('기준 기간 시작일');
+ await expect(frame.locator('#takeaway')).toHaveText('하루 평균 출발편 0편');
+ await first.fill('2026-09-12');
+ await page.locator('.airport-period-frame').evaluate(async element=>{
+  const win=(element as HTMLIFrameElement).contentWindow!;
+  // Use the same sender, origin and view as the parent acknowledgement.
+  await new Promise<void>(done=>{
+   const ready=(e:MessageEvent)=>{if(e.data?.type==='koretail-insights-view'){win.removeEventListener('message',ready);done();}};
+   win.addEventListener('message',ready);
+   win.postMessage({type:'koretail-insights-view',view:'rhythm'},location.origin);
+  });
+ });
+ await expect(first).toHaveValue('2026-09-12');
+});
+
 test('missing country days explain the exclusion and show the last complete day',async({page})=>{
  await records(page);
  await page.route('**/api/live/airport-days*',r=>r.fulfill({json:{

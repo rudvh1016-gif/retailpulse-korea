@@ -189,3 +189,43 @@
  #airport-insight-briefing .shift-briefing[lang=ko] .shift-peak strong {font-size:16px}
  #airport-insight-briefing .shift-briefing[lang=ko] .shift-destinations li {gap:8px;grid-template-columns:minmax(5em,auto) 1fr auto}
 }
+#airport-insight-briefing .shift-upcoming {padding-block:10px 15px;border-bottom:1px solid #e5eaf1;margin-bottom:14px;font-variant-numeric:tabular-nums}
+#airport-insight-briefing .shift-upcoming>p {margin-block-start:4px;overflow-wrap:anywhere}
+#airport-insight-briefing .shift-upcoming>strong {display:block;font-size:20px;font-weight:700;line-height:1.5}
+#airport-insight-briefing .shift-visit {display:flex;align-items:center;flex-wrap:wrap;gap:0 12px;font-size:14px;padding-block:4px}
+#airport-insight-briefing .shift-visit button {font-size:inherit;color:#075bd6;min-height:48px}
+#airport-insight-briefing .shift-handoff label {display:flex;align-items:center;gap:9px;min-height:48px;font-size:14px;cursor:pointer}
+#airport-insight-briefing .shift-handoff input {width:17px;height:17px;flex-shrink:0;accent-color:#075bd6}
+#airport-insight-briefing .shift-handoff pre {white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:14px;line-height:1.6;margin:0 0 10px;color:inherit}
+
+#airport-insight-briefing .shift-slot {display:flex;gap:4px;flex-wrap:wrap;margin-top:10px}
+#airport-insight-briefing .shift-slot button {flex:1 0 auto;min-height:48px;padding:0 5px;border-bottom:1px solid transparent;font-size:14px}
+#airport-insight-briefing .shift-slot button[aria-pressed=true] {color:#075bd6;border-bottom-color:currentColor;font-weight:700}
+#airport-insight-briefing .shift-slot-note {display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;color:#48607e;font-size:14px}
+#airport-insight-briefing :is(.shift-slot-note button,.shift-repeat) {font-size:14px;color:#075bd6;min-height:48px}
+#airport-insight-briefing .shift-task {flex-wrap:wrap;justify-content:space-between}
+#airport-insight-briefing .shift-task select {color:inherit;background:#fff;min-height:48px;padding-inline:8px;border:1px solid #dce5f0;border-radius:11px;font-size:14px}
+#airport-insight-briefing .shift-slot button:is(:focus-visible,:hover) {text-decoration:underline;text-underline-offset:4px}
+
+/* Keep the existing quick message and show the editor only on request. */
+#airport-insight-briefing .writer-modes {display:flex;gap:4px;flex-wrap:wrap;background:#f2f5fa;border-radius:12px;padding:4px;max-width:540px;margin-block:10px 18px}
+#airport-insight-briefing .writer-modes button {min-height:48px;flex:1 0 auto;min-width:0;padding-inline:8px;border-radius:9px;color:#405979;font-size:14px;font-weight:600}
+#airport-insight-briefing .writer-modes button[aria-pressed=true] {color:#fff;background:#075bd6}
+#airport-insight-briefing .writer-layout {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));align-items:start;gap:22px;margin-block:12px 18px;font-size:14px;line-height:1.55}
+#airport-insight-briefing .writer-form {min-width:0;display:grid;gap:14px}
+#airport-insight-briefing .writer-form label {display:grid;font-weight:600;gap:6px;min-width:0}
+#airport-insight-briefing .writer-form :is(input:not([type=checkbox]),textarea) {box-sizing:border-box;display:block;resize:vertical;width:100%;min-height:48px;min-width:0;max-width:100%;background:#fff;font:inherit;font-size:16px;line-height:1.5;font-weight:400;padding:10px 12px;border:1px solid #c9d5e5;border-radius:10px;color:inherit;white-space:pre-wrap;overflow-wrap:anywhere}
+#airport-insight-briefing .writer-form fieldset {border:0;border-block:1px solid #e5eaf1;padding:10px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,178px),1fr));min-width:0;gap:0 8px;margin:0}
+#airport-insight-briefing .writer-form legend {font-weight:650;padding-right:8px}
+#airport-insight-briefing .writer-form fieldset label {display:flex;align-items:center;min-height:46px;cursor:pointer;font-weight:500;gap:8px}
+#airport-insight-briefing .writer-form input[type=checkbox] {accent-color:#075bd6;width:18px;height:18px;margin:0;flex-shrink:0}
+#airport-insight-briefing .writer-help {font-size:13px;color:#465d79;overflow-wrap:anywhere}
+#airport-insight-briefing .writer-help:empty {display:none}
+#airport-insight-briefing .writer-phrases button {width:100%;display:block;min-height:46px;color:#0555bd;font-size:14px;text-align:left;line-height:1.45;padding-block:7px;border-bottom:1px solid #e6ebf2;white-space:normal}
+#airport-insight-briefing .writer-phrases button:disabled {color:#526984}
+#airport-insight-briefing :is(.writer-save,.writer-confirm) {display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#airport-insight-briefing :is(.writer-save,.writer-confirm) button {color:#075bd6;min-height:46px;padding:8px 12px;border-radius:9px;background:#edf4ff;font-size:14px}
+#airport-insight-briefing :is(.writer-save,.writer-confirm) button:last-child {background:none;color:#a13940}
+#airport-insight-briefing .writer-result {min-width:0;color:inherit}
+#airport-insight-briefing .writer-result pre {white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f7fc;border-radius:12px;font:inherit;line-height:1.65;padding:16px;margin-block:9px}
+@media (min-width:1024px) {#airport-insight-briefing .writer-result {position:sticky;top:125px}}

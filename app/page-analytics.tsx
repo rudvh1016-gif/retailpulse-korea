@@ -1,5 +1,5 @@
 "use client";
-import { useEffect } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import { useChartFillRefresh } from './use-chart-fill-refresh';
 import { useAnalyticsConsent } from './analytics-consent';
@@ -9,11 +9,18 @@ import { setAnalyticsConsent, trackPageView } from '../lib/personal-analytics';
 export default function PageAnalytics() {
   useChartFillRefresh();
   const pathname = usePathname();
-  const { ready, enabled } = useAnalyticsConsent();
-  useEffect(() => {
+  const viewed = useRef<string | null>(null);
+  const { ready, enabled, briefing } = useAnalyticsConsent();
+  // Apply the current choice before children record their first visible panel
+  // in passive effects. No event from before consent needs a replay queue.
+  useLayoutEffect(() => {
     if (!ready) return;
-    setAnalyticsConsent(enabled);
-    if (pathname) trackPageView(pathname);
-  }, [ready, enabled, pathname]);
+    setAnalyticsConsent(enabled, briefing);
+    // Re-enabling statistics on the same screen is not another navigation.
+    if (pathname !== viewed.current) {
+      viewed.current = enabled ? pathname : null;
+      if (enabled && pathname) trackPageView(pathname);
+    }
+  }, [ready, enabled, briefing, pathname]);
   return null;
 }

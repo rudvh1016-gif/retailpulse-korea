@@ -128,3 +128,22 @@ test.describe('earlier personal-briefing consent', () => {
   await page.reload();await expect(page.locator('script[data-koretail-analytics]')).toHaveCount(0);
 });
 });
+
+test.describe('Optional briefing consent',()=>{
+ test.use({timezoneId:'Asia/Seoul'});
+ test('the explanation stays below the choice on a small phone and withdrawal clears both',async({page})=>{
+  await page.route(blockGoogle,route=>route.fulfill({status:200,contentType:'application/javascript',body:''}));
+  await page.route('**/api/live/summary*',route=>route.fulfill({json:SUMMARY_FIXTURE}));
+  await page.setViewportSize({width:320,height:768});
+  await page.goto('/ko/more');
+  const choice=page.locator('[name=briefing-analytics]'), base=page.locator('[name=usage-analytics]');
+  await expect(choice).toBeEnabled();
+  await expect(choice).not.toBeChecked();
+  const label=await choice.locator('..').boundingBox(),description=await page.locator('#briefing-analytics-description').boundingBox();
+  expect(label!.width).toBeGreaterThan(230);
+  expect(description!.y).toBeGreaterThanOrEqual(label!.y+label!.height-1);
+  await choice.check();await page.reload();await expect(choice).toBeChecked();
+  await base.uncheck();await expect(choice).not.toBeChecked();await expect(choice).toBeDisabled();
+  await base.check();await page.reload();await expect(choice).toBeEnabled();await expect(choice).not.toBeChecked();
+ });
+});

@@ -49,10 +49,10 @@ function CheckpointGauge({value,state,observation}:{value:number|null;state:Retu
 export function AirportCheckpointSchematic({terminal,rows,now,lang,showSeverity=false}:{showSeverity?:boolean;terminal:'T1'|'T2';rows:readonly CheckpointReading[];now:number;lang:Lang}) {
  const groups=checkpointLayout(terminal,rows),minute=t(lang,'분','min','分','分');
  const paintId=useId();
- const host=useRef<HTMLElement>(null),longest=longestCheckpoint(terminal,rows,now);
+ const caption=useRef<HTMLElement>(null),longest=longestCheckpoint(terminal,rows,now);
  const motionKey=JSON.stringify(rows.map(row=>[row.zone,row.observedAt,row.freshness,row.collectionStatus]));
  useEffect(()=>{
-  const node=host.current;if(!showSeverity||!node||!window.IntersectionObserver)return;
+  const node=caption.current?.closest('figure');if(!showSeverity||!node||!window.IntersectionObserver)return;
   const preference=window.matchMedia('(prefers-reduced-motion: reduce)');let visible=false;
   const update=()=>{node.dataset.motion=visible&&!document.hidden&&!preference.matches&&longest.value!==null?'running':'paused';};
   const observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;update();},{threshold:.15});
@@ -72,8 +72,8 @@ export function AirportCheckpointSchematic({terminal,rows,now,lang,showSeverity=
  };
  const observationClock=<>{t(lang,'관측','Observed','观测','観測')}: {observed.length?observed.length===1?stamp(observed[0]):`${stamp(observed[0])} / ${stamp(observed.at(-1)!)}`:'—'} KST{observed.length>1?` · ${t(lang,'출국장별 시각 다름','Clocks differ by hall','各厅时刻不同','出国場ごとに時刻が異なります')}`:''}</>;
  const clockWarning=!observed.length?t(lang,'시각 미확인','Time unconfirmed','时间未确认','時刻未確認'):terminalRows.some(row=>queueHeat(row,now).state==='unavailable')?t(lang,'시각·상태 확인 필요','Time/status needs verification','时间或状态待确认','時刻・状態を要確認'):terminalRows.some(row=>queueHeat(row,now).state==='failed')?t(lang,'수집 실패 · 이전 관측','Collection failed · prior observation','采集失败·先前观测','収集失敗・前回の観測'):terminalRows.every(row=>queueHeat(row,now).state==='stale')?t(lang,'오래된 관측','Past observation','过期观测','過去の観測'):terminalRows.some(row=>queueHeat(row,now).state==='stale')?t(lang,'일부 오래된 관측','Includes past observations','含过期观测','過去の観測を含む'):'';
- return <figure ref={host} className="checkpoint-schematic" data-testid="checkpoint-schematic" data-terminal={terminal} data-enhanced={showSeverity||undefined}>
-  <figcaption><strong>{terminal}</strong> {t(lang,'출국장 대기','Departure-hall waits','出境厅等候','出国場の待ち時間')}</figcaption>
+ return <>
+  <figcaption ref={caption}><strong>{terminal}</strong> {t(lang,'출국장 대기','Departure-hall waits','出境厅等候','出国場の待ち時間')}</figcaption>
   {showSeverity&&<p className="checkpoint-schematic-time checkpoint-observation-heading"><strong>{observationClock}{clockWarning&&` · ${clockWarning}`}</strong></p>}
   {showSeverity&&<p className="checkpoint-longest" data-testid="checkpoint-longest" data-uncertain={longest.uncertain||undefined}>{longest.value===null?t(lang,'비교할 최신 대기 관측 없음','No fresh waits to compare','暂无最新等候可比较','比較できる最新の待ち時間なし'):longest.uncertain?t(lang,'최장 지점 미확정 · 60분 이상 관측 포함','Longest location unconfirmed · includes 60+ min','最长地点未确定 · 含60分钟以上观测','最長地点未確定 · 60分以上の観測あり'):<>{t(lang,'확인된 최장','Longest confirmed','已确认最长','確認済み最長')} <b>{longest.value}{longest.lowerBound?'+':''}{minute}</b> · {locations}</>}</p>}
   <div className="checkpoint-schematic-stage">
@@ -124,5 +124,5 @@ export function AirportCheckpointSchematic({terminal,rows,now,lang,showSeverity=
    <p>{t(lang,'위치·인물은 장식용 개념 모형이며, 공식 좌표나 실제 대기 인원을 나타내지 않습니다. 대기 관측은 현재 출국장 정보이며 선택한 날짜의 기록이 아닙니다.','Positions and people are decorative, not official coordinates or observed headcounts. Waits are current observations, not records for the selected date.','位置和人物为装饰性示意，不代表官方坐标或实际等候人数。等候数据为当前观测，并非所选日期的记录。','位置と人物は装飾用の模式図で、公式座標や実際の待機人数を表しません。待ち時間は現在の観測で、選択日の記録ではありません。')}</p>
    {terminal==='T1'&&<p>{t(lang,'색은 분 단위 대기에 따른 KORETAIL 기준이며 공식 T1 혼잡 등급이 아닙니다.','Colors use KORETAIL minute criteria, not official T1 congestion grades.','颜色采用KORETAIL分钟标准，并非T1官方拥挤等级。','色はKORETAILの分単位基準で、T1の公式混雑等級ではありません。')}</p>}
   </details>
- </figure>;
+ </>;
 }

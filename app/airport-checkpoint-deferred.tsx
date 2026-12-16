@@ -21,6 +21,11 @@ export default function AirportCheckpointDeferred(props:Parameters<typeof Airpor
   const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){setNear(true);observer.disconnect();}},{rootMargin:'100px'});
   observer.observe(node);return()=>observer.disconnect();
  },[]);
- const pending=<div style={{minBlockSize:340}} data-testid="checkpoint-schematic" data-terminal={props.terminal} aria-busy="true"/>;
- return <div ref={anchor}>{near?<Suspense fallback={pending}><Schematic {...props}/></Suspense>:pending}</div>;
+ // Keep the scroll destination mounted while the drawing module loads.
+ const pending=<div style={{minBlockSize:340}} aria-busy="true"/>;
+ return <div ref={anchor}>
+  <figure className="checkpoint-schematic" data-testid="checkpoint-schematic" data-terminal={props.terminal} data-enhanced={props.showSeverity||undefined}>
+   {near?<Suspense fallback={pending}><Schematic {...props}/></Suspense>:pending}
+  </figure>
+ </div>;
 }

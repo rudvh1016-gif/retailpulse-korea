@@ -253,3 +253,159 @@ for(const width of [390,1024,1440])test(`shared Korean header holds its typograp
   expect(metrics,path).toEqual(reference);
  }
 });
+
+test('a first airport visit shows verified rolling departures before saving, with the selected terminal',async({page})=>{
+ await page.setViewportSize({width:320,height:930});
+ await fixtures(page);
+ await page.goto('/ko?insight=briefing&from=airport&terminal=T2&date='+day);
+ const card=page.getByTestId('shift-upcoming');
+ await expect(card).toContainText('T2 전체');
+ await expect(card).toContainText('13:00–14:00');
+ await expect(card).toContainText('0편 → 0편');
+ await expect(page.getByTestId('shift-settings').getByRole('combobox',{name:'터미널',exact:true})).toHaveValue('T2');
+ expect(await page.evaluate(key=>localStorage.getItem(key),BUSINESS_KEY)).toBeNull();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ await page.goto('/ko?insight=briefing&terminal=all&date='+day);
+ await expect(card).toContainText('T1 + T2');
+ await expect(page.getByTestId('shift-settings').getByRole('combobox',{name:'터미널',exact:true})).toHaveValue('');
+ await page.goto('/ko?insight=briefing&terminal=T2&date=2026-10-31');
+ await expect(page.getByTestId('shift-settings')).toBeVisible();
+ await expect(card).toHaveCount(0);
+});
+
+test('a temporary building change preserves the saved store and sharing starts with the short handoff',async({page})=>{
+ await fixtures(page);
+ await page.addInitScript(({key,value})=>{
+  localStorage.setItem(key,JSON.stringify(value));
+  Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async(text:string)=>{
+    document.body.dataset.testCopy=text;
+  }}});
+ },{key:BUSINESS_KEY,value:shift});
+ await page.goto('/ko?insight=briefing&from=airport&terminal=T1&date='+day);
+ const scope=page.getByTestId('shift-scope'),card=page.getByTestId('shift-briefing');
+ await expect(scope).toContainText('T2');
+ await card.getByRole('button',{name:'T1로만 보기',exact:true}).click();
+ await expect(scope).toContainText('T1');
+ await expect(scope).not.toContainText('서편 근무');
+ await expect(card.getByTestId('shift-count').locator('strong')).toHaveText('1');
+ expect(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)??'null'),BUSINESS_KEY)).toEqual(shift);
+ await card.getByRole('button',{name:'내 설정 T2로 돌아가기'}).click();
+ await expect(scope).toContainText('서편 근무');
+ const message=card.getByTestId('handoff-preview');
+ await expect(message).toContainText('via=team');
+ await expect(message).not.toContainText(/07:00|15:00–|terminal=|side=|매장명/);
+ const copy=card.getByRole('button',{name:'문구 복사',exact:true});
+ await copy.click();
+ await expect.poll(()=>page.evaluate(()=>document.body.dataset.testCopy)).toEqual(await message.innerText());
+ await card.getByRole('checkbox',{name:/상세 문구로 공유/}).check();
+ await copy.click();
+ await expect.poll(()=>page.evaluate(()=>document.body.dataset.testCopy)).toContain('07:00–15:00');
+ await page.reload();
+ await expect(scope).toContainText('T2');
+ await expect(message).toBeVisible();
+ await expect(card.getByRole('checkbox',{name:/상세 문구로 공유/})).not.toBeChecked();
+});
+
+test('custom slots save only the hours on request, keep handoff private and repeat tomorrow',async({page})=>{
+ await fixtures(page);
+ await page.goto('/ko?insight=briefing&from=airport&terminal=T2&date='+day);
+ const settings=page.getByTestId('shift-settings'),key='koretail-shift-hours-v1-오픈';
+ await settings.getByRole('button',{name:'오픈',exact:true}).click();
+ expect(await page.evaluate(key=>localStorage.getItem(key),key)).toBeNull();
+ await saveShift(page);
+ expect(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)??'null'),key)).toEqual(shift.hours);
+ await page.getByTestId('shift-details').locator(':scope > summary').click();
+ const preview=page.getByTestId('handoff-preview');
+ await expect(preview).toBeAttached();
+ await expect(preview).not.toContainText('07:00–15:00');
+ await page.locator('[name=handoff-task]').selectOption('1');
+ await expect(preview).toContainText('포장');
+ await page.reload();
+ await page.getByTestId('shift-briefing').getByRole('button',{name:'설정 변경',exact:true}).click();
+ await settings.getByRole('button',{name:'미들',exact:true}).click();
+ await expect(settings.getByRole('combobox',{name:'근무 시작',exact:true})).toHaveValue('');
+ await settings.getByRole('button',{name:'오픈',exact:true}).click();
+ await expect(settings.getByRole('combobox',{name:'근무 시작',exact:true})).toHaveValue('07:00');
+ await settings.getByRole('button',{name:'저장한 오픈 시간 삭제'}).click();
+ expect(await page.evaluate(key=>localStorage.getItem(key),key)).toBeNull();
+ await page.reload();
+ await page.getByRole('button',{name:'내일도 같은 시간으로 보기'}).click();
+ await expect(page.getByTestId('shift-scope')).toContainText('07:00–15:00');
+ await expect(page.getByTestId('shift-upcoming')).toHaveCount(0);
+ expect(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)??'null'),BUSINESS_KEY)).toEqual(shift);
+});
+
+test('departure search keeps its query when switching to now and back and never mixes dates', async({page})=>{
+ await fixtures(page);
+ for(const date of [day,'2026-10-31','2026-11-02']){
+  await page.goto('/ko?terminal=T2&date='+date);
+  await page.locator('.app[data-hydrated=true]').waitFor();
+  await page.getByRole('button',{name:'항공편 검색',exact:true}).first().click();
+  const scope=page.locator('dialog[open]'), search=scope.getByRole('searchbox');
+  await expect(search).toBeVisible();
+  const now=scope.getByRole('button',{name:'지금부터 출발편 보기'});
+  if(date!==day){await expect(now).toHaveCount(0);continue;}
+  await search.fill('NRT');
+  await expect(scope.locator('.k-flight')).toHaveCount(2);
+  await now.focus();await page.keyboard.press('Enter');
+  await expect(scope.locator('.k-flight')).toHaveCount(1);
+  await expect(scope.locator('.k-flight')).toContainText('16:00');
+  await scope.getByRole('button',{name:/이전 출발편도 보기/}).click();
+  await expect(search).toHaveValue('NRT');
+  await expect(scope.locator('.k-flight')).toHaveCount(2);
+ }
+});
+
+test('reports share exactly the preview, save on request, keep the two formats separate and erase them',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await fixtures(page);
+ await page.addInitScript(()=>{
+   Object.defineProperty(navigator,'clipboard',{value:{writeText:(value:string)=>{Reflect.set(window,'copiedValue',value);return Promise.resolve();}}});
+   Object.defineProperty(navigator,'share',{value:async({text}:{text:string})=>{Reflect.set(window,'sharedValue',text);}});
+ });
+ await page.goto('/ko?insight=briefing&from=airport&terminal=T2&date='+day);
+ await saveShift(page);
+ const details=page.getByTestId('shift-details');
+ const openReport=async()=>{
+  if(!await details.evaluate(d=>(d as HTMLDetailsElement).open))await details.locator(':scope > summary').click();
+  await page.getByRole('button',{name:'본사 보고',exact:true}).click();
+ };
+ await openReport();
+ const area=page.getByTestId('prep-share'), preview=area.getByTestId('report-preview');
+ await area.getByLabel('매번 사용할 문구').fill('교대 전 확인 기준');
+ await area.getByLabel('현장 상황').fill('포장 자재 확인');
+ const storage=()=>page.evaluate(()=>localStorage.getItem('koretail-report-v1-office'));
+ expect(await storage()).toBeNull();
+ await area.getByRole('button',{name:'이 기기에 저장'}).click();
+ await area.getByLabel('완료한 조치').fill('진열대 정리 완료');
+ await area.getByRole('button',{name:/추가 입고 가능/}).click();
+ await expect(preview).toContainText('진열대 정리 완료');
+ await expect(preview).toContainText('추가 입고');
+ await expect(preview).not.toContainText('07:00–15:00');
+ await area.getByLabel('근무시간·업종 공개').check();
+ await expect(preview).toContainText('07:00–15:00');
+ await area.getByLabel('근무시간·업종 공개').uncheck();
+ expect(await storage()).toContain('진열대 정리 완료');
+ await area.getByRole('button',{name:'문구 복사'}).click();
+ expect(await page.evaluate(()=>Reflect.get(window,'copiedValue'))).toEqual(await preview.textContent());
+ await area.getByRole('button',{name:'공유하기'}).click();
+ expect(await page.evaluate(()=>Reflect.get(window,'sharedValue'))).toEqual(await preview.textContent());
+ const download=page.waitForEvent('download');
+ await area.getByRole('button',{name:'이미지 저장'}).click();
+ expect((await download).suggestedFilename()).toMatch(/\.png$/);
+ await area.getByRole('button',{name:'교대 인계',exact:true}).click();
+ await expect(preview).not.toContainText('진열대 정리 완료');
+ await area.getByLabel('현장 상황').fill('인계 전용');
+ await area.getByRole('button',{name:'이 기기에 저장'}).click();
+ await page.reload();
+ await openReport();
+ await expect(preview).toContainText('진열대 정리 완료');
+ await expect(preview).not.toContainText('인계 전용');
+ await area.getByRole('button',{name:'이 양식 삭제'}).click();
+ await area.getByRole('button',{name:'모두 삭제'}).click();
+ expect(await storage()).toBeNull();
+ await area.getByRole('button',{name:'교대 인계',exact:true}).click();
+ await expect(preview).toContainText('인계 전용');
+ await area.getByRole('button',{name:'간단 전달',exact:true}).click();
+ await expect(area.getByTestId('handoff-preview')).not.toContainText('인계 전용');
+});

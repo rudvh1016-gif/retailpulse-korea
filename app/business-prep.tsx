@@ -105,8 +105,8 @@ function Conditions({ lang, place, preferences, saved, storageFailed, industry, 
   const save = () => {
     const hours: BusinessHours | null = wholeDay ? null : { open: openAt, close: closeAt };
     onPlaceSaved?.(place);
-    saveBusinessPreferences({ version: 1, place: preferences.place, terminal, side, hours });
-    trackPersonalEvent('business_hours_saved', { language: lang, location: place.kind === 'airport' ? 'airport' : place.area });
+    const persisted = saveBusinessPreferences({ version: 1, place: preferences.place, terminal, side, hours });
+    trackPersonalEvent(persisted ? 'business_hours_saved' : 'business_hours_save_failed', { language: lang, location: place.kind === 'airport' ? 'airport' : place.area });
     setOpen(false);
   };
   return <div className="prep-conditions">

@@ -4,6 +4,8 @@ import {kstNowIsoOf} from '../lib/kst';
 import type {QueueHeatReading} from '../lib/airport-queue-heat';
 import type {GlanceScope} from '../lib/airport-glance';
 import type {Lang} from './retailpulse-data';
+import {AirportShiftLink,SellerVisitChoice} from './shift-entry';
+import {GlanceIcon} from './glance-icons';
 
 const lines={
  T1:['1E','1W','2E','2W','3E','3W','4E','4W','5E','5W','6E','6W'],
@@ -88,5 +90,7 @@ export function AirportWaitSnapshot({rows,terminal,now}:{
      <time dateTime={row.observedAt}>{kstNowIsoOf(row.observedAt).slice(5,16).replace('T',' ')}</time></li>)}</ul>
     <small>인천국제공항공사 · 한국 시간</small>
    </details>}
+   <p className="truth-note"><AirportShiftLink terminal={terminal}>내 근무 브리핑 보기 <GlanceIcon name="right" size={15}/></AirportShiftLink></p>
+   <SellerVisitChoice origin="airport"/>
  </section>;
 }

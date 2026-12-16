@@ -1,8 +1,14 @@
 "use client";
 import { useSyncExternalStore } from 'react';
 import { usePersonalPreferences } from './personal-preferences';
-import { setAnalyticsConsent } from '../lib/personal-analytics';
+import { setAnalyticsConsent, shiftSignalsAllowed } from '../lib/personal-analytics';
 import { browserAnalyticsDefault } from '../lib/analytics-default';
+const SHIFT_KEY = 'koretail-shift-analytics-choice-v1';
+let shiftFallback: boolean | null = null;
+function shiftSnapshot() {
+  if (shiftFallback !== null) return shiftFallback;
+  try { return window.localStorage.getItem(SHIFT_KEY) === 'true'; } catch { return false; }
+}
 const KEY = 'koretail-analytics-consent-v1';
 const CHANGE = 'koretail-analytics-consent-changed';
 let fallback: string | null = null;
@@ -13,6 +19,7 @@ function snapshot() {
 }
 function subscribe(callback: () => void) {
   const storage = (event: StorageEvent) => {
+    if (event.key === SHIFT_KEY || event.key === null) { shiftFallback = null; callback(); }
     if (event.key === KEY || event.key === null) { storageFailed = false; fallback = null; callback(); }
   };
   window.addEventListener(CHANGE, callback);
@@ -28,12 +35,28 @@ export function useAnalyticsConsent() {
   const { ready, preferences } = usePersonalPreferences();
   const raw = useSyncExternalStore(subscribe, snapshot, () => undefined);
   const fallback = typeof preferences?.analytics === 'boolean' ? preferences.analytics : browserAnalyticsDefault();
-  return { ready: ready && raw !== undefined, enabled: raw === 'true' || (raw === null && fallback), storageFailed };
+  const optedIn = useSyncExternalStore(subscribe, shiftSnapshot, () => false);
+  const permitted = raw !== undefined && shiftSignalsAllowed();
+  const briefing = permitted && raw === 'true' && optedIn;
+  return { briefing, permitted, ready: ready && raw !== undefined, enabled: raw === 'true' || (raw === null && fallback), storageFailed };
 }
-function save(enabled: boolean) {
+function save(enabled: boolean, briefing = false) {
+  // Remove the extended permission before changing the basic preference.
+  shiftFallback = false;
+  let shiftFailed = false;
+  try {
+    if (briefing && enabled) window.localStorage.setItem(SHIFT_KEY, 'true');
+    else window.localStorage.removeItem(SHIFT_KEY);
+    shiftFallback = null;
+  } catch { shiftFailed = true; }
   fallback = String(enabled);
   try { window.localStorage.setItem(KEY, fallback); storageFailed = false; } catch { storageFailed = true; }
-  setAnalyticsConsent(enabled);
+  if (shiftFailed) storageFailed = true;
+  if (storageFailed) {
+    shiftFallback = false;
+    try { window.localStorage.removeItem(SHIFT_KEY); } catch { /* denied */ }
+  }
+  setAnalyticsConsent(enabled, !storageFailed && briefing);
   window.dispatchEvent(new Event(CHANGE));
 }
 const copy = {
@@ -43,7 +66,7 @@ const copy = {
   ja: ['任意の利用統計', 'Google Analytics で訪問・ページ閲覧と機能の利用を記録しサービス改善に使用します 初期設定はオンで、欧州では自分でオンにした場合のみ記録します 検索語・個人入力・広告追跡は含まずいつでも無効にできます', '保存がブロックされています このタブのみ有効です'],
 } as const;
 export default function AnalyticsConsent({ lang }: { lang: keyof typeof copy }) {
-  const { ready, enabled, storageFailed: failed } = useAnalyticsConsent();
+  const { ready, enabled, briefing, permitted, storageFailed: failed } = useAnalyticsConsent();
   const text = copy[lang];
   return <section className="preference-block" aria-labelledby="analytics-consent-title">
     <label id="analytics-consent-title"><input name="usage-analytics" aria-describedby="analytics-consent-description" type="checkbox" checked={enabled} disabled={!ready} onChange={event => save(event.target.checked)} /> {text[0]}</label>
@@ -53,7 +76,16 @@ export default function AnalyticsConsent({ lang }: { lang: keyof typeof copy }) 
       <p>이용 통계는 서비스 개선에만 사용합니다. 검색어와 개인 입력 내용은 수집하지 않으며 광고 추적은 하지 않습니다.</p>
       <p>기본 설정은 사용입니다. 유럽에서는 동의 후에만 집계합니다. 언제든지 위 항목을 해제할 수 있습니다.</p>
     </details>}
-    {failed && <p role="status" className="truth-note">{text[2]}</p>}
+    {lang==='ko'&&<div>
+      <label className="truth-note" style={{minHeight:48}}>
+        <input style={{width:21,height:21,flex:'none',margin:0}} type="checkbox" name="briefing-analytics" checked={briefing} disabled={!ready||!enabled||!permitted}
+          aria-describedby="briefing-analytics-description" onChange={e=>save(true,e.target.checked)}/>
+        유입 경로와 근무 브리핑 통계에 참여하기 (선택)
+      </label>
+      <p id="briefing-analytics-description">직접 선택하면 Google Analytics에 링크 종류와 검색 출처, 브리핑 열기·결과 노출·저장·공유 동작을 보냅니다. 근무시간과 검색어, 공유 내용은 보내지 않습니다. 판매사원 응답은 따로 선택합니다. 참여하지 않아도 모든 기능을 쓸 수 있습니다.</p>
+      {ready&&!permitted&&<p>현재 브라우저의 추적 거부 또는 내부 방문 설정으로 추가 통계를 보내지 않습니다.</p>}
+    </div>}
+    {failed && <p role="status" className="truth-note">{text[2]}{lang==='ko'?'. 추가 통계는 전송하지 않습니다.':''}</p>}
     {lang === 'ko' && <p><a href="/privacy" target="_blank" rel="noopener noreferrer" aria-label="개인정보 처리 안내 (새 창)">개인정보 처리 안내 ↗</a> · <a href="/support" target="_blank" rel="noopener noreferrer" aria-label="도움말 및 문의 (새 창)">도움말 및 문의 ↗</a></p>}
   </section>;
 }

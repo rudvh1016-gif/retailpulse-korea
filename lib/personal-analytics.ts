@@ -1,5 +1,6 @@
 import { interests, locations, roles, terminals } from './personal-choices';
-const names = ['onboarding_started','role_selected','location_selected','interests_selected','briefing_preference_selected','onboarding_completed','briefing_viewed','briefing_helpful_yes','briefing_helpful_no','briefing_used_for_work_yes','briefing_used_for_work_no','pwa_install_prompt_seen','pwa_installed',
+import { campaignFields, classifyEntry, entryEvents, shiftEvents, type EntrySource } from './shift-traffic';
+const names = [...Object.values(entryEvents),...shiftEvents,'onboarding_started','role_selected','location_selected','interests_selected','briefing_preference_selected','onboarding_completed','briefing_viewed','briefing_helpful_yes','briefing_helpful_no','briefing_used_for_work_yes','briefing_used_for_work_no','pwa_install_prompt_seen','pwa_installed',
   // Business screen (docs/REVISIT_WORKFLOW_2026-09-28.md §3). Each fires on an outcome, not
   // on a click: a view with data, a copy that succeeded, an image that was
   // made, a share target that was chosen. None carries a free value.
@@ -27,8 +28,22 @@ const measurementId = process.env.NEXT_PUBLIC_GA4_ENABLED === 'true'
 function isProductionAnalyticsPage() {
   return typeof window !== 'undefined' && window.location.origin === 'https://koretaildata.com';
 }
+export function analyticsAvailable() {
+  return Boolean(measurementId && isProductionAnalyticsPage());
+}
 let consent: boolean | null = null;
 let initialized = false;
+let allowShift = false;
+const extendedEvents = new Set<string>([...Object.values(entryEvents), ...shiftEvents]);
+
+// The additional choice never overrides an opt-out signal or internal traffic.
+export function shiftSignalsAllowed() {
+  if (typeof window === 'undefined' || operatorTraffic()) return false;
+  const nav = window.navigator as (Navigator & {globalPrivacyControl?: boolean; msDoNotTrack?: string}) | undefined;
+  const dnt = nav?.doNotTrack ?? (window as Window & {doNotTrack?: string}).doNotTrack ?? nav?.msDoNotTrack;
+  return !nav?.globalPrivacyControl && dnt !== '1' && dnt !== 'yes';
+}
+let entry: EntrySource | null = null;
 let lastPage: string | null = null;
 const pending: Array<{name: EventName; params: Record<string,string>}> = [];
 // An operator may explicitly mark a single tab before analytics starts. No IP,
@@ -52,20 +67,31 @@ function init() {
   w.gtag('consent','default',{analytics_storage:'granted',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
   w.gtag('js',new Date());
   // Never send referrer, queries, fragments, titles, user properties or automatic page views.
-  w.gtag('config',measurementId,{send_page_view:false,allow_google_signals:false,allow_ad_personalization_signals:false,page_location:window.location.origin,page_referrer:'',page_title:'KORETAIL',...(operatorTraffic() ? {traffic_type:'internal'} : {})});
+  if (allowShift && safeAnalyticsPath(window.location.pathname ?? '')) {
+    entry = classifyEntry(window.location.href, document.referrer ?? '');
+  }
+  w.gtag('config',measurementId,{...campaignFields(entry ?? 'unknown'),send_page_view:false,allow_google_signals:false,allow_ad_personalization_signals:false,page_location:window.location.origin,page_referrer:'',page_title:'KORETAIL',...(operatorTraffic() ? {traffic_type:'internal'} : {})});
   const script = document.createElement('script');
   script.async = true;
+  script.referrerPolicy = 'no-referrer';
   script.src = `https://www.googletagmanager.com/gtag/js?id=${measurementId}`;
   script.dataset.koretailAnalytics = 'true';
   document.head.append(script);
   return true;
 }
-export function setAnalyticsConsent(enabled: boolean) {
-  if (!enabled) lastPage = null;
+// Defaults and legacy one-argument callers never grant the additional choice.
+export function setAnalyticsConsent(enabled: boolean, briefing = false) {
+  const previous = allowShift;
+  allowShift = enabled && briefing && shiftSignalsAllowed();
+  if (!allowShift) entry = null;
+  if (!enabled) { lastPage = null; entry = null; }
   consent = enabled;
   if(measurementId && isProductionAnalyticsPage()) {
     const w = window as unknown as AnalyticsWindow;
     w[`ga-disable-${measurementId}`] = !enabled;
+    if (enabled && initialized && previous && !allowShift) {
+      w.gtag?.('set',{campaign_source:null,campaign_medium:null,campaign_name:null});
+    }
     if(initialized) w.gtag?.('consent','update',{analytics_storage:enabled?'granted':'denied'});
   }
   if(enabled && init()) {
@@ -74,7 +100,10 @@ export function setAnalyticsConsent(enabled: boolean) {
 }
 export function trackPersonalEvent(name: EventName, params: Params = {}) {
   if(!measurementId || !isProductionAnalyticsPage() || !names.includes(name)) return;
-  const safe = safeAnalyticsParams(params);
+  // Do not queue any new event from before a choice. Shift events use only
+  // a language code, even if a caller inadvertently passes other fields.
+  if (extendedEvents.has(name) && (!allowShift || !shiftSignalsAllowed())) return;
+  const safe = safeAnalyticsParams(extendedEvents.has(name) ? {language:params.language} : params);
   if(consent === null) { if(pending.length < 20) pending.push({name,params:safe}); return; }
   if(!consent) return;
   if(!init()) { if(pending.length < 20) pending.push({name,params:safe}); return; }
@@ -98,4 +127,8 @@ export function trackPageView(pathname: string) {
     send_to:measurementId,page_location:window.location.origin + path,
     page_referrer:'',page_title:'KORETAIL',
   });
+  // One dispatch per full page load, never a session or unique-person count.
+  const source = entry;
+  entry = null;
+  if (source && source !== 'internal') trackPersonalEvent(entryEvents[source]);
 }

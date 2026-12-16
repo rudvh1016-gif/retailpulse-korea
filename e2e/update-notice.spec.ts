@@ -212,6 +212,18 @@ test('same fragment click realigns and user scrolling cancels subsequent alignme
  await page.waitForTimeout(100);expect(await page.evaluate(()=>(window as unknown as Window & {comparisonScrollCalls:number}).comparisonScrollCalls)).toBe(0);
 });
 
+test('a fresh shift QR reaches the selected panel without clearing the normal notice',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.goto('/ko?insight=briefing&via=qr');
+ await expect(page.locator('#airport-insight-tab-briefing')).toHaveAttribute('aria-selected','true');
+ await expect(page.locator('#airport-insight-briefing')).toBeVisible();
+ await expect(page.locator('dialog.update-notice')).not.toBeVisible();
+ expect(await page.evaluate(key=>sessionStorage.getItem(key),UPDATE_NOTICE_SESSION_KEY)).toBeNull();
+ expect(await page.evaluate(key=>localStorage.getItem(key),UPDATE_NOTICE_UNTIL_KEY)).toBeNull();
+ await page.goto('/ko');
+ await expect(page.locator('dialog.update-notice')).toBeVisible();
+});
+
 for(const locale of ['ko','en','zh','ja'])test(`localized notice heading and accessible dialog in ${locale}`,async({page})=>{
  await page.goto(`/${locale}`);
  const dialog=page.getByRole('dialog',{name:({ko:'달라진 점',en:'What’s new',zh:'更新内容',ja:'更新内容'})[locale],exact:true});
