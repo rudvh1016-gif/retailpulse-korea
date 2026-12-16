@@ -105,9 +105,10 @@ jobs:
           profile: pixel_2
           arch: x86_64
           target: google_apis_playstore
-          ram-size: 2048M
+          emulator-build: 15004761
+          ram-size: 3072M
           cores: 2
-          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu off -feature -Vulkan -camera-back none
+          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect -feature -Vulkan -camera-back none
           script: bash native/worker/qa/android-smoke.sh
         env:
           NODE_PATH: ${{ runner.temp }}/mobile-site-qa/node_modules

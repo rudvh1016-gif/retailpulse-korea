@@ -1,0 +1,246 @@
+{
+  "actual": {
+    "width": 412,
+    "css": [
+      "https://koretaildata.com/assets/airport-focus-preview-0JVScVZ_.css",
+      "https://koretaildata.com/assets/airport-focus-production-BvpBk6bp.css",
+      "https://koretaildata.com/assets/airport-glance-preview-B_o4XFit.css",
+      "https://koretaildata.com/assets/airport-scene-model-CaeZipb7.css",
+      "https://koretaildata.com/assets/dynamic-OXYt4oL5.css",
+      "https://koretaildata.com/assets/index-DvOnEnJr.css",
+      "https://koretaildata.com/assets/month-range-picker-w4lqvI_U.css",
+      "https://koretaildata.com/assets/retailpulse-app-D0QZvuGx.css",
+      "https://koretaildata.com/assets/t2-integration-CW9tD9fy.css",
+      "https://koretaildata.com/assets/update-notice-Drg7DT0N.css"
+    ],
+    "controls": [
+      {
+        "selector": "button[aria-label=\"항공편 검색\"]",
+        "text": "",
+        "font": "\"Pretendard Variable\", Pretendard, system-ui, sans-serif",
+        "fontSize": "14px",
+        "color": "rgb(18, 30, 53)",
+        "x": 262.19049072265625,
+        "y": 5,
+        "w": 44,
+        "h": 44
+      },
+      {
+        "selector": "#airport-insight-tab-briefing",
+        "text": "내 근무 브리핑\nT2 · 07:00–15:00",
+        "font": "\"Pretendard Variable\", Pretendard, system-ui, sans-serif",
+        "fontSize": "14.8389px",
+        "color": "rgb(18, 73, 132)",
+        "x": 129.92262268066406,
+        "y": 152,
+        "w": 152.33929443359375,
+        "h": 72
+      },
+      {
+        "selector": "button[aria-label=\"전체\"]",
+        "text": "전체",
+        "font": "\"Pretendard Variable\", Pretendard, system-ui, sans-serif",
+        "fontSize": "14px",
+        "color": "rgb(83, 101, 126)",
+        "x": 18,
+        "y": 365.04168701171875,
+        "w": 94.04762268066406,
+        "h": 44
+      },
+      {
+        "selector": "a[aria-label=\"한눈에\"]",
+        "href": "/ko",
+        "text": "한눈에",
+        "font": "\"Pretendard Variable\", Pretendard, system-ui, sans-serif",
+        "fontSize": "13px",
+        "color": "rgb(7, 93, 228)",
+        "x": 21,
+        "y": 15.81549072265625,
+        "w": 74.03571319580078,
+        "h": 54
+      },
+      {
+        "selector": "a[aria-label=\"공항현황\"]",
+        "href": "/ko/airport",
+        "text": "공항현황",
+        "font": "\"Pretendard Variable\", Pretendard, system-ui, sans-serif",
+        "fontSize": "13px",
+        "color": "rgb(83, 104, 130)",
+        "x": 95.03571319580078,
+        "y": 15.81549072265625,
+        "w": 74.03571319580078,
+        "h": 54
+      },
+      {
+        "selector": "a[aria-label=\"국가별 흐름\"]",
+        "href": "/ko/airport-countries",
+        "text": "국가별 흐름",
+        "font": "\"Pretendard Variable\", Pretendard, system-ui, sans-serif",
+        "fontSize": "13px",
+        "color": "rgb(83, 104, 130)",
+        "x": 169.07142639160156,
+        "y": 15.81549072265625,
+        "w": 74.04167175292969,
+        "h": 54
+      },
+      {
+        "selector": "a[aria-label=\"미리 준비\"]",
+        "href": "/ko/airport-prepare",
+        "text": "미리 준비",
+        "font": "\"Pretendard Variable\", Pretendard, system-ui, sans-serif",
+        "fontSize": "13px",
+        "color": "rgb(83, 104, 130)",
+        "x": 243.11309814453125,
+        "y": 15.81549072265625,
+        "w": 74.03571319580078,
+        "h": 54
+      },
+      {
+        "selector": "a[aria-label=\"더보기\"]",
+        "href": "/ko/more",
+        "text": "더보기",
+        "font": "\"Pretendard Variable\", Pretendard, system-ui, sans-serif",
+        "fontSize": "13px",
+        "color": "rgb(83, 104, 130)",
+        "x": 317.1488037109375,
+        "y": 15.81549072265625,
+        "w": 74.04167175292969,
+        "h": 54
+      }
+    ]
+  },
+  "expected": {
+    "width": 412,
+    "css": [
+      "https://koretaildata.com/assets/airport-focus-preview-0JVScVZ_.css",
+      "https://koretaildata.com/assets/airport-focus-production-BvpBk6bp.css",
+      "https://koretaildata.com/assets/airport-glance-preview-B_o4XFit.css",
+      "https://koretaildata.com/assets/airport-scene-model-CaeZipb7.css",
+      "https://koretaildata.com/assets/dynamic-OXYt4oL5.css",
+      "https://koretaildata.com/assets/index-DvOnEnJr.css",
+      "https://koretaildata.com/assets/month-range-picker-w4lqvI_U.css",
+      "https://koretaildata.com/assets/retailpulse-app-D0QZvuGx.css",
+      "https://koretaildata.com/assets/t2-integration-CW9tD9fy.css",
+      "https://koretaildata.com/assets/update-notice-Drg7DT0N.css"
+    ],
+    "controls": [
+      {
+        "selector": "button[aria-label=\"항공편 검색\"]",
+        "text": "",
+        "font": "\"Pretendard Variable\", Pretendard, system-ui, sans-serif",
+        "fontSize": "14px",
+        "color": "rgb(18, 30, 53)",
+        "x": 262.19049072265625,
+        "y": 5,
+        "w": 44,
+        "h": 44
+      },
+      {
+        "selector": "#airport-insight-tab-briefing",
+        "text": "내 근무 브리핑\nT2 · 07:00–15:00",
+        "font": "\"Pretendard Variable\", Pretendard, system-ui, sans-serif",
+        "fontSize": "14.8389px",
+        "color": "rgb(18, 73, 132)",
+        "x": 129.92262268066406,
+        "y": 152,
+        "w": 152.33929443359375,
+        "h": 72
+      },
+      {
+        "selector": "button[aria-label=\"전체\"]",
+        "text": "전체",
+        "font": "\"Pretendard Variable\", Pretendard, system-ui, sans-serif",
+        "fontSize": "14px",
+        "color": "rgb(83, 101, 126)",
+        "x": 18,
+        "y": 365.04168701171875,
+        "w": 94.04762268066406,
+        "h": 44
+      },
+      {
+        "selector": "a[aria-label=\"한눈에\"]",
+        "href": "/ko",
+        "text": "한눈에",
+        "font": "\"Pretendard Variable\", Pretendard, system-ui, sans-serif",
+        "fontSize": "13px",
+        "color": "rgb(7, 93, 228)",
+        "x": 21,
+        "y": 15.81549072265625,
+        "w": 74.03571319580078,
+        "h": 54
+      },
+      {
+        "selector": "a[aria-label=\"공항현황\"]",
+        "href": "/ko/airport",
+        "text": "공항현황",
+        "font": "\"Pretendard Variable\", Pretendard, system-ui, sans-serif",
+        "fontSize": "13px",
+        "color": "rgb(83, 104, 130)",
+        "x": 95.03571319580078,
+        "y": 15.81549072265625,
+        "w": 74.03571319580078,
+        "h": 54
+      },
+      {
+        "selector": "a[aria-label=\"국가별 흐름\"]",
+        "href": "/ko/airport-countries",
+        "text": "국가별 흐름",
+        "font": "\"Pretendard Variable\", Pretendard, system-ui, sans-serif",
+        "fontSize": "13px",
+        "color": "rgb(83, 104, 130)",
+        "x": 169.07142639160156,
+        "y": 15.81549072265625,
+        "w": 74.04167175292969,
+        "h": 54
+      },
+      {
+        "selector": "a[aria-label=\"미리 준비\"]",
+        "href": "/ko/airport-prepare",
+        "text": "미리 준비",
+        "font": "\"Pretendard Variable\", Pretendard, system-ui, sans-serif",
+        "fontSize": "13px",
+        "color": "rgb(83, 104, 130)",
+        "x": 243.11309814453125,
+        "y": 15.81549072265625,
+        "w": 74.03571319580078,
+        "h": 54
+      },
+      {
+        "selector": "a[aria-label=\"더보기\"]",
+        "href": "/ko/more",
+        "text": "더보기",
+        "font": "\"Pretendard Variable\", Pretendard, system-ui, sans-serif",
+        "fontSize": "13px",
+        "color": "rgb(83, 104, 130)",
+        "x": 317.1488037109375,
+        "y": 15.81549072265625,
+        "w": 74.04167175292969,
+        "h": 54
+      }
+    ]
+  },
+  "network": [
+    "/api/live/summary",
+    "/api/live/flights",
+    "/api/live/airport-months",
+    "/api/live/duty-free-exchange",
+    "/api/airport/calendar",
+    "/api/airport/allowance-status",
+    "/api/airport/weather",
+    "/api/live/airport-passenger-stats",
+    "/api/live/passenger-reference",
+    "/api/live/glance-week-reference",
+    "/api/live/airport-days",
+    "/api/live/airport-passenger-comparison"
+  ],
+  "environment": {
+    "system": "Android API 36 emulator on Windows WHPX",
+    "device": "1080x1920 @ 420 dpi",
+    "browser": "Chrome 133.0.6943.137",
+    "candidate": "com.koretaildata.worker.candidate",
+    "emulatorScreenshots": "Android system display",
+    "externalActivity": "ChromeTabbedActivity",
+    "appActivity": "CustomTabActivity",
+    "physicalGalaxyTested": false
+  }
+}

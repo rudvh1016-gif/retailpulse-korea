@@ -60,6 +60,12 @@ async function run(){
   }
 
   await homeLayout(page);
+  const notice=page.locator('dialog.update-notice[open]');
+  if(await notice.isVisible()){
+    await capture(page,'notice');
+    await notice.getByRole('button',{name:'일주일 동안 안 보기',exact:true}).click();
+    await notice.waitFor({state:'hidden'});
+  }
   await capture(page,'home');
   for(const terminal of ['T1','T2']){
     const button=page.locator('button[aria-label="'+terminal+'"]').first();
@@ -70,6 +76,8 @@ async function run(){
   await page.getByRole('tab',{name:'내 근무 브리핑'}).click();
   await page.waitForURL(/insight=briefing/);
   const settings=page.getByTestId('shift-settings');
+  const edit=page.getByRole('button',{name:'설정 변경',exact:true});
+  if(await edit.isVisible())await edit.click();
   await settings.getByRole('combobox',{name:'터미널',exact:true}).selectOption('T2');
   await settings.getByRole('combobox',{name:'업종',exact:true}).selectOption('fashion');
   await settings.getByRole('combobox',{name:'근무 시작',exact:true}).selectOption('07:00');
@@ -78,6 +86,7 @@ async function run(){
   await page.getByTestId('shift-count').locator('strong').waitFor();
   await page.locator('.shift-peak strong').first().waitFor();
   await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+  await page.getByTestId('shift-count').evaluate(e=>window.scrollTo({top:window.scrollY+e.getBoundingClientRect().top-innerHeight*0.36,behavior:'instant'}));
   await capture(page,'briefing');
   await page.goBack({waitUntil:'domcontentloaded'});
   await page.locator('#airport-insight-tab-briefing').waitFor();
@@ -100,7 +109,15 @@ async function run(){
     adb('shell','cmd','connectivity','airplane-mode','disable');adb('shell','svc','wifi','enable');adb('shell','svc','data','enable');
   }
   await page.waitForFunction(()=>navigator.onLine);
-  await page.reload({waitUntil:'domcontentloaded'});
+  let recovered=false;
+  for(let attempt=0;attempt<8 && !recovered;attempt++){
+    try{
+      await page.goto(origin+'/ko/more',{waitUntil:'domcontentloaded',timeout:12000});
+      await page.locator('a[aria-label="한눈에"]').first().waitFor({timeout:6000});
+      recovered=true;
+    }catch(err){if(attempt===7)throw err;await wait(1000);}
+  }
+  console.log('Network restored and page loaded');
   await page.locator('a[aria-label="한눈에"]').first().click();
   await page.locator('#airport-insight-tab-briefing').waitFor();
 
@@ -108,13 +125,26 @@ async function run(){
   const actual=await homeLayout(page);
   // Open the canonical URL from Android's normal Chrome entry point as an independent baseline.
   adb('shell','am','start','-W','-a','android.intent.action.VIEW','-d',origin+'/ko','com.android.chrome');
-  let reference;
-  for(let i=0;i<30&&!reference;i++){
-    reference=context.pages().find(p=>p!==page && p.url().startsWith(origin+'/ko'));
-    if(!reference)await wait(400);
+  await wait(1800);
+  const activity=adb('shell','dumpsys','activity','activities').split('\n').find(l=>l.includes('topResumedActivity'));
+  console.log('Reference browser',activity);
+  assert(activity?.includes('ChromeTabbedActivity'),'Expected Android Chrome tab');
+  // Android replaces the Custom Tabs target while launching a normal browser tab.
+  const normal=await chromium.connectOverCDP('http://127.0.0.1:9222',{timeout:15000});
+  let expected;
+  for(let i=0;i<25 && !expected;i++){
+    for(const ref of normal.contexts()[0].pages()){
+      if(!ref.url().startsWith(origin+'/ko'))continue;
+      try{
+        if(await ref.evaluate(()=>document.visibilityState==='visible')){
+          expected=await homeLayout(ref);
+          if(expected)break;
+        }
+      }catch(err){if(!ref.isClosed())throw err;}
+    }
+    if(!expected)await wait(350);
   }
-  assert(reference,'Independent Chrome tab');
-  const expected=await homeLayout(reference);
+  assert(expected,'Visible independent Chrome tab');
   writeFileSync('device-screens/android-parity.json',JSON.stringify({actual,expected,network:[...network]},null,2));
   assert.equal(actual.width,expected.width);
   assert.deepEqual(actual.css,expected.css);
@@ -124,6 +154,7 @@ async function run(){
     for(const key of ['x','y','w','h']) assert(Math.abs(item[key]-base[key])<=2,JSON.stringify([key,item,base]));
   }
   console.log('PASS: production HTML, CSS, navigation, layout, T1/T2, briefing, Back, wake, network recovery');
+  await normal.close();
   await browser.close();
 }
 run().catch(async e=>{
