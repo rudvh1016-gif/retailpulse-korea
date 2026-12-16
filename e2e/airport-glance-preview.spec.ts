@@ -58,6 +58,20 @@ test('past selection retains monthly included-day ranking, separate from today s
  expect(await increase.locator('tbody tr').evaluateAll(rows=>rows.map(row=>row.getAttribute('data-country')))).toEqual(['TW','TH','FR','DE','US']);
  await expect(app.getByTestId('glance-key-growth')).toContainText('+7편/일');await expect(app.getByTestId('glance-ranking-decrease').locator('tbody tr')).toHaveCount(0);await expect(app.getByTestId('glance-ranking-decrease')).toContainText('비교 가능한 감소 없음');
 });
+test('the mobile overview keeps zone totals and goes directly to growing destinations',async({page})=>{
+ await routeData(page);
+ await page.setViewportSize({width:390,height:844});
+ await page.goto('/ko?terminal=T2&date='+date);
+ const zones=page.getByTestId('glance-future-zones');
+ const growth=page.getByTestId('glance-future-countries');
+ for(const width of [390,844,320]){
+  await page.setViewportSize({width,height:844});
+  await expect(zones.locator('.zone-share').first()).toBeVisible();
+  await expect(growth.getByRole('heading',{name:'출발편이 늘어나는 나라'})).toBeVisible();
+  await expect(zones.locator('details')).toHaveCount(width<=600?0:1);
+  await expect(zones.locator('.glance-zone-destinations').first()).toHaveCount(width<=600?0:1);
+ }
+});
 test('upcoming area details and counting basis start closed independently',async({page})=>{
  await routeData(page);await page.goto('/ko/airport-glance-preview');
  const future=page.getByTestId('glance-future'),zones=future.getByTestId('glance-future-zones').locator('details'),basis=future.locator(':scope > details.glance-context');

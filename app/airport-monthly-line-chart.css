@@ -14,3 +14,19 @@
 
 .focus-month-table-details>summary{box-sizing:border-box;min-height:44px;padding:12px 0;cursor:pointer}
 .focus-month-table-details>summary:focus-visible{outline:1px solid var(--navy,#24272c);outline-offset:2px}
+
+/* Keep the scale, passenger change and calendar context visually separate. */
+#focus-country-trends:lang(ko) {
+ & .focus-line-chart figcaption {margin-top:6px;font-size:11px;line-height:1.55;color:#586c85;word-break:keep-all}
+ & .focus-trend-context .focus-trend-summary {
+  display:grid;gap:5px;margin:12px 0 14px;padding:12px 14px;border-radius:14px;
+  background:#f4f7fc;color:#465e7c;font-size:14px;line-height:1.55;letter-spacing:normal;
+  word-break:keep-all;font-variant-numeric:tabular-nums
+ }
+ & .focus-trend-change {display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 8px}
+ & .focus-trend-change>span:first-child {margin-right:auto;font-size:13px}
+ & .focus-trend-change>* {white-space:nowrap}
+ & .focus-trend-change b {font-weight:670;color:#152944}
+ & .focus-trend-streak {font-size:13px;color:#536782}
+ & .focus-calendar-context>.focus-source:first-child {line-height:1.65;word-break:keep-all}
+}

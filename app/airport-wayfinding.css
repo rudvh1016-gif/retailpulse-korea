@@ -301,7 +301,11 @@
 
 /* Two matching columns keep the reference dates aligned on phones. */
 @media(max-width:600px){
- .app.lang-ko #airport-insight-overview .glance-future {margin-top:4px}
+ .app.lang-ko #airport-insight-overview .glance-future {
+  margin-top:4px;
+  & .glance-future-cards {row-gap:16px}
+  & .glance-zone-leaders {margin-bottom:0}
+ }
  .app.lang-ko .airport-view .airport-current-brief {
   & .transfer-forecast small {font-size:12px;line-height:1.4}
   & .kt-period-title {margin:16px 0 8px}

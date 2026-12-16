@@ -6,7 +6,7 @@ import passengerStats from './fixtures/airport-focus/passenger-stats.json' with 
 
 // Exercise the reported production country-detail route, not the home preview.
 // Only data responses are fixtures; interactions and hit testing remain native.
-async function openCountryRoute(page:Page,entry:'direct'|'navigation',mobile:boolean){
+async function openCountryRoute(page:Page,entry:'direct'|'navigation',mobile:boolean,stats=passengerStats){
  await page.clock.setFixedTime(new Date(summary.generatedAt));
  await page.emulateMedia({reducedMotion:'no-preference'});
  // Unrelated APIs fail closed locally; this diagnostic never asks a provider.
@@ -14,7 +14,7 @@ async function openCountryRoute(page:Page,entry:'direct'|'navigation',mobile:boo
  await page.route('**/api/live/summary*',route=>route.fulfill({json:summary}));
  await page.route('**/api/live/flights*',route=>route.fulfill({json:flights}));
  await page.route('**/api/live/airport-months*',route=>route.fulfill({json:months}));
- await page.route('**/api/live/airport-passenger-stats*',route=>route.fulfill({json:passengerStats}));
+ await page.route('**/api/live/airport-passenger-stats*',route=>route.fulfill({json:stats}));
  await page.route(/google-analytics\.com|googletagmanager\.com|analytics\.google\.com/,route=>route.abort());
  await page.goto(entry==='direct'?'/ko/airport-countries?mode=passengers&date=2026-10-19':'/ko?date=2026-10-19',{waitUntil:'domcontentloaded'});
  await expect(page.locator('.app[data-hydrated="true"]')).toBeVisible();
@@ -150,6 +150,38 @@ test.describe('country monthly held touch scrubbing',()=>{
  });
 });
 
+test('small changes never read as signed zero on the Korean country chart',async({page})=>{
+ const stats=structuredClone(passengerStats);
+ const current=stats.current.ROUTE_COUNTRY_PASSENGERS.rows;
+ const previous=stats.previous.ROUTE_COUNTRY_PASSENGERS.rows;
+ for(const [label,delta] of [['일본',329],['중국',-100],['미국',0]] as const){
+  current.find(row=>row.label===label)!.departures=previous.find(row=>row.label===label)!.departures+delta;
+ }
+ await openCountryRoute(page,'direct',true,stats);
+ const change=(code:string)=>page.locator('.focus-trend-context[data-country="'+code+'"] .focus-trend-change');
+ await expect(change('JP')).toContainText('+<1%');
+ await expect(change('CN')).toContainText('△ <1%');
+ await expect(change('US')).toContainText('변동 없음');
+});
+test('each country keeps its change count together and separates it from the scale on phones',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await openCountryRoute(page,'direct',true);
+ const summaries=page.locator('#focus-country-trends .focus-trend-change');
+ await expect(summaries.first()).toBeVisible();
+ expect(await summaries.count()).toBeGreaterThan(1);
+ await page.evaluate(()=>document.fonts.ready);
+ for(const width of [390,320]){
+  await page.setViewportSize({width,height:844});
+  const fits=await summaries.evaluateAll(nodes=>nodes.every(node=>{
+   const caption=node.closest('article')!.querySelector('figcaption')!;
+   const gap=node.parentElement!.getBoundingClientRect().top-caption.getBoundingClientRect().bottom;
+   const range=document.createRange();
+   range.selectNodeContents(node.querySelector('b')!);
+   return gap>=10&&node.scrollWidth<=node.clientWidth+1&&range.getClientRects().length===1;
+  }));
+  expect(fits).toBe(true);
+ }
+});
 test('all country monthly tables start folded and open with their complete accessible rows',async({page})=>{
  await page.setViewportSize({width:390,height:900});
  await openCountryRoute(page,'direct',true);
