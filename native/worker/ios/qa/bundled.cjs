@@ -224,6 +224,9 @@
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'horizontal overflow '+tab);
     }
     await page.locator('#notice summary').click();
+    const introduction = page.locator('#notice').getByRole('link', {name:'서비스 소개',exact:true});
+    assert.equal(await introduction.getAttribute('href'), './service-guide.html');
+    assert.doesNotMatch(await page.locator('#notice').innerText(), /근무 브리핑/);
     await page.getByRole('link',{name:/앱 도움말/}).click();
     await page.getByRole('heading',{name:'도움말 및 문의'}).waitFor();
     await page.getByRole('link',{name:'개인정보 처리 안내'}).click();
