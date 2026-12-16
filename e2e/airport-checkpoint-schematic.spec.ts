@@ -18,10 +18,16 @@ for(const [lang,width] of [['ko',360],['ko',390],['ko',430],['ko',1280],['en',32
  const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
  const loadedDrawings:string[]=[];page.on('request',request=>{if(/checkpoint-colors-20261101-|assets\/airport-checkpoint-schematic-/.test(request.url()))loadedDrawings.push(request.url());});
  await page.route('**/api/live/summary*',routeSummary(summary));await page.goto(`/${lang}${lang==='ko'?'':'/airport'}?terminal=T2`);
- if(lang==='ko')await page.locator('.home-checkpoint-details .kt-diagrams>summary').click();
  const model=page.getByTestId('checkpoint-schematic');await expect(model).toHaveAttribute('data-terminal','T2');await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
  if(lang==='ko'){
+  // Check the closed disclosure before clicking. After that a fast image
+  // request is expected and must be verified separately.
+  const disclosure=page.locator('.home-checkpoint-details .kt-diagrams');
+  await expect(disclosure).toHaveJSProperty('open',false);
+  await expect(model).toBeHidden();
   expect(loadedDrawings.every(path=>path.includes('/assets/airport-checkpoint-schematic-'))).toBe(true);
+  await disclosure.locator(':scope > summary').click();
+  await expect(disclosure).toHaveJSProperty('open',true);
   await expect(page.locator('.home-checkpoint-note').first()).toHaveText('보안검색·출국심사 포함 · 일부 추정');
   await expect(model).not.toContainText('막대는 대기시간');
  }else{
@@ -68,6 +74,7 @@ for(const [lang,width] of [['ko',360],['ko',390],['ko',430],['ko',1280],['en',32
  }))).toBe(true);
  await expect(model.locator('img')).toHaveJSProperty('complete',true);expect(await model.locator('img').evaluate(img=>(img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ expect(loadedDrawings.filter(path=>path.includes('checkpoint-colors-20261101-'))).toHaveLength(1);
  expect(await model.evaluate(el=>el.getAnimations({subtree:true}).length)).toBe(0);
  await model.screenshot({path:info.outputPath(`checkpoint-${lang}-${width}.png`)});
  if(lang==='ko' && (width===390 || width===1280)) {

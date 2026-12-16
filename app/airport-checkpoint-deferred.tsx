@@ -4,8 +4,7 @@ import type {AirportCheckpointSchematic} from './airport-checkpoint-schematic';
 const Schematic=lazy(()=>import('./airport-checkpoint-schematic').then(module=>({default:module.AirportCheckpointSchematic})));
 /** Keep the new below-fold drawing, its CSS and render bytes off the initial
  * loading path. Reserve its region and mount before it enters the viewport. */
-export default function AirportCheckpointDeferred(props:Omit<Parameters<typeof AirportCheckpointSchematic>[0],'host'>) {
- const host=useRef<HTMLElement>(null);
+export default function AirportCheckpointDeferred(props:Parameters<typeof AirportCheckpointSchematic>[0]) {
  const anchor=useRef<HTMLDivElement>(null),[near,setNear]=useState(false);
  useEffect(()=>{
   const node=anchor.current;if(!node)return;
@@ -25,8 +24,8 @@ export default function AirportCheckpointDeferred(props:Omit<Parameters<typeof A
  // Keep the scroll destination mounted while the drawing module loads.
  const pending=<div style={{minBlockSize:340}} aria-busy="true"/>;
  return <div ref={anchor}>
-  <figure ref={host} className="checkpoint-schematic" data-testid="checkpoint-schematic" data-terminal={props.terminal} data-enhanced={props.showSeverity||undefined}>
-   {near?<Suspense fallback={pending}><Schematic {...props} host={host}/></Suspense>:pending}
+  <figure className="checkpoint-schematic" data-testid="checkpoint-schematic" data-terminal={props.terminal} data-enhanced={props.showSeverity||undefined}>
+   {near?<Suspense fallback={pending}><Schematic {...props}/></Suspense>:pending}
   </figure>
  </div>;
 }

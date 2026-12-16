@@ -324,7 +324,7 @@ test('a repeated frame ready message cannot overwrite unsaved dates',async({page
  await page.goto('/ko?date=2026-10-19&insight=rhythm');
  const frame=page.frameLocator('.airport-period-frame');
  const first=frame.getByLabel('기준 기간 시작일');
- await expect(frame.locator('#takeaway')).toContainText('기준 대비 하루 평균 출발편');
+ await expect(frame.locator('#takeaway')).toHaveText('하루 평균 출발편 0편');
  await first.fill('2026-09-12');
  await page.locator('.airport-period-frame').evaluate(async element=>{
   const win=(element as HTMLIFrameElement).contentWindow!;
