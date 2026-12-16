@@ -233,3 +233,14 @@ test('a mixed plan spends its emergency remainder exclusively on the retired for
   assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM area_data_coverage WHERE area='airport'").get()?.n,1);
   sqlite.close();
 });
+
+test('emergency storage follow-up uses physical bytes even after a successful cleanup', () => {
+  const summary = (usedBytes:number|null) => seoulCleanupSummary({
+    utcDay:'2026-12-16',reason:'PROCESSED',result:{deleted:13111,rowsWritten:13118},
+    before:[{binding:'DB',usedBytes:482652160}],after:[{binding:'DB',usedBytes},{binding:'A4_OVERFLOW_DB',usedBytes:10}],
+  });
+  assert.match(summary(475926528), /EMERGENCY.*24,073,472.*25,926,528/);
+  assert.match(summary(482652160), /공간 확보 미확인/);
+  assert.match(summary(null), /주 DB.*미확인/);
+  assert.doesNotMatch(summary(449000000), /EMERGENCY|공간 확보 미확인/);
+});

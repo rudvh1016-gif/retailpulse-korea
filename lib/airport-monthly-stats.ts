@@ -33,6 +33,7 @@ import {
   shiftMonth,
 } from "./incheon-airport-stats.mjs";
 import { requestIncheonOperation } from "./incheon-airport-stats-client.mjs";
+import { storageQuota } from "./storage-inventory";
 import { sha256 } from "./hash";
 import type { AirportStatsOperationId, AirportStatsRow } from "./airport-monthly-stats-read";
 import {
@@ -97,6 +98,7 @@ function storedRows(rows: readonly ParsedRow[]): AirportStatsRow[] {
 const STOPPING_KINDS = new Set(["KEY_NOT_CONFIGURED", "NOT_REGISTERED", "EXPIRED", "AUTH_REJECTED", "LIMIT_EXCEEDED", "RATE_LIMITED"]);
 
 interface OperationOutcome {
+  deferred: number;
   operationId: AirportStatsOperationId;
   sourceId: string;
   stored: number;
@@ -108,15 +110,19 @@ interface OperationOutcome {
   needsKey: boolean;
 }
 
-async function readStoredHashes(db: D1Database | undefined, fromMonth: string): Promise<Map<string, string>> {
+async function readStoredHashes(db: D1Database | undefined, fromMonth: string) {
   const hashes = new Map<string, string>();
-  if (!db) return hashes;
+  if (!db) return { hashes, backfill: false };
   const result = await db.prepare(`SELECT operation_id AS operationId, month, source_hash AS sourceHash
       FROM airport_monthly_stats WHERE month >= ? ORDER BY month, operation_id LIMIT 64`)
     .bind(fromMonth)
     .all<{ operationId: string; month: string; sourceHash: string }>();
   for (const row of result.results ?? []) hashes.set(`${row.operationId}:${row.month}`, row.sourceHash);
-  return hashes;
+  // Reuse the existing read's primary DB measurement. A healthy overflow shard
+  // cannot fund this table. Never skip the latest complete month or delete history.
+  const storage = storageQuota("DB",result.meta?.size_after);
+  const backfill = result.success && storage.decision?.allowBackfill === true;
+  return { hashes, backfill };
 }
 
 /** One operation of one run. Returns as soon as the provider refuses the key or the quota. */
@@ -125,12 +131,15 @@ async function collectOperation(
   now: Date,
   operationId: AirportStatsOperationId,
   hashes: Map<string, string>,
+  backfill: boolean,
   fetchImpl: typeof fetch | undefined,
 ): Promise<OperationOutcome> {
   const sourceId = MONTHLY_STATS_OPERATIONS[operationId].sourceId as string;
-  const outcome: OperationOutcome = { operationId, sourceId, stored: 0, unchanged: 0, noData: [], failures: [], requests: 0, stop: false, needsKey: false };
+  const outcome: OperationOutcome = { deferred: 0, operationId, sourceId, stored: 0, unchanged: 0, noData: [], failures: [], requests: 0, stop: false, needsKey: false };
   const storedMonths = new Set([...hashes.keys()].filter((key) => key.startsWith(`${operationId}:`)).map((key) => key.slice(operationId.length + 1)));
-  for (const month of planAirportStatsMonths(now, storedMonths)) {
+  const months = planAirportStatsMonths(now, storedMonths);
+  outcome.deferred = backfill ? 0 : months.length - 1;
+  for (const month of backfill ? months : months.slice(0, 1)) {
     const plan = buildMonthlyStatsRequest(operationId, { fromMonth: month, toMonth: month, now });
     const result = await requestIncheonOperation(plan, {
       env: { DATA_GO_KR_SERVICE_KEY: env.DATA_GO_KR_SERVICE_KEY },
@@ -209,10 +218,10 @@ export async function collectAirportMonthlyStats(
   options: { fetchImpl?: typeof fetch } = {},
 ): Promise<CollectorResult> {
   const windowStart = dashedMonth(shiftMonth(latestCompleteMonth(now) as string, -(AIRPORT_STATS_WINDOW_MONTHS - 1)) as string);
-  const hashes = await readStoredHashes(env.DB, windowStart);
+  const { hashes, backfill } = await readStoredHashes(env.DB, windowStart);
   const outcomes: OperationOutcome[] = [];
   for (const operationId of AIRPORT_STATS_OPERATIONS) {
-    const outcome = await collectOperation(env, now, operationId, hashes, options.fetchImpl);
+    const outcome = await collectOperation(env, now, operationId, hashes, backfill, options.fetchImpl);
     outcomes.push(outcome);
     if (outcome.stop) break;
   }
@@ -225,7 +234,7 @@ export async function collectAirportMonthlyStats(
     const months = [...hashes.keys()].filter((key) => key.startsWith(`${operationId}:`)).map((key) => key.slice(operationId.length + 1)).sort();
     const operationState = outcome ? operationStatus(outcome) : "ERROR";
     const detail = outcome
-      ? `requests ${outcome.requests}; stored ${outcome.stored}; unchanged ${outcome.unchanged}; months kept ${months.length}${months.length ? ` (${months[0]}..${months.at(-1)})` : ""}${outcome.noData.length ? `; not published ${outcome.noData.join(",")}` : ""}${outcome.failures.length ? `; failed ${outcome.failures.join(" | ")}` : ""}`
+      ? `requests ${outcome.requests}; stored ${outcome.stored}; unchanged ${outcome.unchanged}; months kept ${months.length}${months.length ? ` (${months[0]}..${months.at(-1)})` : ""}${outcome.deferred ? `; older months deferred ${outcome.deferred} (D1 reserve)` : ""}${outcome.noData.length ? `; not published ${outcome.noData.join(",")}` : ""}${outcome.failures.length ? `; failed ${outcome.failures.join(" | ")}` : ""}`
       : "not requested: the shared key or quota was refused for the other operation";
     // Stored months stay usable after a failed day; with none, the source has nothing to show.
     const operationHealth: SourceHealthStatus = operationState === "SUCCESS" || operationState === "NO_DATA"

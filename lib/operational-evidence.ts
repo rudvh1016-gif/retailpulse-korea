@@ -93,7 +93,7 @@ export async function measureSource(db:D1Database,sourceId:string,nowIso:string,
     if(sourceId==='INCHEON_FLIGHT_DETAIL'&&options.airportRecovery===true) {
       const coverage=await readAirportTodayCoverage(db,nowIso);
       const tomorrow=new Date(Date.parse(context.kstToday+'T00:00:00Z')+86400000).toISOString().slice(0,10);
-      output.sample=await rows(db,`SELECT physical_flight_id AS physicalFlightId, terminal, gate,
+      output.sample=await rows(db,`SELECT physical_flight_id AS physicalFlightId, terminal, gate, a2_source_hash,
         retrieved_at AS retrievedAt, scheduled_at AS scheduledAt, schema_version, quality_status
         FROM airport_flights WHERE direction='departure' AND scheduled_at>=? AND scheduled_at<? LIMIT 2000`,[context.kstToday,tomorrow]);
       // Same bounded projection as public summary. A capped slice cannot prove full publication.

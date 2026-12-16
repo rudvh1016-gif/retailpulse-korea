@@ -1,3 +1,5 @@
+import { recheckDaily } from './recheck-daily';
+import { accountUsage } from './d1-maintenance';
 import { isCurrentOperationalSource } from "../lib/source-census";
 /** Manual / existing post-deployment bookkeeping. No provider credentials or dispatch capability. */
 import { CloudflareD1RestDatabase } from '../lib/d1-rest';
@@ -34,6 +36,10 @@ if(mode==='recover') {
       await saveMeasurement(memory,measurement,measurement.runId??`inspection:${now}`,
         {providerRequests:null,rowsRead:null,rowsWritten:null},'MANUAL_INSPECTION');
     }
+    const checkedAt=new Date().toISOString();
+    const usage=await accountUsage(checkedAt.slice(0,10),config);
+    const dailyRecheck=await recheckDaily(db,checkedAt,publicBody.today,usage);
+    console.log(JSON.stringify({dailyRecheck}));
     const after=database.usageSnapshot();
     console.log(JSON.stringify({recordedSources:active.length,providerCalls:0,observedD1RowsRead:after.rowsRead-before.rowsRead,
       observedD1RowsWritten:after.rowsWritten-before.rowsWritten,usageBasis:'OBSERVED_QUERY_METADATA'}));
