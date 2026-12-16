@@ -133,6 +133,7 @@ import { canonicalSlug, pageDescription, pageTitle, seoLocales, seoSlugs, siteOr
 import { KstTodayChip } from "./live-summary";
 import type { AreaCurrentBrief as AreaCurrentBriefComponent, DateNavigator as DateNavigatorComponent, TodaySignals as TodaySignalsComponent } from "./live-signals";
 import AnalyticsConsent from './analytics-consent';
+import { AirportPageAnalytics } from './page-analytics';
 import { InstallAppButton, useInstallPrompt } from "./install-app";
 import type {WhereToView as WhereToViewComponent,ConsumptionView as ConsumptionViewComponent} from './seoul-comparison';
 // Their stylesheet ships with the shell, at the place the screens' import held,
@@ -660,6 +661,7 @@ export default function Home({ initialLang = "ko", initialView = "airport-glance
           </>
         )}
 
+        {view === "airport" && preferencesReady && <AirportPageAnalytics section={concourse ? "now" : airportSection}/>}
         {view === "airport" && (
           <AirportView
             industry={industry}

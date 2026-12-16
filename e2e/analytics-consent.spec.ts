@@ -1,6 +1,21 @@
 import { test, expect } from '@playwright/test';
+import {noticeDismissedState} from '../scripts/update-notice-test-state.mjs';
 import { SUMMARY_FIXTURE } from './summary-fixture';
 const enabledBuild = process.env.NEXT_PUBLIC_GA4_ENABLED === 'true';
+// The production origin check must remain in force. Serve the local build
+// under that origin inside Playwright only, with no external network access.
+const canonical='https://koretaildata.com';
+if (enabledBuild) {
+  test.use({baseURL:canonical,storageState:noticeDismissedState(canonical),serviceWorkers:'block'});
+  test.beforeEach(async({context})=>{
+    await context.route('**/*',async route=>{
+      const url=new URL(route.request().url());
+      if (url.origin!==canonical || route.request().method()!=='GET') return route.abort();
+      const response=await route.fetch({url:'http://127.0.0.1:4173'+url.pathname+url.search,maxRedirects:0});
+      return route.fulfill({response});
+    });
+  });
+}
 const blockGoogle=/https:\/\/(?:[^/]+\.)?(?:google-analytics\.com|googletagmanager\.com|analytics\.google\.com)\//;
 const pageViews=(page:import('@playwright/test').Page)=>page.evaluate(() => ((window as Window & {dataLayer?: IArguments[]}).dataLayer ?? []).map(x=>Array.from(x)).filter(x=>x[0]==='event'&&x[1]==='page_view'));
 // Owner decision 2026-10-14 (docs/approvals/ga4-default-on-20261014.json): usage analytics is on by
@@ -31,7 +46,7 @@ test.describe('Seoul time zone', () => {
     await expect(page.locator('script[data-koretail-analytics]')).toHaveCount(1);
     await expect.poll(async()=> (await pageViews(page)).length).toBe(1);
     expect(JSON.stringify(await pageViews(page))).not.toContain('private');
-    expect((await pageViews(page))[0][2]).toMatchObject({page_location:new URL('/ko/more',page.url()).href,page_referrer:'',page_title:'KORETAIL'});
+    expect((await pageViews(page))[0][2]).toMatchObject({page_location:new URL('/ko/more',page.url()).href,page_referrer:'',page_title:'더보기'});
     await page.locator('.more-section-links a[href="/ko/about"]').click();
     await expect.poll(async()=> (await pageViews(page)).length).toBe(2);
     await page.goBack();
@@ -146,4 +161,65 @@ test.describe('Optional briefing consent',()=>{
   await base.uncheck();await expect(choice).not.toBeChecked();await expect(choice).toBeDisabled();
   await base.check();await page.reload();await expect(choice).toBeEnabled();await expect(choice).not.toBeChecked();
  });
+});
+
+test.describe('SPA menu attribution',()=>{
+  test.use({timezoneId:'Asia/Seoul'});
+  test.beforeEach(async({page})=>{
+    await page.route(blockGoogle,r=>r.fulfill({contentType:'application/javascript',body:''}));
+    await page.route('**/api/**',r=>r.fulfill({status:503,json:{status:'UNAVAILABLE'}}));
+    await page.route('**/api/live/summary*',r=>r.fulfill({json:SUMMARY_FIXTURE}));
+    await page.setViewportSize({width:390,height:844});
+  });
+  const verify=async(page:import('@playwright/test').Page,paths:string[])=>{
+    const commands=await page.evaluate(()=>((window as Window & {dataLayer?: IArguments[]}).dataLayer??[]).map(x=>Array.from(x)));
+    if (!enabledBuild) { expect(commands).toEqual([]);return; }
+    const flow=commands.filter(c=>c[0]==='config'||c[0]==='event');
+    expect(flow.map(c=>c[0]==='config'?'config':c[1])).toEqual(paths.flatMap(()=>['config','page_view']));
+    expect(JSON.stringify(commands)).not.toMatch(/private|insight=|terminal=|via=|#|\?|engagement_time_msec/);
+    for (const [i,path] of paths.entries()) {
+      const config=flow[i*2][2], view=flow[i*2+1][2];
+      expect(config).toMatchObject({page_location:canonical+path,page_referrer:'',send_page_view:false,...(i?{update:true}:{})});
+      expect(view).toMatchObject({page_location:config.page_location,page_title:config.page_title,page_referrer:''});
+    }
+    await expect(page.locator('script[data-koretail-analytics]')).toHaveCount(1);
+  };
+  test('briefing deep link, repeated clicks, comparison filters and browser history',async({page})=>{
+    await page.goto('/ko?insight=briefing&email=private&via=team&terminal=T2#private');
+    const tab=(name:string)=>page.locator('#airport-insight-tab-'+name);
+    await expect(tab('briefing')).toHaveAttribute('aria-selected','true');
+    const briefing='/ko/briefing',compare='/ko/departure-comparison';
+    await verify(page,[briefing]);
+    await tab('briefing').click();
+    await tab('rhythm').click();
+    await page.locator('.comparison-view select').selectOption('weekday');
+    await tab('overview').click();
+    await page.goBack();
+    await expect(tab('rhythm')).toHaveAttribute('aria-selected','true');
+    if (enabledBuild) await expect.poll(async()=>(await pageViews(page)).length).toBe(4);
+    await page.goForward();
+    await expect(tab('overview')).toHaveAttribute('aria-selected','true');
+    if (enabledBuild) await expect.poll(async()=>(await pageViews(page)).length).toBe(5);
+    await verify(page,[briefing,compare,'/ko',compare,'/ko']);
+  });
+  test('airport state, bottom navigation and country tabs count once per screen',async({page})=>{
+    await page.goto('/ko/airport?section=arrivals&terminal=T2&name=private');
+    const menu=page.locator('.bottom-nav a'),sections=page.locator('.airport-context-nav button');
+    await expect(sections.nth(1)).toHaveAttribute('aria-current','page');
+    await sections.nth(1).click();
+    await sections.nth(2).click();
+    await sections.nth(0).click();
+    await menu.nth(2).click();
+    for(const mode of ['passengers','flights','flights','zones']) {
+      const tab=page.locator('#country-flow-tab-'+mode);
+      await tab.click();await expect(tab).toHaveAttribute('aria-selected','true');
+    }
+    await menu.nth(3).click();
+    await menu.nth(4).click();
+    await page.locator('[name=usage-analytics]').uncheck();
+    await menu.nth(0).click();
+    await page.locator('#airport-insight-tab-briefing').click();
+    const country='/ko/airport-countries';
+    await verify(page,['/ko/airport/arrivals','/ko/airport/flights','/ko/airport',country,country+'/passengers',country+'/flights',country,'/ko/airport-prepare','/ko/more']);
+  });
 });

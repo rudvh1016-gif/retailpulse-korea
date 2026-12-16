@@ -359,6 +359,12 @@ for(const [file,edits] of Object.entries(wayfindingPatches)) approvedCanonicalPa
 const installPatches=JSON.parse(readFileSync("tests/fixtures/mobile-install-patches.json","utf8"));
 assert.deepEqual(Object.keys(installPatches),["app/globals.css","app/install-app.tsx","app/retailpulse-app.tsx","app/live-signals.tsx","app/airport-live-signals.tsx"]);
 for(const [file,edits] of Object.entries(installPatches)) (approvedCanonicalPatches[file]??=[]).unshift(...edits);
+// Pin the two non-rendering GA4 bindings in context. All existing UI bytes,
+// navigation and schedule checks below still use their original baselines.
+approvedCanonicalPatches['app/retailpulse-app.tsx'].unshift(
+ ["import AnalyticsConsent from './analytics-consent';\nimport { AirportPageAnalytics } from './page-analytics';", "import AnalyticsConsent from './analytics-consent';"],
+ ['        {view === "airport" && preferencesReady && <AirportPageAnalytics section={concourse ? "now" : airportSection}/>}\n        {view === "airport" && (', '        {view === "airport" && ('],
+);
 function protectedUiBytes(file){
  const bytes=readFileSync(file);if(!approvedCanonicalPatches[file])return bytes;
  let source=bytes.toString('utf8');

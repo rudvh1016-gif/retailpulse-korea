@@ -207,3 +207,67 @@ test('canonical HTTPS collection preserves all locales, privacy defaults and one
   const result=spawnSync(process.execPath,['--import','tsx','--input-type=module','-e',script],{encoding:'utf8'});
   assert.equal(result.status,0,result.stderr);
 });
+
+test('virtual menus use a closed vocabulary for each rendered locale and ignore filters',async()=>{
+  const {analyticsMenu}=await import('../lib/personal-analytics');
+  for (const lang of ['ko','en','zh','ja']) {
+    const home='/'+lang, countries=home+'/airport-countries',airport=home+'/airport';
+    assert.equal(analyticsMenu(home,'briefing')?.path,home+'/briefing');
+    assert.equal(analyticsMenu(home+'/airport-glance/','briefing')?.path,home+'/briefing');
+    assert.equal(analyticsMenu(home,'rhythm')?.path,lang==='ja'?home:home+'/departure-comparison');
+    assert.equal(analyticsMenu(countries,'flights')?.path,lang==='ja'?countries:countries+'/flights');
+    assert.equal(analyticsMenu(countries,'passengers')?.path,lang==='ja'?countries:countries+'/passengers');
+    assert.equal(analyticsMenu(airport,'arrivals')?.path,airport+'/arrivals');
+    assert.equal(analyticsMenu(home,'flights')?.path,home);
+    assert.equal(analyticsMenu(home+'/more','briefing')?.path,home+'/more');
+    for(const param of ['constructor','__proto__','%2F','a?name=private','private@example.invalid','briefing/','']) {
+      assert.equal(analyticsMenu(home,param)?.path,home);
+      assert.equal(analyticsMenu(airport,param)?.path,airport);
+      assert.equal(analyticsMenu(countries,param)?.path,countries);
+    }
+  }
+  for(const key of ['weekday','holiday','terminal']) {
+    assert.equal(analyticsMenu('/ko',key)?.path,'/ko/departure-comparison');
+    assert.equal(analyticsMenu('/en',key)?.path,'/en/departure-comparison/'+key);
+  }
+  assert.equal(analyticsMenu('/ko?email=private','briefing'),null);
+  assert.equal(analyticsMenu('/ko/briefing','briefing'),null);
+});
+
+test('each SPA transition updates the Google tag before exactly one manual view without synthetic timing',()=>{
+  const result=spawnSync(process.execPath,['--import','tsx','--input-type=module','-e',`
+    import assert from 'node:assert/strict';
+    process.env.NEXT_PUBLIC_GA4_ENABLED='true';
+    process.env.NEXT_PUBLIC_GA4_MEASUREMENT_ID='G-TEST1234';
+    const origin='https://koretaildata.com';
+    globalThis.window={location:new URL(origin+'/ko?insight=briefing&name=private#private')};
+    globalThis.document={title:'private',referrer:origin+'/private',createElement:()=>({dataset:{}}),head:{append(){}}};
+    const a=await import('./lib/personal-analytics.ts');
+    a.setAnalyticsConsent(true,false,'/ko','briefing');
+    a.trackPageView('/ko','briefing');a.trackPageView('/ko','briefing');
+    a.trackPersonalEvent('shift_open'); // no additional opt-in
+    a.trackPageView('/ko','rhythm');a.trackPageView('/ko','weekday');
+    a.trackPersonalEvent('pwa_installed',{name:'private'});
+    a.trackPageView('/ko','briefing');
+    const commands=window.dataLayer.map(x=>Array.from(x)).filter(x=>x[0]==='config'||x[0]==='event');
+    assert.deepEqual(commands.map(x=>x[0]==='config'?'config':x[1]),[
+      'config','page_view','config','page_view','pwa_installed','config','page_view'
+    ]);
+    const b='/ko/briefing', c='/ko/departure-comparison';
+    assert.deepEqual(commands.map(x=>x[2].page_location),[b,b,c,c,c,b,b].map(path=>origin+path));
+    for(const [index,[command,,params]] of commands.entries()){
+      assert.equal(params.page_referrer,'');
+      assert.equal(params.page_title,params.page_location.endsWith(b)?'내 근무 브리핑':'출발편 비교');
+      if(command==='config') {
+        assert.equal(params.send_page_view,false);
+        if(index)assert.equal(params.update,true);
+      }
+    }
+    assert.doesNotMatch(JSON.stringify(window.dataLayer),/private|insight=|user_engagement|engagement_time_msec/);
+    a.setAnalyticsConsent(false);
+    const count=window.dataLayer.length;
+    a.trackPageView('/ko','briefing');a.trackPageView('/ko/airport','flights');
+    assert.equal(window.dataLayer.length,count);
+  `],{encoding:'utf8'});
+  assert.equal(result.status,0,result.stderr);
+});
