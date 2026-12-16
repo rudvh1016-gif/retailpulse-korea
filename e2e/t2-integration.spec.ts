@@ -40,7 +40,7 @@ for (const width of [320,390,430,1440]) {
     await expect(box.getByRole('button',{name:'닫기'})).toBeFocused();
     await expect(box).toContainText('2번 출국장 05:00');
     await expect(box.locator('.t2-flights')).toHaveJSProperty('open',false);
-    await box.locator('summary').click();
+    await box.locator('.t2-flights summary').click();
     await expect(box).toContainText('06–07시 1편');
     await expect(box).toContainText('탑승구 미확인');
     expect(await box.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
@@ -99,7 +99,7 @@ for(const width of [320,390,430,1440]){
     await expect(card).toBeHidden();
     await expect(page.locator('.k-date')).toHaveAttribute('data-day','2026-12-17');
     await toggle.click();
-    await card.locator('summary').click();
+    await card.locator('.t2-flights summary').click();
     await expect(card).toContainText('출발 예정 1편');
     const before=reads.length;
     await card.getByRole('button',{name:/OZ/}).click();
@@ -113,6 +113,35 @@ for(const width of [320,390,430,1440]){
     expect(await toggle.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   });
 }
+
+test('the retired Asiana site is not required for the number guide or an unmatched search',async({page})=>{
+  const reads=await openGlance(page,'2026-12-16',320);
+  await notice(page).click();
+  const card=guide(page), ref=card.locator('.t2-numbers');
+  await expect(card.locator('a[href*="flyasiana.com"]')).toHaveCount(0);
+  const before=reads.length;
+  await ref.locator('summary').press('Enter');
+  await expect(ref.locator('caption')).toContainText('12월 17일');
+  await expect(ref.locator('tbody tr').first()).toBeInViewport({ratio:1});
+  await expect(ref.locator('tbody tr').filter({hasText:'OZ132'})).toContainText('KE777');
+  await expect(ref.locator('tbody tr').filter({hasText:'OZ501'})).toHaveCount(0);
+  expect(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  expect(reads).toHaveLength(before);
+  await ref.locator('summary').press('Enter');
+  await card.getByRole('button',{name:/17일 출발편/}).click();
+  await page.locator('.k-date[data-day="2026-12-17"]').waitFor();
+  await notice(page).click();
+  await card.getByRole('button',{name:/OZ/}).click();
+  const input=page.getByRole('searchbox');
+  await input.fill('OZ131');
+  await expect(page.locator('.k-sheet a[href*="flyasiana.com"]')).toHaveCount(0);
+  await page.locator('.k-sheet .t2-numbers summary').click();
+  await expect(page.locator('.t2-numbers caption')).toBeVisible();
+  await expect(page.locator('.k-flight')).toHaveCount(0);
+  await input.fill('OZ132');
+  await expect(page.locator('.k-flight')).toHaveCount(1);
+  await expect(page.locator('.t2-numbers')).toHaveCount(0);
+});
 
 test('short screens keep a visible close button, scroll inside the notice and restore page position',async({page})=>{
   await openGlance(page,'2026-12-16',320);
@@ -136,7 +165,7 @@ test('no early opening on the 20th, no inferred totals or OZ mapping from partia
   const card=guide(page);
   await notice(page).click();
   await expect(card).not.toContainText('05:00');
-  await card.locator('summary').click();
+  await card.locator('.t2-flights summary').click();
   await expect(card).toContainText('출발편 집계 미확인');
   await card.getByRole('button',{name:/OZ/}).click();
   await page.getByRole('searchbox').fill('OZ132');
