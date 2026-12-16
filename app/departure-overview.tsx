@@ -1,3 +1,5 @@
+import { T2Integration } from './t2-integration';
+import { integrationDay } from '../lib/t2-integration';
 import {AirportWeather} from './airport-weather';
 import {HeroComparisons} from './hero-comparisons';
 import type {GlanceOverviewContext} from './airport-glance-preview';
@@ -44,6 +46,7 @@ type Props = {
   countryHref?:string;
   destinations?: {country:string|null;flights:number}[];
   flightDate?: string | null;
+  verifiedFlightDay?: string;
   scheduled?: number | null;
   transfers?: number | null;
   interrupted?: boolean;
@@ -109,6 +112,10 @@ export function DepartureOverview(props:Props) {
   const format=new Intl.NumberFormat(lang).format;
   const retrieved=stamp(forecastAt);
   const asOf=stamp(props.generatedAt);
+  const change = lang==='ko' && scope==='T2' && props.scopeNote ? integrationDay(day,now) : null;
+  const flightStamp = stamp(props.flightDate);
+  const verifiedT2 = change && !pending && !props.interrupted && flightStamp && props.flightDate && props.verifiedFlightDay===day
+    && props.scheduled===departures?.length && Date.parse(props.flightDate)<=now ? departures : undefined;
   const dayText=day&&Number.isFinite(Date.parse(day))?new Intl.DateTimeFormat(lang==='ko'?'ko-KR':lang,{
     month:lang==='ko'?'long':'short',day:'numeric',weekday:'short',timeZone:'Asia/Seoul',
   }).format(new Date(day)):c.checking;
@@ -183,6 +190,8 @@ export function DepartureOverview(props:Props) {
         {searchButton}
       </div>
       {props.scopeNote&&scope==='CONCOURSE'&&<p className="k-scope-hint" data-testid="glance-shared-processing">{props.scopeNote}</p>}
+      {change && <T2Integration key={day} day={day} change={change} departures={verifiedT2}
+        collected={flightStamp} chooseDate={props.onDate} openSearch={()=>search()}/>}
       {lang==='ko'&&isToday&&!pending&&<AirportWeather lang={lang} compact/>}
       <div className="k-grid">
         <div className="k-hero">
@@ -263,7 +272,7 @@ export function DepartureOverview(props:Props) {
     }}>
       {sheet&&<>
         <div className="k-between"><strong id="k-title">{titles[sheet]}</strong><button className="k-round" onClick={()=>dialog.current?.close()} aria-label={t('닫기','Close','关闭','閉じる')}><Icon name="close"/></button></div>
-        {sheet==='search'&&<GlanceSearch currentMinute={isToday&&Number.isFinite(now)?kstNowIsoOf(new Date(now).toISOString()).slice(0,16):null} lang={lang} departures={departures} scopeLabel={dayText+' · '+scopeNames[scope]} initialCountry={country} collectedAt={props.flightDate} pending={pending}/>}
+        {sheet==='search'&&<GlanceSearch integration={change && !change.preview ? {day,verified:!!verifiedT2} : undefined} currentMinute={isToday&&Number.isFinite(now)?kstNowIsoOf(new Date(now).toISOString()).slice(0,16):null} lang={lang} departures={departures} scopeLabel={dayText+' · '+scopeNames[scope]} initialCountry={country} collectedAt={props.flightDate} pending={pending}/>}
         {sheet==='countries'&&<div className="k-results">
           <p className="k-sheet-caption">{dayText} · {scopeNames[scope]} · {t('출발편 기준 · 승객 국적 아님','Departure routes, not passenger nationality','按出发航线，非旅客国籍','出発路線別・旅客の国籍ではありません')}</p>
           {destinationsList(true)}

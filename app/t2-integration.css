@@ -1,0 +1,31 @@
+.k-home .t2-change {
+  color:var(--k-ink); font-size:14px; line-height:1.55; word-break:keep-all;
+  overflow-wrap:anywhere; margin:0 0 14px; border-bottom:1px solid var(--k-line);
+}
+.k-home .t2-change summary {
+  display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:48px;
+  padding:0 0 12px; cursor:pointer; list-style:none;
+}
+.k-home .t2-change summary::-webkit-details-marker { display:none }
+.k-home .t2-change summary:focus-visible { outline:2px solid var(--k-blue); outline-offset:3px }
+.k-home .t2-change summary:hover strong, .k-home .t2-change .t2-early { color:var(--k-blue) }
+.k-home .t2-change[open] summary svg { transform:rotate(180deg) }
+.k-home .t2-change summary strong { display:block; font-size:16px; font-weight:700 }
+.k-home .t2-change small { display:block; color:var(--k-sub); font-size:13px }
+.k-home .t2-change-body { display:grid; grid-template-columns:1fr 1fr; gap:28px; padding:4px 0 }
+.k-home .t2-change-body dl { margin:6px 0 8px }
+.k-home .t2-change-body dl div { display:flex; justify-content:space-between; gap:10px; padding:6px 0; border-bottom:1px solid var(--k-line) }
+.k-home .t2-change-body dt { flex-shrink:0 }
+.k-home .t2-change-body dd { text-align:end; margin:0 }
+.k-home .t2-change-body p { margin:5px 0; color:var(--k-sub); font-size:13px }
+.k-home .t2-change-body .t2-route-count { color:var(--k-ink); font-size:15px }
+.k-home .t2-evidence { display:flex; flex-wrap:wrap; gap:0 16px; font-size:13px }
+.app .k-home .t2-change :is(button,a) { display:inline-flex; align-items:center; min-height:44px; padding:0; gap:4px; color:var(--k-blue); font-weight:600 }
+.app .k-home .t2-change :is(button,a):hover { text-decoration:underline }
+@media(max-width:760px){
+  .k-home .t2-change-body { grid-template-columns:1fr; gap:12px }
+}
+@media(max-width:360px){
+  .k-home .t2-change-body dl div { display:block }
+  .k-home .t2-change-body dd { text-align:start }
+}

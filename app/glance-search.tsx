@@ -2,6 +2,7 @@
 
 import {useEffect, useMemo, useRef, useState} from 'react';
 import type {MapFlight} from '../lib/airport-departure-map';
+import { mappedFlight, ozBulletin } from '../lib/t2-integration';
 import {kstNowIsoOf} from '../lib/kst';
 import type {Lang} from './retailpulse-data';
 
@@ -22,11 +23,12 @@ type Props = {
   scopeLabel:string;
   pending:boolean;
   currentMinute?:string|null;
+  integration?:{ day:string; verified:boolean };
 };
 
 const normalize=(value:string)=>value.normalize('NFKC').replace(/[\s-]+/g,'').toUpperCase();
 
-export function GlanceSearch({lang,currentMinute=null,departures,initialCountry,collectedAt,scopeLabel,pending}:Props) {
+export function GlanceSearch({lang,integration,currentMinute=null,departures,initialCountry,collectedAt,scopeLabel,pending}:Props) {
   const t=homeText(lang);
   const names=useMemo(()=>new Intl.DisplayNames([lang],{type:'region'}),[lang]);
   const [query,setQuery]=useState(initialCountry ? countryName(initialCountry,lang,names) : '');
@@ -40,6 +42,7 @@ export function GlanceSearch({lang,currentMinute=null,departures,initialCountry,
   useEffect(()=>{
     if(chosen)scroll.current?.querySelector('.k-detail')?.scrollIntoView({block:'nearest'});
   },[chosen]);
+  const integrated = !!integration?.verified;
   const rows=useMemo(()=>{
     const en=new Intl.DisplayNames(['en'],{type:'region'});
     const ko=new Intl.DisplayNames(['ko'],{type:'region'});
@@ -48,13 +51,17 @@ export function GlanceSearch({lang,currentMinute=null,departures,initialCountry,
       const place=(lang==='ko'?dest?.name:dest?.en) || flight.destinationCode || '—';
       const code=dest?.country??null;
       const countryLabel=countryName(code,lang,names);
-      const fields=[flight.flightNumber,flight.airline,flight.destinationCode,place,dest?.name,dest?.en,dest?.iata,
+      // Codeshare labels can name a marketing partner even on the operating KE row.
+      const airline = integrated && /^KE\d{1,4}[A-Z]?$/.test(flight.flightNumber) ? '대한항공' : flight.airline;
+      const fields=[flight.flightNumber,airline,flight.destinationCode,place,dest?.name,dest?.en,dest?.iata,
         countryLabel,code,code&&ko.of(code),code&&en.of(code)].map(field=>normalize(field??''));
-      return {flight,place,code,countryLabel,fields,time:kstNowIsoOf(flight.scheduledAt).slice(11,16)};
+      return {flight,airline,place,code,countryLabel,fields,time:kstNowIsoOf(flight.scheduledAt).slice(11,16)};
     }).sort((a,b)=>a.time.localeCompare(b.time)||a.flight.flightNumber.localeCompare(b.flight.flightNumber));
-  },[departures,lang,names]);
+  },[departures,lang,names,integrated]);
   const term=normalize(query);
-  const matches=rows.filter(row=>country?row.code===country:!term||row.fields.some(value=>value.includes(term)));
+  const previous = integration && !country && /^OZ\d{3,4}$/.test(term);
+  const mapped = previous && integration.verified && departures ? mappedFlight(term,integration.day,departures) : null;
+  const matches=mapped ? rows.filter(row=>row.flight===mapped) : rows.filter(row=>country?row.code===country:!term||row.fields.some(value=>value.includes(term)));
   const filtered=active?matches.filter(row=>kstNowIsoOf(row.flight.scheduledAt).slice(0,16)>=active):matches;
   const select=(value:string)=>{
     setQuery(value);setCountry(undefined);setLimit(40);setChosen(null);
@@ -68,6 +75,10 @@ export function GlanceSearch({lang,currentMinute=null,departures,initialCountry,
     <input className="k-search-input" type="search" autoComplete="off" value={query} onChange={e=>select(e.currentTarget.value)}
       aria-label={t('항공편 검색어','Search departures','搜索航班','出発便を検索')}
       placeholder={t('도시, 국가, 항공편명','City, country or flight number','城市、国家或航班号','都市・国・便名')}/>
+    {integration && !country && <p className="k-note" role="status">{mapped ?
+      <>{term} → {mapped.flightNumber} · 선택일 출발 예정</> :
+      previous ? <>선택한 날짜의 변경편을 확인할 수 없어요. <a href={ozBulletin} target="_blank" rel="noopener noreferrer">편명 변경표 ↗</a></> :
+      '인천 출발편은 이전 아시아나 편명(예시 OZ132)으로도 찾을 수 있어요.'}</p>}
     {currentMinute&&departures&&<button type="button" className="shift-edit" style={{minHeight:44}} aria-pressed={!!active}
       onClick={()=>{setFrom(active?null:currentMinute);setChosen(null);}}>
       {active?active.slice(11)+' KST · '+t('이전 출발편도 보기','Include earlier flights','也显示此前航班','以前の便も表示'):t('지금부터 출발편 보기','Show departures from now','查看现在起的航班','今からの出発便を表示')}
@@ -75,7 +86,7 @@ export function GlanceSearch({lang,currentMinute=null,departures,initialCountry,
     <div ref={scroll} className="k-results">
       <b role="status">{pending?loading:!departures?missing:filtered.length+t('편',' flights','班','便')}</b>
       {departures&&!filtered.length&&<p className="k-note">{t('일치하는 출발편이 없습니다.','No matching flights.','没有匹配的航班。','該当する出発便はありません。')}</p>}
-      {filtered.slice(0,limit).map(({flight,place,countryLabel,time})=>{
+      {filtered.slice(0,limit).map(({flight,airline,place,countryLabel,time})=>{
         const building=flight.building==='CONCOURSE'?t('탑승동','Concourse','登机楼','コンコース'):flight.building;
         return <div key={flight.id} className="k-result">
           <button type="button" className="k-flight" aria-expanded={chosen===flight.id} aria-controls={chosen===flight.id?'k-flight-detail':undefined} onClick={()=>setChosen(chosen===flight.id?null:flight.id)}>
@@ -85,7 +96,7 @@ export function GlanceSearch({lang,currentMinute=null,departures,initialCountry,
           </button>
           {chosen===flight.id&&<div className="k-detail" id="k-flight-detail" role="status">
             <strong>{flight.flightNumber} · ICN → {flight.destination?.iata||place}</strong>
-            <p>{flight.airline||'—'} · {time} KST · {building} · {gate} {flight.gate||'—'}</p>
+            <p>{airline||'—'} · {time} KST · {building} · {gate} {flight.gate||'—'}</p>
           </div>}
         </div>;
       })}
