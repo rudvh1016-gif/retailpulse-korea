@@ -240,13 +240,15 @@ test("the guide uses no symbol the bundled font subsets do not carry", () => {
   }
 });
 
-test("shared header keeps exchange visible with one install action in the Korean settings menu", async () => {
+test("install starts More, stays out of Glance and remains available in other header menus", async () => {
   const app = await read("../app/retailpulse-app.tsx");
   const signals = await read("../app/live-signals.tsx");
   const airportSignals = await read("../app/airport-live-signals.tsx");
   const css = await read("../app/globals.css");
-  assert.match(app, /className="header-meta">[\s\S]*?\(lang!=='ko'\|\|glanceSettings\)&&<InstallAppButton lang=\{lang\} prompt=\{installPrompt\} \/>}\s*<AirportDutyFreeExchange lang=\{lang\}/);
-  assert.match(app, /lang==='ko'&&!glanceSettings\?<details[^>]*className="kt-preferences"[\s\S]*?<InstallAppButton lang=\{lang\} prompt=\{installPrompt\}\/>\{languageMenu\}/);
+  assert.match(app, /const headerInstall = view !== "airport-glance" && view !== "more";/);
+  assert.match(app, /lang!=='ko'&&headerInstall&&<InstallAppButton[^>]+\/>}\s*<AirportDutyFreeExchange lang=\{lang\}/);
+  assert.match(app, /<details[^>]*className="kt-preferences"[\s\S]*?\{headerInstall&&<InstallAppButton[^>]+\/>}\{languageMenu\}/);
+  assert.match(app, /className="view-section more-view">\s*<InstallAppButton lang=\{lang\} prompt=\{installPrompt\} more \/>/);
   assert.doesNotMatch(`${signals}\n${airportSignals}`, /<InstallAppButton\b/,
     "the superseded date-row placement must not leave a duplicate guide");
   assert.match(css, /\.install-app-button \{/);

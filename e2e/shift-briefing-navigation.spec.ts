@@ -318,7 +318,9 @@ test('a temporary building change preserves the saved store and sharing starts w
  await card.getByRole('button',{name:'내 설정 T2로 돌아가기'}).click();
  await expect(scope).toContainText('서편 근무');
  const message=card.getByTestId('handoff-preview');
- await expect(message).toContainText('via=team');
+ await expect(message).toContainText('13:00–14:00  0편 (서편·중앙 0편)');
+ await expect(message).toContainText('교대 전 탑승구 변경 여부 확인');
+ await expect(message).not.toContainText(/https?:|브리핑 열기/);
  await expect(message).not.toContainText(/07:00|15:00–|terminal=|side=|매장명/);
  const copy=card.getByRole('button',{name:'문구 복사',exact:true});
  await copy.click();
@@ -326,6 +328,7 @@ test('a temporary building change preserves the saved store and sharing starts w
  await card.getByRole('checkbox',{name:/상세 문구로 공유/}).check();
  await copy.click();
  await expect.poll(()=>page.evaluate(()=>document.body.dataset.testCopy)).toContain('07:00–15:00');
+ expect(await page.evaluate(()=>document.body.dataset.testCopy)).toContain('via=team');
  await page.reload();
  await expect(scope).toContainText('T2');
  await expect(message).toBeVisible();
@@ -421,6 +424,9 @@ test('reports share exactly the preview, save on request, keep the two formats s
  expect((await download).suggestedFilename()).toMatch(/\.png$/);
  await area.getByRole('button',{name:'교대 인계',exact:true}).click();
  await expect(preview).not.toContainText('진열대 정리 완료');
+ await expect(preview).toContainText('via=team');
+ await expect(preview).toContainText('전체 출발 예정');
+ await expect(preview).toContainText('인천국제공항공사 운항 자료');
  await area.getByLabel('현장 상황').fill('인계 전용');
  await area.getByRole('button',{name:'이 기기에 저장'}).click();
  await page.reload();
@@ -433,5 +439,17 @@ test('reports share exactly the preview, save on request, keep the two formats s
  await area.getByRole('button',{name:'교대 인계',exact:true}).click();
  await expect(preview).toContainText('인계 전용');
  await area.getByRole('button',{name:'간단 전달',exact:true}).click();
- await expect(area.getByTestId('handoff-preview')).not.toContainText('인계 전용');
+ const short=area.getByTestId('handoff-preview');
+ await expect(short).not.toContainText(/인계 전용|via=team/);
+ await area.locator('[name=handoff-task]').selectOption('2');
+ await expect(short).toContainText('교대 전 진열대 빈자리 확인');
+ await area.getByRole('button',{name:'공유하기'}).click();
+ expect(await page.evaluate(()=>Reflect.get(window,'sharedValue'))).toEqual(await short.textContent());
+ await page.setViewportSize({width:320,height:720});
+ const actions=area.locator('.prep-share-actions button');
+ await expect(actions).toHaveCount(3);
+ const layout=await actions.evaluateAll(nodes=>nodes.map(node=>({
+  top:node.getBoundingClientRect().top,height:node.clientHeight,fits:node.scrollWidth<=node.clientWidth,
+ })));
+ expect(layout.every(row=>row.top===layout[0].top&&row.height>=44&&row.fits)).toBe(true);
 });

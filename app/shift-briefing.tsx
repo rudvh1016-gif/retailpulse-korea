@@ -14,7 +14,7 @@ import {CountryFlag} from './airport-country-flag';
 import {PrepShare} from './prep-share';
 import type {ReportFacts} from '../lib/report-writer';
 import {buildShiftWindow,type ShiftWindowResult} from '../lib/shift-window';
-import {handoffDocument,resolveShiftView,windowLines} from '../lib/shift-handoff';
+import {handoffDocument,resolveShiftView,shiftReportSections,windowLines} from '../lib/shift-handoff';
 import {shiftSlots,readSlot,writeSlot,type ShiftSlot} from '../lib/shift-presets';
 import {ShiftUsage} from './shift-usage';
 import {shareLink,type ShareDocument} from '../lib/prep-share';
@@ -277,17 +277,18 @@ export function ShiftBriefingView({chooseTerminal,lang,day,resources,tomorrowAct
   ...(preview?[]:[{kind:'note' as const,text:`https://koretaildata.com/${lang}?insight=briefing&via=team`}]),
  ]};
  const handoff=preview?undefined:handoffDocument(day,preferences.terminal,current?.retrievedAt??null,upcoming,lang);
- const facts:ReportFacts|undefined=lang==='ko'&&handoff?{
+ const sections=lang==='ko'&&handoff?shiftReportSections(day,preferences.terminal,current?.retrievedAt??null,upcoming):null;
+ const facts:ReportFacts|undefined=sections?{
   scope:[day,preferences.terminal,preferences.side??'all'].join('/'),
-  date:handoff.lines[0].text,
+  date:sections.date,
   groups:{
-   upcoming:handoff.lines.slice(1).filter(line=>line.kind==='item'||(line.kind==='text'&&line.text.endsWith(' KST'))),
+   upcoming:sections.upcoming,
    volume:count===null?[]:[{kind:'item',text:'선택 근무 · '+preferences.terminal+' 전체 '+(current?.total==null?'확인된 출발편 ':'출발 예정 ')+format(count)+'편'}],
    peak:peak?[{kind:'item',text:copy.peak.ko+' '+time(peak.startAt)+'–'+time(peak.endAt)+' · '+peak.count+'편'+(peak.ties>1?' (공동 최다)':'')}]:[],
    destinations:leading.length?destinationRows:[],comparison:comparisonRows,actions:actionRows,
-   hours:[{kind:'text',text:condition}],link:handoff.lines.slice(-2),
+   hours:[{kind:'text',text:condition}],link:sections.link,
   },
-  basis:[...handoff.lines.slice(1,-3).filter(line=>line.kind==='note'),{kind:'note',text:copy.limits.ko}],
+  basis:[...sections.basis,{kind:'note',text:copy.limits.ko}],
   warning:current?.status==='PARTIAL'?[{kind:'note',text:[partialNote,detailNote].filter(Boolean).join(' · ')}]:[]
  }:undefined;
  return <section className="shift-briefing" lang={lang} aria-labelledby={`${id}-title`} data-testid="shift-briefing" data-configured={configured}>

@@ -35,10 +35,10 @@ import { routeSummary, SUMMARY_FIXTURE } from "./summary-fixture";
 
 const openGuide = async (page: import("@playwright/test").Page, locale: string) => {
   await page.route("**/api/live/summary*", routeSummary(SUMMARY_FIXTURE));
-  await page.goto(`/${locale}`);
+  await page.goto(`/${locale}/more`);
   await expect(page.locator(".app")).toHaveAttribute("data-hydrated", "true");
   await page.waitForFunction(() => document.fonts.ready.then(() => true));
-  await page.locator(".header-meta .install-app-button").click();
+  await page.locator(".more-view > .install-app-button").click();
   const dialog = page.locator(".install-modal");
   await expect(dialog).toBeVisible();
   return dialog;

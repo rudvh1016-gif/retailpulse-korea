@@ -18,7 +18,7 @@ import { pc } from '../lib/personal-copy';
 import { SeoulContextCard, SeoulObservationScene, contextText } from "./operational-context";
 import type { SeoulContext } from "../lib/seoul-context";
 import type { compareComposition } from "../lib/airport-composition-history";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 // The summary reader, the load message and the header date chip live in ./live-summary so the
 // screens that need only those (the home among them) do not download the Seoul signals with them.
 import { airportLocale, LiveLoadMessage, nextKstMidnight, useLiveSummary } from "./live-summary";
@@ -1265,16 +1265,27 @@ function runningTotals(days: readonly MtdDay[]): (number | null)[] {
  *    drawn across a gap silently asserts the gap contributed nothing, which is
  *    the same lie in line form.
  */
-function AirportMonthChart({ days, lang, numberLocale, unit }: {
-  days: readonly MtdDay[]; lang: Lang; numberLocale: string; unit: string;
+function subscribeMonthWidth(update: () => void) {
+  const media = window.matchMedia("(max-width:600px)");
+  media.addEventListener("change",update);
+  return () => media.removeEventListener("change",update);
+}
+function AirportMonthChart({ days, lang, numberLocale, unit, today }: {
+  days: readonly MtdDay[]; lang: Lang; numberLocale: string; unit: string; today: string;
 }) {
-  const [active, setActive] = useState<string | null>(null);
+  const phone = useSyncExternalStore(subscribeMonthWidth, () => window.matchMedia("(max-width:600px)").matches, () => false);
+  const compact = lang === "ko" && phone;
+  const [selected, setActive] = useState<string | null>(null);
+  const active = selected ?? (compact ? today : null);
   const scroller=useRef<HTMLDivElement>(null);
   const lastDate=days.at(-1)?.date;
   useEffect(()=>{
     const track=scroller.current;
-    if(track)track.scrollLeft=track.scrollWidth;
-  },[lastDate]);
+    if (!track) return;
+    const target = track.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
+    // Keep today's column in view even when the series extends into tomorrow.
+    track.scrollLeft = target ? target.offsetLeft + (target.offsetWidth - track.clientWidth)/2 : track.scrollWidth;
+  },[lastDate, compact, today]);
   const popup=useRef<HTMLSpanElement>(null);
   useEffect(()=>{
     const rail=scroller.current, label=popup.current;
@@ -1291,7 +1302,7 @@ function AirportMonthChart({ days, lang, numberLocale, unit }: {
     observer.observe(rail);
     rail.addEventListener('scroll',position,{passive:true});
     return ()=>{observer.disconnect();rail.removeEventListener('scroll',position);};
-  },[active,lastDate,days]);
+  },[active,lastDate,days,compact]);
   if (!days.length) return null;
   const width = 100, height = 100;
   // Keep early-month dates in the first columns. Empty drawing space adds no dates or values; missing observations remain gaps.
@@ -1303,7 +1314,7 @@ function AirportMonthChart({ days, lang, numberLocale, unit }: {
   const showEachValue = days.length <= 5;
   // The plot, tick labels and touch targets move together. The readout
   // stays outside the scroll region so it always fits the phone.
-  const plotStyle = { minWidth: days.length > 5 ? slots * 44 : undefined };
+  const plotStyle = { minWidth: days.length > 5 ? slots * (compact ? 32 : 44) : undefined };
 
   // The running total is still COMPUTED — the readout below prints the selected
   // day's cumulative figure — it is simply no longer DRAWN. The owner removed
@@ -1322,6 +1333,7 @@ function AirportMonthChart({ days, lang, numberLocale, unit }: {
   const activeIndex = active ? days.findIndex((day) => day.date === active) : -1;
   const shown = activeIndex >= 0 ? activeIndex : days.length - 1;
   const shownDay = days[shown];
+  const isToday = compact && shownDay.date === today;
   // Day-of-month labels (the month is named by the card): the 1st, every fifth
   // day, and today when it is not crowding the one before it.
   const ticks = days.length <= 9 ? days.map((_, index) => index) : [0, 4, 9, 14, 19, 24, 29].filter((index) => index < days.length);
@@ -1336,7 +1348,7 @@ function AirportMonthChart({ days, lang, numberLocale, unit }: {
     <div className="airport-month-scroll" ref={scroller}>
     <div className="airport-month-plot" style={plotStyle}>
       {activeIndex>=0&&<span ref={popup} className="month-chart-tip" aria-hidden="true">
-        {shortDay(shownDay.date)} <b>{shownDay.total===null?airportTodayText.unavailable[lang]:Math.round(shownDay.total).toLocaleString(numberLocale)+unit}</b>
+        {isToday && '오늘 '}{shortDay(shownDay.date)} <b>{shownDay.total===null?airportTodayText.unavailable[lang]:Math.round(shownDay.total).toLocaleString(numberLocale)+unit}</b>
       </span>}
       <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden="true">
         <line className="airport-month-baseline" x1="0" x2={width} y1={height - 0.5} y2={height - 0.5}/>
@@ -1355,7 +1367,7 @@ function AirportMonthChart({ days, lang, numberLocale, unit }: {
       </div>}
       {/* A keyboard scroll can move a bar under a stationary pointer. Only actual mouse movement should change that selection. */}
       <div className="airport-month-picks" role="group" aria-label={mtdCopy.daily[lang]}>
-        {days.map((day) => <button key={day.date} type="button" aria-pressed={day.date === shownDay.date} style={{ flex: `0 0 ${100 / slots}%` }}
+        {days.map((day) => <button key={day.date} type="button" aria-pressed={day.date === shownDay.date} aria-current={day.date === today ? 'date' : undefined} style={{ flex: `0 0 ${100 / slots}%` }}
           onClick={() => setActive(day.date)} onPointerDown={()=>setActive(day.date)} onPointerMove={e=>{if(e.pointerType==='mouse')setActive(day.date);}} onFocus={() => setActive(day.date)}
           onKeyDown={e=>{
             if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
@@ -1508,7 +1520,7 @@ export function AirportAtAGlance({summary,lang,terminal="all",showPassengers=tru
               : <small>{mtd.previousAbsentReason === "NO_SUCH_DAY" ? mtdCopy.noSuchDay[lang] : mtdCopy.bothComplete[lang]}</small>}</dd></div>
         </dl>
         <AirportMonthComparison current={mtd.current.total} previous={mtd.previous?.total ?? null} currentLabel={shortRange(mtd.current.start, mtd.current.end)} previousLabel={mtd.previous ? shortRange(mtd.previous.start, mtd.previous.end) : ''} numberLocale={numberLocale} unit={peopleUnit}/>
-        <AirportMonthChart days={mtd.current.days} lang={lang} numberLocale={numberLocale} unit={peopleUnit} />
+        <AirportMonthChart key={terminal+summary.serviceDateKst+summary.todayKst} today={summary.todayKst} days={mtd.current.days} lang={lang} numberLocale={numberLocale} unit={peopleUnit} />
       </section></>}
       <div className="transfer-forecast" data-testid="transfer-forecast">
         {(airport.transferForecast ?? []).filter(r => r.serviceDate === summary.serviceDateKst && (isAll || r.terminal === terminal)).map(r =>

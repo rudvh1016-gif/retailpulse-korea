@@ -22,7 +22,7 @@ for(const width of [320,390,430,600,601,700,701,1440])test(`Mobile and desktop c
  await expect(wait).toHaveAccessibleName(/T2 .*1A · 17분 · 10:00 관측/);
  await expect(flow.getByTestId('glance-key-wait')).toHaveCount(0);
  await expect(flow.getByTestId('glance-key-upcoming')).toHaveAttribute('href',/#airport-departure-model-slot$/);
- await expect(flow.locator('.staff-brief-grid>section')).toHaveCount(1);
+ await expect(flow.locator('.staff-brief-grid>section')).toHaveCount(width<=600?0:1);
  const waitNumber=wait.locator('b');
  for(const card of await flow.locator(':scope>a').all()){
   const bounds=(await card.boundingBox())!,title=(await card.locator('.airport-flow-item-title').boundingBox())!;
@@ -53,10 +53,12 @@ for(const width of [320,390,430,600,601,700,701,1440])test(`Mobile and desktop c
    await expect(card.locator('h3')).toBeVisible();await expect(card.locator('strong')).toBeVisible();
    await expect(card.locator(':scope>small')).toBeVisible();await expect(card).toHaveAttribute('href',/^\/ko\//);
   }
-  await expect(flow.locator('.staff-brief-heading')).toContainText('출발편');await expect(flow.locator('.staff-brief-heading')).toContainText('수집');
-  await expect(cards.first().getByRole('link')).toHaveAttribute('href',new RegExp(`/ko/airport\\?date=${date}`));
-  await expect(flow.locator('.staff-holiday-event')).toHaveCount(0);
-  expect((await cards.first().boundingBox())!.width).toBeCloseTo((await flow.locator('.staff-brief-grid').boundingBox())!.width,0);
+  if(width>600){
+   await expect(flow.locator('.staff-brief-heading')).toContainText('출발편');await expect(flow.locator('.staff-brief-heading')).toContainText('수집');
+   await expect(cards.first().getByRole('link')).toHaveAttribute('href',new RegExp(`/ko/airport\\?date=${date}`));
+   await expect(flow.locator('.staff-holiday-event')).toHaveCount(0);
+   expect((await cards.first().boundingBox())!.width).toBeCloseTo((await flow.locator('.staff-brief-grid').boundingBox())!.width,0);
+  }else await expect(flow.locator(".airport-staff-briefing")).toHaveCount(0);
  }
  await wait.focus();await expect(wait).toBeFocused();await expect(wait).toHaveCSS('outline-style','solid');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
@@ -90,7 +92,7 @@ for(const width of [320,390,1440])test('checkpoint positions stay fixed with gap
  }));
  await page.route('**/api/live/summary*',r=>r.fulfill({json:{...summary,todayKst:date,serviceDateKst:date,dayRelation:'TODAY',generatedAt:at,airport:{...summary.airport,serviceDateKst:date,congestion}}}));
  congestion.push({terminal:'T2',zone:'DG2_C',waitTimeRaw:'55',waitTimeMinutes:55,waitingCount:200,observedAt:date+'T00:00:00Z',freshness:'STALE'});
- await page.goto('/ko/airport?terminal=T2&date='+date);
+ await page.goto('/ko/airport?terminal=T2&date='+date+'#airport-checkpoints-title');
  await expect(page.locator('#wait-times .wait-alert-count')).toHaveText('45분 이상 4곳');
  const line=page.locator('#wait-times .checkpoint-line[data-layout=T2]');
  await expect(line.locator('.checkpoint-code')).toHaveText(['1A','1B','1C','1D','2A','2B','2C','2D']);

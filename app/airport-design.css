@@ -329,16 +329,6 @@
 }
 .app.lang-ko .k-home .glance-brief-data {display:block;padding:0;border:0;margin:18px 0 0}
 .app.lang-ko .k-home .glance-ranking {border:none;min-width:0;background:white;border-radius:22px;padding:20px 26px;margin:0}
-.app.lang-ko .kt-map>summary {
-  display:flex;list-style:none;justify-content:space-between;align-items:center;min-height:48px;
-  color:var(--k-blue);font-weight:600;font-size:15px;cursor:pointer;gap:10px;
-}
-.app.lang-ko .kt-map>summary::-webkit-details-marker {display:none}
-.app.lang-ko .kt-map>summary::after {
-  content:"";width:7px;height:7px;transform:rotate(45deg);border:solid currentColor;
-  border-width:0 1.6px 1.6px 0;margin:0 4px 4px;flex:none
-}
-.app.lang-ko .kt-map[open]>summary::after {transform:rotate(225deg)}
 .app.lang-ko .k-home .glance-ranking {display:grid;gap:6px 32px;grid-template-columns:repeat(2,minmax(0,1fr))}
 .app.lang-ko .k-home .glance-ranking>* {grid-column:1}
 .app.lang-ko .k-home .glance-ranking .glance-ranking-decline {grid-column:2;grid-row:1/5;margin:0;padding:0;border:none}
@@ -358,7 +348,7 @@
 .app .glance-detail-link,.app .k-home .glance-detail-link {grid-column:1/-1;justify-content:flex-end;justify-self:end;width:fit-content;max-width:100%;margin-inline-start:auto;text-align:end}
 .app.lang-ko .k-home .glance-ranking .glance-detail-link {margin:0 0 0 auto;grid-column:1/-1;justify-content:flex-end;min-height:44px;font-weight:620;display:flex;align-items:center;font-size:14px;color:var(--k-blue)}
 .app.lang-ko .k-settings-row .header-meta {padding:0;min-height:44px}
-.app.lang-ko .k-settings-row :is(.install-app-button,select) {border:1px solid #e5eaf1;background:white;border-radius:12px}
+.app.lang-ko .k-settings-row select {border:1px solid #e5eaf1;background:white;border-radius:12px}
 .app.lang-ko .airport-insight-shell:has(.glance-stage) .glance-selection-rule,
 .app.lang-ko .airport-insight-shell:has(.glance-stage) .airport-insight-tabs button[aria-selected=true]::after {background:var(--k-blue)}
 .app.lang-ko .airport-insight-shell:has(.glance-stage) .glance-today {background:#eef5ff;color:var(--k-blue);border-radius:12px}
@@ -386,11 +376,9 @@
 .app.lang-ko #airport-insight-overview .glance-future .glance-future-cards details>summary {min-height:44px;display:flex;gap:8px;align-items:center;color:#075de4;font-size:14px}
 .app.lang-ko #airport-insight-overview .glance-insights>a[data-testid=glance-key-wait] {border-radius:18px}
 .app.lang-ko #airport-insight-overview .focus-staff-links a {display:flex;align-items:center;min-height:44px;border-block-end:1px solid var(--k-line);font-size:15px}
-.app.lang-ko #airport-insight-overview .kt-map {margin-block:12px;border-block:1px solid #e6ecf4}
 @media(min-width:961px){
   .app.lang-ko #airport-insight-overview .glance-preview {background:white}
-  .app.lang-ko #airport-insight-overview :is(.glance-future,.kt-map) {background:white;padding:24px 26px;border-radius:22px;border:0}
-  .app.lang-ko #airport-insight-overview .kt-map {padding-block:3px}
+  .app.lang-ko #airport-insight-overview .glance-future {background:white;padding:24px 26px;border-radius:22px;border:0}
   .app.lang-ko .k-home .glance-ranking-list.glance-ranking-decline table {margin-top:55px}
 }
 @media(max-width:960px){

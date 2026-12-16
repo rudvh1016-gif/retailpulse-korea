@@ -753,7 +753,8 @@ const facilityText = {
 } as const;
 
 const FACILITY_CATEGORY_ORDER = ["DUTY_FREE", "FOOD", "CONVENIENCE", "PHARMACY", "EXCHANGE_TELECOM", "SERVICE"] as const;
-const FACILITY_TERMINAL_ORDER = ["T1", "T2", "CONCOURSE", "T1_TRANSPORT", "T2_TRANSPORT"] as const;
+const STORE_TERMINALS = ["T1", "T2", "CONCOURSE"] as const;
+const FACILITY_TERMINAL_ORDER = [...STORE_TERMINALS, "T1_TRANSPORT", "T2_TRANSPORT"] as const;
 
 type FacilityDisplayText = { text: string; lang: Lang; providerOwned: boolean };
 
@@ -890,18 +891,21 @@ function FacilityLocationStatus({ row, lang }: { row: FacilityRow; lang: Lang })
  * registered hours, so the card says "official published hours".
  */
 export function FacilityDirectory({ lang, terminal }: { lang: Lang; terminal: "all" | "T1" | "T2" }) {
-  const [pickedTerminal, setPickedTerminal] = useState<string>("T1");
+  const departureStores = lang === "ko";
+  const terminals = departureStores ? STORE_TERMINALS : FACILITY_TERMINAL_ORDER;
+  const [pickedTerminal, setPickedTerminal] = useState<{ scope: typeof terminal; value: typeof terminals[number] } | null>(null);
   const [category, setCategory] = useState<string>("DUTY_FREE");
   const [area, setArea] = useState<"" | "DUTY_FREE" | "GENERAL">("");
   const [side, setSide] = useState<"" | "ARRIVAL" | "DEPARTURE">("");
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(60);
-  // The page-level terminal selector leads; it is derived rather than copied
-  // into state so choosing T1 up there can never disagree with this list.
-  const scopeTerminal = terminal === "all" ? pickedTerminal : terminal;
+  // Start in the page's terminal, but allow a local store lookup (including the concourse).
+  const localPick = (departureStores || terminal === "all") && pickedTerminal?.scope === terminal;
+  const scopeTerminal = localPick ? pickedTerminal.value : terminal === "all" ? "T1" : terminal;
   const params = new URLSearchParams({ terminal: scopeTerminal, category, limit: String(limit) });
   if (area) params.set("area", area);
-  if (side) params.set("side", side);
+  const storeSide = departureStores ? "DEPARTURE" : side;
+  if (storeSide) params.set("side", storeSide);
   if (query.trim()) params.set("q", query.trim());
   const requestKey = params.toString();
   // The answered request is tracked with its own key and compared during
@@ -922,7 +926,9 @@ export function FacilityDirectory({ lang, terminal }: { lang: Lang; terminal: "a
   }, [requestKey]);
 
   const state = loaded && loaded.key === requestKey ? loaded : null;
-  const rows = state?.rows ?? [];
+  const rows = departureStores
+    ? (state?.rows ?? []).filter(row => row.terminal === scopeTerminal && row.arrivalDeparture !== "ARRIVAL")
+    : state?.rows ?? [];
   // Each row retains its own source date when a refresh finds no change.
   const recordTimes = rows.flatMap(row => row.retrievedAt && Number.isFinite(Date.parse(row.retrievedAt)) ? [Date.parse(row.retrievedAt)] : []);
   const latestRecord = recordTimes.length ? new Date(Math.max(...recordTimes)) : null;
@@ -945,11 +951,11 @@ export function FacilityDirectory({ lang, terminal }: { lang: Lang; terminal: "a
 
     <div className="facility-filters">
       <div className="facility-filter-row" role="tablist" aria-label={facilityText.title[lang]}>
-        {FACILITY_TERMINAL_ORDER.map((item) => <button
+        {terminals.map((item) => <button
           key={item}
           type="button"
           className={scopeTerminal === item ? "active" : ""}
-          onClick={() => { setPickedTerminal(item); setLimit(60); }}
+          onClick={() => { setPickedTerminal({ scope: terminal, value: item }); setLimit(60); }}
           role="tab"
           aria-selected={scopeTerminal === item}
         >{facilityText.terminals[item][lang]}</button>)}
@@ -969,9 +975,10 @@ export function FacilityDirectory({ lang, terminal }: { lang: Lang; terminal: "a
           key={label}
           type="button"
           className={area === value ? "active" : ""}
+          aria-pressed={area === value}
           onClick={() => { setArea(value as "" | "DUTY_FREE" | "GENERAL"); setLimit(60); }}
         >{label}</button>)}
-        {([["", facilityText.sideAll[lang]], ["DEPARTURE", facilityText.departure[lang]], ["ARRIVAL", facilityText.arrival[lang]]] as const).map(([value, label]) => <button
+        {!departureStores && ([["", facilityText.sideAll[lang]], ["DEPARTURE", facilityText.departure[lang]], ["ARRIVAL", facilityText.arrival[lang]]] as const).map(([value, label]) => <button
           key={label}
           type="button"
           className={side === value ? "active" : ""}

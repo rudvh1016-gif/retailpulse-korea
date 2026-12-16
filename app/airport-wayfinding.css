@@ -40,8 +40,34 @@
  & .glance-window-time span{display:grid;gap:3px;flex:1 1 auto;font-size:13px}
  & .glance-window-time b{font-size:clamp(16px,4.4vw,21px);color:#152944;letter-spacing:-.018em;font-weight:560}
  & .glance-window-time span+span b{color:#075de4}
- & .glance-destination-growth>div{border:0;min-height:45px;align-items:center;font-variant-numeric:tabular-nums}
- & .glance-destination-growth>div+div{border-top:1px solid #e9edf4}
+ & .kt-growth {
+  font-variant-numeric:tabular-nums;
+  & .glance-window-time {
+   display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);text-align:center;gap:0;
+   margin:10px 0 4px;background:#f3f6fb;border-radius:15px;padding:4px;color:#536782
+  }
+  & .glance-window-time span {padding:8px 2px;gap:1px;line-height:1.35;min-width:0;text-wrap:balance}
+  & .glance-window-time span+span {border-radius:12px;background:#e4efff;color:#1454a6;margin-left:4px}
+  & .glance-window-time b {font-size:18px;font-weight:650}
+  & .glance-destination-growth {margin:0}
+  & .glance-destination-growth>div {
+   grid-template-columns:minmax(0,1fr) auto minmax(3.8em,max-content);align-items:center;gap:clamp(8px,3vw,20px);
+   padding:10px 2px;min-height:46px;border:0;color:#152944;font-size:15px
+  }
+  & .glance-destination-growth>div+div {border-top:1px solid #e5ecf5}
+  & .glance-country-name {gap:7px;font-size:15px;line-height:1.35;word-break:keep-all}
+  & .glance-country-name img {flex-basis:22px;width:22px;height:22px;object-fit:contain}
+  & .glance-destination-growth>div>span {color:#536782}
+  & .glance-destination-growth>div>span b {color:#132b48;font-weight:660}
+  & .glance-destination-growth>div>b {padding:5px 8px;border-radius:9px;background:#eaf3ff;text-align:center;line-height:1.3}
+  & .change-rate[data-direction=up] {color:#075ac8}
+  & .glance-destination-growth>p {margin:10px 0;color:#536782}
+  @media(max-width:600px) {
+   & .glance-window-time span {font-size:12px}
+   & .glance-destination-growth>div {padding:7px 0;font-size:14px;min-height:42px}
+   & .glance-country-name {font-size:14px}
+  }
+ }
  & .glance-context p{margin:3px 0;font-size:13px}
 }
 .app.lang-ko :is(#airport-insight-overview,.glance-stage) .glance-insights[aria-labelledby] {
@@ -271,4 +297,54 @@
 @media(max-width:370px){
  .app.lang-ko .kt-similar .similar-highlights>li{font-size:12px}
  .app.lang-ko .kt-weekday>li .kt-difference :is(small,strong){font-size:13px}
+}
+
+/* Two matching columns keep the reference dates aligned on phones. */
+@media(max-width:600px){
+ .app.lang-ko #airport-insight-overview .glance-future {
+  margin-top:4px;
+  & .glance-future-cards {row-gap:16px}
+  & .glance-zone-leaders {margin-bottom:0}
+ }
+ .app.lang-ko .airport-view .airport-current-brief {
+  & .transfer-forecast small {font-size:12px;line-height:1.4}
+  & .kt-period-title {margin:16px 0 8px}
+  & .kt-weekday {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 8px}
+  & .kt-weekday>li {padding:11px 10px 4px;border-radius:16px}
+  & .kt-weekday>li:only-child {grid-column:1/-1}
+  & .kt-weekday h4 {font-size:14px;line-height:1.3}
+  & .kt-weekday .kt-current {margin:2px 0 8px;line-height:1.25}
+  & .kt-weekday .kt-current span {font-size:13px}
+  & .kt-weekday>li .kt-difference {
+    display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;
+    gap:3px 2px;padding:7px 0;min-height:0;border:0;border-top:1px solid #dce6f1;margin:0;
+    font-size:13px;line-height:1.3
+  }
+  & .kt-weekday .kt-difference>span {grid-column:1/-1;display:flex;align-items:center;justify-content:space-between}
+  & .kt-weekday .kt-difference time {display:inline;color:#536783;font-size:12px}
+  & .kt-weekday .kt-difference small {grid-column:1;text-align:left;color:#213950;font-size:13px}
+  & .kt-weekday .kt-difference strong {grid-column:2;text-align:right}
+  & .airport-mtd {margin:10px 0;padding-top:10px}
+  & .airport-mtd .airport-mtd-compare {gap:8px;margin:10px 0;padding:10px 12px}
+  & .airport-mtd .airport-month-compare-wide {gap:7px;margin:8px 0 12px}
+  & .airport-month-compare-row .airport-month-compare-track {height:6px;margin-top:3px}
+  & .airport-month-compare-row>div:first-child {font-size:13px}
+  & .airport-month-compare-row>div>b {font-size:15px}
+  & .airport-mtd .airport-month-chart {margin:10px 0 6px}
+  & .airport-month-chart figcaption {font-size:14px;margin-bottom:4px}
+  & .airport-mtd .airport-month-chart .airport-month-scroll {padding-top:3px}
+  & .airport-month-chart .airport-month-scroll:has(.month-chart-tip) {padding-top:31px}
+  & .airport-mtd .airport-month-chart .airport-month-plot {height:100px;min-height:0}
+  & .airport-month-chart .airport-month-plot .month-chart-tip {top:-30px;font-size:12px;padding:4px 9px;border-radius:9px}
+  & .month-chart-tip b {font-size:13px;margin-left:3px}
+  & .airport-month-picks button[aria-current=date] {background:rgb(7 93 228 / 8%);border-radius:7px}
+  & .airport-month-picks button[aria-pressed=true] {background:rgb(7 93 228 / 12%);border-radius:7px}
+  & .airport-mtd .airport-month-ticks {margin-top:3px;height:18px}
+  & .airport-mtd .airport-month-ticks span {font-size:12px}
+  & .airport-mtd .airport-month-chart .airport-month-readout {margin-top:5px;padding:0 2px;gap:4px;border-radius:12px}
+  & .airport-mtd .airport-month-readout>span {font-size:13px}
+ }
+ @media(max-width:360px) {
+  .app.lang-ko .airport-view .kt-weekday>li {padding-inline:7px}
+ }
 }

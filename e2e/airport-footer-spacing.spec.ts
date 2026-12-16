@@ -18,7 +18,8 @@ for(const width of [360,390,430,820,1440]){
   const checkSpacing=async()=>{
    const tools=app.locator('.kt-app-tools'),nav=app.locator('.airport-insight-tab-nav');
    await expect(tools.locator('.kt-tools-heading')).toBeVisible();
-   await expect(tools.locator('.install-app-button')).toBeVisible();
+   await expect(app.locator('.install-app-button')).toHaveCount(0);
+   await expect(tools.locator('.language-control select')).toBeVisible();
    await expect(nav).toBeVisible();
    const [toolbar,tabs,hero]=await Promise.all([tools.boundingBox(),nav.boundingBox(),app.locator('.k-hero').boundingBox()]);
    expect(toolbar!.y+toolbar!.height).toBeLessThanOrEqual(tabs!.y+1);

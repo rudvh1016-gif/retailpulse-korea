@@ -229,6 +229,23 @@
 
 /* Live briefing. Each departure total stays beside its own time range. */
 #airport-insight-briefing .shift-briefing[lang=ko] {
+ & .prep-share-actions {
+  display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:7px;max-width:540px
+ }
+ & .prep-share-actions button {
+  display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:6px 3px;
+  background:#eaf3ff;color:#0755bc;border:0;border-radius:12px;font-size:13px;font-weight:650;cursor:pointer
+ }
+ & .prep-share-actions button:first-child {background:var(--k-blue,#075de4);color:white}
+ & .prep-share-actions button:active {filter:brightness(.94)}
+ & .prep-share-actions button:focus-visible {outline:2px solid var(--k-blue,#075de4);outline-offset:2px}
+ & .prep-share-actions svg:not([data-copied=true]) {display:none}
+ & .shift-handoff pre {
+  max-width:540px;padding:12px 14px;border:0;border-radius:14px;background:#f4f7fc;
+  color:#192f4c;line-height:1.8;font-variant-numeric:tabular-nums;word-break:keep-all
+ }
+ & .shift-handoff pre::first-line {font-weight:700}
+ & .shift-handoff {max-width:540px}
  & .shift-upcoming {
   padding:15px 18px 4px;border-radius:20px;background:linear-gradient(115deg,#edf6ff,#deedff);
   margin:6px 0 14px;font-variant-numeric:tabular-nums
@@ -284,6 +301,7 @@
   & .shift-hour strong {font-size:24px}
   & .shift-hour time,& .shift-hour>span {font-size:12px}
   & .shift-intro {font-size:13px}
+  & .shift-handoff pre {font-size:13px;padding:11px 12px}
   & .shift-settings-place,& .shift-settings-hours {grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
   & .shift-settings-footer {display:flex;flex-direction:column-reverse;gap:5px;margin-top:10px}
   & .shift-settings-footer p {margin:0;line-height:1.4}

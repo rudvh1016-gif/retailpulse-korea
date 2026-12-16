@@ -1,3 +1,4 @@
+import {useSyncExternalStore} from 'react';
 import {activeCheckpointWaits,isLongWait,LONG_WAIT_MINUTES,queueKey} from '../lib/airport-queue-representatives';
 import {friendlyCheckpointName} from '../lib/airport-today-summary';
 import {kstNowIsoOf} from '../lib/kst';
@@ -75,9 +76,26 @@ export function CheckpointRanking({rows,now,scope,lang,day,empty}:{
  </div>;
 }
 
+// A direct link from the home wait table or a notice still opens the observations.
+function waitView() {
+ if (!window.matchMedia('(max-width: 600px)').matches) return 'desktop';
+ return ['#wait-times','#airport-checkpoints-title'].includes(window.location.hash) ? 'detail' : 'summary';
+}
+function subscribeWaitView(update:()=>void) {
+ const media=window.matchMedia('(max-width: 600px)');
+ media.addEventListener('change',update);
+ window.addEventListener('hashchange',update);
+ return ()=>{
+  media.removeEventListener('change',update);
+  window.removeEventListener('hashchange',update);
+ };
+}
+
 export function AirportWaitSnapshot({rows,terminal,now}:{
  rows:(QueueHeatReading & {waitingCount?:number|null})[]; terminal:'all'|'T1'|'T2'; now:number;
 }){
+ const view=useSyncExternalStore(subscribeWaitView,waitView,()=> 'summary');
+ if (view==='summary') return null;
  return <section className="flow-waits" id="wait-times" aria-label="출국장 대기 시간">
    <div className="flow-card-head">
      <h2 id="airport-checkpoints-title" data-heading="section"><span className="heading-marker" aria-hidden="true"/>출국장 대기 시간</h2>
@@ -90,7 +108,7 @@ export function AirportWaitSnapshot({rows,terminal,now}:{
      <time dateTime={row.observedAt}>{kstNowIsoOf(row.observedAt).slice(5,16).replace('T',' ')}</time></li>)}</ul>
     <small>인천국제공항공사 · 한국 시간</small>
    </details>}
-   <p className="truth-note"><AirportShiftLink terminal={terminal}>내 근무 브리핑 보기 <GlanceIcon name="right" size={15}/></AirportShiftLink></p>
+   {view==='desktop'&&<p className="truth-note"><AirportShiftLink terminal={terminal}>내 근무 브리핑 보기 <GlanceIcon name="right" size={15}/></AirportShiftLink></p>}
    <SellerVisitChoice origin="airport"/>
  </section>;
 }

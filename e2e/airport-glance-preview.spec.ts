@@ -58,6 +58,20 @@ test('past selection retains monthly included-day ranking, separate from today s
  expect(await increase.locator('tbody tr').evaluateAll(rows=>rows.map(row=>row.getAttribute('data-country')))).toEqual(['TW','TH','FR','DE','US']);
  await expect(app.getByTestId('glance-key-growth')).toContainText('+7편/일');await expect(app.getByTestId('glance-ranking-decrease').locator('tbody tr')).toHaveCount(0);await expect(app.getByTestId('glance-ranking-decrease')).toContainText('비교 가능한 감소 없음');
 });
+test('the mobile overview keeps zone totals and goes directly to growing destinations',async({page})=>{
+ await routeData(page);
+ await page.setViewportSize({width:390,height:844});
+ await page.goto('/ko?terminal=T2&date='+date);
+ const zones=page.getByTestId('glance-future-zones');
+ const growth=page.getByTestId('glance-future-countries');
+ for(const width of [390,844,320]){
+  await page.setViewportSize({width,height:844});
+  await expect(zones.locator('.zone-share').first()).toBeVisible();
+  await expect(growth.getByRole('heading',{name:'출발편이 늘어나는 나라'})).toBeVisible();
+  await expect(zones.locator('details')).toHaveCount(width<=600?0:1);
+  await expect(zones.locator('.glance-zone-destinations').first()).toHaveCount(width<=600?0:1);
+ }
+});
 test('upcoming area details and counting basis start closed independently',async({page})=>{
  await routeData(page);await page.goto('/ko/airport-glance-preview');
  const future=page.getByTestId('glance-future'),zones=future.getByTestId('glance-future-zones').locator('details'),basis=future.locator(':scope > details.glance-context');
@@ -116,6 +130,23 @@ test('pending past-day summary stays unavailable until its matching response arr
  await page.route('**/api/live/summary*',async route=>{await pending;return routeSummary({...SUMMARY_FIXTURE,dayRelation:'PAST',todayKst:date,serviceDateKst:'2026-10-10',airport:{...SUMMARY_FIXTURE.airport,serviceDateKst:'2026-10-10',congestion:[]},generatedAt:`${date}T10:15:00+09:00`})(route);});
  await app.locator('input[type=date]').fill('2026-10-10');await expect(app.locator('.glance-map-heading')).toContainText('0 편');await expect(app.getByTestId('glance-key-upcoming')).toContainText('자료 확인 중');await expect(app.getByTestId('glance-key-upcoming')).not.toContainText('현재 이후 예정편 없음');await expect(app.locator('.glance-map-queue')).toHaveCount(0);
  release();await expect(app.getByTestId('glance-key-upcoming')).toContainText('현재 이후 예정편 없음');
+});
+
+test("Korean home keeps both time windows and the increase together on a narrow phone",async({page})=>{
+ await routeData(page);
+ await page.setViewportSize({width:320,height:844});
+ await page.goto('/ko?terminal=all');
+ const card=page.getByTestId('glance-future-countries');
+ await expect(card.getByRole('heading')).toHaveText('출발편이 늘어나는 나라');
+ const periods=card.getByTestId('glance-comparison-periods').locator('b');
+ await expect(periods).toHaveText(['10:15 ~ 11:15','11:15 ~ 12:15']);
+ const row=card.locator('[data-country="JP"]');
+ await expect(row).toContainText('12 → 13편');
+ await expect(row.locator('.change-rate [aria-hidden]')).toHaveText('+1편');
+ expect(await periods.evaluateAll(els=>els[0].getBoundingClientRect().top===els[1].getBoundingClientRect().top)).toBe(true);
+ expect(await card.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+ await page.getByTestId('glance-future').getByRole('button',{name:'향후 3 시간',exact:true}).click();
+ await expect(periods).toHaveText(['10:15 ~ 13:15','13:15 ~ 16:15']);
 });
 
 for(const width of [360,390,430,1440])test(`future cards show aggregation boundaries below headings ${width}`,async({page})=>{

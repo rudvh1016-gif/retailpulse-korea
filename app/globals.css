@@ -1965,7 +1965,7 @@ dialog.install-modal {
   display:flex;align-items:center;flex:none;gap:10px;padding:18px 12px 14px 18px;
 }
 .install-sheet .install-now {width:100%;margin-top:12px;background:var(--install-blue);border-radius:12px;color:white;font-size:15px;font-weight:var(--weight-strong);}
-.install-heading .install-logo {width:46px;height:46px;background:white url("/icon-192-20261216.png") center/cover;flex:none;border-radius:14px;border:1px solid #e2e9f3}
+.install-logo {width:46px;height:46px;background:white url("/icon-192-20261216.png") center/cover;flex:none;border-radius:14px;border:1px solid #e2e9f3}
 .install-heading #install-title {margin:0;font-weight:var(--weight-strong);line-height:1.3;letter-spacing:-.035em}
 .install-sheet .install-heading p {margin:3px 0 0;font-size:12px;line-height:1.5;color:#526681}
 .install-sheet .install-close {

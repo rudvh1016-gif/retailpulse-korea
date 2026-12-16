@@ -24,7 +24,8 @@ const DayRadar = lazy(() => import('./airport-day-radar'));
 type HolidayRef = ReadonlyArray<{ country: string; name: string }>;
 
 /** Loads the day comparison once the block is on screen, so a visit that never reaches it reads nothing. */
-export function DayRadarSection({ lang, summary, terminal, nowIso, holidays, isHoliday }: {
+export function DayRadarSection({ similarOnly=false, lang, summary, terminal, nowIso, holidays, isHoliday }: {
+  similarOnly?: boolean;
   lang: Lang; summary: LiveSummary; terminal: PrepTerminal; nowIso: string; holidays: HolidayRef; isHoliday: (day: string) => boolean | null;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -37,10 +38,11 @@ export function DayRadarSection({ lang, summary, terminal, nowIso, holidays, isH
     return () => observer.disconnect();
   }, [visible]);
   if (summary.dayRelation === 'FUTURE') return null;
+  const loading = <p className="prep-note">{similarOnly?'비슷한 항공편 구성을 찾고 있어요':copy.radarLoading[lang]}</p>;
   return <div className="prep-block" ref={ref} data-testid="day-radar-section">
-    {visible ? <Suspense fallback={<p className="prep-note">{copy.radarLoading[lang]}</p>}>
-      <DayRadar lang={lang} date={summary.serviceDateKst} dayRelation={summary.dayRelation} terminal={terminal} nowIso={nowIso} holidays={holidays} isHoliday={isHoliday}/>
-    </Suspense> : <p className="prep-note">{copy.radarLoading[lang]}</p>}
+    {visible ? <Suspense fallback={loading}>
+      <DayRadar similarOnly={similarOnly} lang={lang} date={summary.serviceDateKst} dayRelation={summary.dayRelation} terminal={terminal} nowIso={nowIso} holidays={holidays} isHoliday={isHoliday}/>
+    </Suspense> : loading}
   </div>;
 }
 

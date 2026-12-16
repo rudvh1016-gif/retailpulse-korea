@@ -79,9 +79,12 @@ for(const width of [390,1440]){
   expect(target.searchParams.get('building')).toBe('CONCOURSE');
   await page.keyboard.press('Escape');
   await expect(detail).toBeHidden();
-  await glance.locator('.kt-map > summary').click();
-  await expect(glance.locator('.glance-art-frame>img')).toBeVisible();
-  await expect.poll(()=>glance.locator('.glance-art-frame>img').evaluate(e=>(e as HTMLImageElement).complete&&(e as HTMLImageElement).naturalWidth>0)).toBe(true);
+  await expect(glance.locator('.kt-map, .glance-art-frame')).toHaveCount(0);
+  await expect(page.locator('.install-app-button')).toHaveCount(0);
+  await expect(glance.getByTestId('glance-future-zones')).toBeVisible();
+  const growth=glance.getByTestId('glance-future-countries');
+  await expect(growth.getByRole('heading')).toHaveText('출발편이 늘어나는 나라');
+  expect(await growth.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   await testInfo.attach(`approved-release-${width}.png`,{body:await page.screenshot({fullPage:true}),contentType:'image/png'});
   // T2 differs from the new-reader default, so this catches lost airport context.

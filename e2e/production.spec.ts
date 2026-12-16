@@ -168,6 +168,8 @@ test("airport summary keeps forecast, flights, gate and checkpoints truthful on 
   await expect(page.locator(".airport-current-brief")).not.toContainText("출발 561편");
   await expect(page.locator(".airport-glance-strip, .airport-near-term, .airport-upcoming-peak")).toHaveCount(0);
   await expect(page.locator(".airport-today-grid")).not.toBeVisible();
+  await expect(page.locator('.airport-current-brief')).toBeVisible();
+  await expect(page.locator('#wait-times')).toHaveCount(0);
   await openRetainedTerminalDetails(page);
   await expect(page.locator(".airport-today-grid").getByText("출국장 공식 예상 승객", { exact: true })).toBeVisible();
   await expect(page.locator(".airport-today-grid").getByText("47,320명", { exact: true })).toBeVisible();
@@ -363,7 +365,7 @@ test("a day with no stored departures says so instead of blaming gate coverage",
   await expect(page.locator(".airport-gates")).not.toContainText("게이트 정보 범위가 충분하지 않아");
 });
 
-test("the airport summary keeps observations above composition without a second checkpoint diagram", async ({ page }) => {
+test("mobile airport opens on the forecast and reveals wait details only for a direct link", async ({ page }) => {
   await page.route("**/api/live/summary*", routeSummary(SUMMARY_FIXTURE));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/ko/airport");
@@ -372,19 +374,24 @@ test("the airport summary keeps observations above composition without a second 
     if (!box) throw new Error(`${selector} is not rendered`);
     return box.y;
   };
-  // 대기 시간 요약은 상단에, 출국장 배치도는 한눈에에서만 보여 준다.
+  await expect(page.locator('.airport-current-brief')).toBeVisible();
+  await expect(page.locator('#wait-times')).toHaveCount(0);
+  await expect(page.getByText("내 근무 브리핑 보기")).toHaveCount(0);
   const brief = await top(".airport-current-brief");
   await expect(page.locator(".airport-today-grid")).not.toBeVisible();
   await expect(page.locator(".airport-summary-details")).not.toBeVisible();
   const forecast = await top(".airport-forecast");
   const composition = await top(".airport-composition");
-  const checkpoints = await top("#wait-times");
+  const menu = (await page.locator('.airport-context-nav').boundingBox())!;
+  expect(brief-menu.y-menu.height).toBeLessThanOrEqual(18);
   expect(brief).toBeLessThan(forecast);
   // 2026-09-13: 시간대별 차트는 하루 합계를 시간대로 갈라 보여주므로 그 합계를
   // 실은 요약 바로 아래다. 예전에는 접힌 상세 격자 다음이라, 시간대 모양을
   // 보려면 닫힌 블록을 지나쳐 내려가야 했다.
   expect(forecast).toBeLessThan(composition);
-  expect(checkpoints).toBeLessThan(composition);
+  await page.evaluate(()=>{location.hash="airport-checkpoints-title";});
+  await expect(page.locator('#wait-times')).toBeVisible();
+  await expect(page.getByText("내 근무 브리핑 보기")).toHaveCount(0);
   const waits=page.locator('#wait-times');
   await expect(page.locator('.airport-checkpoints')).toHaveCount(0);
   await expect(waits.locator('.checkpoint-line[data-layout=T2] li').filter({hasText:'1B'})).toContainText('60+분');
@@ -393,6 +400,8 @@ test("the airport summary keeps observations above composition without a second 
   await expect(observation).toContainText('1B');
   await expect(observation).toContainText('43명');
   await expect(waits).not.toContainText('DG1_B');
+  await page.evaluate(()=>{location.hash="";});
+  await expect(waits).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "출국장 공식 예상 승객 흐름" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "오늘 출발편 구성" })).toBeVisible();
 });
@@ -515,6 +524,8 @@ test("selecting T1 or T2 changes every top metric, not just the current departur
   await page.route("**/api/live/summary*", routeSummary(SUMMARY_FIXTURE));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/ko/airport");
+  await expect(page.locator('.airport-current-brief')).toBeVisible();
+  await expect(page.locator('#wait-times')).toHaveCount(0);
   await openRetainedTerminalDetails(page);
   await expect(page.locator(".app")).toHaveAttribute("data-hydrated", "true");
   await expect(page.locator(".airport-today-grid").getByText("47,320명", { exact: true })).toBeVisible();
@@ -895,10 +906,12 @@ test("the facility directory browses official stores and never claims a store is
     { facilityId: "1", nameKo: "신라면세점", nameEn: "Shilla Duty Free", nameZh: "新罗免税店", nameJa: "新羅免税店", facilityItem: "화장품", largeCategory: "면세점", mediumCategory: "화장품", smallCategory: "향수", categoryGroup: "DUTY_FREE", terminal: "T1", floor: "3층", dutyArea: "DUTY_FREE", arrivalDeparture: "DEPARTURE", locationRaw: "제1여객터미널 3층 면세지역 27번 게이트 부근", locationEn: "T1 3F airside near Gate 27", businessHoursRaw: "07:00 ~ 21:00", goodsBrands: "화장품/향수", phone: "032-000-0000", retrievedAt: "2026-09-03T00:00:00.000Z" },
     { facilityId: "2", nameKo: "온누리약국", nameEn: "Onnuri Pharmacy", nameZh: null, nameJa: null, facilityItem: "의약품", largeCategory: "약국", mediumCategory: null, smallCategory: null, categoryGroup: "PHARMACY", terminal: "T1", floor: "1층", dutyArea: "GENERAL", arrivalDeparture: "ARRIVAL", locationRaw: "제1여객터미널 1층 입국장", locationEn: null, businessHoursRaw: null, goodsBrands: null, phone: null, retrievedAt: "2026-09-03T00:00:00.000Z" },
   ];
+  facilities.push({ ...facilities[1], facilityId: "3", nameKo: "출국장약국", arrivalDeparture: "DEPARTURE", floor: "3층", locationRaw: "제1여객터미널 3층 출국장" });
   await page.route("**/api/airport/facilities*", async (route) => {
     const url = new URL(route.request().url());
     const category = url.searchParams.get("category");
-    const rows = category ? facilities.filter((row) => row.categoryGroup === category) : facilities;
+    const side = url.searchParams.get("side");
+    const rows = facilities.filter((row) => (!category || row.categoryGroup === category) && (!side || row.arrivalDeparture === side));
     await route.fulfill({ contentType: "application/json", body: JSON.stringify({ mode: "airport-facilities", facilities: rows, hasMore: false, basis: "OFFICIAL_PUBLISHED_HOURS" }) });
   });
   await page.route("**/api/live/summary*", routeSummary(SUMMARY_FIXTURE));
@@ -908,6 +921,9 @@ test("the facility directory browses official stores and never claims a store is
   await page.locator(".airport-context-nav button").filter({ hasText: "매장·시설" }).click();
   const directory = page.locator(".airport-facilities");
   await expect(directory).toBeVisible();
+  const filters = directory.locator(".facility-filter-row");
+  await expect(filters.first().getByRole("tab")).toHaveText(["제1여객터미널", "제2여객터미널", "탑승동"]);
+  await expect(filters.last().getByRole("button")).toHaveText(["구역 전체", "일반구역", "면세구역"]);
   await expect(directory.locator(".facility-card")).toHaveCount(1);
   await expect(directory.locator(".facility-card").first()).toContainText("신라면세점");
   await expect(directory.locator(".facility-card").first()).toContainText("제1여객터미널 3층 면세지역 27번 게이트 부근");
@@ -919,8 +935,13 @@ test("the facility directory browses official stores and never claims a store is
   // Switching category re-queries and a facility with no published hours says so.
   await directory.locator(".facility-filter-row button").filter({ hasText: "약국" }).click();
   await expect(directory.locator(".facility-card")).toHaveCount(1);
-  await expect(directory.locator(".facility-card").first()).toContainText("온누리약국");
+  await expect(directory.locator(".facility-card").first()).toContainText("출국장약국");
   await expect(directory.locator(".facility-card").first()).toContainText("확인 불가");
+  const search = page.waitForRequest((req) => req.url().includes("/api/airport/facilities?") && new URL(req.url()).searchParams.get("q") === "약국");
+  await directory.getByRole("searchbox").fill("약국");
+  expect(new URL((await search).url()).searchParams.get("side")).toBe("DEPARTURE");
+  await expect(directory.locator(".facility-card")).toHaveCount(1);
+  await expect(directory).not.toContainText("온누리약국");
   // English readers get the official English name and location.
   await page.goto("/en/airport");
   await expect(page.locator(".app[data-hydrated='true']")).toBeVisible();
@@ -1099,6 +1120,7 @@ test("the composition module has intentional spacing and compact rows from mobil
         titleToScope: scope.top - title.bottom,
         scopeToSummary: summary.top - scope.bottom,
         summaryToTruth: truth.top - summary.bottom,
+        summaryToTabs: tabs.top - summary.bottom,
         summaryHeight: summary.height,
         headToTabs: tabs.top - head.bottom,
         tabsToPanel: panel.top - tabs.bottom,
@@ -1113,8 +1135,16 @@ test("the composition module has intentional spacing and compact rows from mobil
     expect(geometry.titleToScope).toBeLessThanOrEqual(8);
     expect(geometry.scopeToSummary).toBeGreaterThanOrEqual(0);
     expect(geometry.scopeToSummary).toBeLessThanOrEqual(12);
-    expect(geometry.summaryToTruth).toBeGreaterThanOrEqual(0);
-    expect(geometry.summaryToTruth).toBeLessThanOrEqual(8);
+    const note = composition.locator(".airport-composition-head small");
+    if (width <= 600) {
+      await expect(note).toBeHidden();
+      expect(geometry.summaryToTabs).toBeGreaterThanOrEqual(0);
+      expect(geometry.summaryToTabs).toBeLessThanOrEqual(6);
+    } else {
+      await expect(note).toBeVisible();
+      expect(geometry.summaryToTruth).toBeGreaterThanOrEqual(0);
+      expect(geometry.summaryToTruth).toBeLessThanOrEqual(8);
+    }
     expect(geometry.summaryHeight).toBeGreaterThanOrEqual(44);
     expect(geometry.headToTabs).toBeLessThanOrEqual(22);
     expect(geometry.tabsToPanel).toBeLessThan(28);
@@ -1174,22 +1204,19 @@ test("the forecast figure shows the current minute inside the phone viewport wit
   expect(inView).toBe(true);
 });
 
-/**
- * "앱처럼 설치하기" — the owner asked for a button beside the date and a
- * guide that a first-time reader can actually follow.
- *
- * The install itself belongs to the browser and cannot be driven from a
- * test, so what is checked here is everything KORETAIL is responsible for:
- * the button is reachable in the header, the guide opens with real steps
- * for both phones, and it closes again.
- */
-test("the header offers an install guide with real steps for Galaxy and iPhone", async ({ page }) => {
+test("More starts with an install guide with real steps for Galaxy and iPhone", async ({ page }) => {
   await page.route("**/api/live/summary*", routeSummary(SUMMARY_FIXTURE));
+  await page.setViewportSize({width:390, height:844});
   await page.goto("/ko");
   await expect(page.locator(".app")).toHaveAttribute("data-hydrated", "true");
+  await expect(page.locator(".install-app-button")).toHaveCount(0);
+  await page.locator(".bottom-nav").getByText("더보기",{exact:true}).click();
+  await expect(page.locator(".app")).toHaveAttribute("data-hydrated", "true");
 
-  const button = page.locator(".header-meta .install-app-button");
+  const button = page.locator(".more-view > .install-app-button");
   await expect(button).toBeVisible();
+  await expect(page.locator(".install-app-button")).toHaveCount(1);
+  await expect(page.locator(".more-view > :first-child")).toHaveAccessibleName("앱처럼 설치");
   await button.click();
 
   const dialog = page.locator(".install-modal");
@@ -1217,10 +1244,10 @@ test("the header offers an install guide with real steps for Galaxy and iPhone",
 
 test("the install guide keeps keyboard focus inside and restores the trigger", async ({ page }) => {
   await page.route("**/api/live/summary*", routeSummary(SUMMARY_FIXTURE));
-  await page.goto("/ko");
+  await page.goto("/ko/more");
   await expect(page.locator(".app")).toHaveAttribute("data-hydrated", "true");
 
-  const trigger = page.locator(".header-meta .install-app-button");
+  const trigger = page.locator(".more-view > .install-app-button");
   await trigger.focus();
   await trigger.press("Enter");
 
@@ -1251,9 +1278,9 @@ test("the install guide is written in every locale, not only Korean", async ({ p
     ["zh", "iPhone · Safari"],
     ["ja", "iPhone · Safari"],
   ] as const) {
-    await page.goto(`/${locale}`);
+    await page.goto(`/${locale}/more`);
     await expect(page.locator(".app")).toHaveAttribute("data-hydrated", "true");
-    await page.locator(".header-meta .install-app-button").click();
+    await page.locator(".more-view > .install-app-button").click();
     const dialog = page.locator(".install-modal");
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText(marker);
@@ -1276,9 +1303,9 @@ test("the guide leads with the reader's own device and still lists the others", 
     const context = await browser.newContext({storageState:noticeDismissedState(test.info().project.use.baseURL), userAgent });
     const page = await context.newPage();
     await page.route("**/api/live/summary*", routeSummary(SUMMARY_FIXTURE));
-    await page.goto("/ko");
+    await page.goto("/ko/more");
     await expect(page.locator(".app")).toHaveAttribute("data-hydrated", "true");
-    await page.locator(".header-meta .install-app-button").click();
+    await page.locator(".more-view > .install-app-button").click();
     const headings = page.locator(".install-modal .install-section:not([hidden]) h3");
     await expect(headings.first()).toHaveText(first);
     await expect(page.locator(".install-modal .install-section > ol")).toHaveCount(4);
@@ -1316,9 +1343,9 @@ test("the install guide opens from the mobile introduction with a fixed upper-ri
 
 test("the install guide uses a native prompt once and hides after installation", async ({ page }) => {
   await page.route("**/api/live/summary*", routeSummary(SUMMARY_FIXTURE));
-  await page.goto("/ko");
+  await page.goto("/ko/more");
   await expect(page.locator(".app")).toHaveAttribute("data-hydrated", "true");
-  const trigger = page.locator(".header-meta .install-app-button");
+  const trigger = page.locator(".more-view > .install-app-button");
   await expect(trigger).toBeVisible();
   const offer = (expired: boolean) => page.evaluate(expired => {
     const event = Object.assign(new Event("beforeinstallprompt", { cancelable: true }), {

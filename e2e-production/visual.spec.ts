@@ -226,22 +226,39 @@ for (const width of viewports) {
     });
 
     const settings = page.locator(".header-meta .kt-preferences");
-    await expect(settings.locator(".install-app-button")).toBeHidden();
+    await expect(settings.locator(".install-app-button")).toHaveCount(0);
     await settings.locator("summary").click();
     await expect(settings.locator("select")).toBeVisible();
-    await settings.locator(".install-app-button").click();
-    const install = page.locator(".install-modal");
+    await settings.locator("summary").click();
+    const trigger = page.locator(".more-view > .install-app-button:first-child");
+    await expect(trigger).toHaveAccessibleName("앱처럼 설치");
+    await trigger.click();
+    const install = page.getByRole("dialog", { name: "앱처럼 설치하기" });
     await expect(install).toBeVisible();
-    await expect(install).toContainText("플레이스토어나 앱스토어에서 내려받는 앱은 아니며");
-    await expect(install).toContainText("인터넷 연결이 필요합니다");
-    await expect(install.locator(".install-section h3")).toHaveCount(6);
+    await expect(install).toContainText("앱스토어 없이 홈 화면에 추가하는 웹앱이에요");
+    await expect(install.locator(".install-devices button")).toHaveText(["아이폰", "갤럭시", "PC"]);
+    await expect(install.locator("section.install-section h3")).toHaveCount(4);
+    await install.getByRole("button", { name: "갤럭시", exact: true }).click();
+    await expect(install.getByRole("heading", { name: "갤럭시 · 삼성 인터넷" })).toBeVisible();
+    await expect(install.getByRole("heading", { name: "갤럭시 · 크롬" })).toBeVisible();
+    await install.locator(".install-help summary").click();
+    await expect(install.getByText("자료를 불러오려면 인터넷 연결이 필요해요")).toBeVisible();
+    await install.getByRole("button", { name: "아이폰", exact: true }).click();
+    await expect(install.locator(".install-layouts button")).toHaveText(["세 줄", "점 세 개", "하단", "상단"]);
+    const close = install.locator(".install-heading .install-close");
+    await expect(close).toBeVisible();
+    expect(await close.evaluate(button => {
+      const header = button.parentElement!.getBoundingClientRect(), rect = button.getBoundingClientRect();
+      return rect.left > header.left + header.width / 2 && rect.top >= header.top && rect.bottom <= header.bottom + 1;
+    })).toBe(true);
     expect(await tofuCharacters(install), `PWA install guide @${width}px contains missing-glyph boxes`).toEqual([]);
     await testInfo.attach(`pwa-install-guide-${width}.png`, {
       body: await page.screenshot({ animations: "disabled", caret: "hide" }),
       contentType: "image/png",
     });
-    await install.locator(":scope > button:last-child").click();
-    await expect(install).toHaveCount(0);
+    await close.click();
+    await expect(page.locator(".install-modal")).toHaveCount(0);
+    await expect(trigger).toBeFocused();
 
     expect(writes, "visual acceptance must not issue provider or application writes").toEqual([]);
 
@@ -378,6 +395,12 @@ test("production Airport provider and registry text has complete four-language g
     await page.locator(".airport-context-nav button").filter({ hasText: airportStoreLabels[locale] }).click();
     const directory = page.locator(".airport-facilities");
     await expect(directory.locator(".facility-card").first()).toBeVisible({ timeout: 30_000 });
+    if (locale === "ko") {
+      const filters = directory.locator(".facility-filter-row");
+      await expect(filters.first().getByRole("tab")).toHaveText(["제1여객터미널", "제2여객터미널", "탑승동"]);
+      await expect(filters.last().getByRole("button")).toHaveText(["구역 전체", "일반구역", "면세구역"]);
+      await expect(directory.locator(".facility-badges").filter({ hasText: /교통센터|입국장/ })).toHaveCount(0);
+    }
     expect(await tofuCharacters(directory), `${locale} live facility directory has tofu`).toEqual([]);
     await testInfo.attach(`airport-facilities-${locale}-390.png`, {
       body: await page.screenshot({ fullPage: true, animations: "disabled", caret: "hide" }),

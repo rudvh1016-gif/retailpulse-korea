@@ -11,6 +11,13 @@ for(const [lang,width] of cases)test(`mobile airport detail reading ${lang} ${wi
  if(lang==='ko'){
   await expect(mobile.locator('.kt-weekday > li')).toHaveCount(2);
   await expect(mobile.locator('.kt-current')).toHaveText(['800명','120편']);
+  if(width<=600){
+   const cards=mobile.locator('.kt-weekday > li');
+   const [left,right]=await cards.evaluateAll(nodes=>nodes.map(el=>el.getBoundingClientRect().toJSON()));
+   expect(left.top).toBeCloseTo(right.top,0);
+   expect(left.right).toBeLessThan(right.left);
+   expect(Math.max(left.height,right.height)).toBeLessThan(210);
+  }
   await expect(people.locator('small')).toHaveText('1,000명');
   await expect(flights.locator('small')).toHaveText('100편');
   const channels=(el:Element)=>getComputedStyle(el).color.match(/\d+/g)!.map(Number);

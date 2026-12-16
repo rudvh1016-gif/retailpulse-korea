@@ -26,12 +26,17 @@
    & :where(.k-date,.k-label,.k-note,.glance-detail-link,.glance-insights>a[data-testid]>small) {font-size:.8125rem!important}
    & :where(.glance-insights>a[data-testid]>strong,.kt-route-change>div:first-child>b,.glance-zone-main strong,.glance-zone-main>span) {font-size:1.0625rem!important}
    & :where(.kt-route-change>div:first-child>strong,.kt-gates>summary,.glance-window-time b) {font-size:1rem!important}
+   & .kt-growth .glance-window-time b {font-size:clamp(.875rem,4.1vw,1rem)!important}
+   & .kt-growth .glance-country-name span {font-weight:550!important}
    & :where(.kt-route-change .change-rate,.kt-gates button strong,.kt-gates time,.glance-zone-destinations span) {font-size:.875rem!important}
    & :where(.kt-gates .kt-numbers button,.focus-event-row h4,.focus-event-country) {font-size:.9375rem!important}
 
    /* Airport, country comparisons, preparation and More */
    & :where(.airport-metric-value) {font-size:2rem!important}
-   & :where(.airport-mtd-total,.kt-compare-grid .kt-current) {font-size:1.75rem!important}
+   & :where(.airport-mtd-total,.kt-similar .kt-current) {font-size:1.75rem!important}
+   & .kt-weekday .kt-current {font-size:1.375rem!important}
+   & .kt-weekday .kt-difference :is(span,strong) {font-size:.8125rem!important}
+   & .airport-month-chart .airport-month-readout small {font-size:.8125rem!important}
    & :where(.gate-visual-count strong) {font-size:1.375rem!important}
    & :where(.airport-month-zone-title) {font-size:1.125rem!important}
    & :where(.kt-current-mean,.airport-country-changes h4,.preparation-list-title) {font-size:1.0625rem!important}
@@ -45,9 +50,14 @@
   }
  }
 
- .app.lang-ko .k-grid .staff-brief-grid>section>a {letter-spacing:normal}
+ .app.lang-ko .airport-view>.airport-today>.airport-current-brief.current-brief:first-child {
+  margin-top:0;padding-top:0;
+ }
+ :root body .app.lang-ko .airport-view>.airport-context-nav:has(+.airport-today) {margin-bottom:12px}
+ .app.lang-ko #departure-breakdown .airport-composition-explainer+small {display:none}
+ .app.lang-ko #departure-breakdown .airport-composition-tabs {margin-top:4px}
  .app.lang-ko :is(#airport-insight-overview,.glance-stage) .k-grid>.glance-insights[aria-labelledby] {
-  margin:18px 0;padding:0;border:0;min-width:0;
+  margin:14px 0 0;padding:0;border:0;min-width:0;
  }
 }
 
