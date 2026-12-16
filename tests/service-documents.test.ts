@@ -100,3 +100,16 @@ test('invalid mailbox values do not render as links or HTML', async () => {
     assert.doesNotMatch(html, /mailto:|<script>/);
   }
 });
+
+test('shared mobile screens explain real iPhone deletion controls and keep exported copies distinct', async () => {
+  for (const page of ['support', 'privacy'] as const) {
+    for (const policy of [undefined, JSON.stringify(approved)]) {
+      const body = await (await serviceDocument(page, policy, approved.email)).text();
+      for (const term of ['이 양식 삭제', 'Safari', '앱 삭제', '앱 정리하기', '공유한 사본', '기기 데이터 초기화']) {
+        assert.ok(body.includes(term), page + ' ' + term);
+      }
+      assert.doesNotMatch(body, /근무 설정에서 ‘기기 데이터 초기화’/);
+      assert.match(body, /https:\/\/support.apple.com\/ko-kr\/108429/);
+    }
+  }
+});
