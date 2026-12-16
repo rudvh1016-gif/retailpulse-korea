@@ -1295,11 +1295,13 @@ footer {
 .handheld .end h2 {
   font-size: min(9vw, 6svh);
 }
-.handheld .large i,
-.handheld .phone .bars i,
-.handheld .hour-chart i {
+.large i,
+.phone .bars i,
+.hour-chart i {
   transform-origin: center bottom;
 }
+body:not(.static) .screen.on .bars i,
+body:not(.static) .hour-chart i,
 .handheld .screen.on .bars i,
 .handheld .hour-chart i {
   animation: guide-grow 570ms calc(130ms + var(--order) * 17ms) cubic-bezier(0.19, 0.74, 0.21, 1) backwards;
@@ -1737,7 +1739,7 @@ nav .go,
   position: relative;
 }
 .brief-tour.scrolling {
-  height: 306svh;
+  height: 375svh;
 }
 .brief-pin {
   min-height: calc(100svh - var(--head) - var(--safe));
@@ -1747,6 +1749,7 @@ nav .go,
   overflow: clip;
 }
 .scrolling .brief-pin {
+  min-height: min-content;
   position: sticky;
   top: calc(var(--head) + var(--safe));
   height: calc(100svh - var(--head) - var(--safe));
@@ -2158,9 +2161,6 @@ nav .go,
   }
 }
 @media (max-width: 780px) {
-  .brief-tour.scrolling {
-    height: 300svh;
-  }
   .brief-pin {
     padding: 60px 0;
   }
@@ -2175,7 +2175,7 @@ nav .go,
     margin: 0;
   }
   .brief-choices {
-    gap: 24px;
+    gap: clamp(12px, 5vw, 24px);
     font-size: 15px;
     margin-top: 2px;
   }
@@ -2308,6 +2308,7 @@ nav .go,
 }
 
 /* The card stays in place while each shift detail builds from its own content. */
+body:not(.static) .in-view #shift-graph i,
 .handheld .in-view #shift-graph i {
   transform-origin: bottom;
   animation: guide-grow 0.5s calc(0.12s + var(--order) * 36ms) cubic-bezier(0.19, 0.74, 0.21, 1) backwards;
@@ -2390,7 +2391,6 @@ nav .go,
 }
 
 .handheld .scrolling .brief-pin {
-  min-height: min-content;
   padding-block: 8px;
 }
 .handheld .copy h1,
@@ -2442,6 +2442,41 @@ nav .go,
 /* Equal travel for both panels keeps the two sets of numbers separated. */
 .vivid .phone .screen {
   height: 25em;
+}
+.vivid:not(.handheld) .step.active > span {
+  animation: guide-lift .42s ease-out backwards;
+}
+.vivid:not(.handheld) .row {
+  position: relative;
+}
+.vivid:not(.handheld) .card {
+  transform: perspective(1100px) rotateY(calc(var(--side, 0) * -24deg))
+    scale(calc(1 - var(--away, 0) * .13));
+}
+.vivid:not(.handheld) .cardtop > img {
+  transition: none;
+  transform: scale(calc(1 + var(--away, 0) * .28)) translateX(calc(var(--side, 0) * 7%));
+}
+.vivid:not(.handheld) .glass {
+  transform: translateY(calc(var(--away, 0) * 19%));
+}
+/* Leave space for the browser toolbar on short laptop screens. */
+@media (min-width: 781px) and (max-height: 710px) {
+  .brief-pin { padding-block: 24px; }
+  body:not(.static) .stage { gap: 3svh; }
+  body:not(.static) .board { padding: 20px 28px; }
+  body:not(.static) .chartbody { margin: 3svh 0; }
+  body:not(.static) .gallery .pin { gap: 2svh; }
+  body:not(.static) .card { width: min(41svh, 300px); }
+  body:not(.static) .card .caption { padding: 10px 6px 5px; }
+  body:not(.static) .card .glass { padding: 12px; }
+  body:not(.static) .end h2 { font-size: min(5.1vw, 9svh); }
+  body:not(.static) .step { padding-block: 8px; }
+}
+@media (min-width: 781px) and (max-height: 599px) and (prefers-reduced-motion: no-preference) {
+  .appear.visible {
+    animation: guide-sheet-in .64s cubic-bezier(.2,.76,.18,1) backwards;
+  }
 }
 .vivid .step.active {
   animation-name: guide-step-in;
@@ -2500,48 +2535,13 @@ nav .go,
   }
 }
 
-/* A fixed T2 example follows the interactive shift tour. */
+/* The fourth briefing tab shares the same visual slot as the shift examples. */
 #office {
-  scroll-margin-top: calc(var(--head) + var(--safe));
-  background: var(--pale);
-  padding: clamp(56px, 8svh, 110px) 0;
+  width: min(100%, 500px);
 }
-.office-layout {
-  display: grid;
-  grid-template-columns: 44% 50%;
-  grid-template-areas: "intro paper" "action paper";
-  column-gap: 6%;
-}
-.office-intro { grid-area: intro; align-self: end; }
-.office-intro .office-label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: clamp(19px, 1.55vw, 25px);
-  color: var(--blue);
-  font-weight: 570;
-  margin-bottom: 24px;
-}
-.office-label svg { width: 1em; }
-#office-title {
-  font-size: clamp(32px, 3.4vw, 55px);
-  letter-spacing: -.033em;
-  line-height: 1.26;
-  font-weight: 560;
-  color: #1d1d1f;
-}
-.office-intro h2 ~ p, .office-action p {
-  color: var(--sub);
-  font-size: clamp(16px, 1.3vw, 20px);
-  line-height: 1.65;
-  margin-top: 17px;
-}
-.office-action { grid-area: action; }
-.office-action .go { width: fit-content; margin-top: 30px; }
 .office-sheet {
-  grid-area: paper;
-  align-self: start;
-  padding: clamp(18px, 2.1vw, 32px);
+  box-shadow: 0 24px 62px -18px #143e7f30;
+  padding: clamp(16px, 1.6vw, 24px);
   border: 1px solid #dce5ef;
   border-radius: 32px;
   color: var(--ink);
@@ -2560,7 +2560,7 @@ nav .go,
   min-height: 44px;
 }
 .office-options {
-  margin: 10px 0;
+  margin: 2px 0;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 0 6px;
@@ -2594,17 +2594,17 @@ nav .go,
 }
 .office-options label:has(:checked) { color: var(--action); }
 .office-page {
-  padding: 1.25em;
+  padding: .88em 1em;
+  line-height: 1.38;
   background: #f5f8fc;
   border-radius: 16px;
 }
-.office-page > strong { font-size: 1.13em; }
 .office-stats {
   display: grid;
   grid-template-columns: 38% 62%;
   color: var(--sub);
   font-size: .91em;
-  margin: 1em 0 .65em;
+  margin: 0 0 .5em;
 }
 .office-stats b {
   display: block;
@@ -2615,7 +2615,7 @@ nav .go,
 }
 .office-stats span { font-size: .81em; }
 .office-stats div:first-child b, .office-stats span { color: var(--blue); }
-.office-part { padding: .9em 0; border-top: 1px solid #dce5ef; font-size: .94em; }
+.office-part { padding: .6em 0; border-top: 1px solid #dce5ef; font-size: .94em; }
 .office-part strong { display: block; margin-bottom: .5em; }
 .office-part ul {
   padding: 0;
@@ -2623,7 +2623,7 @@ nav .go,
   margin: 0 0 .4em;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: .35em 6%;
+  gap: .28em 6%;
 }
 .office-part li {
   display: grid;
@@ -2647,7 +2647,7 @@ nav .go,
 .office-page > small { display: block; }
 .office-open {
   justify-content: center;
-  margin: 12px auto -6px;
+  margin: 4px auto -8px;
   color: var(--action);
   font-weight: 550;
   gap: 7px;
@@ -2692,29 +2692,32 @@ html:has(#office dialog[open]) { overflow: hidden; }
 }
 #office [role=status] { text-align: center; font-size: 14px; color: var(--sub); }
 #office [role=status]:not(:empty) { margin-top: 8px; }
-@media (max-width: 1000px) {
-  .office-layout {
-    width: min(90vw, 510px);
-    grid-template-columns: 100%;
-    grid-template-areas: "intro" "paper" "action";
-    gap: 20px;
-  }
-  #office { padding: 32px 0 48px; }
-  .office-intro .office-label { font-size: 17px; margin-bottom: 12px; }
-  #office-title { font-size: clamp(26px, 7.1vw, 34px); }
-  .office-intro h2 ~ p, .office-action p {
-    font-size: clamp(14px, 3.8vw, 16px);
-    margin: 10px 0 0;
-    line-height: 1.55;
-  }
-  .office-action p { margin-top: 0; }
-  .office-action .go { margin-top: 16px; font-size: 15px; padding: 12px 17px; }
-  .office-sheet { padding: 16px; border-radius: 24px; font-size: 15px; }
-  .office-page { padding: 14px; }
-  .office-part { padding: .75em 0; }
-  .office-options { margin: 5px 0; font-size: clamp(12px, 3.47vw, 15px); }
-  .office-open { margin-top: 8px; }
+@media (max-width: 780px), (max-height: 800px) {
+  .office-sheet { padding: 14px 16px; border-radius: 24px; font-size: 15px; }
+  .office-options { margin: 0; font-size: clamp(12px, 3.47vw, 15px); }
+  .office-page { padding: 10px 12px; }
+  .office-part { padding: .5em 0; }
+  .office-open { margin-top: 0; }
   .office-stats b { font-size: clamp(17px, 4.89vw, 21px); }
+}
+@media (max-width: 780px) {
+  .scrolling .office-part > strong,
+  .scrolling .office-page > small {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .scrolling .office-part ul { margin: 0; }
+  .scrolling .office-part:last-of-type { padding-bottom: 0; }
+  .scrolling #office-notes p { margin: 0; }
+}
+@media (max-width: 780px) and (max-height: 830px) {
+  .scrolling .office-page:has(#office-notes:not([hidden])) li:nth-child(n + 3) { display: none; }
+}
+@media (max-width: 780px) and (max-height: 740px) {
+  .scrolling .office-sheet { padding: 10px 14px; }
+  .scrolling .office-part { padding: .35em 0; }
+  .scrolling .office-page { padding-block: 6px; }
+  .scrolling #office-notes p:not(:last-child) { display: none; }
 }
 @media (max-width: 370px) {
   .office-sheet { padding: 12px; font-size: 14px; }
@@ -2728,10 +2731,10 @@ html:has(#office dialog[open]) { overflow: hidden; }
   #office pre { font-size: 14px; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .office-sheet.visible { animation: brief-reveal .56s ease-out backwards; }
-  .vivid .office-sheet.visible { animation: office-unfold .72s cubic-bezier(.18,.74,.21,1) backwards; }
-  .office-sheet.visible .office-part:not([hidden]) { animation: brief-reveal .36s ease-out backwards; }
-  .office-sheet.visible li i { animation: extend-bar .56s .14s ease-out backwards; }
+  #office:not([hidden]) .office-sheet { animation: brief-reveal .56s ease-out backwards; }
+  .vivid #office:not([hidden]) .office-sheet { animation: office-unfold .72s cubic-bezier(.18,.74,.21,1) backwards; }
+  #office:not([hidden]) .office-sheet .office-part:not([hidden]) { animation: brief-reveal .36s ease-out backwards; }
+  #office:not([hidden]) .office-sheet li i { animation: extend-bar .56s .14s ease-out backwards; }
   #office dialog[open] { animation: guide-sheet-in .26s ease-out backwards; }
   @keyframes office-unfold {
     from { opacity: .12; transform: perspective(850px) translateY(48px) rotateX(-19deg) scale(.92); }

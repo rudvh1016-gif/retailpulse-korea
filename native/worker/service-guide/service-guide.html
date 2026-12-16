@@ -492,6 +492,7 @@
                 <button aria-pressed="true">근무 시간</button>
                 <button aria-pressed="false">출발편</button>
                 <button aria-pressed="false">매장 준비</button>
+                <button aria-pressed="false" aria-controls="office">본사 보고</button>
               </div>
               <div class="brief-words">
                 <div>
@@ -522,6 +523,13 @@
                   <p>
                     매장에서 자주 듣는 질문을 모았어요<br />
                     업종을 골라 준비할 일과 답변 예시를 살펴보세요
+                  </p>
+                </div>
+                <div hidden>
+                  <h3>본사에 보낼 보고서도<br />바로 만들 수 있어요</h3>
+                  <p>
+                    ‘직원에게 공유’에서 ‘본사 보고’를 고르면 출발편 수와 지난주 대비 증감이 채워져요<br />
+                    현장 메모를 더한 뒤 문구를 복사하거나 이미지로 저장하세요
                   </p>
                 </div>
               </div>
@@ -582,9 +590,53 @@
                   <div class="shift-info store-example"><span>응대 예시</span><span id="store-phrase"></span></div>
                 </div>
               </div>
+              <div id="office" hidden>
+                <article class="office-sheet" aria-labelledby="office-preview">
+                  <div class="line shift-cap">
+                    <h3 id="office-preview"><img src="./kori-welcome.webp" width="36" height="36" alt="" />공유 미리보기</h3>
+                    <small>12월 16일 T2 예시</small>
+                  </div>
+                  <div class="office-options" role="group" aria-label="예시 보고서에 넣을 항목">
+                    <label><input type="checkbox" autocomplete="off" name="destinations" checked />주요 목적지</label>
+                    <label><input type="checkbox" autocomplete="off" name="comparison" checked />지난주·전월 비교</label>
+                    <label><input type="checkbox" autocomplete="off" name="notes" />현장 메모</label>
+                  </div>
+                  <div class="office-page">
+                    <div class="office-stats">
+                      <div>T2 출발 예정<b>224편</b></div>
+                      <div>출발편 최다 시간<b>09:00–10:00 <span>28편</span></b></div>
+                    </div>
+                    <div class="office-part" id="office-destinations">
+                      <strong>주요 출발 목적지</strong>
+                      <ul></ul>
+                    </div>
+                    <div class="office-part" id="office-comparison">
+                      <strong>같은 근무 시간대 비교</strong>
+                    </div>
+                    <div class="office-part" id="office-notes" hidden>
+                    </div>
+                    <small>인천국제공항공사 · 12월 16일 18:28 수집</small>
+                  </div>
+                  <button type="button" class="office-open" aria-haspopup="dialog">
+                    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6m-6 4h6m-6 4h3"/></svg>
+                    공유 문구 보기 <svg class="ic" aria-hidden="true"><use href="#arrow" /></svg>
+                  </button>
+                </article>
+                <dialog aria-labelledby="office-dialog-title">
+                  <div class="line">
+                    <h3 id="office-dialog-title">공유 미리보기 · 예시</h3>
+                    <button type="button" class="office-close" aria-label="닫기" autofocus>
+                      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M5 19 19 5"/></svg>
+                    </button>
+                  </div>
+                  <pre tabindex="0" aria-label="본사에 보낼 문구 예시"></pre>
+                  <button type="button" class="office-copy">예시 문구 복사</button>
+                  <span role="status"></span>
+                </dialog>
+              </div>
             </div>
             <div class="brief-bottom">
-              <a class="go" href="./live.html#guide"
+              <a class="go" data-report-href="https://koretaildata.com/ko?insight=briefing" href="./live.html#guide"
                 >내 근무 브리핑 열기 <svg class="ic up"><use href="#arrow" /></svg
               ></a>
               <button class="brief-next">
@@ -593,64 +645,6 @@
             </div>
           </div>
         </div>
-      </section>
-      <section id="office" aria-labelledby="office-title">
-        <div class="wrap office-layout">
-          <div class="office-intro">
-            <p class="office-label">내 근무 브리핑 <svg class="ic" aria-hidden="true"><use href="#arrow" /></svg> 본사 보고</p>
-            <h2 id="office-title" tabindex="-1">본사에 보낼 보고서도<br />바로 만들 수 있어요</h2>
-            <p>‘직원에게 공유’에서 ‘본사 보고’를 선택하면<br />출발편 수와 지난주 대비 증감이 자동으로 채워져요</p>
-          </div>
-          <article class="office-sheet" aria-labelledby="office-preview">
-            <div class="line shift-cap">
-              <h3 id="office-preview"><img src="./kori-welcome.webp" width="36" height="36" alt="" />공유 미리보기</h3>
-              <small>12월 16일 T2 예시</small>
-            </div>
-            <div class="office-options" role="group" aria-label="예시 보고서에 넣을 항목">
-              <label><input type="checkbox" autocomplete="off" name="destinations" checked />주요 목적지</label>
-              <label><input type="checkbox" autocomplete="off" name="comparison" checked />지난주·전월 비교</label>
-              <label><input type="checkbox" autocomplete="off" name="notes" />현장 메모</label>
-            </div>
-            <div class="office-page">
-              <strong>공항 매장 근무 보고</strong>
-              <div class="office-stats">
-                <div>T2 출발 예정<b>224편</b></div>
-                <div>출발편 최다 시간<b>09:00–10:00 <span>28편</span></b></div>
-              </div>
-              <div class="office-part" id="office-destinations">
-                <strong>주요 출발 목적지</strong>
-                <ul></ul>
-                <small>목적지 기준으로 승객 국적과는 달라요</small>
-              </div>
-              <div class="office-part" id="office-comparison">
-                <strong>같은 근무 시간대 비교</strong>
-              </div>
-              <div class="office-part" id="office-notes" hidden>
-                <strong>현장 메모 예시</strong>
-              </div>
-              <small>인천국제공항공사 운항 자료 · 12월 16일 18:28 수집</small>
-            </div>
-            <button type="button" class="office-open" aria-haspopup="dialog">
-              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6m-6 4h6m-6 4h3"/></svg>
-              공유 문구 보기 <svg class="ic" aria-hidden="true"><use href="#arrow" /></svg>
-            </button>
-          </article>
-          <div class="office-action">
-            <p>현장에서 한 일과 본사에 요청할 내용을 덧붙여<br />문구로 복사하거나 이미지로 저장하세요</p>
-            <a class="go" href="https://koretaildata.com/ko?insight=briefing">웹에서 브리핑 열기 <svg class="ic up" aria-hidden="true"><use href="#arrow" /></svg></a>
-          </div>
-        </div>
-        <dialog aria-labelledby="office-dialog-title">
-          <div class="line">
-            <h3 id="office-dialog-title">공유 미리보기 · 예시</h3>
-            <button type="button" class="office-close" aria-label="닫기" autofocus>
-              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M5 19 19 5"/></svg>
-            </button>
-          </div>
-          <pre tabindex="0" aria-label="본사에 보낼 문구 예시"></pre>
-          <button type="button" class="office-copy">예시 문구 복사</button>
-          <span role="status"></span>
-        </dialog>
       </section>
     </main>
     <footer>
