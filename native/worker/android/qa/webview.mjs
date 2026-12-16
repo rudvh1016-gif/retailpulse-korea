@@ -37,34 +37,43 @@ const js=async expression=>{
 };
 const click=id=>js('document.getElementById('+JSON.stringify(id)+').click()');
 const read=id=>js('document.getElementById('+JSON.stringify(id)+').textContent');
-const shot=name=>{assert(!fixture);writeFileSync('device-screens/android-'+name+'.png',execFileSync('adb',['exec-out','screencap','-p'],{maxBuffer:16e6}));};
+const shot=async name=>{assert(!fixture);
+  await js("document.fonts.ready.then(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))");
+  await pause(850);writeFileSync('device-screens/android-'+name+'.png',execFileSync('adb',['exec-out','screencap','-p'],{maxBuffer:16e6}));};
+async function tap(selector){
+  const {x,y}=await js("(()=>{const e=document.querySelector("+JSON.stringify(selector)+");e.scrollIntoView({block:'center',behavior:'instant'});const r=e.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};})()");
+  await command('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+  await command('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+}
 async function terminal(id){
   await click('edit'); await js("document.querySelector('#shift-place').value='"+id+"';document.querySelector('#settings').requestSubmit()");
   assert.equal(await read('place-label'),id==='T1'?'제1터미널':'제2터미널');
 }
 await command('Network.enable');
 await until(()=>js("location.pathname.endsWith('service-guide.html') && Array.from(document.links).some(a=>a.getAttribute('aria-label')==='한눈에 열기')"));
-shot('intro');console.log('Captured first launch');
-await js("Array.from(document.links).find(a=>a.getAttribute('aria-label')==='한눈에 열기').click()");
+await shot('intro');console.log('Captured first launch');
+await tap('a[aria-label="한눈에 열기"]');
 await until(()=>js("document.querySelector('#title')?.textContent==='인천공항 한눈에'"));
-shot('home');console.log('Entered worker home');
-await js("document.querySelector('[data-tab=guide]').click()");
+await shot('home');console.log('Entered worker home');
+await tap('[data-tab=guide]');
 await until(()=>js("document.querySelector('#guide')?.hidden===false"));
-shot('guide');
-await js("document.querySelector('[data-tab=work]').click()");
+await shot('guide');
+await tap('[data-tab=work]');
 await until(()=>js("!document.getElementById('forecast').hidden"));
 await terminal('T1');
 await until(async()=>!(await read('peak')).includes('불러오는 중'));
 await js("document.getElementById('departures').open=true");
 await until(async()=>!(await read('flight-status')).includes('조회 중') && (await read('flight-status')).length);
-await js("document.getElementById('departures').scrollIntoView()");await pause(350);shot('flights');
+await js("document.getElementById('departures').scrollIntoView()");await pause(350);await shot('flights');
 console.log('Live T1:',await read('day-summary'),await read('flight-status'),await read('wait-line'));
-await js("document.getElementById('departures').open=false;window.scrollTo(0,0)");shot('t1');
-await terminal('T2');await click('shift-briefing');
+await js("document.getElementById('departures').open=false;window.scrollTo(0,0)");await shot('t1');
+await terminal('T2');await tap('#shift-briefing');
 await until(()=>js("location.hash==='#briefing' && document.title.includes('KORETAIL')"));
-await js("window.scrollTo(0,0)");await pause(400);shot('briefing');
+await js("window.scrollTo(0,0)");await pause(400);await shot('briefing');
 console.log('Live T2:',await read('day-summary'),await read('peak'));
-adb('shell','input','keyevent','4');await until(()=>js("location.hash==='#work'"));
+adb('shell','input','keyevent','4');
+console.log('After Back',adb('shell','dumpsys','activity','activities').split('\n').filter(l=>l.includes('topResumedActivity')).slice(-1));
+await until(()=>js("location.hash==='#work'"));
 await click('edit');adb('shell','input','keyevent','4');
 await until(()=>js("!document.querySelector('#prefs').open && location.hash==='#work'"));
 console.log('Back navigation passed');

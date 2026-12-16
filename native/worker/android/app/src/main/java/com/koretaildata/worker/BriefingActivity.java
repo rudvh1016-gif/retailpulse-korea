@@ -94,7 +94,12 @@ public final class BriefingActivity extends Activity {
         handleBack();
     }
     private void handleBack() {
-        web.evaluateJavascript("(function(){const d=document.querySelector('dialog[open]');if(!d)return false;d.close();return true;})()", closed -> {
+        String back = "(function(){const d=document.querySelector('dialog[open]');"
+                + "if(d){d.close();return true;}"
+                + "if(location.pathname.endsWith('/live.html') && location.hash && "
+                + "location.hash!=='#work' && history.length>1){history.back();return true;}"
+                + "return false;})()";
+        web.evaluateJavascript(back, closed -> {
             if ("true".equals(closed)) return;
             if (web.canGoBack()) web.goBack(); else finish();
         });
