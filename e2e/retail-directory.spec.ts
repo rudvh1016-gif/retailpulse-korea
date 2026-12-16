@@ -35,3 +35,38 @@ for(const width of [390,1440])test(`service directory keeps the selected termina
  await expect(first.locator('a')).toHaveCount(0);
  await expect(page.locator('a[href*="shopping-report"]')).toHaveCount(0);
 });
+
+test('desktop primary navigation switches the featured group without moving the page',async({page},info)=>{
+ await page.setViewportSize({width:1440,height:920});
+ await page.route('**/api/**',r=>r.fulfill({status:503,json:{status:'UNAVAILABLE'}}));
+ await page.route('**/api/live/summary*',r=>r.fulfill({json:summary}));
+ await page.goto('/ko?terminal=T2&date=2026-10-19');
+ await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
+ const nav=page.locator('.top-nav'),panel=page.locator('#kt-flyout');
+ const airport=nav.getByRole('link',{name:'공항현황'});
+ const lead=panel.locator('section').first();
+ await airport.hover();
+ await expect(lead.locator('h3')).toHaveText('공항현황');
+ const first=lead.getByRole('link').first();
+ await expect(first).toHaveCSS('font-weight','720');
+ await expect(lead.getByText('항공편 조회')).toHaveAttribute('href',/terminal=T2.*section=flights/);
+ await first.hover();
+ await expect(panel).toBeVisible();
+ await panel.evaluate(el=>Promise.all(el.getAnimations({subtree:true}).filter(a=>a.effect?.getTiming().iterations===1).map(a=>a.finished.catch(()=>{}))));
+ await page.screenshot({path:info.outputPath('flyout.png')});
+ await nav.getByRole('link',{name:'국가별 흐름'}).hover();
+ await expect(lead.locator('h3')).toHaveText('국가별 흐름');
+ await page.mouse.move(100,800);
+ await expect(panel).toBeHidden();
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await airport.focus();
+ await page.keyboard.press('ArrowDown');
+ await expect(first).toBeFocused();
+ await expect(first).toHaveCSS('animation-name','none');
+ await page.keyboard.press('Escape');
+ await expect(panel).toBeHidden();
+ await expect(airport).toBeFocused();
+ await page.getByRole('button',{name:'전체 메뉴',exact:true}).click();
+ await expect(page.locator('#kt-directory section')).toHaveCount(5);
+ await page.screenshot({path:info.outputPath('all.png')});
+});
