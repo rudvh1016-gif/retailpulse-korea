@@ -78,6 +78,11 @@
   let exchange = null, exchangeRequest = 0, exchangeDay, exchangeLoading = false, exchangeFailed = false;
   // A temporary lookup never changes the saved shift. Relative day choices
   // roll forward at KST midnight, while a calendar selection stays fixed.
+  const writer = window.createShiftWriter(text => {
+    if (text !== shareText) $('share-state').textContent = '';
+    shareText = text;
+    $('share').disabled = !text;
+  });
   const filters = {};
   for (const key of Object.keys(tabs)) filters[key] = {place:settings.place, offset:0};
   const selected = () => filters[tab];
@@ -626,8 +631,15 @@
     const sum = bands.reduce((sum,b) => sum+b.people,0);
     $('briefing').replaceChildren(peak,node('b',headline),node('p',t(place) + ' ' + t('hourlyPeople')),amount,
       node('small',bands.length ? shiftText() + ' ' + t('subtotal') + ' ' + people(sum) : source));
-    shareText = bands.length ? ['KORETAIL', activeDay + ' · ' + scopeLine, t('metric') + ' · ' + headline, highest + t('people'), source, saved].filter(Boolean).join('\n') : '';
-    $('share').disabled = !shareText;
+    const basic = bands.length ? ['KORETAIL', activeDay + ' · ' + scopeLine, t('metric') + ' · ' + headline, highest + t('people'), source, saved].filter(Boolean).join('\n') : '';
+    writer.update(basic ? {
+      basic, ko:settings.lang==='ko', key:activeDay+'/'+place, date:activeDay+' · '+scopeLine,
+      peak:t(briefingShift() ? 'shiftPeak' : 'dayPeak')+' '+headline+' · '+highest+t('people'),
+      daily:t('total')+' '+daily,
+      subtotal:shiftText()+' '+t('subtotal')+' '+people(sum),
+      compare:comparisons.map(el=>Array.from(el.children,c=>c.textContent).join(' ')).join('\n'),
+      basis:[source, saved, '예상 출국객은 실제 이용객 수와 다를 수 있습니다.'].filter(Boolean).join('\n')
+    } : null);
   }
 
   function taskList() {
@@ -900,7 +912,7 @@
     $('guide-error').textContent = validShift(shift) ? '' : t('short');
     if (!validShift(shift)) {
       $('briefing').textContent = t('short');
-      shareText = '';
+      writer.update(null);
       $('share-state').textContent = '';
       $('share').disabled = true;
       return;
@@ -932,6 +944,7 @@
   });
   $('confirm').addEventListener('click', () => {
     try {
+      writer.reset();
       for (const key of [prefKey,taskKey,'koretail-business-v1',...[0,1,2].map(slot => 'koretail-worker-forecast-v1-' + slot)]) localStorage.removeItem(key);
     } catch {
       $('reset').close();
@@ -969,6 +982,7 @@
     taskList();
     openSettings();
     refresh();
+    document.querySelector('.shell').scrollTop = 0;
     window.scrollTo(0,0);
   });
   for (const dialog of all('dialog')) {
@@ -1044,6 +1058,7 @@
     tab = next;
     refresh();
     $('title').focus({preventScroll:true});
+    document.querySelector('.shell').scrollTop = 0;
     window.scrollTo(0, 0);
   });
   let wasOffline = false;
