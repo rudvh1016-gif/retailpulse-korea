@@ -1,0 +1,50 @@
+/* global trial */
+(()=>{
+ if(location.origin!=='https://koretaildata.com')return;
+ try {
+  if(localStorage.getItem('koretail-analytics-consent-v1')===null)localStorage.setItem('koretail-analytics-consent-v1','false');
+  localStorage.setItem('koretail:service-guide:entered','1');
+ } catch { /* Disabled storage never prevents navigation. */ }
+ // Migrate only local, user-saved fields. Never replace a newer web form or send text to an API.
+ const migrated='koretail-iphone-import-v2';
+ try {
+  if(!localStorage.getItem(migrated)&&Object.values(trial).some(Boolean)){
+   const parse=key=>{try{return JSON.parse(trial[key]||'null');}catch{return null;}};
+   const put=(key,value)=>{if(localStorage.getItem(key)===null)localStorage.setItem(key,JSON.stringify(value));};
+   const pref=parse('koretail-worker-preview-preferences-v1');
+   const store=parse('koretail-business-v1');
+   if(pref&&['ALL','T1','T2','CONCOURSE'].includes(pref.place)){
+    if(localStorage.getItem('koretail-airport-scope')===null)localStorage.setItem('koretail-airport-scope',pref.place==='ALL'?'all':pref.place);
+    if(pref.configured)put('koretail-business-v1',{version:1,place:'airport',terminal:pref.place==='T2'?'T2':'T1',side:null,hours:pref.shift??null});
+   }else if(store?.version===1)put('koretail-business-v1',store);
+   for(const kind of ['office','team']){
+    const draft=parse('koretail-writer-'+kind+'-v1');
+    if(draft?.version!==1||!draft.entries||!Array.isArray(draft.choices))continue;
+    const entries={};
+    for(const [key,entry] of Object.entries(draft.entries)){
+     if(!/^\d{4}-\d{2}-\d{2}\/(T1|T2|CONCOURSE|ALL)$/.test(key))continue;
+     entries[key+'/all']=entry;
+    }
+    const groups={peak:'peak',compare:'comparison',subtotal:'volume',daily:'volume'};
+    const topics=Array.from(new Set(draft.choices.map(key=>groups[key]).filter(Boolean)));
+    put('koretail-report-v1-'+kind,{version:1,title:draft.title,fixed:draft.fixed,entries,topics});
+   }
+   localStorage.setItem(migrated,'1');
+  }
+ }catch{/* Keep the file origin and all existing drafts on storage failure. */}
+ const read=window.fetch.bind(window);
+ window.fetch=async function(input,init){
+  const response=await read(input,init);
+  if(response.ok && /^https:\/\/koretaildata\.com\/api\/live\/summary(?:\?_day=\d{4}-\d{2}-\d{2})?$/.test(response.url)){
+   response.clone().text().then(text=>{
+    if(text.length>600000)return;
+    const body=JSON.parse(text);
+    if(body.mode!=='live-summary'||body.readStatus?.status!=='COMPLETE'||!body.airport||!body.serviceDateKst||!Number.isFinite(Date.parse(body.generatedAt)))return;
+    const key='koretail-device-forecast-v2';
+    const previous=JSON.parse(localStorage.getItem(key)||'null');
+    if(!previous||!Number.isFinite(Date.parse(previous.generatedAt))||Date.parse(previous.generatedAt)<Date.parse(body.generatedAt))localStorage.setItem(key,text);
+   }).catch(()=>{});
+  }
+  return response;
+ };
+})();

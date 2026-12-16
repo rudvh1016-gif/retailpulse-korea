@@ -1,0 +1,4 @@
+generated/
+*.xcuserstate
+xcuserdata/
+project.xcworkspace/
