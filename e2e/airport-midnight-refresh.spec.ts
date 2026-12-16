@@ -29,7 +29,8 @@ for(const lang of ['ko','en','zh','ja'] as const)for(const width of [360,390,430
  await expect(page.locator('.airport-view .view-intro p:not(.eyebrow)')).toHaveCount(0);
  await expect(page.locator('body')).not.toContainText(/오늘\(.*\) 인천공항 출국 예상 승객이 가장 많은 시간|Incheon Airport's busiest departure hour|仁川机场官方预告出境人数最多的时段|公式予告で出国者が最も多い時間/);
  await expect(page.getByTestId('airport-weather')).toHaveCount(0);
- await expect(page.locator(lang==='ko'?'#wait-times':'.airport-checkpoints')).toBeVisible();
+ if(lang==='ko'&&width<=600)await expect(page.locator('#wait-times')).toHaveCount(0);
+ else await expect(page.locator(lang==='ko'?'#wait-times':'.airport-checkpoints')).toBeVisible();
  if(lang!=='ko'&&lang!=='zh'&&lang!=='en'){const details=page.getByTestId('country-unverified-details');await details.locator('summary').press('Enter');await expect(details).toHaveAttribute('open');await details.locator('summary').press('Space');await expect(details).not.toHaveAttribute('open');}
  expect(await tofuCharacters(model)).toEqual([]);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);expect(errors).toEqual([]);

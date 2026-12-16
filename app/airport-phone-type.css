@@ -50,9 +50,14 @@
   }
  }
 
- .app.lang-ko .k-grid .staff-brief-grid>section>a {letter-spacing:normal}
+ .app.lang-ko .airport-view>.airport-today>.airport-current-brief.current-brief:first-child {
+  margin-top:0;padding-top:0;
+ }
+ :root body .app.lang-ko .airport-view>.airport-context-nav:has(+.airport-today) {margin-bottom:12px}
+ .app.lang-ko #departure-breakdown .airport-composition-explainer+small {display:none}
+ .app.lang-ko #departure-breakdown .airport-composition-tabs {margin-top:4px}
  .app.lang-ko :is(#airport-insight-overview,.glance-stage) .k-grid>.glance-insights[aria-labelledby] {
-  margin:18px 0;padding:0;border:0;min-width:0;
+  margin:14px 0 0;padding:0;border:0;min-width:0;
  }
 }
 

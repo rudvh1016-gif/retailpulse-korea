@@ -14,7 +14,7 @@ for(const lang of ['ko','en','zh','ja'] as const)for(const width of [360,390,430
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
  await page.route('**/api/live/summary*',routeSummary(weatherSummary));await page.route('**/api/live/flights*',r=>r.fulfill({json:flights}));
  let reads=0;await page.route('**/api/airport/weather',r=>{reads++;return r.fulfill({json:snapshot});});
- await page.goto(`/${lang}/airport?terminal=T2`);
+ await page.goto(`/${lang}/airport?terminal=T2${lang==='ko'?'#airport-checkpoints-title':''}`);
  const halls=page.locator(lang==='ko'?'#wait-times':'.airport-checkpoints');await expect(halls).toBeVisible();
  await expect(page.getByTestId('airport-weather')).toHaveCount(0);
  await expect(page.locator('.airport-forecast')).toContainText('2,900');

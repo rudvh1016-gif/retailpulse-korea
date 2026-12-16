@@ -168,6 +168,8 @@ test("airport summary keeps forecast, flights, gate and checkpoints truthful on 
   await expect(page.locator(".airport-current-brief")).not.toContainText("출발 561편");
   await expect(page.locator(".airport-glance-strip, .airport-near-term, .airport-upcoming-peak")).toHaveCount(0);
   await expect(page.locator(".airport-today-grid")).not.toBeVisible();
+  await expect(page.locator('.airport-current-brief')).toBeVisible();
+  await expect(page.locator('#wait-times')).toHaveCount(0);
   await openRetainedTerminalDetails(page);
   await expect(page.locator(".airport-today-grid").getByText("출국장 공식 예상 승객", { exact: true })).toBeVisible();
   await expect(page.locator(".airport-today-grid").getByText("47,320명", { exact: true })).toBeVisible();
@@ -363,7 +365,7 @@ test("a day with no stored departures says so instead of blaming gate coverage",
   await expect(page.locator(".airport-gates")).not.toContainText("게이트 정보 범위가 충분하지 않아");
 });
 
-test("the airport summary keeps observations above composition without a second checkpoint diagram", async ({ page }) => {
+test("mobile airport opens on the forecast and reveals wait details only for a direct link", async ({ page }) => {
   await page.route("**/api/live/summary*", routeSummary(SUMMARY_FIXTURE));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/ko/airport");
@@ -372,19 +374,24 @@ test("the airport summary keeps observations above composition without a second 
     if (!box) throw new Error(`${selector} is not rendered`);
     return box.y;
   };
-  // 대기 시간 요약은 상단에, 출국장 배치도는 한눈에에서만 보여 준다.
+  await expect(page.locator('.airport-current-brief')).toBeVisible();
+  await expect(page.locator('#wait-times')).toHaveCount(0);
+  await expect(page.getByText("내 근무 브리핑 보기")).toHaveCount(0);
   const brief = await top(".airport-current-brief");
   await expect(page.locator(".airport-today-grid")).not.toBeVisible();
   await expect(page.locator(".airport-summary-details")).not.toBeVisible();
   const forecast = await top(".airport-forecast");
   const composition = await top(".airport-composition");
-  const checkpoints = await top("#wait-times");
+  const menu = (await page.locator('.airport-context-nav').boundingBox())!;
+  expect(brief-menu.y-menu.height).toBeLessThanOrEqual(18);
   expect(brief).toBeLessThan(forecast);
   // 2026-09-13: 시간대별 차트는 하루 합계를 시간대로 갈라 보여주므로 그 합계를
   // 실은 요약 바로 아래다. 예전에는 접힌 상세 격자 다음이라, 시간대 모양을
   // 보려면 닫힌 블록을 지나쳐 내려가야 했다.
   expect(forecast).toBeLessThan(composition);
-  expect(checkpoints).toBeLessThan(composition);
+  await page.evaluate(()=>{location.hash="airport-checkpoints-title";});
+  await expect(page.locator('#wait-times')).toBeVisible();
+  await expect(page.getByText("내 근무 브리핑 보기")).toHaveCount(0);
   const waits=page.locator('#wait-times');
   await expect(page.locator('.airport-checkpoints')).toHaveCount(0);
   await expect(waits.locator('.checkpoint-line[data-layout=T2] li').filter({hasText:'1B'})).toContainText('60+분');
@@ -393,6 +400,8 @@ test("the airport summary keeps observations above composition without a second 
   await expect(observation).toContainText('1B');
   await expect(observation).toContainText('43명');
   await expect(waits).not.toContainText('DG1_B');
+  await page.evaluate(()=>{location.hash="";});
+  await expect(waits).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "출국장 공식 예상 승객 흐름" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "오늘 출발편 구성" })).toBeVisible();
 });
@@ -515,6 +524,8 @@ test("selecting T1 or T2 changes every top metric, not just the current departur
   await page.route("**/api/live/summary*", routeSummary(SUMMARY_FIXTURE));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/ko/airport");
+  await expect(page.locator('.airport-current-brief')).toBeVisible();
+  await expect(page.locator('#wait-times')).toHaveCount(0);
   await openRetainedTerminalDetails(page);
   await expect(page.locator(".app")).toHaveAttribute("data-hydrated", "true");
   await expect(page.locator(".airport-today-grid").getByText("47,320명", { exact: true })).toBeVisible();
@@ -1109,6 +1120,7 @@ test("the composition module has intentional spacing and compact rows from mobil
         titleToScope: scope.top - title.bottom,
         scopeToSummary: summary.top - scope.bottom,
         summaryToTruth: truth.top - summary.bottom,
+        summaryToTabs: tabs.top - summary.bottom,
         summaryHeight: summary.height,
         headToTabs: tabs.top - head.bottom,
         tabsToPanel: panel.top - tabs.bottom,
@@ -1123,8 +1135,16 @@ test("the composition module has intentional spacing and compact rows from mobil
     expect(geometry.titleToScope).toBeLessThanOrEqual(8);
     expect(geometry.scopeToSummary).toBeGreaterThanOrEqual(0);
     expect(geometry.scopeToSummary).toBeLessThanOrEqual(12);
-    expect(geometry.summaryToTruth).toBeGreaterThanOrEqual(0);
-    expect(geometry.summaryToTruth).toBeLessThanOrEqual(8);
+    const note = composition.locator(".airport-composition-head small");
+    if (width <= 600) {
+      await expect(note).toBeHidden();
+      expect(geometry.summaryToTabs).toBeGreaterThanOrEqual(0);
+      expect(geometry.summaryToTabs).toBeLessThanOrEqual(6);
+    } else {
+      await expect(note).toBeVisible();
+      expect(geometry.summaryToTruth).toBeGreaterThanOrEqual(0);
+      expect(geometry.summaryToTruth).toBeLessThanOrEqual(8);
+    }
     expect(geometry.summaryHeight).toBeGreaterThanOrEqual(44);
     expect(geometry.headToTabs).toBeLessThanOrEqual(22);
     expect(geometry.tabsToPanel).toBeLessThan(28);

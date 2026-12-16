@@ -129,11 +129,11 @@ async function verifyAirportFlowTitles(page:Page,enlarged=false){
  }
  await verifyHeadingNames(titles);
  const width=page.viewportSize()!.width;
- await expect(titles).toHaveCount(newFlow?4:5);
+ await expect(titles).toHaveCount(newFlow?(width<=600?3:4):5);
  if(newFlow&&width<=960){
   for(let i=1;i<rows.length;i++)expect(rows[i].y).toBeGreaterThan(rows[i-1].y+rows[i-1].height);
   for(const i of [1,2])expect(rows[i].x).toBeCloseTo(rows[0].x,0);
-  expect(rows[3].x).toBeGreaterThanOrEqual(0);
+  if(width>600)expect(rows[3].x).toBeGreaterThanOrEqual(0);
  }else if(newFlow){
   expect(rows[0].y).toBeCloseTo(rows[1].y,0);expect(rows[1].y).toBeCloseTo(rows[2].y,0);expect(rows[3].y).toBeGreaterThan(rows[0].y+rows[0].height);
  }else if(width>900){
@@ -147,7 +147,7 @@ async function verifyAirportFlowTitles(page:Page,enlarged=false){
  }
  await expect(flow.locator(':scope > a > strong')).toHaveCount(3);
  const locale=new URL(page.url()).pathname.split('/')[1];
- const staffTitles=locale==='zh'?['✓时段与航站楼','✓航线与假期准备']:locale==='en'?['✓Times and terminals','✓Route and holiday planning']:newFlow?['✓시간·터미널']:['✓시간·터미널','✓노선·휴일 준비'];
+ const staffTitles=locale==='zh'?['✓时段与航站楼','✓航线与假期准备']:locale==='en'?['✓Times and terminals','✓Route and holiday planning']:newFlow?(width<=600?[]:['✓시간·터미널']):['✓시간·터미널','✓노선·휴일 준비'];
  await expect(flow.locator('.staff-brief-grid > section > h3')).toHaveText(staffTitles);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 }
@@ -196,25 +196,30 @@ for(const width of [320,390,768,1440])for(const route of routes)test(`sitewide h
   await expect(comparisons.getByRole('rowheader')).toHaveCount(2);
   for(const heading of await page.locator('.focus-selected-country-changes h3,.focus-preparation-brief h3').all())await expect(heading).toHaveAttribute('data-heading','subsection');
   const staff=page.locator('.staff-brief-grid > section > h3');
-  await expect(staff).toHaveText(['✓시간·터미널']);
-  await expect(staff.locator(':scope > .heading-marker')).toHaveCount(1);
-  const parentSize=await page.locator('#airport-staff-briefing-title').evaluate(e=>parseFloat(getComputedStyle(e).fontSize));
-  for(const heading of await staff.all())expect(parentSize).toBeGreaterThan(await heading.evaluate(e=>parseFloat(getComputedStyle(e).fontSize)));
-  const body=page.locator('.staff-brief-grid p').first();
-  await expect(body).toHaveCSS('font-size','14px');await expect(body).toHaveCSS('font-weight','420');
-  // The approved hierarchy distinguishes these peers by size, weight and spacing,
-  // rather than enlarging every title above the existing numeric/body values.
-  for(const heading of await staff.all()){
-   await expect(heading).toHaveCSS('font-size',width<=600?'14px':'16px');await expect(heading).toHaveCSS('font-weight','590');
-   expect(await heading.evaluate(e=>Number(getComputedStyle(e).fontWeight))).toBeGreaterThan(await body.evaluate(e=>Number(getComputedStyle(e).fontWeight)));
+  if(width<=600){
+   await expect(page.locator('.airport-staff-briefing')).toHaveCount(0);
+   await expect(page.locator('.k-trend + .glance-insights #airport-staff-briefing-title')).toHaveCount(1);
+  }else{
+   await expect(staff).toHaveText(['✓시간·터미널']);
+   await expect(staff.locator(':scope > .heading-marker')).toHaveCount(1);
+   const parentSize=await page.locator('#airport-staff-briefing-title').evaluate(e=>parseFloat(getComputedStyle(e).fontSize));
+   for(const heading of await staff.all())expect(parentSize).toBeGreaterThan(await heading.evaluate(e=>parseFloat(getComputedStyle(e).fontSize)));
+   const body=page.locator('.staff-brief-grid p').first();
+   await expect(body).toHaveCSS('font-size','14px');await expect(body).toHaveCSS('font-weight','420');
+   // The approved hierarchy distinguishes these peers by size, weight and spacing,
+   // rather than enlarging every title above the existing numeric/body values.
+   for(const heading of await staff.all()){
+    await expect(heading).toHaveCSS('font-size','16px');await expect(heading).toHaveCSS('font-weight','590');
+    expect(await heading.evaluate(e=>Number(getComputedStyle(e).fontWeight))).toBeGreaterThan(await body.evaluate(e=>Number(getComputedStyle(e).fontWeight)));
+   }
+   await expect(page.locator('.staff-brief-grid').getByText('품목별 확인',{exact:true})).toHaveCount(0);
   }
-  await expect(page.locator('.staff-brief-grid').getByText('품목별 확인',{exact:true})).toHaveCount(0);
   await page.locator('#focus-holidays').scrollIntoViewIfNeeded();const disclosure=page.locator('#focus-holidays .kt-holiday-detail').first();await expect(disclosure).toBeVisible();
   await expect(disclosure).not.toHaveAttribute('open','');
   await disclosure.locator('summary').focus();await page.keyboard.press('Enter');await expect(disclosure).toHaveAttribute('open','');
   await page.keyboard.press('Enter');await expect(disclosure).not.toHaveAttribute('open','');
   if(width<=820){await expect(page.locator('.bottom-nav.glass-nav')).toBeVisible();await expect(page.locator('.bottom-nav.glass-nav a')).toHaveCount(5);}
-  await page.locator('.airport-staff-briefing').screenshot({path:info.outputPath(`staff-headings-${width}.png`)});
+  await page.locator('.glance-insights[aria-labelledby]').screenshot({path:info.outputPath(`staff-headings-${width}.png`)});
  }
  await page.screenshot({path:info.outputPath(`heading-${route||'home'}-${width}.png`),fullPage:true});
  await verifyEnlargedHeadings(page);
