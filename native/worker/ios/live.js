@@ -78,6 +78,11 @@
   let exchange = null, exchangeRequest = 0, exchangeDay, exchangeLoading = false, exchangeFailed = false;
   // A temporary lookup never changes the saved shift. Relative day choices
   // roll forward at KST midnight, while a calendar selection stays fixed.
+  const writer = window.createShiftWriter(text => {
+    if (text !== shareText) $('share-state').textContent = '';
+    shareText = text;
+    $('share').disabled = !text;
+  });
   const filters = {};
   for (const key of Object.keys(tabs)) filters[key] = {place:settings.place, offset:0};
   const selected = () => filters[tab];
@@ -155,11 +160,19 @@
     $('shift-hours').textContent = shiftText();
   }
 
+  function percentMagnitude(value) {
+    const abs = Math.abs(value);
+    return (abs > 0 && abs < 0.5 ? '<1' : number(Math.round(abs))) + '%';
+  }
+  function reportChange({label,value}) {
+    if (!Number.isFinite(value)) return label + ' · ' + t('unknown');
+    const direction = value > 0 ? ' ' + t('increase') : value < 0 ? ' ' + t('decrease') : '';
+    return label + ' 대비 ' + percentMagnitude(value) + direction;
+  }
   function change(value) {
     const item = node('span', t('unknown'));
     if (!Number.isFinite(value)) return item;
-    const abs = Math.abs(value);
-    const magnitude = (abs > 0 && abs < 0.5 ? '<1' : number(Math.round(abs))) + '%';
+    const magnitude = percentMagnitude(value);
     const direction = value > 0 ? '+' : value < 0 ? '△ ' : '';
     const formatted = node('span', direction + magnitude);
     formatted.setAttribute('aria-hidden', 'true');
@@ -616,7 +629,10 @@
     $('forecast-basis').textContent = !total ? headline : scope === 'T1' ? t('t1Scope') : t('hourlyBasis');
     graph(whole,allHours ? whole : forecast);
     waits(place);
-    const comparisons = [7,28].map(days => stat(t(days === 7 ? 'previousWeek' : 'previousFour'), change(total ? comparison(scope, days) : null)));
+    const periods = [7,28].map(days => ({
+      label:t(days === 7 ? 'previousWeek' : 'previousFour'), value:total ? comparison(scope, days) : null
+    }));
+    const comparisons = periods.map(({label,value}) => stat(label, change(value)));
     const daily = total ? total + t('people') : t('unknown');
     $('day-summary').replaceChildren(
       stat(t('total'), daily, source),
@@ -634,8 +650,15 @@
     const sum = bands.reduce((sum,b) => sum+b.people,0);
     $('briefing').replaceChildren(peak,node('b',headline),node('p',t(place) + ' ' + t('hourlyPeople')),amount,
       node('small',bands.length ? shiftText() + ' ' + t('subtotal') + ' ' + people(sum) : source));
-    shareText = bands.length ? ['KORETAIL', activeDay + ' · ' + scopeLine, t('metric') + ' · ' + headline, highest + t('people'), source, saved].filter(Boolean).join('\n') : '';
-    $('share').disabled = !shareText;
+    const basic = bands.length ? ['KORETAIL', activeDay + ' · ' + scopeLine, t('metric') + ' · ' + headline, highest + t('people'), source, saved].filter(Boolean).join('\n') : '';
+    writer.update(basic ? {
+      basic, ko:settings.lang==='ko', key:activeDay+'/'+place, date:activeDay+' · '+scopeLine,
+      peak:t(briefingShift() ? 'shiftPeak' : 'dayPeak')+' '+headline+' · '+highest+t('people'),
+      daily:t('total')+' '+daily,
+      subtotal:shiftText()+' '+t('subtotal')+' '+people(sum),
+      compare:periods.map(reportChange).join('\n'),
+      basis:[source, saved, '예상 출국객은 실제 이용객 수와 다를 수 있습니다.'].filter(Boolean).join('\n')
+    } : null);
   }
 
   function taskList() {
@@ -927,7 +950,7 @@
     $('guide-error').textContent = validShift(shift) ? '' : t('short');
     if (!validShift(shift)) {
       $('briefing').textContent = t('short');
-      shareText = '';
+      writer.update(null);
       $('share-state').textContent = '';
       $('share').disabled = true;
       return;
@@ -959,6 +982,7 @@
   });
   $('confirm').addEventListener('click', () => {
     try {
+      writer.reset();
       for (const key of [prefKey,taskKey,'koretail-business-v1',...[0,1,2].map(slot => 'koretail-worker-forecast-v1-' + slot)]) localStorage.removeItem(key);
     } catch {
       $('reset').close();
@@ -996,6 +1020,7 @@
     taskList();
     openSettings();
     refresh();
+    document.querySelector('.shell').scrollTop = 0;
     window.scrollTo(0,0);
   });
   for (const dialog of all('dialog')) {
@@ -1071,6 +1096,7 @@
     tab = next;
     refresh();
     $('title').focus({preventScroll:true});
+    document.querySelector('.shell').scrollTop = 0;
     window.scrollTo(0, 0);
   });
   window.addEventListener('online', () => {

@@ -155,6 +155,7 @@ final class IPhoneReleaseProbe {
         let normal = try await value("parseFloat(getComputedStyle(document.documentElement).fontSize)")
         try await command("appearance")
         _ = try await check("matchMedia('(prefers-color-scheme:dark)').matches && parseFloat(getComputedStyle(document.documentElement).fontSize)>\(normal)","dark-and-larger-text")
+        _ = try await check("document.querySelector('.shell').getBoundingClientRect().bottom <= document.querySelector('nav').getBoundingClientRect().top+1 && document.querySelector('#shift-hours').scrollWidth <= document.querySelector('#shift-hours').clientWidth+1 && document.querySelector('#shift-hours').offsetHeight < parseFloat(getComputedStyle(document.querySelector('#shift-hours')).lineHeight)*1.5","large-hours-and-menu")
         try await command("dark-large")
         _ = try await check("document.querySelectorAll('nav a').length===4 && [...document.querySelectorAll('nav a')].every(a=>a.innerText.trim().length>0) && document.querySelector('#prefs[aria-labelledby]')!==null","accessible-tab-and-dialog-names")
         // Invoke the same delegate callback without forcing a real memory

@@ -63,6 +63,10 @@
       return route.fulfill({json:{serviceDateKst:day,generatedAt:stamp,airport:{
         serviceDateKst:day,
         forecastCoverage:{byTerminal:{T1:'COMPLETE',T2:partial?'PARTIAL':'COMPLETE'}},
+        periodComparisons:{T2:Object.fromEntries([[7,-1.2],[28,12]].map(([days,value])=>[days,{passengers:{
+          baselineAt:new Date(Date.parse(day)-days*86400000).toISOString().slice(0,10),
+          minPercent:value,maxPercent:value,baselineMin:100,baselineMax:100
+        }}]))},
         passengerForecastRetrievedAtByTerminal:{T1:stamp,T2:stamp},
         passengerForecastTimelineByTerminal:{T1:rows,T2:rows},
         scheduledBriefing:{serviceDateKst:day,basis:'OFFICIAL_DEPARTURE_SCHEDULE',scheduled,capped},
@@ -333,6 +337,28 @@
     assert.equal(await page.locator('[data-offset="0"]').getAttribute('aria-pressed'), 'true');
     await selectTab('guide');
     assert.equal(await page.locator('#progress').innerText(), '2 / 4');
+    await page.selectOption('#writer-kind','office');
+    await page.fill('#writer-fixed','피크 전 개점 점검');
+    await page.fill('#writer-situation','포장 자재 확인');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('koretail-writer-office-v1')),null);
+    await page.click('#writer-save');
+    await page.fill('#writer-action','쇼핑백 보충');
+    await page.locator('#writer-form details summary').click();
+    await page.locator('#writer-phrases button').last().click();
+    const report=await page.innerText('#writer-preview');
+    assert.match(report,/쇼핑백 보충/);
+    assert.deepEqual(report.split('\n').filter(line=>line.includes('같은 요일')),
+      ['전주 같은 요일 대비 1% 감소','4주 전 같은 요일 대비 12% 증가']);
+    assert.match(report,/추가 입고/);
+    assert.doesNotMatch(report,/07:00–15:30/);
+    await page.locator('#share').click();
+    assert.equal(await page.evaluate(()=>window.shared),report);
+    await page.selectOption('#writer-kind','team');
+    assert.doesNotMatch(await page.innerText('#writer-preview'),/쇼핑백 보충/);
+    await page.selectOption('#writer-kind','office');
+    assert.equal(await page.innerText('#writer-preview'),report);
+    assert.match(await page.evaluate(()=>localStorage.getItem('koretail-writer-office-v1')),/쇼핑백 보충/);
+    await page.selectOption('#writer-kind','basic');
     await page.locator('#calendar-open').click();
     await page.locator('#day-input').fill(today);
     await page.locator('#day-form [type=submit]').click();
@@ -379,6 +405,11 @@
       for (const tab of ['work','airport','countries','guide']) {
         await selectTab(tab);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'large text ' + lang + ' ' + tab);
+        assert.ok(await page.evaluate(()=>document.querySelector('.shell').getBoundingClientRect().bottom <= document.querySelector('nav').getBoundingClientRect().top+1),'tabs must not cover the reading area');
+        if(tab==='work') assert.ok(await page.evaluate(()=>{
+          const el=document.querySelector('#shift-hours');
+          return el.scrollWidth<=el.clientWidth+1 && el.offsetHeight<parseFloat(getComputedStyle(el).lineHeight)*1.5;
+        }),'shift hours stay on a single line');
         const unnamed = await page.evaluate(() => [...document.querySelectorAll('button, a, select, summary, input')].filter(el =>
           el.checkVisibility() && !el.getAttribute('aria-label') && !el.innerText.trim() && !el.labels?.length).map(el => el.outerHTML));
         assert.deepEqual(unnamed, [], 'control name ' + lang + ' ' + tab + ' ' + unnamed.join('; '));
