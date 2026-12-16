@@ -12,6 +12,7 @@ import {industryLabels,type IndustryId} from '../lib/industry-ids';
 import {buildShiftStoreChecks} from '../lib/shift-store-checks';
 import {CountryFlag} from './airport-country-flag';
 import {PrepShare} from './prep-share';
+import type {ReportFacts} from '../lib/report-writer';
 import {buildShiftWindow,type ShiftWindowResult} from '../lib/shift-window';
 import {handoffDocument,resolveShiftView,windowLines} from '../lib/shift-handoff';
 import {shiftSlots,readSlot,writeSlot,type ShiftSlot} from '../lib/shift-presets';
@@ -229,6 +230,21 @@ export function ShiftBriefingView({chooseTerminal,lang,day,resources,tomorrowAct
  const condition=`${scopeLabel(preferences,lang)} · ${hoursText(preferences,lang)} · ${industry?industryLabels[industry][lang]:copy.unselected[lang]}`;
  const mainScope=`${preferences.terminal} ${copy.all[lang]} · ${hoursText(preferences,lang)}`;
  const areaCount=areaReference?.current.total??areaReference?.current.confirmed??null;
+ const destinationRows:ShareDocument['lines']=[
+  {kind:'heading',text:copy.destinations[lang]},
+  ...leading.map(item=>({kind:'item' as const,text:`${destinationName(item.country,lang)} ${format(item.flights)}${copy.flights[lang]}`})),
+  ...(destinations&&!destinations.complete?[{kind:'note' as const,text:copy.destinationPartial[lang]}]:[]),
+  ...(destinations?.unknown?[{kind:'note' as const,text:`${copy.destinationUnknown[lang]} ${format(destinations.unknown)}${copy.flights[lang]}`}]:[]),
+  {kind:'note',text:copy.destinationBasis[lang]},
+ ];
+ const comparisonRows:ShareDocument['lines']=[
+  {kind:'heading',text:copy.compare[lang]},
+  ...([['week',copy.week[lang]],['month',result?.comparisons.month.status==='PARTIAL'?copy.partialMonthLabel[lang]:copy.month[lang]]] as const).map(([key,label])=>{const comp=result?.comparisons[key];return {kind:'item' as const,text:`${label}: ${comp?.delta!==null&&comp?.delta!==undefined&&comp.baseline!==null?`${comp.delta>0?'+':comp.delta<0?'△ ':''}${format(Math.abs(comp.delta))}${copy.flights[lang]}${comp.percent!==null?` (${formatChangeRate(comp.percent)})`:''} · ${copy.baseline[lang]} ${format(comp.baseline)}${copy.flights[lang]} · ${comp.start}${key==='month'?`–${comp.end} · ${copy.included[lang]} ${comp.includedDates.length}/${comp.expectedDays}${copy.days[lang]}`:''}`:reasonText(comp?.reason,lang)}`};}),
+ ];
+ const actionRows:ShareDocument['lines']=[
+  {kind:'heading',text:copy.prepare[lang]},...actions.map(action=>({kind:'item' as const,text:`${action.title}: ${action.summary}`})),
+  {kind:'note',text:copy.preparationBasis[lang]},
+ ];
  const doc:ShareDocument={title:`KORETAIL · ${copy.title[lang]}`,lines:[
   ...(preview?[{kind:'note' as const,text:copy.sample[lang]}]:[]),
   {kind:'text',text:`${day} · ${condition}`},
@@ -237,19 +253,25 @@ export function ShiftBriefingView({chooseTerminal,lang,day,resources,tomorrowAct
   ...(peak?[{kind:'item' as const,text:`${copy.peak[lang]} ${time(peak.startAt)}–${time(peak.endAt)} · ${peak.count}${copy.flights[lang]}`}]:[]),
   ...(current?.status==='PARTIAL'?[{kind:'note' as const,text:detailNote?`${partialNote} · ${detailNote}`:partialNote}]:[]),
   ...(lastUnchanged?[{kind:'note' as const,text:copy.unchanged[lang]}]:[]),
-  {kind:'heading',text:copy.destinations[lang]},
-  ...leading.map(item=>({kind:'item' as const,text:`${destinationName(item.country,lang)} ${format(item.flights)}${copy.flights[lang]}`})),
-  ...(destinations&&!destinations.complete?[{kind:'note' as const,text:copy.destinationPartial[lang]}]:[]),
-  ...(destinations?.unknown?[{kind:'note' as const,text:`${copy.destinationUnknown[lang]} ${format(destinations.unknown)}${copy.flights[lang]}`}]:[]),
-  {kind:'note',text:copy.destinationBasis[lang]},
-  {kind:'heading',text:copy.compare[lang]},
-  ...([['week',copy.week[lang]],['month',result?.comparisons.month.status==='PARTIAL'?copy.partialMonthLabel[lang]:copy.month[lang]]] as const).map(([key,label])=>{const comp=result?.comparisons[key];return {kind:'item' as const,text:`${label}: ${comp?.delta!==null&&comp?.delta!==undefined&&comp.baseline!==null?`${comp.delta>0?'+':comp.delta<0?'△ ':''}${format(Math.abs(comp.delta))}${copy.flights[lang]}${comp.percent!==null?` (${formatChangeRate(comp.percent)})`:''} · ${copy.baseline[lang]} ${format(comp.baseline)}${copy.flights[lang]} · ${comp.start}${key==='month'?`–${comp.end} · ${copy.included[lang]} ${comp.includedDates.length}/${comp.expectedDays}${copy.days[lang]}`:''}`:reasonText(comp?.reason,lang)}`};}),
-  {kind:'heading',text:copy.prepare[lang]},...actions.map(action=>({kind:'item' as const,text:`${action.title}: ${action.summary}`})),
-  {kind:'note',text:copy.preparationBasis[lang]},
+  ...destinationRows,...comparisonRows,...actionRows,
   {kind:'note',text:`${copy.source[lang]} ${stamp(current?.checkedAt??current?.retrievedAt)} KST`},
   {kind:'note',text:copy.limits[lang]},{kind:'note',text:copy.savedCopy[lang]},
   ...(preview?[]:[{kind:'note' as const,text:`https://koretaildata.com/${lang}?insight=briefing&via=team`}]),
  ]};
+ const handoff=preview?undefined:handoffDocument(day,preferences.terminal,current?.retrievedAt??null,upcoming,lang);
+ const facts:ReportFacts|undefined=lang==='ko'&&handoff?{
+  scope:[day,preferences.terminal,preferences.side??'all'].join('/'),
+  date:handoff.lines[0].text,
+  groups:{
+   upcoming:handoff.lines.slice(1).filter(line=>line.kind==='item'||(line.kind==='text'&&line.text.endsWith(' KST'))),
+   volume:count===null?[]:[{kind:'item',text:'선택 근무 · '+preferences.terminal+' 전체 '+(current?.total==null?'확인된 출발편 ':'출발 예정 ')+format(count)+'편'}],
+   peak:peak?[{kind:'item',text:copy.peak.ko+' '+time(peak.startAt)+'–'+time(peak.endAt)+' · '+peak.count+'편'+(peak.ties>1?' (공동 최다)':'')}]:[],
+   destinations:leading.length?destinationRows:[],comparison:comparisonRows,actions:actionRows,
+   hours:[{kind:'text',text:condition}],link:handoff.lines.slice(-2),
+  },
+  basis:[...handoff.lines.slice(1,-3).filter(line=>line.kind==='note'),{kind:'note',text:copy.limits.ko}],
+  warning:current?.status==='PARTIAL'?[{kind:'note',text:[partialNote,detailNote].filter(Boolean).join(' · ')}]:[]
+ }:undefined;
  return <section className="shift-briefing" lang={lang} aria-labelledby={`${id}-title`} data-testid="shift-briefing" data-configured={configured}>
   <div className="shift-heading"><h2 id={`${id}-title`} data-heading="section" className="shift-title"><span className="heading-marker" aria-hidden="true"/>{copy.title[lang]}</h2>{configured&&<button type="button" className="shift-edit" onClick={()=>{setEditing(value=>!value);setSaved(false);}} aria-expanded={editing}>{editing?copy.cancel[lang]:copy.edit[lang]}</button>}</div>
   {!editing&&switchTerminal}
@@ -298,7 +320,7 @@ export function ShiftBriefingView({chooseTerminal,lang,day,resources,tomorrowAct
    </div></details>
    <p className="shift-source-line">{lang==='ko'?'인천국제공항공사 · 운항 자료 수집':copy.source[lang]} {stamp(current?.retrievedAt)} KST{current?.checkedAt&&current.checkedAt!==current.retrievedAt?' · '+copy.checked[lang]+' '+stamp(current.checkedAt)+' KST':''}</p>
    {count!==null&&<PrepShare key={day+condition} compact shift={!preview} lang={lang} doc={doc}
-     handoff={!preview?handoffDocument(day,preferences.terminal,current?.retrievedAt??null,upcoming,lang):undefined} fileName={`koretail-shift-${day}-${preferences.terminal}.png`} analytics={{language:lang,location:'airport',terminal:preferences.terminal}}/>}
+     handoff={handoff} facts={facts} fileName={`koretail-shift-${day}-${preferences.terminal}.png`} analytics={{language:lang,location:'airport',terminal:preferences.terminal}}/>}
    {businessHref&&<a className="shift-detail-link" href={businessHref}>{copy.more[lang]} ↗</a>}
   </>}
   {!preview&&<ShiftUsage lang={lang} configured={configured} state={current?.status??'LOADING'} numeric={count!==null} resultRef={resultRef} scope={day+'|'+condition+'|'+count}/>}

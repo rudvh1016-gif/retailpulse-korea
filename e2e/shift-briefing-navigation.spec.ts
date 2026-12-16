@@ -326,3 +326,57 @@ test('departure search keeps its query when switching to now and back and never 
   await expect(scope.locator('.k-flight')).toHaveCount(2);
  }
 });
+
+test('reports share exactly the preview, save on request, keep the two formats separate and erase them',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await fixtures(page);
+ await page.addInitScript(()=>{
+   Object.defineProperty(navigator,'clipboard',{value:{writeText:(value:string)=>{Reflect.set(window,'copiedValue',value);return Promise.resolve();}}});
+   Object.defineProperty(navigator,'share',{value:async({text}:{text:string})=>{Reflect.set(window,'sharedValue',text);}});
+ });
+ await page.goto('/ko?insight=briefing&from=airport&terminal=T2&date='+day);
+ await saveShift(page);
+ const details=page.getByTestId('shift-details');
+ const openReport=async()=>{
+  if(!await details.evaluate(d=>(d as HTMLDetailsElement).open))await details.locator(':scope > summary').click();
+  await page.getByRole('button',{name:'본사 보고',exact:true}).click();
+ };
+ await openReport();
+ const area=page.getByTestId('prep-share'), preview=area.getByTestId('report-preview');
+ await area.getByLabel('매번 사용할 문구').fill('교대 전 확인 기준');
+ await area.getByLabel('현장 상황').fill('포장 자재 확인');
+ const storage=()=>page.evaluate(()=>localStorage.getItem('koretail-report-v1-office'));
+ expect(await storage()).toBeNull();
+ await area.getByRole('button',{name:'이 기기에 저장'}).click();
+ await area.getByLabel('완료한 조치').fill('진열대 정리 완료');
+ await area.getByRole('button',{name:/추가 입고 가능/}).click();
+ await expect(preview).toContainText('진열대 정리 완료');
+ await expect(preview).toContainText('추가 입고');
+ await expect(preview).not.toContainText('07:00–15:00');
+ await area.getByLabel('근무시간·업종 공개').check();
+ await expect(preview).toContainText('07:00–15:00');
+ await area.getByLabel('근무시간·업종 공개').uncheck();
+ expect(await storage()).toContain('진열대 정리 완료');
+ await area.getByRole('button',{name:'문구 복사'}).click();
+ expect(await page.evaluate(()=>Reflect.get(window,'copiedValue'))).toEqual(await preview.textContent());
+ await area.getByRole('button',{name:'공유하기'}).click();
+ expect(await page.evaluate(()=>Reflect.get(window,'sharedValue'))).toEqual(await preview.textContent());
+ const download=page.waitForEvent('download');
+ await area.getByRole('button',{name:'이미지 저장'}).click();
+ expect((await download).suggestedFilename()).toMatch(/\.png$/);
+ await area.getByRole('button',{name:'교대 인계',exact:true}).click();
+ await expect(preview).not.toContainText('진열대 정리 완료');
+ await area.getByLabel('현장 상황').fill('인계 전용');
+ await area.getByRole('button',{name:'이 기기에 저장'}).click();
+ await page.reload();
+ await openReport();
+ await expect(preview).toContainText('진열대 정리 완료');
+ await expect(preview).not.toContainText('인계 전용');
+ await area.getByRole('button',{name:'이 양식 삭제'}).click();
+ await area.getByRole('button',{name:'모두 삭제'}).click();
+ expect(await storage()).toBeNull();
+ await area.getByRole('button',{name:'교대 인계',exact:true}).click();
+ await expect(preview).toContainText('인계 전용');
+ await area.getByRole('button',{name:'간단 전달',exact:true}).click();
+ await expect(area.getByTestId('handoff-preview')).not.toContainText('인계 전용');
+});

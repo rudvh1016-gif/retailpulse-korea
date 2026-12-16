@@ -5,6 +5,8 @@ import {animateChoice} from './use-choice-motion';
 import styles from './copy-confirmation.module.css';
 import type { Lang } from './retailpulse-data';
 import { shareCopy, shareText, type ShareDocument } from '../lib/prep-share';
+import {useShiftWriter} from './shift-writer';
+import type {ReportFacts} from '../lib/report-writer';
 import { handoffTasks } from '../lib/shift-handoff';
 import { wrapText } from '../lib/share-wrap';
 import { trackPersonalEvent } from '../lib/personal-analytics';
@@ -46,7 +48,9 @@ export async function renderShareImage(doc: ShareDocument, fontFamily: string): 
     else place(line.kind, line.text);
   }
   canvas.width = IMAGE_WIDTH;
-  canvas.height = Math.min(y + PAD, 8000);
+  // Do not export a cropped report.
+  if(y + PAD > 8000)throw new Error('image_too_tall');
+  canvas.height = y + PAD;
   const draw = canvas.getContext('2d');
   if (!draw) throw new Error('canvas_unavailable');
   draw.fillStyle = '#FFFFFF';
@@ -61,14 +65,15 @@ export async function renderShareImage(doc: ShareDocument, fontFamily: string): 
   return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('image_encode_failed'))), 'image/png'));
 }
 
-export function PrepShare({ lang, doc, handoff, fileName, analytics = {}, compact = false, shift = false }: { handoff?:ShareDocument; shift?: boolean; lang: Lang; doc: ShareDocument; fileName: string; analytics?: Record<string, string>; compact?: boolean }) {
+export function PrepShare({ lang, doc, handoff, facts, fileName, analytics = {}, compact = false, shift = false }: { facts?:ReportFacts; handoff?:ShareDocument; shift?: boolean; lang: Lang; doc: ShareDocument; fileName: string; analytics?: Record<string, string>; compact?: boolean }) {
   const id = useId();
   const section = useRef<HTMLDivElement>(null);
   const [detailed,setDetailed]=useState(false);
   const [task,setTask]=useState(0);
   const short=handoff&&lang==='ko'&&task!==0?{...handoff,lines:handoff.lines.map(line=>
     line.text===handoffTasks[0]?{...line,text:handoffTasks[task]??handoffTasks[0]}:line)}:handoff;
-  const selected=short&&!detailed?short:doc;
+  const {picker,editor,report}=useShiftWriter(facts);
+  const selected=report??(short&&!detailed?short:doc);
   const [detailChoice,warning,previewTitle]={
     ko:['근무시간과 업종을 포함한 상세 문구로 공유','아래 상세 문구에 내 근무 조건이 포함됩니다.','상세 문구 미리보기'],
     en:['Include shift hours and business type','The detailed message includes your shift settings.','Detailed preview'],
@@ -102,9 +107,11 @@ export function PrepShare({ lang, doc, handoff, fileName, analytics = {}, compac
     }
   };
   const image = async () => {
+    const attempt=++copyAttempt.current;
     try {
       const family = getComputedStyle(section.current ?? document.body).fontFamily || 'sans-serif';
       const blob = await renderShareImage(selected, family);
+      if(attempt!==copyAttempt.current)return;
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
@@ -117,6 +124,7 @@ export function PrepShare({ lang, doc, handoff, fileName, analytics = {}, compac
       if (shift) trackPersonalEvent('shift_image_created', {language:lang});
       else trackPersonalEvent('business_prep_image_created', analytics);
     } catch {
+      if(attempt!==copyAttempt.current)return;
       setStatus('imageFailed');
       setFallback(true);
     }
@@ -136,7 +144,13 @@ export function PrepShare({ lang, doc, handoff, fileName, analytics = {}, compac
 
   return <div className="prep-block prep-share" ref={section} data-testid="prep-share" aria-labelledby={`${id}-title`}>
     <h3 data-heading={compact ? undefined : 'subsection'} id={`${id}-title`}><span className="heading-marker" aria-hidden="true"/>{shareCopy.title[lang]}</h3>
-    {handoff&&<div className="shift-handoff">
+    {picker}
+    {report&&<div className="writer-layout">{editor}<section className="writer-result" aria-label="공유할 내용">
+      <strong>공유 미리보기</strong>
+      <pre data-testid="report-preview">{text}</pre>
+      <p className="writer-help">선택한 자료와 입력한 문구가 함께 전달됩니다. 보내기 전에 확인하세요.</p>
+    </section></div>}
+    {handoff&&!report&&<div className="shift-handoff">
       {!detailed&&lang==='ko'&&<label className="shift-task">다음 조에 전달할 일
        <select name="handoff-task" autoComplete="off" value={task} onChange={e=>setTask(Number(e.target.value))}>
         {['탑승구 변경 확인','포장재 확인','진열대 확인','대체 상품 확인'].map((label,i)=><option key={label} value={i}>{label}</option>)}
@@ -154,6 +168,6 @@ export function PrepShare({ lang, doc, handoff, fileName, analytics = {}, compac
     {fallback && <label className="prep-share-fallback">{shareCopy.selectable[lang]}
       <textarea readOnly value={text} rows={12} onFocus={(event) => event.currentTarget.select()} data-testid="share-fallback"/>
     </label>}
-    <details className="prep-evidence" key={String(detailed)} open={detailed||undefined}><summary>{handoff?previewTitle:shareCopy.preview[lang]}</summary><pre className="prep-share-preview" data-testid="share-preview">{shareText(doc)}</pre></details>
+    {!report&&<details className="prep-evidence" key={String(detailed)} open={detailed||undefined}><summary>{handoff?previewTitle:shareCopy.preview[lang]}</summary><pre className="prep-share-preview" data-testid="share-preview">{shareText(doc)}</pre></details>}
   </div>;
 }
