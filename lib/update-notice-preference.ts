@@ -1,6 +1,6 @@
 export const UPDATE_NOTICE_TITLE = {ko:'달라진 점',en:'What’s new',zh:'更新内容',ja:'更新内容'} as const;
 // A new notice must not inherit the previous release's dismiss/snooze choice.
-export const UPDATE_NOTICE_VERSION = 'november-passengers-20261207-v1';
+export const UPDATE_NOTICE_VERSION = 'service-guide-20261216-v1';
 export const UPDATE_NOTICE_SESSION_KEY = `koretail-notice:${UPDATE_NOTICE_VERSION}:closed`;
 export const UPDATE_NOTICE_UNTIL_KEY = `koretail-notice:${UPDATE_NOTICE_VERSION}:until`;
 export const UPDATE_NOTICE_OPEN_EVENT = 'koretail:open-update-notice';

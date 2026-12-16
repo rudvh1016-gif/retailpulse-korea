@@ -39,7 +39,7 @@ for(const width of [360,390,430,1440])test(`airport production composition ${wid
  await page.goto('/ko?date=2026-10-19',{waitUntil:'domcontentloaded'});
  for(const text of ['단순합계 112,403명','103,124명','9,279명'])await expect(page.locator('.focus-report-lines')).toContainText(text);
  const hero=page.locator('.k-hero');
- await expect(hero.locator('table')).toContainText('환승 포함 112,403명');
+ await expect(hero.locator('.kt-hero-comparison > table')).toContainText('환승 포함 112,403명');
  await expect(hero.locator('.departure-reading')).toContainText('103,124');
  await expect(hero.locator('.k-metrics')).toContainText('9,279');
  await expect(page.getByText('출근 후 30초 확인',{exact:true})).toHaveCount(0);

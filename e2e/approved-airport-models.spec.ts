@@ -34,11 +34,14 @@ for(const lang of ['ko','en','zh','ja']) for(const width of [320,390,430,1280]) 
     expect(counts).toEqual(Array(2).fill(17));
     expect(await model.locator('.gate-leader-zones .gate-pillar').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-gate')))).toEqual(['208','263']);
     await expect(model.getByTestId('gate-all-list').locator('input')).toHaveCount(0);
+    if(lang==='ko')await expect(model.getByTestId('gate-all-list')).toHaveCount(0);
+    else {
     await model.getByTestId('gate-all-list').locator('summary').click();
     const initialRows=model.locator('.gate-full-list li'); await expect(initialRows).toHaveCount(20);
     // Every joint leader remains in the text list, including those without a representative image.
     for(const gate of GATES) await expect(initialRows.filter({hasText:`T2 · ${gate} ·`})).toContainText('17');
     for(const row of await initialRows.all()) await expect(row).toHaveCSS('content-visibility','visible');
+    }
     const images=model.locator('.gate-leader-zones .gate-visual-card img');
     expect(await images.count()).toBeGreaterThan(0);
     await images.first().scrollIntoViewIfNeeded();
@@ -48,6 +51,7 @@ for(const lang of ['ko','en','zh','ja']) for(const width of [320,390,430,1280]) 
     await page.keyboard.press('Enter');
     await expect(model.getByTestId('gate-selected')).toBeVisible();
     await expect(model.getByTestId('gate-selected').locator('img')).toHaveCount(0);
+    if(lang!=='ko'){
     const search=model.locator('input[type=search]');await search.fill('215');
     await expect(model.locator('.gate-full-list li')).toHaveCount(1);
     const item=model.locator('.gate-full-list button').first();await item.focus();await page.keyboard.press('Enter');
@@ -57,13 +61,14 @@ for(const lang of ['ko','en','zh','ja']) for(const width of [320,390,430,1280]) 
     await search.fill('');await model.locator('[data-zone=WEST]').click();
     expect(await model.locator('.gate-full-list button').count()).toBeGreaterThan(0);
     await model.locator('[data-zone=ALL]').click();
+    }
     // The existing summary's top-five counts deliberately differ. Complete rows win.
     await expect(model).not.toContainText('18 flights');
     expect(await tofuCharacters(model)).toEqual([]);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     expect(errors).toEqual([]);
     expect(requests).toHaveLength(1);
-    await model.getByTestId('gate-all-list').locator('summary').click();
+    if(lang!=='ko')await model.getByTestId('gate-all-list').locator('summary').click();
     await page.getByTestId('airport-departure-overview').scrollIntoViewIfNeeded();
     const overview=page.getByTestId('departure-map');
     await expect(page.getByTestId('airport-concept-model')).toContainText('T2');
@@ -83,7 +88,7 @@ for(const lang of ['ko','en','zh','ja']) for(const width of [320,390,430,1280]) 
     await overview.getByTestId('map-official-coordinates').locator('summary').click();
     await expect(overview.getByTestId('map-T2')).toBeVisible();
     }else await expect(overview.getByTestId('map-counting-basis')).not.toBeVisible();
-    await expect(model.locator('a[href="https://www.airport.kr/geomap/ap_ko/view.do"]')).toHaveCount(1);
+    await expect(model.locator('a[href="https://www.airport.kr/geomap/ap_ko/view.do"]')).toHaveCount(lang==='ko'?0:1);
     expect(requests).toHaveLength(1);
     await model.screenshot({path:`test-results/approved-C-${lang}-${width}.png`});
     await overview.screenshot({path:`test-results/approved-D-${lang}-${width}.png`});
@@ -99,7 +104,7 @@ test('gate counts remain readable when illustration requests fail',async({page})
 });
 
 for(const kind of ['FAILED','PARTIAL','ZERO']) test(`gate model handles ${kind} without a false leader`,async({page})=>{
-  const {model}=await open(page,{kind});
+  const {model}=await open(page,{kind,lang:kind==='ZERO'?'en':'ko'});
   await expect(model.locator('.gate-leader-zones .gate-pillar')).toHaveCount(0);
   if(kind==='FAILED'||kind==='PARTIAL')await expect(model.getByRole('status')).toBeVisible();
   if(kind==='FAILED'||kind==='PARTIAL'){

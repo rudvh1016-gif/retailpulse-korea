@@ -31,7 +31,7 @@ test('incomplete month uses only included days, names the actual month and never
  const result=eventCountryFlights(eventFlights({baseline:flightBaseline({TH:10},2)}),'TH');
  assert.equal(result.mean,5);assert.equal(result.days,2);assert.equal(result.expectedDays,30);assert.equal(result.partial,true);assert.equal(result.delta,11);
  const html=renderToStaticMarkup(h(EventCountryFlights,{country:'TH',label:'태국',lang:'ko',context:eventFlights({baseline:flightBaseline({TH:10},2,'2026-08')})}));
- assert.match(html.replace(/<[^>]*>/g,''),/2026-08월 수집분 일평균 \(2\/31일\) 5편 대비/);assert.doesNotMatch(html,/전월/);
+ assert.match(html.replace(/<[^>]*>/g,''),/08월 \(2\/31일\) 일평균 대비/);assert.doesNotMatch(html,/전월/);
  for(const dates of [[],['2026-09-01','2026-09-01'],['2026-08-01'],['2026-09-31'],['2026-11-01']]){
   const baseline=flightBaseline();baseline.includedDays=dates;assert.equal(eventCountryFlights(eventFlights({baseline}),'TH').mean,null);
  }
@@ -39,12 +39,12 @@ test('incomplete month uses only included days, names the actual month and never
 test('all locales show count and percentage signs with selected day and actual scope, not passenger units',()=>{
  for(const lang of ['ko','en','zh','ja'] as const){
   const html=renderToStaticMarkup(h(EventCountryFlights,{country:'TH',label:'태국',context:eventFlights({scope:'T2',baseline:{...flightBaseline(),scopes:{...flightBaseline().scopes,T2:flightBaseline().scopes.ALL}}}),lang}));
-  for(const text of ['2026-10-22','T2','16','2026-09','△ 2.5','△ 13%','data-direction="down"'])assert.ok(html.includes(text),text);
+  for(const text of ['2026-10-22','T2','16',...(lang==='ko'?['09월 일평균 대비']:['2026-09','△ 13%']),'△ 2.5','data-direction="down"'])assert.ok(html.includes(text),text);
   if(lang!=='ko')assert.doesNotMatch(html,/[가-힣]/);
   assert.doesNotMatch(html,/passengers|명|人/);
  }
- for(const [country,sign] of [['TW','+89'],['JP','0%']] as const)assert.ok(renderToStaticMarkup(h(EventCountryFlights,{country,label:country,context:eventFlights(),lang:'ko'})).includes(sign));
- const zero=renderToStaticMarkup(h(EventCountryFlights,{country:'TH',label:'태국',context:eventFlights({baseline:flightBaseline({})}),lang:'ko'}));assert.match(zero,/증감률 계산 불가/);assert.doesNotMatch(zero,/0%/);
+ for(const [country,sign] of [['TW','+89'],['JP','0편']] as const)assert.ok(renderToStaticMarkup(h(EventCountryFlights,{country,label:country,context:eventFlights(),lang:'ko'})).includes(sign));
+ const zero=renderToStaticMarkup(h(EventCountryFlights,{country:'TH',label:'태국',context:eventFlights({baseline:flightBaseline({})}),lang:'ko'}));assert.match(zero,/16편/);assert.doesNotMatch(zero,/증감률 계산 불가|0%/);
 });
 test('territory event labels use the represented territory route, never US flights',()=>{
  const html=renderToStaticMarkup(h(EventCountryFlights,{country:'US',label:'괌',context:eventFlights({countries:[{country:'US',flights:90},{country:'GU',flights:2}],baseline:flightBaseline({US:900,GU:30})}),lang:'ko'}));

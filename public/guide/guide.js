@@ -1,6 +1,12 @@
-// The introduction is self-contained. Never block access when storage is unavailable.
+// Opening an introduction link never marks the tour complete on its own.
+document.querySelectorAll('a[href="/ko"]').forEach((link) =>
+  link.addEventListener("click", () => {
+    try {
+      localStorage.setItem("koretail:service-guide:entered", "1");
+    } catch {}
+  }),
+);
 try {
-  localStorage.setItem("koretail:service-guide:seen", "1");
   sessionStorage.setItem("koretail:service-guide:session", "1");
 } catch {}
 const smallMotion = () =>
@@ -156,7 +162,172 @@ function paint(el, t = "", o = 1) {
   el.style.transform = t;
   el.style.opacity = o;
 }
+// This walkthrough never reads or writes the reader's shift preferences.
+const tour = $("#briefing"),
+  briefPanel = $(".brief-split"),
+  briefCard = $(".shift-card");
+const scenes = all(".shift-scene"),
+  choices = all(".brief-choices button"),
+  words = all(".brief-words > div");
+const schedule = $("#shift-span"),
+  workplace = $("#shift-place");
+// Confirmed departures only. T1 includes the concourse. The two shifts begin at 06 and 12.
+const flightSamples = [
+  [166, ["일본", 58], ["중국", 50], ["베트남", 12]],
+  [147, ["중국", 48], ["일본", 37], ["베트남", 14]],
+  [140, ["일본", 57], ["중국", 33], ["미국", 9]],
+  [122, ["일본", 42], ["중국", 16], ["베트남", 11]],
+];
+function updateShift() {
+  const zone = Number(workplace.value),
+    start = Number(schedule.value);
+  const hourly = times[zone].slice(start, start + 9);
+  const max = Math.max(...hourly),
+    min = Math.min(...hourly);
+  for (const [name, value] of [
+    ["high", max],
+    ["low", min],
+  ]) {
+    const hour = start + hourly.indexOf(value);
+    $("#" + name + "-time").textContent = time(hour) + " – " + time(hour + 1);
+    $("#" + name + "-num").textContent = fmt(value) + "명";
+  }
+  const graph = $("#shift-graph");
+  if (!graph.childElementCount) graph.innerHTML = "<i></i>".repeat(hourly.length);
+  [...graph.children].forEach((bar, i) => {
+    bar.style.setProperty("--v", (hourly[i] / max) * 100 + "%");
+    bar.dataset.hr = String(i + start).padStart(2, "0");
+    bar.dataset.mark = hourly[i] === max ? "high" : hourly[i] === min ? "low" : "";
+  });
+  const [total, ...routes] = flightSamples[(zone - 1) * 2 + Number(start === 12)];
+  $("#flight-place").textContent =
+    (zone === 1 ? "T1 · 탑승동 포함" : "T2") + "　" + time(start) + " – " + time(start + 9);
+  $("#shift-flights").textContent = total + "편";
+  $(".country-list").innerHTML = routes
+    .map(
+      ([country, count]) =>
+        "<div><span>" +
+        country +
+        '</span><i style="--v:' +
+        (count / routes[0][1]) * 100 +
+        '%"></i><b>' +
+        count +
+        "편</b></div>",
+    )
+    .join("");
+}
+workplace.onchange = schedule.onchange = updateShift;
+updateShift();
+const preparation = [
+  [
+    ["테스터·판매 재고", "색상별 재고와 테스터를 맞춰 보고 증정품을 챙기세요"],
+    ["가격·혜택 안내", "행사 기간과 할인 대상 상품을 확인하세요"],
+  ],
+  [
+    ["진열 상품·재고", "색상과 사이즈별 수량을 확인하고 품절 시 보여 줄 상품을 정해 두세요"],
+    ["가격·혜택 안내", "진열대 가격과 계산대에서 적용되는 할인 금액을 대조하세요"],
+  ],
+  [
+    ["주문·픽업 준비", "주문과 픽업을 맡을 사람을 정하고 포장 용기를 채워 두세요"],
+    ["메뉴 가격·안내", "오늘 주문할 수 있는 메뉴와 가격을 확인하세요"],
+  ],
+];
+function setIndustry(i) {
+  all(".industry-list button").forEach((b, n) => b.setAttribute("aria-pressed", String(i === n)));
+  $(".check-lines").innerHTML = preparation[i]
+    .map(
+      ([title, body]) =>
+        '<div><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="currentColor" opacity=".11"/><path d="m7 12 3 3 7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><strong>' +
+        title +
+        "</strong><span>" +
+        body +
+        "</span></div>",
+    )
+    .join("");
+}
+all(".industry-list button").forEach((button, i) => (button.onclick = () => setIndustry(i)));
+setIndustry(0);
+let briefStep = -1,
+  scrollBrief = false;
+function displayBrief(index) {
+  if (index === briefStep) return;
+  briefPanel.style.setProperty("--from", index > briefStep ? "21px" : "-21px");
+  briefStep = index;
+  choices.forEach((button, i) => {
+    button.setAttribute("aria-pressed", String(index === i));
+    scenes[i].hidden = words[i].hidden = index !== i;
+  });
+  $(".brief-next").firstChild.textContent = ["출발편 보기 ", "매장 준비 ", "처음부터 "][index];
+}
+function pickBrief(index) {
+  if (scrollBrief) jump(tour, [0.075, 0.48, 0.86][index]);
+  else if (tour.getBoundingClientRect().top < head.offsetHeight - 5)
+    tour.scrollIntoView({ behavior: reduced.matches ? "instant" : "smooth" });
+  displayBrief(index);
+}
+choices.forEach((button, i) => (button.onclick = () => pickBrief(i)));
+$("#edit-shift").onclick = () => {
+  pickBrief(0);
+  schedule.focus({ preventScroll: true });
+};
+$(".brief-next").onclick = () => pickBrief((briefStep + 1) % 3);
+function setupBrief() {
+  scrollBrief =
+    !reduced.matches &&
+    matchMedia("(min-width:781px) and (min-height:670px), (max-width:780px) and (min-height:815px)").matches;
+  tour.classList.toggle("scrolling", scrollBrief);
+  // Use the ordinary document flow when a short viewport or large type needs more room.
+  if (scrollBrief && briefPanel.offsetHeight + 24 > tour.firstElementChild.offsetHeight) {
+    scrollBrief = false;
+    tour.classList.remove("scrolling");
+  }
+  if (briefStep < 0) displayBrief(0);
+}
+function drawBrief() {
+  const box = tour.getBoundingClientRect();
+  if (box.top > innerHeight || box.bottom < 0) return;
+  if (scrollBrief) {
+    const f = progress(tour);
+    displayBrief(f < 0.315 ? 0 : f < 0.65 ? 1 : 2);
+  }
+  if (!reduced.matches) {
+    const u = ease(interval(box.top / innerHeight, 0.14, 0.88));
+    briefCard.style.transform =
+      "translate3d(0," +
+      u * 65 +
+      "px,0) rotateX(" +
+      u * 10 +
+      "deg) rotateY(" +
+      -u * 8 +
+      "deg) scale(" +
+      (1 - u * 0.075) +
+      ")";
+    briefCard.style.opacity = 1 - u * 0.75;
+  } else briefCard.removeAttribute("style");
+}
+const toggleMenu = $(".menu-toggle"),
+  menu = $(".links");
+function openMenu(open) {
+  toggleMenu.setAttribute("aria-expanded", String(open));
+  toggleMenu.setAttribute("aria-label", open ? "소개 메뉴 닫기" : "소개 메뉴 열기");
+  menu.classList.toggle("open", open);
+}
+toggleMenu.onclick = () => openMenu(!menu.classList.contains("open"));
+document.addEventListener("click", (e) => {
+  if (!toggleMenu.contains(e.target)) openMenu(false);
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && menu.classList.contains("open")) {
+    openMenu(false);
+    toggleMenu.focus();
+  }
+});
+document.addEventListener("focusin", (e) => {
+  if (!head.contains(e.target)) openMenu(false);
+});
+
 function draw() {
+  drawBrief();
   let y = scrollY,
     h = innerHeight,
     p = progress(story),
@@ -171,7 +342,9 @@ function draw() {
           ? 0
           : y + innerHeight * 0.38 < gallery.offsetTop
             ? 1
-            : 2),
+            : y + innerHeight * 0.38 < $(".end").offsetTop
+              ? 2
+              : 3),
     ),
   );
   if (simple) {
@@ -255,6 +428,7 @@ function draw() {
   paint($(".end .wrap"), "translateY(" + (1 - f) * 46 + "px)", 0.14 + 0.86 * f);
 }
 function layout() {
+  setupBrief();
   let was = simple;
   simple = reduced.matches || narrow.matches;
   document.body.classList.toggle("static", simple);

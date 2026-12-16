@@ -1,5 +1,4 @@
 'use client';
-import {UPDATE_NOTICE_UNTIL_KEY,UPDATE_NOTICE_SESSION_KEY} from '../lib/update-notice-preference';
 import {useBusinessPreferences} from './business-preferences';
 import {GlanceIcon} from './glance-icons';
 import {GlanceStage,GlanceSlots} from './glance-slots';
@@ -135,10 +134,12 @@ const firstVisit = `(() => {
   try {
     if (!/^\\/ko\\/?$/.test(location.pathname) || location.search || location.hash || !navigator.onLine) return;
     if (document.referrer && new URL(document.referrer).origin === location.origin) return;
-    const key = "koretail:service-guide:seen";
-    if (localStorage.getItem(key) || sessionStorage.getItem("koretail:service-guide:session")) return;
-    if (localStorage.getItem("${UPDATE_NOTICE_UNTIL_KEY}") || sessionStorage.getItem("${UPDATE_NOTICE_SESSION_KEY}")) return;
-    localStorage.setItem(key, "1");
-    if (localStorage.getItem(key) === "1") location.replace("/service-guide.html");
+    if (localStorage.getItem("koretail:service-guide:entered") === "1") return;
+    // A blocked or read-only store must never trap someone in the introduction.
+    const probe = "koretail:service-guide:probe";
+    localStorage.setItem(probe, "1");
+    if (localStorage.getItem(probe) !== "1") return;
+    localStorage.removeItem(probe);
+    location.replace("/service-guide.html");
   } catch { /* Keep the original home when storage is unavailable. */ }
 })();`;

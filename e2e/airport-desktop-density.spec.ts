@@ -13,7 +13,11 @@ for(const lang of ['ko','en'])for(const width of [390,999,1000,1440]){
  test(`airport controls compact only on desktop ${lang} ${width}`,async({page})=>{
   await page.setViewportSize({width,height:1000});await fixture(page);await page.goto(`/${lang}/airport?date=${day}`);await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
   const terminals=page.locator('.airport-view #airport-data-flow'),sections=page.locator('.airport-view > .airport-context-nav');await expect(terminals.locator('button')).toHaveCount(4);await expect(sections.locator('button')).toHaveCount(5);
-  if(width>=1000){const boxes=await terminals.locator('button').evaluateAll(nodes=>nodes.map(n=>{const b=n.getBoundingClientRect();return {x:b.x,width:b.width,height:b.height,selected:n.getAttribute('aria-selected'),background:getComputedStyle(n).backgroundColor};}));for(const b of boxes){expect(b.width).toBeCloseTo(boxes[0].width,1);expect(b.height).toBeGreaterThanOrEqual(48);expect(b.background).toBe(b.selected==='true'?'rgb(255, 255, 255)':'rgba(0, 0, 0, 0)');}expect(boxes[1].x-boxes[0].x-boxes[0].width).toBeCloseTo(lang==="ko"?0:5,1);const a=await terminals.boundingBox(),b=await sections.boundingBox();expect(a!.x).toBe(b!.x);
+  if(width>=1000){
+   await expect(terminals.getByRole('tab',{name:'T2',exact:true})).toBeVisible();
+   await expect(sections).toBeVisible();
+   await expect.poll(()=>terminals.locator('button').evaluateAll(nodes=>nodes.filter(n=>n.getBoundingClientRect().height>=48).length)).toBe(4);
+   const boxes=await terminals.locator('button').evaluateAll(nodes=>nodes.map(n=>{const b=n.getBoundingClientRect();return {x:b.x,width:b.width,height:b.height,selected:n.getAttribute('aria-selected'),background:getComputedStyle(n).backgroundColor};}));for(const b of boxes){expect(b.width).toBeCloseTo(boxes[0].width,1);expect(b.height).toBeGreaterThanOrEqual(48);expect(b.background).toBe(b.selected==='true'?'rgb(255, 255, 255)':'rgba(0, 0, 0, 0)');}expect(boxes[1].x-boxes[0].x-boxes[0].width).toBeCloseTo(lang==="ko"?0:5,1);const a=await terminals.boundingBox(),b=await sections.boundingBox();expect(a!.x).toBe(b!.x);
    if(lang==='ko'){
     const scope=(await page.locator('.kt-scope').boundingBox())!,dateButton=(await page.locator('.kt-date-filter>button').boundingBox())!;
     expect(b!.width).toBeCloseTo(scope.width,0);
@@ -30,7 +34,7 @@ for(const lang of ['ko','en'])for(const width of [390,999,1000,1440]){
   await page.setViewportSize({width,height:1000});await fixture(page);await page.goto(`/${lang}/airport-countries?mode=zones&date=${day}&building=T2`);
   const grid=page.locator('.airport-zone-country-grid');await expect(grid.locator(':scope > div')).toHaveCount(3);const jp=grid.locator('li[data-country=JP]').first();await expect(jp).toHaveAttribute('data-value','4');await expect(jp).toHaveAttribute('data-share','40');
   await expect(jp.locator(':scope > span').nth(0)).toHaveCSS('width',width>=1000?'28px':'36px');await expect(jp.locator('strong')).toHaveCSS('font-size',width>=1000?'14px':'16px');
-  if(width>=1000){const box=await grid.boundingBox();expect(box!.width).toBeLessThanOrEqual(784.5);const columns=await grid.locator(':scope > div').evaluateAll(nodes=>nodes.map(n=>{const b=n.getBoundingClientRect();return {x:b.x,width:b.width};}));expect(columns[1].x-columns[0].x-columns[0].width).toBeCloseTo(32,0);}
+  if(width>=1000){const box=await grid.boundingBox();expect(box!.width).toBeLessThanOrEqual(784.5);const columns=await grid.locator(':scope > div').evaluateAll(nodes=>nodes.map(n=>{const b=n.getBoundingClientRect();return {x:b.x,width:b.width};}));expect(columns[1].x-columns[0].x-columns[0].width).toBeCloseTo(lang==='ko'&&width>=1140?10:32,0);}
   const more=grid.locator('details').first();await more.locator('summary').click();await expect(more).toHaveAttribute('open','');await expect(more.locator('li[data-country=VN]')).toBeVisible();await more.locator('summary').click();await expect(more).not.toHaveAttribute('open','');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);await grid.screenshot({path:`work/country-density-${lang}-${width}.png`});
  });

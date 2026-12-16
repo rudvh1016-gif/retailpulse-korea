@@ -4,7 +4,6 @@ import {kstNowIsoOf} from '../lib/kst';
 import type {QueueHeatReading} from '../lib/airport-queue-heat';
 import type {GlanceScope} from '../lib/airport-glance';
 import type {Lang} from './retailpulse-data';
-import {GlanceIcon} from './glance-icons';
 
 const lines={
  T1:['1E','1W','2E','2W','3E','3W','4E','4W','5E','5W','6E','6W'],
@@ -45,11 +44,12 @@ export function CheckpointRanking({rows,now,scope,lang,day,empty}:{
           const item=values.get(zone);
           const value=item?item.minutes+(item.row.waitTimeRaw?.trim()==='60+'?'+':''):'—';
           const title=item?stamp(Date.parse(item.row.observedAt))+' 관측':'확인된 시간 없음';
+          const Entry=day?'a':'span';
           return <li key={zone} data-wait-alert={isLongWait(item?.minutes)||undefined} data-longest={highlight&&item?.minutes===longest||undefined} data-missing={!item||undefined}>
-            <a href={day?`/${lang}/airport?terminal=${terminal}&date=${day}#airport-checkpoints-title`:'#airport-checkpoints-title'} title={title}
+            <Entry href={day?`/${lang}/airport?terminal=${terminal}&date=${day}#airport-checkpoints-title`:undefined} title={title}
               aria-label={terminal+' 출국장 '+zone+' · '+(item?value+'분 · ':'')+title}>
               <span className="checkpoint-code">{zone}</span><b>{value}{item&&<small>분</small>}</b>
-            </a>
+            </Entry>
           </li>;
         })}
        </ol>
@@ -74,13 +74,19 @@ export function CheckpointRanking({rows,now,scope,lang,day,empty}:{
 }
 
 export function AirportWaitSnapshot({rows,terminal,now}:{
- rows:QueueHeatReading[]; terminal:'all'|'T1'|'T2'; now:number;
+ rows:(QueueHeatReading & {waitingCount?:number|null})[]; terminal:'all'|'T1'|'T2'; now:number;
 }){
  return <section className="flow-waits" id="wait-times" aria-label="출국장 대기 시간">
    <div className="flow-card-head">
-     <h2 data-heading="section"><span className="heading-marker" aria-hidden="true"/>출국장 대기 시간</h2>
-     <a href="#airport-checkpoints-title">전체 보기<GlanceIcon name="right" size={15}/></a>
+     <h2 id="airport-checkpoints-title" data-heading="section"><span className="heading-marker" aria-hidden="true"/>출국장 대기 시간</h2>
    </div>
-   <CheckpointRanking rows={rows} now={now} scope={terminal} lang="ko" empty="최근 대기 시간은 전체 보기에서 확인해 주세요"/>
+   <CheckpointRanking rows={rows} now={now} scope={terminal} lang="ko" empty="최근 대기 정보가 없어요"/>
+   {rows.length>0&&<details className="wait-source"><summary>대기 인원과 관측 시각</summary>
+    <ul>{rows.filter(row=>terminal==='all'||row.terminal===terminal).map(row=><li key={row.terminal+row.zone} data-terminal={row.terminal} data-observation={row.zone}>
+     <span>{row.terminal} {friendlyCheckpointName(row.zone,'ko')}</span>
+     <b>{row.waitingCount==null?'—':row.waitingCount.toLocaleString('ko-KR')+'명'}</b>
+     <time dateTime={row.observedAt}>{kstNowIsoOf(row.observedAt).slice(5,16).replace('T',' ')}</time></li>)}</ul>
+    <small>인천국제공항공사 · 한국 시간</small>
+   </details>}
  </section>;
 }

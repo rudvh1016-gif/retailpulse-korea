@@ -10,7 +10,7 @@ export function preparationDescription(event:PreparationEvent,lang:Lang){
 /** Display essential applicability and sources, not the stored research log. */
 export function PreparationEventSource({event,lang,className}:{event:PreparationEvent;lang:Lang;className?:string}){
  return <details className={className}>
-  <summary>{chineseText(lang,'적용 대상·공식 출처')}</summary>
+  <summary>{lang==='ko'?'적용 대상':chineseText(lang,'적용 대상·공식 출처')}</summary>
   <PreparationSourceContent event={event} lang={lang}/>
  </details>;
 }
@@ -27,6 +27,6 @@ export function PreparationSourceContent({event,lang}:{event:PreparationEvent;la
   {event.kind==='major_event'&&<p>{chineseText(lang,event.connectionNote_ko)}</p>}
   {event.displayConditions_ko?.map(condition=><p key={condition}>{chineseText(lang,condition)}</p>)}
   {event.restConditions_ko.map(condition=><p key={condition}>{chineseText(lang,condition)}</p>)}
-  <p>{chineseText(lang,'공식 자료 확인 ')}{chineseText(lang,event.verifiedAt)} · <a href={event.sourceURL} target="_blank" rel="noreferrer">{chineseText(lang,'공식 날짜 확인 ↗')}</a></p>
+  {lang!=='ko'&&<p>{chineseText(lang,'공식 자료 확인 ')}{chineseText(lang,event.verifiedAt)} · <a href={event.sourceURL} target="_blank" rel="noreferrer">{chineseText(lang,'공식 날짜 확인 ↗')}</a></p>}
  </>;
 }

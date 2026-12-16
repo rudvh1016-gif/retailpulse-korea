@@ -24,13 +24,14 @@ for (const lang of ['ko','en','zh','ja'] as const) {
     if (tomorrow) await page.locator('.date-nav-shortcuts button').last().click();
     const personal=page.locator('.airport-current-brief');
     await expect(personal).toContainText(passengerCopy[tomorrow?'summedSelected':'summedToday'][lang]);
-    await expect(personal).toContainText(passengerCopy.arithmeticNote[lang]);
+    if(lang==='ko')await expect(personal.locator('.passenger-transfer-limitation,.departure-hall-scope-note')).toHaveCount(0);
+    else await expect(personal).toContainText(passengerCopy.arithmeticNote[lang]);
     await expect(personal.getByTestId('transfer-forecast')).toContainText('10,485');
     await expect(personal.locator('[data-testid="airport-sum-total"]')).toHaveAttribute('data-basis','ARITHMETIC_ONLY');
     await expect(personal.locator('[data-testid="airport-sum-total"]')).toContainText('58,364');
     await expect(personal.locator('[data-testid="airport-sum-formula"]')).toContainText('47,320');
     await expect(personal.locator('[data-testid="airport-sum-formula"]')).toContainText('11,044');
-    const scope=await personal.locator('.departure-hall-scope-note').first().textContent();
+    const scope=lang==='ko'?null:await personal.locator('.departure-hall-scope-note').first().textContent();
     await page.goto(`/${lang}/airport`);
     await expect(page.locator(".app")).toHaveAttribute("data-hydrated","true");
     if (tomorrow) {
@@ -55,10 +56,13 @@ for (const lang of ['ko','en','zh','ja'] as const) {
       await expect(full).toContainText(passengerCopy[tomorrow?'summedSelected':'summedToday'][lang]);
       // The on-page scope line is a sentence since 2026-10-02 (scopeSentence); the share text keeps the short form.
       const scopeNote=full.locator('.departure-hall-scope-note').first();
+      if(lang==='ko')await expect(full.locator('.passenger-transfer-limitation,.departure-hall-scope-note')).toHaveCount(0);
+      else {
       await expect(scopeNote).toContainText(tomorrow?'2026-09-01':'2026-08-31');
       await expect(scopeNote).toContainText(passengerCopy.scopeSentence[lang]('D','S').split('S').pop()!.trim());
       expect(scope).toContain(passengerCopy.scopeSentence[lang]('D','S').split('S').pop()!.trim());
       await expect(full).toContainText(passengerCopy.arithmeticNote[lang]);
+      }
       await expect(full.locator('[data-testid="airport-sum-total"]')).toContainText(terminal==='T1'?'30,659':'27,705');
       await expect(full.locator('[data-testid="airport-sum-formula"]')).toContainText(terminal==='T1'?'30,100':'17,220');
       await expect(full.getByTestId('transfer-forecast')).toContainText(terminal==='T1'?'559':'10,485');
@@ -74,6 +78,6 @@ for (const lang of ['ko','en','zh','ja'] as const) {
     await expect(transfer).toContainText(passengerCopy.unavailable[lang]);
     await expect(transfer).not.toContainText(/0(?:명|人| people)/);
     await expect(page.locator('[data-basis="ARITHMETIC_ONLY"]')).toHaveCount(0);
-    await expect(page.locator('.passenger-transfer-limitation')).toBeVisible();
+    await expect(page.locator('.passenger-transfer-limitation')).toHaveCount(lang==='ko'?0:1);
   });
 }

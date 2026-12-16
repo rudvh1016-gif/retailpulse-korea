@@ -61,7 +61,7 @@ for (const locale of ["ko", "en", "zh", "ja"] as const) {
         console.log(`SUM ${locale} ${viewport.name} ${JSON.stringify((await sum.innerText()).replace(/\s+/g, " ").trim())}`);
         console.log(`FORMULA ${locale} ${viewport.name} ${JSON.stringify((await formula.innerText()).replace(/\s+/g, " ").trim())}`);
         const order: number[] = [];
-        for (const locator of [sum, formula, page.locator(".passenger-transfer-limitation").first(), strip]) {
+        for (const locator of [sum, formula, ...(locale==='ko'?[]:[page.locator(".passenger-transfer-limitation").first()]), strip]) {
           const box = await locator.boundingBox();
           expect(box, "every leading block must render").not.toBeNull();
           order.push(box!.y);
@@ -140,7 +140,17 @@ for (const locale of ["ko", "en", "zh", "ja"] as const) {
           expect(x + w).toBeLessThanOrEqual(100.01);
         }
 
-        expect(await overflowing(page, ".airport-mtd *"), "no clipped text in the month block").toEqual([]);
+        // The plot can scroll horizontally. Labels, readouts and the page must still fit.
+        const strip = mtd.locator(".airport-month-scroll");
+        await expect(strip).toHaveCSS("overflow-x", "auto");
+        const days = strip.locator(".airport-month-picks button");
+        expect(await days.count()).toBeGreaterThan(0);
+        for (const day of [days.first(), days.last()]) {
+          await day.scrollIntoViewIfNeeded();
+          await expect(day).toBeInViewport({ ratio: 0.98 });
+          expect((await day.boundingBox())!.width).toBeGreaterThanOrEqual(43.9);
+        }
+        expect(await overflowing(page, ".airport-mtd *:not(.airport-month-scroll)"), "no clipped text in the month block").toEqual([]);
       } else {
         console.log(`MTD ${locale} ${viewport.name} "absent"`);
       }

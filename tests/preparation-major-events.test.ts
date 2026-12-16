@@ -68,7 +68,7 @@ test('preparation grid and full 30-day explanations show major events; compact h
   assert.equal(full.includes('id="holiday-'+e.id+'"'),e.end>=asOf&&Date.parse(e.start)-Date.parse(asOf)<30*86400000,e.id);
   assert.ok(!compact.includes(e.id),e.id);
  }
- assert.match(full,/적용 대상·공식 출처/);assert.match(full,/시험·행사 날짜이며 전국 공통 휴무일을 뜻하지 않습니다/);assert.match(full,/공식 자료 확인 2026-10-30/);assert.match(full,/수동 검토 일정이며 자동 갱신 대상이 아닙니다/);
+ assert.match(full,/해당 국가와 적용 대상/);assert.match(full,/holiday-area/);assert.doesNotMatch(full,/공식 일정 ↗|공식 날짜 확인 ↗/);
  assert.ok(!full.includes('holiday-KR-2027-11-18-csat'),'far-future date is in calendar, not next 30 days');
 });
 test('all new visible fields have reviewed Chinese translations and no backend/scheduler dependency',()=>{

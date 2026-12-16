@@ -6,7 +6,7 @@ export async function expectHeadline(brief:Locator,selected=false){
  await expect(headline).toBeVisible();
  const formula=brief.locator('[data-testid="airport-sum-formula"]');
  const arithmetic=await formula.count()>0;
- await expect(brief).toContainText(passengerCopy[arithmetic?'arithmeticNote':'limitation'].ko);
+ await expect(brief.locator('.passenger-transfer-limitation,.departure-hall-scope-note')).toHaveCount(0);
  if(arithmetic){
   await expect(headline).toHaveAttribute('data-basis','ARITHMETIC_ONLY');
   await expect(headline).toContainText(passengerCopy[selected?'summedSelected':'summedToday'].ko);
@@ -38,7 +38,7 @@ export async function expectSelectedForecast(brief:Locator,selected:SelectedFore
    await expect(brief.locator('.airport-brief-total')).toContainText(`${Math.round(total).toLocaleString('ko-KR')}명`);
    await expect(formula).toContainText(`${Math.round(hall).toLocaleString('ko-KR')}명`);
   }else await expect(brief.locator('.airport-brief-total')).toContainText(`${Math.round(hall).toLocaleString('ko-KR')}명`);
-  await expect(brief.locator('.passenger-transfer-limitation')).toBeVisible();
+  await expect(brief.locator('.passenger-transfer-limitation')).toHaveCount(0);
  }else{
   await expect(brief.locator('.airport-data-missing')).toHaveText('확인 불가');
   await expect(brief.locator('.airport-forecast-state.unavailable')).toContainText('이 날짜의 공식 예상 시간대가 없습니다. 실제 출발 운항과 현재 출국장 정보는 계속 확인할 수 있습니다.');

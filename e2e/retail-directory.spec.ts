@@ -31,6 +31,7 @@ for(const width of [390,1440])test(`service directory keeps the selected termina
  const first=list.locator('li').first();
  await expect(first.locator('summary')).toHaveCount(1);
  await first.locator('summary').click();
- await expect(first.getByRole('link',{name:/공식 날짜 확인/})).toBeVisible();
+ await expect(first.locator('.kt-holiday-explanation')).toBeVisible();
+ await expect(first.locator('a')).toHaveCount(0);
  await expect(page.locator('a[href*="shopping-report"]')).toHaveCount(0);
 });

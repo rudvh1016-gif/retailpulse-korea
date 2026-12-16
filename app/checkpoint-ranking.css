@@ -40,7 +40,7 @@
 .app .checkpoint-line li {
   direction:ltr;padding:0;margin:0;min-width:2.6rem
 }
-.app .checkpoint-line a {
+.app .checkpoint-line :is(a,li>span) {
   display:grid;min-width:0;grid-template-rows:32px 40px;align-items:stretch;justify-content:stretch;gap:0;width:100%;
   color:#172944;text-align:center;line-height:1.2;letter-spacing:-.025em;text-decoration:none
 }
@@ -70,7 +70,7 @@
 .app .checkpoint-ranking>p:has(.wait-alert-count) {display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px 10px}
 .app .checkpoint-ranking>p>.wait-alert-count {font-size:14px;white-space:nowrap;font-weight:720;color:#b91f38}
 .app [data-wait-alert] {--wait-alert:#b91f38}
-.app .checkpoint-ranking li[data-wait-alert] a :is(.checkpoint-code,b,b small),
+.app .checkpoint-ranking li[data-wait-alert] > :is(a,span) :is(.checkpoint-code,b,b small),
 .app .checkpoint-schematic .checkpoint-schematic-reading[data-wait-alert]>:is(span,strong),
 .app .checkpoint-schematic .checkpoint-schematic-reading[data-wait-alert]>strong :is(span,small),
 .app .checkpoint-schematic [data-observation] [data-wait-alert]>:is(strong,span),

@@ -15,9 +15,10 @@ test('same-basis full-month daily mean is visible, not departure-only change',as
  await fixtures(page);await page.route('**/api/live/passenger-reference*',route=>route.fulfill({json:{status:'READY',month:'2026-09',data:{all:baseline,T1:baseline,T2:baseline}}}));
  await page.goto('/ko?date=2026-10-19',{waitUntil:'domcontentloaded'});
  await expect(page.locator('.focus-passenger-comparison')).toContainText('100,000명');
- const change=page.locator('.kt-hero-comparison tbody tr:last-child td').first();
+ const change=page.locator('.kt-hero-comparison > table tbody tr:last-child td').first();
  await expect(change).toContainText('+12,403명');
- await expect(change).toContainText('(+12.4%)');
+ await expect(change).not.toContainText('%');
+  await expect(page.locator('.kt-rates tbody tr:last-child td').first()).toContainText('+12.4%');
  await expect(page.locator('.focus-passenger-comparison')).not.toContainText('+12,403명');
  await expect(page.locator('.focus-people-metric > .focus-metric-label')).toHaveText('예상 인원 · 단순합계');
  await expect(page.locator('.focus-passenger-total')).toHaveText('112,403명');

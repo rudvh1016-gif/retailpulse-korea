@@ -42,7 +42,8 @@ for(const width of [320,390,1280])test('one horizontal row selects only real gat
  await page.route('**/api/live/flights*',r=>r.fulfill({json:{mode:'live-flights',basis:'COLLECTED_FLIGHT_RECORDS',serviceDateKst:day,generatedAt:SUMMARY_FIXTURE.generatedAt,flights,truncated:false,retrievedAt:day+'T03:00:00Z'}}));
  await page.goto('/ko?terminal=T2');
  await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
- await page.locator('.kt-gates>summary').click();
+ await expect(page.locator('.kt-gates')).toHaveJSProperty('open',true);
+ await expect(page.locator('.kt-gates')).toHaveCSS('border-top-width','0px');
  const picker=page.locator('.kt-picker'),numbers=picker.locator('.kt-numbers');
  const output=picker.locator('.kt-schedule');
  await expect(picker.locator('.kt-sides')).toContainText('208~248번');

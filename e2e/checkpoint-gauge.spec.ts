@@ -19,7 +19,7 @@ for(const terminal of ['T1','T2'] as const)for(const width of [390,1440])for(con
   };
  });
  await page.route('**/api/live/summary*',routeSummary(summary));
- await page.goto(`/ko/airport?terminal=${terminal}`);
+ await page.goto(`/ko?terminal=${terminal}`);await page.locator('.home-checkpoint-details .kt-diagrams>summary').click();
  const model=page.getByTestId('checkpoint-schematic');await model.scrollIntoViewIfNeeded();
  const lane=(i:number)=>model.locator(`[data-checkpoint="${keys[i]}"]`);
  const fill=(i:number)=>lane(i).locator('.checkpoint-gauge-fill');

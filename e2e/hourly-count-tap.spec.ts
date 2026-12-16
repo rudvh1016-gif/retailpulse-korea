@@ -52,11 +52,14 @@ test('airport hourly count remains visible after the finger lifts and changes wi
   await figure.evaluate(el=>el.scrollIntoView({block:'center'}));
   for (const i of timeline.keys()) {
     await bars.nth(i).tap();
-    await expect(tip).toBeHidden();
-    await expect(figure.locator('.kt-hour-reading[data-touch] span')).toContainText(String(i).padStart(2,'0')+':00');
+    await expect(tip).toBeVisible();
+    await expect(tip).toContainText(String(i).padStart(2,'0')+':00');
     await expect(bars.nth(i)).toHaveAttribute('data-active','true');
-    await expect(figure.locator('.kt-hour-reading strong')).toHaveText(timeline[i].expectedPassengers.toLocaleString('ko-KR')+'명');
+    await expect(tip).toContainText(timeline[i].expectedPassengers.toLocaleString('ko-KR')+'명');
   }
+  await expect(tip.locator('rect')).toHaveCSS('fill','rgb(18, 30, 53)');
+  await expect(tip.locator('text').first()).toHaveCSS('fill','rgb(255, 255, 255)');
+  await expect(figure.locator('.kt-hour-reading')).toHaveCSS('position','absolute');
   await page.keyboard.press('Escape');
   await expect(figure.locator('.kt-hour-reading strong')).toHaveCount(0);
 });
@@ -118,6 +121,9 @@ for(const width of [390,1024,1440])test('comparison details leave checkpoint siz
   await details.locator('summary').click();
   await expect(details).toHaveJSProperty('open',true);
   expect((await details.boundingBox())!.height).toBeGreaterThan(height);
+  const inset=await details.evaluate(d=>d.closest('.kt-hero-comparison')!.getBoundingClientRect().bottom-d.querySelector('.focus-flight-metric')!.getBoundingClientRect().bottom);
+  expect(inset).toBeGreaterThanOrEqual(16);
+  expect(inset).toBeLessThanOrEqual(26);
   await expect(waits.locator('details[open]')).toHaveCount(0);
   expect((await waits.boundingBox())!.height).toBeCloseTo(before.height,0);
 });

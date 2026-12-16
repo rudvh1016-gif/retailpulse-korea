@@ -15,8 +15,8 @@ for(const lang of ['ko','en'])for(const width of [390,1440])test(`first day uses
  await page.route('**/api/live/glance-week-reference*',r=>r.fulfill({json:{status:'READY',month:'2026-11',data:{day,previousDay:'2026-10-25',passengers:{all:null,T1:null,T2:null},flights:null,selectedFlights:{all:8,T1:0,T2:8,CONCOURSE:0},selectedFlightSnapshot:{day,retrievedAt:at,provisional:true}}}}));
  await page.goto(`/${lang}`);await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
  const ranking=page.locator('.glance-ranking');await ranking.scrollIntoViewIfNeeded();
- await expect(ranking.locator('.glance-included-days')).toHaveText(/31.*(?:선택일|Selected day).*1/);
+ if(lang==='ko')await expect(ranking.locator('.glance-included-days')).toHaveCount(0);else await expect(ranking.locator('.glance-included-days')).toHaveText(/31.*Selected day.*1/);
  const jp=page.getByTestId('glance-ranking-increase').locator('tr[data-country=JP]');await expect(jp).toBeVisible();await expect(jp.locator('td').nth(0)).toHaveText('2');await expect(jp.locator('td').nth(1)).toHaveText('4');
- await expect(page.getByTestId('glance-ranking-decrease').locator('tr[data-country=CN]')).toBeVisible();await expect(ranking).toContainText(lang==='ko'?'운항 확정 실적이 아닙니다':'not certified actual operations');
+ await expect(page.getByTestId('glance-ranking-decrease').locator('tr[data-country=CN]')).toBeVisible();await expect(ranking).toContainText(lang==='ko'?'전월 하루 평균 대비 · 출발 예정편':'not certified actual operations');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);await ranking.screenshot({path:`test-results/current-day-ranking-${lang}-${width}.png`});
 });

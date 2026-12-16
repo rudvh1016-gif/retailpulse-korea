@@ -39,7 +39,7 @@ for(const width of [320,390,1440])test(`tourism dates retain filtered exhibition
   await expect(source).not.toHaveAttribute('open','');
   await source.locator('summary').focus();await page.keyboard.press('Enter');
   await expect(source).toContainText(event.scope);
-  await expect(source.getByRole('link',{name:'공식 날짜 확인'})).toHaveAttribute('href',event.sourceURL);
+  await expect(source.locator('a')).toHaveCount(0);
   for(const condition of event.displayConditions_ko??[])await expect(source).toContainText(condition);
  }
  await filter.selectOption('all');await csatDay.click();await expect(detail).toContainText('2027학년도 대학수학능력시험');
@@ -72,7 +72,7 @@ for(const lang of ['ko','zh'] as const)test(`short major labels preserve old ele
   const officialName=detail.locator('.preparation-day-description > strong').filter({hasText:fullName});
   await expect(officialName).toHaveCount(1);
   await expect(officialName).toHaveText(`${countryName} · ${fullName}`);
-  await expect(officialName.locator('..').locator(':scope > p').nth(1)).toHaveText(visibleDate);
+  await expect(officialName.locator('..').locator(':scope > p').first()).toHaveText(visibleDate);
   const count=await detail.locator('.preparation-day-description > strong').count();
   expect(count).toBeGreaterThan(0);
   const monthNumber=Number(date.slice(5,7)),dayNumber=Number(date.slice(8));

@@ -1,4 +1,3 @@
-import { showDateChoices } from './date-selection';
 import {test,expect} from '@playwright/test';
 import {SUMMARY_FIXTURE,routeSummary} from './summary-fixture';
 import {AIRPORT_MONTH_VERSION,buildAirportFlightMonth,type MonthFlightRow} from '../lib/airport-monthly-flights';
@@ -60,7 +59,7 @@ for(const lang of ['ko','en','zh','ja'] as const)for(const width of [360,390,430
 test('a slower old month cannot replace a new selection; failures and zero baselines are explicit',async({page})=>{
  await page.route('**/api/live/summary*',routeSummary(summary));
  await page.route('**/api/live/airport-months*',async route=>{const month=new URL(route.request().url()).searchParams.get('month');if(month==='2026-09')await new Promise(resolve=>setTimeout(resolve,300));await route.fulfill({json:reply(month??undefined)});});
- await page.goto('/ko/airport');const section=page.getByTestId('airport-month-flights');await section.scrollIntoViewIfNeeded();await expect(section).toContainText('+200%');
+ await page.goto('/ko/airport-countries?mode=zones&building=all&date=2026-10-10');const section=page.getByTestId('airport-month-flights');await section.scrollIntoViewIfNeeded();await expect(section).toContainText('+200%');
  await section.locator('select').selectOption('2026-09');await section.locator('select').selectOption('2026-10');await page.waitForTimeout(400);await expect(section.locator('select')).toHaveValue('2026-10');await expect(section).toContainText('+200%');
  await page.route('**/api/live/airport-months*',route=>route.fulfill({status:503,json:{status:'UNAVAILABLE',data:null}}));await section.locator('select').selectOption('2026-09');await expect(section).toContainText('집계');await expect(section).not.toContainText('+200%');
 });
@@ -72,7 +71,7 @@ test('legacy update and missing months use three bounded checks; failed refresh 
   if(ready&&month==='2026-10')return route.fulfill({json:reply()});
   return route.fulfill({json:{status:month==='2026-10'?'PENDING_UPDATE':'MISSING',month,months:['2026-10','2026-09'],lastPreparedAt:`2026-10-10T00:00:${String(reads).padStart(2,'0')}Z`,data:null}});
  });
- await page.goto('/ko/airport');const section=page.getByTestId('airport-month-flights');await section.scrollIntoViewIfNeeded();
+ await page.goto('/ko/airport-countries?mode=zones&building=all&date=2026-10-10');const section=page.getByTestId('airport-month-flights');await section.scrollIntoViewIfNeeded();
  await expect(section).toContainText('업데이트를 기다리고');await expect(section.getByRole('button',{name:'자료 다시 확인'})).toHaveCount(0);
  // Wait for each response's rendered state before advancing the fake clock again
  // Request entry alone does not prove response parsing and backoff registration completed
@@ -94,7 +93,7 @@ for(const [label,monthDelay,flightDelay] of [['month first',100,700],['flights f
  const sent:string[]=[];page.on('request',request=>{if(request.url().includes('/api/live/airport-months'))sent.push(new URL(request.url()).search);});
  await page.route('**/api/live/flights*',async route=>{await new Promise(resolve=>setTimeout(resolve,flightDelay));await route.fulfill({json:{mode:'live-flights',generatedAt:summary.generatedAt,serviceDateKst:'2026-10-10',flights:[],truncated:false,retrievedAt:summary.generatedAt}});});
  await page.route('**/api/live/airport-months*',async route=>{await new Promise(resolve=>setTimeout(resolve,monthDelay));await route.fulfill({json:reply()});});
- await page.goto('/ko/airport');const section=page.getByTestId('airport-month-flights');
+ await page.goto('/ko/airport-countries?mode=zones&building=all&date=2026-10-10');const section=page.getByTestId('airport-month-flights');
  await expect(section).toContainText('+200%');await section.scrollIntoViewIfNeeded();await page.waitForTimeout(1000);
  expect(sent).toEqual(['?month=2026-10']);
 });
@@ -106,21 +105,20 @@ test('a comparison month chosen for one date does not carry over to another date
  await page.route('**/api/live/summary*',async route=>{const date=new URL(route.request().url()).searchParams.get('date')??summary.todayKst;await route.fulfill({json:{...summary,serviceDateKst:date,airport:{...summary.airport,serviceDateKst:date}}});});
  await page.route('**/api/live/airport-months*',route=>route.fulfill({json:reply(new URL(route.request().url()).searchParams.get('month')??undefined)}));
  await page.route('**/api/live/flights*',route=>{const date=new URL(route.request().url()).searchParams.get('date')??summary.todayKst;return route.fulfill({json:{mode:'live-flights',generatedAt:summary.generatedAt,serviceDateKst:date,flights:[],truncated:false,retrievedAt:summary.generatedAt}});});
- await page.goto('/ko/airport');
+ await page.goto('/ko/airport-countries?mode=zones&building=all&date=2026-10-10');
  await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
  const select=page.getByTestId('airport-month-flights').locator('select');
  await expect(select).toHaveValue('2026-10');
  // The first month response can replace the section. Keep the date controls in
  // view and let selectOption resolve the live selector when it is needed.
- await showDateChoices(page);
- const shortcuts=page.locator('.date-nav-shortcuts button');
+ const date=page.locator('.airport-country-zones input[type=date]');
  await expect(select).toHaveValue('2026-10');
  // Visit yesterday and come back, so both summaries are cached.
- await shortcuts.nth(0).click();await expect(select).toHaveValue('2026-10');await shortcuts.nth(1).click();await expect(select).toHaveValue('2026-10');
+ await date.fill('2026-10-09');await expect(select).toHaveValue('2026-10');await date.fill('2026-10-10');await expect(select).toHaveValue('2026-10');
  await select.selectOption('2026-09');await expect(select).toHaveValue('2026-09');
  // A cached date keeps the block mounted; the choice still must not follow.
- await shortcuts.nth(0).click();await expect(select).toHaveValue('2026-10');
+ await date.fill('2026-10-09');await expect(select).toHaveValue('2026-10');
  // Coming back starts fresh too, as it always did.
- await shortcuts.nth(1).click();await expect(select).toHaveValue('2026-10');
- await select.selectOption('2026-09');await shortcuts.nth(2).click();await expect(select).toHaveValue('2026-10');
+ await date.fill('2026-10-10');await expect(select).toHaveValue('2026-10');
+ await select.selectOption('2026-09');await date.fill('2026-10-11');await expect(select).toHaveValue('2026-10');
 });

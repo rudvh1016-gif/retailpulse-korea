@@ -28,13 +28,13 @@ export const metadata: Metadata = {
   title: pageTitle('ko'),
   description: pageDescription('ko'),
   icons: {
-    icon: [{ url: "/favicon-20261213b.ico", sizes: "16x16 32x32 48x48", type: "image/x-icon" }, { url: "/favicon-20261213b.svg", type: "image/svg+xml" }, { url: "/icon-192-20261213b.png", sizes: "192x192", type: "image/png" }],
-    shortcut: "/favicon-20261213b.ico",
+    icon: [{ url: "/favicon-20261216.ico", sizes: "16x16 32x32 48x48", type: "image/x-icon" }, { url: "/favicon-20261216.svg", type: "image/svg+xml" }, { url: "/icon-192-20261216.png", sizes: "192x192", type: "image/png" }],
+    shortcut: "/favicon-20261216.ico",
     // iOS ignores the manifest icons when adding to the home screen and
     // reads this one instead; without it the icon is a blurry screenshot.
-    apple: [{ url: "/apple-touch-icon-20261213b.png", sizes: "180x180", type: "image/png" }],
+    apple: [{ url: "/apple-touch-icon-20261216.png", sizes: "180x180", type: "image/png" }],
   },
-  manifest: "/manifest-20261213b.webmanifest",
+  manifest: "/manifest-20261216.webmanifest",
   // Opens full screen from the iPhone home screen, under the product name.
   appleWebApp: { capable: true, title: "KORETAIL", statusBarStyle: "default" },
   robots: isStagingDeployment

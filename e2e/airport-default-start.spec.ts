@@ -4,7 +4,7 @@ import {routeSummary,SUMMARY_FIXTURE} from './summary-fixture';
 for(const width of [390,1440])test(`default start preserves dated direct routes and history ${width}`,async({page,request},testInfo)=>{
  await page.setViewportSize({width,height:900});await page.route('**/api/live/summary*',routeSummary(SUMMARY_FIXTURE));
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
- for(const manifest of ['/manifest.webmanifest','/manifest-20261007.webmanifest','/manifest-20261213.webmanifest','/manifest-20261213b.webmanifest']){
+ for(const manifest of ['/manifest.webmanifest','/manifest-20261007.webmanifest','/manifest-20261213.webmanifest','/manifest-20261213b.webmanifest','/manifest-20261216.webmanifest']){
   const body=await (await request.get(manifest)).json();expect(body.id).toBe('/');expect(body.start_url).toBe('/ko');
  }
  await page.goto('/?date=2026-10-01&area=hongdae');await expect(page).toHaveURL(/\/ko\?date=2026-10-01&area=hongdae/);

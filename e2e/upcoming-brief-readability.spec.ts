@@ -21,13 +21,15 @@ for(const lang of ['ko','en','zh','ja'])test(`upcoming ${lang}: 320px, keyboard 
   await expect(event.locator('.focus-event-country img')).toHaveAttribute('alt','');
   const detail=event.locator('details'),toggle=detail.locator('summary');
   expect((await toggle.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  if(lang==='ja'){
-   const hasFlightReference=await detail.locator('.focus-planning-flight-note').count()>0;
-   await expect(toggle).toHaveText(hasFlightReference?'日程の詳細・選択日の便数参考':'日程の詳細');
-  }
-  await expect(detail).not.toHaveAttribute('open','');await expect(detail.locator('.focus-holiday-gloss')).not.toBeVisible();
+  const caption={ko:'선택일 출발편',en:'Selected-day departures',zh:'所选日期出发航班',ja:'選択日の出発便'}[lang]!;
+  await expect(toggle).toHaveText(caption);
+  await expect(event.locator('a')).toHaveCount(0);
+  const metric=detail.locator('.event-country-flights');
+  await expect(metric).toHaveAttribute('data-country',(await event.getAttribute('data-country'))!);
+  await expect(metric).toHaveAttribute('data-flight-day','2026-10-19');
+  await expect(detail).not.toHaveAttribute('open','');await expect(metric).toBeHidden();
   await toggle.focus();await page.keyboard.press('Enter');await expect(detail).toHaveAttribute('open','');
-  await expect(detail.locator('.focus-holiday-gloss')).toBeVisible();await expect(detail.locator('a')).toHaveAttribute('href',/^https:\/\//);
+  await expect(metric.locator('.staff-route-metric')).toBeVisible();
   expect(await brief.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   await toggle.focus();await page.keyboard.press('Space');await expect(detail).not.toHaveAttribute('open','');
   // A second open/close must leave the same native focus target and content intact.

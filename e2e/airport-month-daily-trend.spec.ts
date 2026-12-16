@@ -155,11 +155,13 @@ for (const count of [22, 31]) {
       const first = (await bars.first().boundingBox())!;
       const second = (await bars.nth(1).boundingBox())!;
       expect(second.x - first.x).toBeGreaterThanOrEqual(43.9);
-      expect(first.width).toBeCloseTo((second.x - first.x) * .66, 1);
+      expect(first.width).toBeCloseTo((second.x - first.x) * .36, 1);
       expect(first.width).toBeGreaterThan(5.5);
       expect(first.width).toBeLessThan(second.x-first.x);
       await expect(bars.first()).toHaveAttribute('data-value','40000');
       await buttons.nth(1).hover();
+      await expect(chart.locator('.month-chart-tip')).toContainText('40,100');
+      await expect(bars.nth(1)).toHaveCSS('fill','rgb(7, 76, 201)');
       await expect(chart.locator('.airport-month-readout')).toContainText('40,100');
       const targets = await buttons.evaluateAll(elements => elements.map(element => { const box = element.getBoundingClientRect(); return { left: box.left, right: box.right }; }));
       for (let index = 1; index < targets.length; index++) expect(targets[index].left).toBeGreaterThanOrEqual(targets[index - 1].right - .1);

@@ -52,18 +52,18 @@ export function AirportFlowFigure({ chartId, timeline, layers = null, lang = "ko
     return () => observer.disconnect();
   }, []);
   const height = width < 560 ? 184 : 224;
-  const referenceMax = reference ? Math.max(0, ...reference.hours.map((hour) => hour.value)) : 0;
+  const [compare,setCompare]=useState(false);
+  const referenceMax = reference && compare ? Math.max(0, ...reference.hours.map((hour) => hour.value)) : 0;
   const layout = useMemo(() => flowLayout({ timeline, layers, width, height, peakStartAt, nowBandStart, nowBandProgress, scaleFloor: referenceMax }),
     [timeline, layers, width, height, peakStartAt, nowBandStart, nowBandProgress, referenceMax]);
   const hourOf = (iso: string) => Math.round((Date.parse(iso) - layout.dayStart) / 3_600_000);
-  const forecastLine=layout.bands.map((band,index)=>`${index>0&&layout.bands[index-1].end===band.start?'L':'M'}${band.mid},${layout.base-band.value/layout.maxBand*(layout.base-layout.top)}`).join(' ');
   const referenceHours = reference ? [...reference.hours].sort((a, b) => a.startHour - b.startHour) : [];
   const referenceLine = referenceHours.map((hour, index) => {
     const x = layout.left + (hour.startHour + hour.endHour) / 2 / 24 * (layout.right - layout.left);
     const y = layout.base - hour.value / layout.maxBand * (layout.base - layout.top);
     return `${index > 0 && referenceHours[index - 1].endHour === hour.startHour ? 'L' : 'M'}${x},${y}`;
   }).join(' ');
-  const referenceAt = (iso: string) => reference?.hours.find((hour) => hour.startHour === hourOf(iso)) ?? null;
+  const referenceAt = (iso: string) => !compare?null:reference?.hours.find((hour) => hour.startHour === hourOf(iso)) ?? null;
 
   // Touch ends with pointerleave. Keep the focused hour independently of mouse hover.
   const [pointerStart, setPointerStart] = useState<string | null>(null);
@@ -85,7 +85,7 @@ export function AirportFlowFigure({ chartId, timeline, layers = null, lang = "ko
     const box=svg.getBoundingClientRect();
     const x=(event.clientX-box.left)*width/Math.max(box.width,1);
     const band=layout.bands.find(b=>x>=b.x&&x<b.x+b.width);
-    if(!direct){if(event.type==='pointerdown')setTouch(null);setPointerStart(band?.start??null);return;}
+    if(!direct){if(event.type==='pointerdown'&&band)setTouch({start:band.start,scope:terminal});setPointerStart(band?.start??null);return;}
     setPointerStart(null);
     setFocusedStart(null);
     setTouch(band?{start:band.start,scope:terminal}:null);
@@ -108,8 +108,9 @@ export function AirportFlowFigure({ chartId, timeline, layers = null, lang = "ko
 
   const tip = hover ? (() => {
     const band = layout.bands[hover.index];
-    const lines = [`${clock(band.start)} ~ ${clock(band.end)} KST`, `${people(band.value)}${unit}`];
-    if (layout.stacked) lines.push(layout.layers.map((layer) => `${layer.key} ${people(layer.values[hover.index])}`).join(" · "));
+    const end=band.end===layout.bands.at(-1)?.end&&clock(band.end)==='00:00'?'24:00':clock(band.end);
+    const lines = departures?[`${clock(band.start)}–${end}   ${people(band.value)}${unit}`]:[`${clock(band.start)} ~ ${end} KST`, `${people(band.value)}${unit}`];
+    if (layout.stacked&&(!departures||compare)) lines.push(layout.layers.map((layer) => `${layer.key} ${people(layer.values[hover.index])}`).join(" · "));
     const past = referenceAt(band.start);
     if (past && reference) lines.push(`${reference.short} ${people(past.value)}${unit}`);
     const w = Math.max(...lines.map(textWidth)) + 20, h = 12 + lines.length * 15;
@@ -122,6 +123,9 @@ export function AirportFlowFigure({ chartId, timeline, layers = null, lang = "ko
   return <figure className="av-figure airport-flow" ref={figureRef} role="group" aria-label={label} data-bands={layout.bands.length} data-chart-material="ink-silver">
     <p className="airport-model-scope" data-testid="airport-model-scope" data-terminal={terminal}>{airportModelScope(terminal,lang)}</p>
     {showModel && <AirportSceneModel scope={terminal} lang={lang} className="airport-hourly-concept"/>}
+    {reference&&<button className="flow-compare-toggle" type="button" aria-pressed={compare} onClick={()=>setCompare(!compare)}>
+      <i aria-hidden="true"/>{reference.label}
+    </button>}
     {/* No role="img" here: the figure itself is the labelled group, and the band
         rects inside are real keyboard stops that an image role would hide. */}
     <svg id={chartId} ref={svgRef} width="100%" height={height} viewBox={`0 0 ${width} ${height}`}
@@ -131,19 +135,17 @@ export function AirportFlowFigure({ chartId, timeline, layers = null, lang = "ko
       <g className="airport-hourly-prisms" aria-hidden="true" pointerEvents="none">
         {layout.bands.map((band, index) => {
           const barHeight = band.value / layout.maxBand * (base - top);
-          const w = band.width * .64, x = band.mid-w/2;
+          const w = band.width * .48, x = band.mid-w/2;
           const y = base - barHeight;
           const finish = band.now ? "now" : layout.now && band.x >= layout.now.x ? "ahead" : "elapsed";
           const lower = layout.stacked ? layout.layers[0].values[index] / layout.maxBand * (base - top) : 0;
           return barHeight > 0 && <g className="chart-fill-y-svg" key={`${band.start}-${barHeight}-${lower}`} data-start={band.start} data-value={band.value} data-height={barHeight} data-finish={finish}>
-            <rect x={x} y={y} width={w} height={barHeight} rx={Math.min(1.5,barHeight/2)} style={{fill:departures?'#4483ee':finish==='now'?'#80b2a4':finish==='ahead'?'#aec5d8':'#43617f'}}/>
-            {departures && lower > 0 && lower < barHeight && <line x1={x} x2={x+w} y1={base-lower} y2={base-lower} stroke="#fff" strokeWidth="1.5" />}
+            <rect x={x} y={y} width={w} height={barHeight} rx={Math.min(1.5,barHeight/2)} data-active={active===band||undefined} style={{fill:departures?(active===band||band.peak?'#074cc9':'#4483ee'):finish==='now'?'#80b2a4':finish==='ahead'?'#aec5d8':'#43617f'}}/>
             {!departures&&lower>0&&<rect x={x} y={base-lower} width={w} height={lower} style={{fill:band.now?'#b8d6ca':'#7194b2'}}/>}
           </g>;
         })}
       </g>
-      {reference&&<path className="airport-flow-forecast-line" d={forecastLine} fill="none" stroke="#294864" strokeWidth="2" pointerEvents="none" aria-hidden="true"/>}
-      {reference && <g className="airport-flow-reference" aria-hidden="true" pointerEvents="none" data-month={reference.month}>
+      {reference && compare && <g className="airport-flow-reference" aria-hidden="true" pointerEvents="none" data-month={reference.month}>
         <path d={referenceLine} fill="none" stroke="#7d858c" strokeWidth="2" strokeDasharray="5 3" strokeLinejoin="round" strokeLinecap="round" />
       </g>}
       <line className="av-rule airport-flow-base" x1={left} x2={right} y1={base} y2={base} />
@@ -161,44 +163,45 @@ export function AirportFlowFigure({ chartId, timeline, layers = null, lang = "ko
         {nowBand&&<text className="airport-flow-now-value" x={right} y={18} textAnchor="end">{people(nowBand.value)}{unit} · KST</text>}
       </g>}
 
-      {hover && tip && !readingBelow && <g className="airport-flow-tip" pointerEvents="none">
+      {hover && tip && (departures||!readingBelow) && <g className="airport-flow-tip" pointerEvents="none">
         <line x1={hover.x} x2={hover.x} y1={top} y2={base} />
         <circle cx={hover.x} cy={hover.y} r={4.5} />
-        <rect x={tip.x - tip.w / 2} y={tip.y} width={tip.w} height={tip.h} rx={3} />
+        <rect x={tip.x - tip.w / 2} y={tip.y} width={tip.w} height={tip.h} rx={9} />
         {tip.lines.map((line, index) => <text key={index} x={tip.x} y={tip.y + 17 + index * 15} textAnchor="middle" className={index === 1 ? "strong" : undefined}>{line}</text>)}
       </g>}
 
       {/* The full column is a target, including short bars. Missing hours remain empty. */}
       {layout.bands.map(band => <rect key={band.start} className={["airport-flow-band", band.now ? "now" : "", band.peak ? "peak" : ""].filter(Boolean).join(" ")}
         x={band.x} y={top} width={band.width} height={base - top} tabIndex={0} pointerEvents="all" cursor="pointer"
-        onClick={event => event.currentTarget.focus({preventScroll:true})}
+        onClick={event => {event.currentTarget.focus({preventScroll:true});setTouch({start:band.start,scope:terminal});}}
         onFocus={()=>{setPointerStart(null);setFocusedStart(band.start);}}
         onKeyUp={e=>{if(e.key==='Tab')setTouch(null);}}
         onBlur={() => setFocusedStart(null)}
         onKeyDown={event => {
-          if (event.key === "Escape") { setPointerStart(null); event.currentTarget.blur(); }
+          if (event.key === "Escape") { clearSelection(); event.currentTarget.blur(); }
+          if(event.key==='ArrowLeft'||event.key==='ArrowRight'){
+            event.preventDefault();
+            const next=event.key==='ArrowLeft'?event.currentTarget.previousElementSibling:event.currentTarget.nextElementSibling;
+            if(next instanceof SVGRectElement){clearSelection();next.focus();}
+          }
         }}
         data-active={active===band||undefined} data-start={band.start} aria-label={`${clock(band.start)} ~ ${clock(band.end)} KST · ${people(band.value)}${referenceAt(band.start) && reference ? ` · ${reference.short} ${people(referenceAt(band.start)!.value)}` : ""}`}>
-        <title>{`${clock(band.start)} ~ ${clock(band.end)} KST · ${people(band.value)}${referenceAt(band.start) && reference ? ` · ${reference.short} ${people(referenceAt(band.start)!.value)}` : ""}`}</title>
       </rect>)}
     </svg>
     <div className="kt-hour-reading" data-touch={readingBelow||undefined} role="status" aria-live="polite" aria-atomic="true">
       {active?<><span>{clock(active.start)}–{hourOf(active.end)===24?'24:00':clock(active.end)}</span>
         <strong>{people(active.value)}{unit}</strong>
-        {readingBelow&&tip?.lines.slice(2).map(line=><small key={line}>{line}</small>)}</>:
-        <span>{({ko:'막대를 누르거나 좌우로 밀어 인원을 확인하세요',en:'Tap or slide to see the passenger count',zh:'点按或滑动查看人数',ja:'タップまたはスライドで人数を確認'})[lang]}</span>}
+        {readingBelow&&tip?.lines.slice(departures?1:2).map(line=><small key={line}>{line}</small>)}</>:
+        <span>{({ko:'시간별 예상 인원',en:'Tap or slide to see the passenger count',zh:'点按或滑动查看人数',ja:'タップまたはスライドで人数を確認'})[lang]}</span>}
     </div>
     <ul className="av-legend airport-flow-legend">
-      {reference&&<li data-testid="airport-flow-forecast-legend"><i style={{background:'#294864',blockSize:2,alignSelf:'center'}}/>{({ko:'선택일 공식 예상',en:'Official forecast for selected day',zh:'所选日官方预测',ja:'選択日の公式予測'})[lang]}</li>}
+      {reference&&compare&&<li data-testid="airport-flow-forecast-legend"><i style={{background:'#4483ee',blockSize:8,alignSelf:'center'}}/>{({ko:'선택일 공식 예상',en:'Official forecast for selected day',zh:'所选日官方预测',ja:'選択日の公式予測'})[lang]}</li>}
       {!departures && layout.now && <li><i className="past" />{copy.past[lang]}</li>}
       {!departures && layout.now && <li><i className="ahead" />{copy.ahead[lang]}</li>}
-      {layout.stacked && departures && <li>{layout.layers.map((layer,index)=>
-        layer.key + " " + (index===0 ? {ko:"하단",en:"below",ja:"下段",zh:"下层"} : {ko:"상단",en:"above",ja:"上段",zh:"上层"})[lang]
-      ).join(" · ")}</li>}
       {layout.stacked && !departures && layout.layers.map((layer, index) => <li key={layer.key}><i className={index === 0 ? "stack-lower" : "stack-upper"} />{layer.key}</li>)}
-      {reference && <li data-testid="airport-flow-reference-legend"><i className="reference" style={{ background: "#7d858c", blockSize: 2, alignSelf: "center" }} />{reference.label}</li>}
+      {reference && compare && <li data-testid="airport-flow-reference-legend"><i className="reference" style={{ background:"none",borderTop:"2px dashed #7d858c",inlineSize:20,alignSelf:"center" }} />{reference.label}</li>}
     </ul>
-    {reference && <details className="airport-flow-reference-details"><summary>{({ko:'회색선 기준 보기',en:'Grey-line reference',zh:'查看灰线依据',ja:'灰色線の基準を見る'})[lang]}</summary><p className="prep-note airport-flow-reference-note">{reference.note} <a href="https://www.data.go.kr/data/15095070/openapi.do" target="_blank" rel="noreferrer">{({ko:'출처: 인천국제공항공사',en:'Source: Incheon International Airport Corporation',zh:'来源：仁川国际机场公社',ja:'出典: 仁川国際空港公社'})[lang]} ↗</a></p></details>}
+    {reference && <details className="airport-flow-reference-details"><summary>{({ko:'비교 기준',en:'Grey-line reference',zh:'查看灰线依据',ja:'灰色線の基準を見る'})[lang]}</summary><p className="prep-note airport-flow-reference-note">{reference.note} <a href="https://www.data.go.kr/data/15095070/openapi.do" target="_blank" rel="noreferrer">{({ko:'출처: 인천국제공항공사',en:'Source: Incheon International Airport Corporation',zh:'来源：仁川国际机场公社',ja:'出典: 仁川国際空港公社'})[lang]} ↗</a></p></details>}
     {showModel && <p className="prep-note airport-hourly-model-note">{copy.concept[lang]}</p>}
   </figure>;
 }

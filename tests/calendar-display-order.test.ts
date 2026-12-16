@@ -68,7 +68,7 @@ test('all localized country contexts render Korea-first country sections with ch
 });
 test('brief display sorting is after representative selection and preserves representative selection and route-flight joins',()=>{
  const source=readFileSync(new URL('../app/airport-focus-preview.tsx',import.meta.url),'utf8');
- for(const code of ['sortCalendarEvents(events).map(event=>','sortCalendarEvents(ending).map(event=>','sortCalendarEvents(currentEvents).map(event=>','flights={flights}','flights={context.eventFlights}'])assert.ok(source.includes(code),code);
+ for(const code of ['events={sortCalendarEvents(events)}','events={sortCalendarEvents(ending)}','sortCalendarEvents(currentEvents).map(event=>','flights={flights}','flights={context.eventFlights}'])assert.ok(source.includes(code),code);
 });
 test('home removes only next-month presentation while full month preparation data stays available',()=>{
  const source=readFileSync(new URL('../app/airport-focus-preview.tsx',import.meta.url),'utf8'),brief=source.slice(source.indexOf('function PreparationBrief('),source.indexOf('function SelectedCountryChanges('));

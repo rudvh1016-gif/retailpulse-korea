@@ -8,14 +8,19 @@ import {preparationEvents} from '../lib/preparation-calendar';
 import manual from '../data/official-calendar/priority-country-multiyear.json';
 import type {CalendarEvent} from '../lib/calendar-context.mjs';
 const events=preparationEvents('2026-10-30');
-test('every country gets one-sentence meaning and closed applicability/source without research logs',()=>{
+test('country schedules keep conditions and suppress official links in Korean',()=>{
  for(const event of events){
   for(const lang of ['ko','zh'] as const){
    const description=preparationDescription(event,lang);
    assert.doesNotMatch(description.meaning,/[.!?。！？]/);
    const html=renderToStaticMarkup(h(PreparationEventSource,{event,lang}));
    assert.match(html,/^<details(?: class="[^"]*")?>/);assert.doesNotMatch(html,/<details[^>]* open/);
-   assert.ok(html.includes(event.verifiedAt));assert.ok(html.includes(event.sourceURL.replaceAll('&','&amp;')));
+   if(lang==='ko'){
+    assert.match(html,/<summary>적용 대상<\/summary>/);
+    assert.doesNotMatch(html,/<a |공식 일정|공식 날짜 확인/);
+   }else{
+    assert.ok(html.includes(event.verifiedAt));assert.ok(html.includes(event.sourceURL.replaceAll('&','&amp;')));
+   }
    if(lang==='zh')assert.doesNotMatch(html,/[가-힣]/);
   }
  }

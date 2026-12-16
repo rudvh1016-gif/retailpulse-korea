@@ -12,14 +12,14 @@ test('future event keeps selected-day flight reference inside closed evidence in
   const html=renderToStaticMarkup(h(PreparationEvent,{event,lang,flights:eventFlights(),planning:true}));
   const [visible,evidence]=html.split('<details');
   assert.match(visible,/<h4>/);assert.match(visible,/11\/03/);assert.doesNotMatch(visible,/event-country-flights|data-flight-day|staff-route-metric/);
-  assert.match(evidence,/^ class="focus-event-details">/);assert.match(evidence,/focus-planning-flight-note/);assert.match(evidence,/data-flight-day="2026-10-22"/);assert.match(evidence,/https:\/\/example.test\/jp/);
+  assert.match(evidence,/^ class="focus-event-details">/);assert.match(evidence,/<summary>/);assert.match(evidence,/data-flight-day="2026-10-22"/);assert.doesNotMatch(evidence,/example.test|공식 일정/);
  }
 });
 test('current event separates event dates, flight date, count and unrounded comparison basis',()=>{
  const html=renderToStaticMarkup(h(PreparationEvent,{event,flights:eventFlights()}));
  assert.ok(html.indexOf('focus-event-dates')<html.indexOf('event-country-flights'));
  const metric=renderToStaticMarkup(h(EventCountryFlights,{country:'JP',label:'일본',context:eventFlights(),lang:'ko'}));
- assert.match(metric,/event-flight-context/);assert.match(metric,/event-flight-baseline/);assert.match(metric,/data-flight-day="2026-10-22"/);
+ assert.match(metric,/event-flight-context/);assert.match(metric,/09월 일평균 대비/);assert.match(metric,/data-flight-day="2026-10-22"/);
 });
 test('arrival hides only its model while departure flow and statistics remain',()=>{
  const source=readFileSync('app/airport-live-signals.tsx','utf8');

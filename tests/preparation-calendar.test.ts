@@ -51,7 +51,7 @@ test('calendar renders flag and small name per day with accessible expansion, +N
 });
 test('full list retains explanations and scope/check date while compact mode has no month grid',()=>{
  const provider=(full:boolean)=>renderToStaticMarkup(React.createElement(AirportFocusData.Provider,{value:{asOf,trends:[],checkedAt:null,preview:false,failed:false}},React.createElement(HolidayList,{full})));
- const html=provider(true);assert.match(html,/preparation-country-glass/);assert.match(html,/preparation-month-grid/);assert.match(html,/다가오는 30일 일정/);assert.match(html,/공식 자료 확인 2026-10-19/);assert.match(html,/KASI 자동 수집 성공/);assert.match(html,/휴일·방학을 확인한 목록은 아닙니다/);assert.match(html,/불교 우안거의 끝을 기념/);
+ const html=provider(true);assert.match(html,/preparation-country-glass/);assert.match(html,/preparation-month-grid/);assert.match(html,/다가오는 30일 일정/);assert.doesNotMatch(html,/공식 자료 확인 2026-10-19|공식 일정 ↗/);assert.match(html,/KASI 자동 수집 성공/);assert.match(html,/휴일·방학을 확인한 목록은 아닙니다/);assert.match(html,/holiday-area/);
  assert.doesNotMatch(provider(false),/preparation-month-grid/);
 });
 test('arrival action preserves exact anchor and reused icon, without video, new image or unbounded motion',()=>{
