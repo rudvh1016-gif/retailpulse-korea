@@ -1,13 +1,14 @@
-/** Optional follow-up in the existing record job only. No collection, retry or scheduler. */
+/** Optional follow-up in existing record and morning maintenance jobs. No collection, retry or scheduler. */
 import { isDeepStrictEqual } from 'node:util';
 import { publicAreaIds } from '../lib/areas';
 import { lookupAirline } from '../lib/airline-country';
 import { AIRPORT_STATS_SCHEMA_VERSION } from '../lib/airport-monthly-stats';
 import { decodeAirportStatsMonth, type StoredAirportMonth } from '../lib/airport-monthly-stats-read';
+import { dailyMaintenance } from './d1-maintenance';
 import { historyBudget } from '../lib/d1-history';
 import { sha256 } from '../lib/hash';
 import { kstDayOf, shiftKstDay } from '../lib/kst';
-import { canonicalOperationalJob, fullyVerified, measureSource, matchPublicEvidence, type SourceMeasurement } from '../lib/operational-evidence';
+import { canonicalOperationalJob, fullyVerified, measureSource, matchPublicEvidence, readPublicSummary, type SourceMeasurement } from '../lib/operational-evidence';
 import { summarizeScheduledBriefing, type ScheduledBriefingRow } from '../lib/scheduled-briefing';
 import { SEOUL_SUBWAY_MAPPING_VERSION, SUBWAY_AREA_STATIONS } from '../lib/subway-ridership';
 import { summarizeSubwayTrend, SUBWAY_TREND_WINDOW_DAYS } from '../lib/subway-trend';
@@ -114,26 +115,69 @@ function healthyEvent(db:D1Database, pending:Pending, m:SourceMeasurement, now:s
       health.schema_version,health.detail,id,m.runId,run.started_at,run.finished_at,id,run.started_at);
 }
 
-export async function recheckDaily(db:D1Database, now:string, body:unknown, usage:Usage|null, get:typeof fetch=fetch) {
-  const day=kstDayOf(now), summary=body as PublicSummary;
-  const results:Record<string,string>={};
-  if (!usage || !historyBudget(usage) || usage.rowsRead>2_950_000 || usage.rowsWritten>39_000) return {state:'BUDGET_UNVERIFIED_OR_RESERVED'};
-  if (summary?.mode!=='live-summary'||summary.serviceDateKst!==day||summary.readStatus?.status!=='COMPLETE'||
-      !Array.isArray(summary.sources)) return {state:'PUBLICATION_UNVERIFIED'};
-  const pending=await db.prepare(`SELECT fingerprint,source_id,contract_version,last_seen FROM operational_incidents
+function budgetReason(usage:Usage|null) {
+  if (!usage || ![usage.rowsRead,usage.rowsWritten].every(n=>Number.isSafeInteger(n) && n>=0)) return 'ACCOUNT_USAGE_UNAVAILABLE';
+  if (usage.rowsRead>2_950_000) return 'READ_RESERVE';
+  if (usage.rowsWritten>39_000) return 'WRITE_RESERVE';
+  return historyBudget(usage) ? null : 'HISTORY_RESERVE';
+}
+
+// Account analytics may lag behind the just committed cleanup. Count that
+// job's observed spend again rather than risk charging from a stale sample.
+export async function recheckAfterMaintenance(db:D1Database, env:NodeJS.ProcessEnv,
+  local:Usage & {unmeasuredStatements:number}, readUsage:()=>Promise<Usage|null>,
+  get:typeof fetch=fetch, clock:()=>number=Date.now) {
+  const inWindow=()=>{
+    try {return dailyMaintenance(env,clock());} catch {return false;}
+  };
+  if (!inWindow()) return {state:'OUTSIDE_WINDOW'};
+  if (local.unmeasuredStatements!==0 || ![local.rowsRead,local.rowsWritten].every(n=>Number.isSafeInteger(n) && n>=0))
+    return {state:'BUDGET_UNVERIFIED_OR_RESERVED',reason:'LOCAL_USAGE_UNAVAILABLE'};
+  const account=await readUsage();
+  const reason=budgetReason(account);
+  if (!account || reason) return {state:'BUDGET_UNVERIFIED_OR_RESERVED',reason};
+  const usage={
+    rowsRead:account.rowsRead+local.rowsRead,rowsWritten:account.rowsWritten+local.rowsWritten,
+  };
+  if (!inWindow()) return {state:'OUTSIDE_WINDOW'};
+  return recheckDaily(db,new Date(clock()).toISOString(),undefined,usage,get,inWindow,clock);
+}
+
+function readPending(db:D1Database) {
+  return db.prepare(`SELECT fingerprint,source_id,contract_version,last_seen FROM operational_incidents
     WHERE logical_job='collect-production.yml' AND source_id IN (?,?,?,?,?) AND current_state IN ('OPEN','DEGRADED')
     AND failure_class IN ('EXECUTION_ERROR','HUMAN_REVIEW_REQUIRED') ORDER BY fingerprint LIMIT 17`)
     .bind(flight,enrich,schedule,bands,subway).all<Pending>();
+}
+
+export async function recheckDaily(db:D1Database, now:string, body:unknown, usage:Usage|null,
+  get:typeof fetch=fetch, inWindow:()=>boolean=()=>true, clock:()=>number=Date.now) {
+  const day=kstDayOf(now);
+  const results:Record<string,string>={};
+  const reason=budgetReason(usage);
+  if (reason) return {state:'BUDGET_UNVERIFIED_OR_RESERVED',reason};
+  const pending=await readPending(db);
   if(!pending.success || !pending.results || pending.results.length>16) return {state:'LEDGER_UNVERIFIED'};
+  if(!pending.results.length) return {state:'CHECKED',results,remaining:0};
+  // The deployment already read its summary. Only morning maintenance needs a new one.
+  if (body===undefined) {
+    try {body=await readPublicSummary(get);} catch {return {state:'PUBLICATION_UNVERIFIED'};}
+    now=new Date(clock()).toISOString();
+  }
+  if (!inWindow()) return {state:'OUTSIDE_WINDOW'};
+  const summary=body as PublicSummary;
+  if (summary?.mode!=='live-summary'||summary.serviceDateKst!==day||summary.readStatus?.status!=='COMPLETE'||
+      !Array.isArray(summary.sources)) return {state:'PUBLICATION_UNVERIFIED'};
   let flights:SourceMeasurement|undefined;
   for (const id of new Set(pending.results.map(row=>row.source_id))) {
-    results[id]='PENDING';
+    results[id]='NEWER_RECEIPT_UNVERIFIED';
     try {
       if(id===flight || id===enrich) flights??=await measureSource(db,flight,now,{airportRecovery:true});
       const m=id===flight ? flights! : await measureSource(db,id,now);
       const eligible=pending.results.filter(row=>row.source_id===id && row.contract_version===m.contractVersion &&
         time(row.last_seen)<time(m.run?.started_at) && time(row.last_seen)<time(m.health?.last_retrieved_at));
       if (!eligible.length || canonicalOperationalJob(id)!=='collect-production.yml' || !freshReceipt(m,summary,day)) continue;
+      results[id]='PROJECTION_UNVERIFIED';
       if(id===flight || id===enrich) {
         const a1=flights!;
         const expected=Number(/today unique physical (\d+);/.exec(String(a1.run?.detail))?.[1]);
@@ -141,6 +185,7 @@ export async function recheckDaily(db:D1Database, now:string, body:unknown, usag
            !fullyVerified({...a1,publicValid:matchPublicEvidence(a1,summary)})) continue;
         // A2 enriches the same physical flights. Its own stored hash and public
         // source receipt are required in addition to A1's complete projection.
+        if(id===enrich) results[id]='ENRICHMENT_UNVERIFIED';
         if(id===enrich && (!m.storageValid || !a1.sample.some(row=>typeof row.a2_source_hash==='string' && /^[a-f0-9]{64}$/.test(row.a2_source_hash)))) continue;
       } else if (id===schedule) {
         if ((summary.airport?.scheduledBriefing as Row)?.basis==='OFFICIAL_DEPARTURE_SCHEDULE') {
@@ -151,6 +196,7 @@ export async function recheckDaily(db:D1Database, now:string, body:unknown, usag
       } else if (id===subway) {
         if(!await matchSubway(db,day,summary,String(m.run?.detail))) continue;
       } else if (id!==bands || !await matchBands(db,day,summary,get)) continue;
+      if (!inWindow()) return {state:'OUTSIDE_WINDOW',results};
       const saved=await db.batch(eligible.map(row=>healthyEvent(db,row,m,now)));
       results[id]=saved.length===eligible.length && saved.every(r=>r.success && r.meta?.changes===1) ? 'VERIFIED' : 'RECHECK_LEDGER';
     } catch {
@@ -158,5 +204,7 @@ export async function recheckDaily(db:D1Database, now:string, body:unknown, usag
       results[id]='UNVERIFIED';
     }
   }
-  return {state:'CHECKED',results};
+  const after=await readPending(db);
+  if(!after.success || !after.results || after.results.length>16) return {state:'LEDGER_UNVERIFIED',results};
+  return {state:'CHECKED',results,remaining:after.results.length};
 }

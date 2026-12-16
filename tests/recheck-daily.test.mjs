@@ -96,3 +96,90 @@ test('a newer failed run blocks a stale success, and missing enrichment never bo
   await f.check(undefined,()=>f.db.raw.prepare("INSERT INTO collector_runs(run_id,source_id,started_at,status) VALUES('later',?,?,'ERROR')").run(bands,now));
   assert.deepEqual(await f.open(),[bands,enrich,enrich,subway].sort());
 });
+
+const maintenanceAt=Date.parse(day+'T00:40:00Z');
+const owner={
+  GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_REF:'refs/heads/main',GITHUB_RUN_ATTEMPT:'1',
+  GITHUB_WORKFLOW_REF:'rudvh1016-gif/retailpulse-korea/.github/workflows/collect-realtime.yml@refs/heads/main',
+  RPK_MAINTENANCE_UTC:day+'T00:37Z',
+};
+const observed={rowsWritten:13118,rowsRead:15000,unmeasuredStatements:0};
+const current={rowsWritten:13160,rowsRead:50000};
+
+test('account usage failure, reserved reads and reserved writes remain distinct closed gates',async t=>{
+  const f=await fixture(t);
+  for(const [usage,reason] of [[null,'ACCOUNT_USAGE_UNAVAILABLE'],[{rowsWritten:0,rowsRead:NaN},'ACCOUNT_USAGE_UNAVAILABLE'],
+    [{rowsWritten:39001,rowsRead:0},'WRITE_RESERVE'],[{rowsWritten:0,rowsRead:2950001},'READ_RESERVE']]){
+    const result=await f.check(usage);
+    assert.equal(result.state,'BUDGET_UNVERIFIED_OR_RESERVED');
+    assert.equal(result.reason,reason);
+  }
+  assert.equal((await f.open()).length,7);
+  assert.equal(f.reads(),0);
+});
+
+test('scheduled follow-up rejects stale tickets, missing usage and unmeasured or excessive local spend before D1 or public reads',async ()=>{
+  const {recheckAfterMaintenance}=await import('../scripts/recheck-daily.ts');
+  let requests=0;
+  const blocked=()=>{requests++;throw Error('unexpected I/O')};
+  const run=(local,usage,env=owner,clock=()=>maintenanceAt)=>recheckAfterMaintenance(
+    {prepare:blocked},env,local,async()=>usage,blocked,clock);
+  for(const [local,usage,reason] of [[observed,null,'ACCOUNT_USAGE_UNAVAILABLE'],
+    [{...observed,unmeasuredStatements:1},current,'LOCAL_USAGE_UNAVAILABLE'],
+    [{...observed,rowsRead:-1},current,'LOCAL_USAGE_UNAVAILABLE'],
+    [observed,{...current,rowsWritten:26000},'WRITE_RESERVE'],
+    [observed,{...current,rowsRead:2940000},'READ_RESERVE']]){
+    assert.equal((await run(local,usage)).reason,reason);
+  }
+  for(const env of [{...owner,GITHUB_RUN_ATTEMPT:'2'},{...owner,GITHUB_WORKFLOW_REF:'manual',RPK_MAINTENANCE_UTC:''}]){
+    assert.equal((await run(observed,current,env)).state,'OUTSIDE_WINDOW');
+  }
+  assert.equal((await run(observed,current,owner,()=>maintenanceAt+90*60000)).state,'OUTSIDE_WINDOW');
+  assert.equal(requests,0);
+});
+
+test('morning check uses today’s public values, counts remaining incidents and never substitutes the official schedule',async t=>{
+  const {recheckAfterMaintenance}=await import('../scripts/recheck-daily.ts');
+  const f=await fixture(t);
+  f.summary.airport.scheduledBriefing.basis='OFFICIAL_DEPARTURE_SCHEDULE';
+  let calls=0;
+  const get=async url=>{
+    calls++;
+    if(url==='https://koretaildata.com/api/live/summary')return Response.json(f.summary);
+    assert.equal(url,'https://koretaildata.com/api/live/airport-passenger-stats?month=2026-12');
+    return Response.json(f.stats);
+  };
+  const run=()=>recheckAfterMaintenance(f.db,owner,observed,async()=>current,get,()=>maintenanceAt);
+  const first=await run();
+  assert.equal(first.state,'CHECKED');
+  assert.equal(first.results[schedule],'FALLBACK_NOT_PUBLISHED');
+  assert.equal(first.remaining,1);
+  assert.deepEqual(await f.open(),[schedule]);
+  assert.equal(calls,2);
+  f.summary.airport.scheduledBriefing.basis='PARTIAL_SCHEDULE';
+  assert.equal((await run()).remaining,0);
+  assert.deepEqual(await f.open(),[]);
+  assert.equal((await run()).remaining,0);
+  assert.equal(calls,3);
+  assert.equal(f.db.raw.prepare('SELECT count(*) n FROM operational_incident_events').get().n,14);
+});
+
+test('unreachable published values or a window expiring while fetching evidence cannot close an incident',async t=>{
+  const {recheckAfterMaintenance}=await import('../scripts/recheck-daily.ts');
+  const f=await fixture(t);
+  let clock=maintenanceAt;
+  const run=get=>recheckAfterMaintenance(f.db,owner,observed,async()=>current,get,()=>clock);
+  assert.equal((await run(async()=>new Response(null,{status:503}))).state,'PUBLICATION_UNVERIFIED');
+  assert.equal((await run(async()=>{clock+=90*60000;return Response.json(f.summary)})).state,'OUTSIDE_WINDOW');
+  assert.equal((await f.open()).length,7);
+});
+
+test('late receipt during month comparison is counted in the final ledger read',async t=>{
+  const f=await fixture(t);
+  const result=await f.check({rowsRead:2950000,rowsWritten:39000},()=>{
+    f.db.raw.prepare("INSERT INTO collector_runs(run_id,source_id,started_at,status) VALUES('newer',?,?,'ERROR')").run(bands,now);
+  });
+  assert.equal(result.results[bands],'RECHECK_LEDGER');
+  assert.equal(result.remaining,1);
+  assert.deepEqual(await f.open(),[bands]);
+});
