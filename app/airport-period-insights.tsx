@@ -86,6 +86,13 @@ function LocalizedGlance({children,briefing,date,lang}:{children:ReactNode;brief
  const {mountSettings}=useContext(GlanceSlots)??{};
  const [stage,setStage]=useState<HTMLDivElement|null>(null);
  const query=useQuery(),raw=query.get('insight'),view=(lang==='ja'?glanceTabs(lang):tabs).some(([key])=>key===raw)?raw!:'overview';
+ useEffect(()=>{
+  if(lang!=='ko'||location.pathname!=='/ko'||location.search||location.hash||history.state?.visitedShift||performance.getEntriesByType('navigation').some(n=>(n as PerformanceNavigationTiming).type==='back_forward'))return;
+  try{if(localStorage.getItem('koretail-shift-first-v1')==='1'&&localStorage.getItem('koretail-business-v1')){
+   history.replaceState({...history.state,visitedShift:true},'',location.pathname+'?insight=briefing');
+   window.dispatchEvent(new Event('koretail:analysis-nav'));
+  }}catch{/* A blocked preference leaves the airport overview unchanged. */}
+ },[lang]);
  const analysis=view!=='overview'&&view!=='briefing';
  const active=lang==='ko'&&analysis?'rhythm':view;
  return <section className="airport-insight-shell" data-insight={active} aria-label={t('인천공항 한눈에')}>
@@ -102,6 +109,7 @@ function LocalizedGlance({children,briefing,date,lang}:{children:ReactNode;brief
   {lang!=='ko'&&<GlanceTabNavigation view={view} lang={lang}/>}
   <div id="airport-insight-overview" role="tabpanel" aria-labelledby="airport-insight-tab-overview" hidden={view!=='overview'}><GlanceStage.Provider value={stage}>{children}</GlanceStage.Provider></div>
   {view==='briefing'&&<div id="airport-insight-briefing" role="tabpanel" aria-labelledby="airport-insight-tab-briefing">{briefing}</div>}
+  {analysis&&lang==='ko'&&<a className="usage-briefing" href={'/ko?insight=briefing'+(date?'&date='+date:'')+'#shift-report'}>보고 문구 만들기</a>}
   {analysis&&<div id="airport-insight-analysis" role="tabpanel" aria-labelledby={'airport-insight-tab-'+active}>
    {lang==='ko'&&<label className="comparison-view">출발편 비교 기준
     <select value={view} onChange={e=>navigate('insight',e.target.value)}>
