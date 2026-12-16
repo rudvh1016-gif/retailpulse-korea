@@ -749,6 +749,9 @@ html:has(#kt-directory[open]) {overflow:hidden}
  .app.lang-ko .site-header .topbar :is(.k-header-actions,.header-meta:has(.kt-preferences)) {
   display:flex;align-items:center;gap:15px;min-width:0;margin:0;white-space:normal
  }
+ /* The empty portal and its fallback must not occupy two grid columns during navigation. */
+ .app.lang-ko .site-header .topbar > .k-header-actions:empty {display:none}
+ .app.lang-ko .site-header .topbar > .k-header-actions:empty + .header-meta {grid-column:3;grid-row:1}
  .app.lang-ko .site-header .topbar .kt-preferences {order:0}
  .app.lang-ko .site-header .topbar .k-exchange {order:1;flex:none;width:225px}
  .app.lang-ko .site-header .topbar :is(.kst-chip,.k-asof){display:inline-flex;justify-content:flex-end;align-items:center;min-width:124px}
