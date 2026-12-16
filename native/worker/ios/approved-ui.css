@@ -399,6 +399,59 @@ dialog .dismiss { float: right; font-size: 1.5rem; font-weight: 400 }
   .primary { color: #0f1725 }
 }
 
+/* With Dynamic Type the tab bar gets its own row, outside the reading area. */
+:root[data-large] body { height:100dvh; display:flex; flex-direction:column }
+:root[data-large] .shell {
+  min-height:0; width:100%; flex:1; overflow:auto; padding-bottom:16px;
+  margin-block:0; scroll-padding-block:10px 16px
+}
+:root[data-large] nav {
+  position:relative; inset:auto; flex:none; width:calc(100% - 26px);
+  margin:6px auto calc(8px + env(safe-area-inset-bottom))
+}
+:root[data-large] .shift-launch { flex-direction:column }
+:root[data-large] .shift-launch [data-go] { white-space:normal; padding-block:8px }
+:root[data-large] .shift-launch #shift { display:flex; align-items:center; justify-content:space-between; gap:4px 12px; padding:6px 10px }
+:root[data-large] #shift-label { flex:1 1 5.4em }
+:root[data-large] #shift-hours { white-space:nowrap; flex:none; font-size:min(.855rem, 10vw) }
+:root[data-large] .metrics { grid-template-columns:minmax(0,1fr); padding:0 12px }
+:root[data-large] .metrics button { flex-flow:row wrap; text-align:left; justify-content:space-between; gap:4px 10px; padding:10px 0 }
+:root[data-large] .metrics button+button { border-left:0; border-top:1px solid #cdddeca8 }
+:root[data-large] .metrics b { font-size:min(1.05rem, 11vw); font-variant-numeric:tabular-nums; margin-left:auto }
+:root[data-large] .brief { padding:16px 12px 12px }
+:root[data-large] .hero-copy { padding-left:0; max-width:100% }
+:root[data-large] .welcome { width:26%; top:3px; right:2% }
+:root[data-large] #source-info { min-height:44px; max-width:73%; margin:0; line-height:1.32 }
+:root[data-large] #daily { width:max-content; max-width:100%; font-size:min(1.65rem, 10vw) }
+:root[data-large] #filters { container-type:inline-size }
+:root[data-large] .places { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
+:root[data-large] .places button { padding-block:7px }
+@container (min-width:14em) {
+  :root[data-large] .places { grid-template-columns:repeat(4,minmax(0,1fr)) }
+}
+:root[data-large] .quick { grid-template-columns:repeat(3,minmax(0,1fr)); row-gap:14px }
+:root[data-large] #fields { grid-template-columns:repeat(auto-fit,minmax(min(100%,7.2rem),1fr)) }
+:root[data-large] #fields select { min-width:0; max-width:100% }
+:root[data-large] .shiftbox strong { font-size:min(1.65rem,12vw) }
+:root[data-large] .shiftbox > b { display:block; font-variant-numeric:tabular-nums }
+:root[data-large] .stats { grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr)) }
+:root[data-large] .utility { flex-wrap:wrap }
+:root[data-large] .check { align-items:baseline }
+:root[data-large] .check input { flex:none }
+
+#writer { padding-block:16px; border-top:1px solid var(--rule); margin-top:16px }
+#writer label { display:grid; gap:6px; margin-block:12px; font-weight:600 }
+#writer :is(select,textarea,input:not([type="checkbox"])) { color:inherit; background:var(--quiet); width:100%; min-height:48px; font:inherit; font-size:1rem; font-weight:450; border:1px solid var(--rule); border-radius:10px; padding:10px; cursor:text }
+#writer fieldset { padding:8px 12px; border:1px solid var(--rule); margin:16px 0; border-radius:12px }
+#writer legend { font-weight:650 }
+#writer fieldset label { display:flex; align-items:center; min-height:44px; gap:10px; font-weight:500; margin:0 }
+#writer input[type=checkbox] { min-height:20px; min-width:20px; flex:none; margin:0; accent-color:var(--blue) }
+#writer-phrases button { text-align:left; justify-content:flex-start; color:var(--blue); width:100%; padding-block:9px; border-top:1px solid var(--rule) }
+#writer-preview { background:var(--quiet); padding:14px; border-radius:12px; font:inherit; white-space:pre-wrap; overflow-wrap:anywhere }
+#writer-status, #writer-length { color:var(--muted); font-size:.875rem }
+#writer-confirm button { width:100%; color:var(--blue) }
+#writer-confirm #writer-delete { color:var(--red) }
+
 /* Keep the work summary compact, with a clear tap target for every ranked route. */
 #flight-sections .country {
   grid-template-columns: 14px 24px minmax(59px,1fr) minmax(25px,1.3fr) 49px 34px;

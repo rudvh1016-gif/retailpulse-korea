@@ -4,6 +4,7 @@
   const $ = id => document.getElementById(id);
   const all = selector => Array.from(document.querySelectorAll(selector));
   const root = document.documentElement;
+  const externalRate = root.hasAttribute('data-external-rate');
   const worker = window.KoretailWorkerData;
   const tabs = {work:'forecast', airport:'airport', countries:'countries-panel', guide:'guide'};
   const languages = ['ko', 'en', 'zh', 'ja'];
@@ -77,6 +78,11 @@
   let exchange = null, exchangeRequest = 0, exchangeDay, exchangeLoading = false, exchangeFailed = false;
   // A temporary lookup never changes the saved shift. Relative day choices
   // roll forward at KST midnight, while a calendar selection stays fixed.
+  const writer = window.createShiftWriter(text => {
+    if (text !== shareText) $('share-state').textContent = '';
+    shareText = text;
+    $('share').disabled = !text;
+  });
   const filters = {};
   for (const key of Object.keys(tabs)) filters[key] = {place:settings.place, offset:0};
   const selected = () => filters[tab];
@@ -150,11 +156,19 @@
     $('shift-hours').textContent = shiftText();
   }
 
+  function percentMagnitude(value) {
+    const abs = Math.abs(value);
+    return (abs > 0 && abs < 0.5 ? '<1' : number(Math.round(abs))) + '%';
+  }
+  function reportChange({label,value}) {
+    if (!Number.isFinite(value)) return label + ' · ' + t('unknown');
+    const direction = value > 0 ? ' ' + t('increase') : value < 0 ? ' ' + t('decrease') : '';
+    return label + ' 대비 ' + percentMagnitude(value) + direction;
+  }
   function change(value) {
     const item = node('span', t('unknown'));
     if (!Number.isFinite(value)) return item;
-    const abs = Math.abs(value);
-    const magnitude = (abs > 0 && abs < 0.5 ? '<1' : number(Math.round(abs))) + '%';
+    const magnitude = percentMagnitude(value);
     const direction = value > 0 ? '+' : value < 0 ? '△ ' : '';
     const formatted = node('span', direction + magnitude);
     formatted.setAttribute('aria-hidden', 'true');
@@ -357,24 +371,29 @@
     }
     const observations = Array.from(groups.values()).map(congestion =>
       worker.readCheckpoint({...summary, airport:{...airport, congestion}}, activeDay, congestion[0].terminal)
-    ).filter(wait => wait.status === 'current' && wait.minutes > 0)
+    ).filter(wait => wait.status === 'current' && wait.minutes != null)
       .sort((a,b) => b.minutes - a.minutes || Number(b.lowerBound) - Number(a.lowerBound) || (a.scope + a.zone).localeCompare(b.scope + b.zone));
     observationExpiry = Math.min(...observations.map(wait => Date.parse(wait.observedAt) + 20 * 60_000));
     // Redrawing a wait card removes expired observations. Retain their
     // deadline for the next foreground refresh without polling the API.
     firstWaitExpiry = Math.min(firstWaitExpiry, observationExpiry);
     function details(scope) {
-      const rows = observations.filter(wait => !scope || wait.scope === scope).map(wait => {
+      const rows = observations.filter(wait => wait.minutes > 0 && (!scope || wait.scope === scope)).map(wait => {
         const row = node('p');
         if (isLongWait(wait)) row.dataset.waitAlert = 'true';
         row.append(node('span', wait.scope + ' · ' + wait.zone), node('small', formatTime(wait.observedAt) + ' ' + t('observed')),
           node('b',number(wait.minutes) + t('minutes') + (wait.lowerBound ? t('atLeast') : '')));
         return row;
       });
+      for (const wait of observations) {
+        if (wait.minutes === 0 && (!scope || wait.scope === scope)) {
+          rows.push(node('small', [wait.scope, wait.zone, formatTime(wait.observedAt), t('zeroWait')].join(' · ')));
+        }
+      }
       $('gates').replaceChildren(...(rows.length ? rows : [node('p',t('noWait'))]));
     }
     details();
-    $('wait-basis').textContent = (observations.length ? t('byPosition') : t('noWait')) + (place === 'CONCOURSE' ? ' · ' + t('t1Scope') : '');
+    $('wait-basis').textContent = (observations.length ? t('byPosition') : t('noWait')) + (observations.some(wait => wait.minutes === 0) ? ' · ' + t('zeroWait') : '') + (place === 'CONCOURSE' ? ' · ' + t('t1Scope') : '');
     const terminals = [];
     for (const scope of scopes) {
       const rows = observations.filter(wait => wait.scope === scope);
@@ -389,16 +408,22 @@
       line.setAttribute('aria-label', scope + ' ' + t('checkpoint'));
       line.dataset.scope = scope;
       const longest = rows[0].minutes;
-      const varying = rows.some(wait => wait.minutes !== longest);
+      const varying = rows.some(wait => wait.minutes > 0 && wait.minutes !== longest);
       // Keep the same physical slot for each checkpoint as observations expire.
       const zones = scope === 'T2' ? ['1A','1B','1C','1D','2A','2B','2C','2D']
         : ['1E','1W','2E','2W','3E','3W','4E','4W','5E','5W','6E','6W'];
       for (const zone of zones) {
         const wait = rows.find(item => item.zone === zone);
-        const slot = node('li'), card = node(wait ? 'button' : 'div'), value = node('b');
+        const slot = node('li'), card = node(wait && wait.minutes > 0 ? 'button' : 'div'), value = node('b');
         card.className = 'wait-card';
         card.append(node('span',zone),value);
-        if (wait) {
+        if (wait?.minutes === 0) {
+          // A reported zero does not establish that the lane is operating.
+          slot.dataset.zeroWait = 'true';
+          withUnit(value, '0', 'minutes');
+          card.append(node('small', formatTime(wait.observedAt) + ' · ' + t('zeroWait')));
+          card.lastElementChild.className = 'sr';
+        } else if (wait) {
           withUnit(value, number(wait.minutes) + (wait.lowerBound ? '+' : ''), 'minutes');
           if (isLongWait(wait)) card.dataset.waitAlert = 'true';
           if (varying && wait.minutes === longest) card.dataset.longest = 'true';
@@ -596,7 +621,10 @@
     $('forecast-basis').textContent = !total ? headline : scope === 'T1' ? t('t1Scope') : t('hourlyBasis');
     graph(whole,allHours ? whole : forecast);
     waits(place);
-    const comparisons = [7,28].map(days => stat(t(days === 7 ? 'previousWeek' : 'previousFour'), change(total ? comparison(scope, days) : null)));
+    const periods = [7,28].map(days => ({
+      label:t(days === 7 ? 'previousWeek' : 'previousFour'), value:total ? comparison(scope, days) : null
+    }));
+    const comparisons = periods.map(({label,value}) => stat(label, change(value)));
     const daily = total ? total + t('people') : t('unknown');
     $('day-summary').replaceChildren(
       stat(t('total'), daily, source),
@@ -614,8 +642,15 @@
     const sum = bands.reduce((sum,b) => sum+b.people,0);
     $('briefing').replaceChildren(peak,node('b',headline),node('p',t(place) + ' ' + t('hourlyPeople')),amount,
       node('small',bands.length ? shiftText() + ' ' + t('subtotal') + ' ' + people(sum) : source));
-    shareText = bands.length ? ['KORETAIL', activeDay + ' · ' + scopeLine, t('metric') + ' · ' + headline, highest + t('people'), source, saved].filter(Boolean).join('\n') : '';
-    $('share').disabled = !shareText;
+    const basic = bands.length ? ['KORETAIL', activeDay + ' · ' + scopeLine, t('metric') + ' · ' + headline, highest + t('people'), source, saved].filter(Boolean).join('\n') : '';
+    writer.update(basic ? {
+      basic, ko:settings.lang==='ko', key:activeDay+'/'+place, date:activeDay+' · '+scopeLine,
+      peak:t(briefingShift() ? 'shiftPeak' : 'dayPeak')+' '+headline+' · '+highest+t('people'),
+      daily:t('total')+' '+daily,
+      subtotal:shiftText()+' '+t('subtotal')+' '+people(sum),
+      compare:periods.map(reportChange).join('\n'),
+      basis:[source, saved, '예상 출국객은 실제 이용객 수와 다를 수 있습니다.'].filter(Boolean).join('\n')
+    } : null);
   }
 
   function taskList() {
@@ -655,6 +690,18 @@
     }
   }
 
+  // One foreground recovery when the first load has no cached forecast.
+  // A stale controller, navigation, backgrounding or reset cancels the retry.
+  async function readSummary(date, controller) {
+    const options = {signal:controller.signal, fetcher:readApi, storage};
+    const first = await worker.loadDay(date, options);
+    if (first.status !== 'error' || controller.signal.aborted || document.hidden || !navigator.onLine) return first;
+    await new Promise(resolve => setTimeout(resolve, 1500));
+    if (controller !== request || controller.signal.aborted || document.hidden ||
+        !navigator.onLine || tab === 'countries' || date !== day()) return first;
+    return worker.loadDay(date, options);
+  }
+
   function refresh(force = false) {
     renderHeader();
     if (exchangeDay && exchangeDay !== dateOf(0)) loadExchange();
@@ -682,7 +729,7 @@
       activeDay = next;
       loaded = null;
       chosenHour = null;
-      worker.loadDay(next, {signal:controller.signal, fetcher:readApi, storage}).then(result => {
+      readSummary(next, controller).then(result => {
         if (controller !== request) return;
         loaded = result;
         if (tab !== 'countries') renderData();
@@ -795,6 +842,15 @@
       (item.dateEvidence === 'EXPLICIT_SOURCE_DATE' && item.serviceDateKst <= isoDay(Date.parse(checkedDay) + dayMs));
   }
   function renderExchange() {
+    if (externalRate) {
+      $('fx-label').textContent = t('currency');
+      $('fx-short').textContent = t('rateLink');
+      $('fx-head').dataset.state = 'external';
+      $('fx-head').setAttribute('aria-label', t('currency') + ' · ' + t('rateLink'));
+      $('fx').querySelector('.rate-card').hidden = true;
+      $('fx-detail').textContent = t('rateExternal');
+      return;
+    }
     if (exchange && !verifiedRate(exchange)) exchange = null;
     const date = exchange?.serviceDateKst;
     const historic = date && date !== dateOf(0);
@@ -818,7 +874,7 @@
     ].filter(Boolean).join('\n');
   }
   async function loadExchange() {
-    if (exchangeLoading) return;
+    if (externalRate || exchangeLoading) return;
     const seq = ++exchangeRequest;
     exchangeDay = dateOf(0);
     exchangeLoading = true;
@@ -867,7 +923,7 @@
     $('guide-error').textContent = validShift(shift) ? '' : t('short');
     if (!validShift(shift)) {
       $('briefing').textContent = t('short');
-      shareText = '';
+      writer.update(null);
       $('share-state').textContent = '';
       $('share').disabled = true;
       return;
@@ -899,6 +955,7 @@
   });
   $('confirm').addEventListener('click', () => {
     try {
+      writer.reset();
       for (const key of [prefKey,taskKey,'koretail-business-v1',...[0,1,2].map(slot => 'koretail-worker-forecast-v1-' + slot)]) localStorage.removeItem(key);
     } catch {
       $('reset').close();
@@ -936,6 +993,7 @@
     taskList();
     openSettings();
     refresh();
+    document.querySelector('.shell').scrollTop = 0;
     window.scrollTo(0,0);
   });
   for (const dialog of all('dialog')) {
@@ -1011,10 +1069,18 @@
     tab = next;
     refresh();
     $('title').focus({preventScroll:true});
+    document.querySelector('.shell').scrollTop = 0;
     window.scrollTo(0, 0);
   });
-  window.addEventListener('online', () => { refresh(true); loadExchange(); });
-  window.addEventListener('offline', () => refresh(true));
+  let wasOffline = false;
+  window.addEventListener('online', () => {
+    // A real reconnect can supersede a failed offline read. Coalesce bursts.
+    if (request && !loaded && Date.now() - summaryRequestedAt < 1000 && !wasOffline) return;
+    wasOffline = false;
+    refresh(true);
+    loadExchange();
+  });
+  window.addEventListener('offline', () => { wasOffline = true; refresh(true); });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
       if (!$('fx').open) renderExchange();

@@ -36,6 +36,7 @@
       sources:[{vendor:'shilla',observation:{...fx, verified:false, krwPerUnit:1500},observations}]
     }}));
     const calls = [];
+    let firstLoad = true;
     await page.route('**/api/live/flights?*', route => {
       const date = new URL(route.request().url()).searchParams.get('date');
       calls.push(route.request().url());
@@ -52,6 +53,7 @@
       const day = new URL(route.request().url()).searchParams.get('date');
       calls.push(route.request().url());
       if (!online) return route.abort();
+      if (firstLoad) { firstLoad = false; return route.abort(); }
       if (pendingSummary) await pendingSummary;
       const start = Date.parse(day+'T00:00:00+09:00');
       const rows = Array.from({length:24},(_,h)=>({targetStartAt:new Date(start+h*3600000).toISOString(),targetEndAt:new Date(start+(h+1)*3600000).toISOString(),expectedPassengers:day===tomorrow ? 200+h : hourly[h]}));
@@ -59,6 +61,10 @@
       return route.fulfill({json:{serviceDateKst:day,generatedAt:stamp,airport:{
         serviceDateKst:day,
         forecastCoverage:{byTerminal:{T1:'COMPLETE',T2:partial?'PARTIAL':'COMPLETE'}},
+        periodComparisons:{T2:Object.fromEntries([[7,-1.2],[28,12]].map(([days,value])=>[days,{passengers:{
+          baselineAt:new Date(Date.parse(day)-days*86400000).toISOString().slice(0,10),
+          minPercent:value,maxPercent:value,baselineMin:100,baselineMax:100
+        }}]))},
         passengerForecastRetrievedAtByTerminal:{T1:stamp,T2:stamp},
         passengerForecastTimelineByTerminal:{T1:rows,T2:rows},
         scheduledBriefing:{serviceDateKst:day,basis:'OFFICIAL_DEPARTURE_SCHEDULE',scheduled,capped},
@@ -73,6 +79,7 @@
     await page.goto('http://127.0.0.1:4183/worker-preview/live.html');
     await page.locator('#peak.time').waitFor();
     assert.match(await page.locator('#peak').textContent(), /06–07/);
+    assert.equal(calls.filter(url=>url.includes('/summary?')).length, 2, 'one recovery after a cold-start transport failure');
     assert.equal(await page.locator('#day-summary dd').nth(1).innerText(), '6편');
     assert.equal(await page.locator('.brand img').evaluate(img => img.complete && img.naturalWidth > 0), true);
     assert.equal(await page.locator('.welcome').evaluate(img => img.complete && img.naturalWidth > 0), true);
@@ -188,12 +195,16 @@
     assert.equal(await line.locator('[data-wait-alert] b').evaluate(el=>getComputedStyle(el).color),'rgb(255, 151, 162)');
     assert.equal(await line.locator('[data-longest] > span').innerText(),'1B');
     assert.equal(await line.locator('div.wait-card').count(),6);
+    assert.equal(await line.locator('[data-zero-wait] b').innerText(), '0분');
+    assert.match(await page.locator('#wait-basis').textContent(), /운영 여부 확인 필요/);
+    assert.equal(await line.locator('li').nth(3).locator('b').innerText().then(s=>s.trim().startsWith('—')),true);
     const slots = await line.locator('li').evaluateAll(items=>items.map(i=>i.getBoundingClientRect().toJSON()));
     assert.ok(slots.every((slot,i)=>slot.y===slots[0].y&&(!i||slot.x<slots[i-1].x)));
     assert.equal(await line.locator('.wait-card').first().evaluate(n=>getComputedStyle(n,'::after').content),'none');
     assert.ok(await line.evaluate(el=>el.querySelector('li').getBoundingClientRect().right<=el.getBoundingClientRect().right+1));
     await page.locator('#wait-line .wait-card').first().click();
     assert.equal(await page.locator('#wait-sheet #gates > p').count(), 2);
+    assert.match(await page.locator('#gates > small').innerText(), /1C.*0분 관측/);
     assert.deepEqual(await page.locator('#gates [data-wait-alert] b').allTextContents(), ['45분']);
     await page.locator('#wait-sheet .dismiss').click();
     await page.locator('[data-tab="work"]').click();
@@ -315,6 +326,28 @@
     assert.equal(await page.locator('[data-offset="0"]').getAttribute('aria-pressed'), 'true');
     await selectTab('guide');
     assert.equal(await page.locator('#progress').innerText(), '2 / 4');
+    await page.selectOption('#writer-kind','office');
+    await page.fill('#writer-fixed','피크 전 개점 점검');
+    await page.fill('#writer-situation','포장 자재 확인');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('koretail-writer-office-v1')),null);
+    await page.click('#writer-save');
+    await page.fill('#writer-action','쇼핑백 보충');
+    await page.locator('#writer-form details summary').click();
+    await page.locator('#writer-phrases button').last().click();
+    const report=await page.innerText('#writer-preview');
+    assert.match(report,/쇼핑백 보충/);
+    assert.deepEqual(report.split('\n').filter(line=>line.includes('같은 요일')),
+      ['전주 같은 요일 대비 1% 감소','4주 전 같은 요일 대비 12% 증가']);
+    assert.match(report,/추가 입고/);
+    assert.doesNotMatch(report,/07:00–15:30/);
+    await page.locator('#share').click();
+    assert.equal(await page.evaluate(()=>window.shared),report);
+    await page.selectOption('#writer-kind','team');
+    assert.doesNotMatch(await page.innerText('#writer-preview'),/쇼핑백 보충/);
+    await page.selectOption('#writer-kind','office');
+    assert.equal(await page.innerText('#writer-preview'),report);
+    assert.match(await page.evaluate(()=>localStorage.getItem('koretail-writer-office-v1')),/쇼핑백 보충/);
+    await page.selectOption('#writer-kind','basic');
     await page.locator('#calendar-open').click();
     await page.locator('#day-input').fill(today);
     await page.locator('#day-form [type=submit]').click();
@@ -361,6 +394,11 @@
       for (const tab of ['work','airport','countries','guide']) {
         await selectTab(tab);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'large text ' + lang + ' ' + tab);
+        assert.ok(await page.evaluate(()=>document.querySelector('.shell').getBoundingClientRect().bottom <= document.querySelector('nav').getBoundingClientRect().top+1),'tabs must not cover the reading area');
+        if(tab==='work') assert.ok(await page.evaluate(()=>{
+          const el=document.querySelector('#shift-hours');
+          return el.scrollWidth<=el.clientWidth+1 && el.offsetHeight<parseFloat(getComputedStyle(el).lineHeight)*1.5;
+        }),'shift hours stay on a single line');
         const unnamed = await page.evaluate(() => [...document.querySelectorAll('button, a, select, summary, input')].filter(el =>
           el.checkVisibility() && !el.getAttribute('aria-label') && !el.innerText.trim() && !el.labels?.length).map(el => el.outerHTML));
         assert.deepEqual(unnamed, [], 'control name ' + lang + ' ' + tab + ' ' + unnamed.join('; '));
@@ -388,6 +426,7 @@
     await page.waitForFunction(() => document.querySelector('#wait-line').innerText.includes('44분') &&
       !document.querySelector('#wait-line').innerText.includes('45분'));
     assert.equal(summaryCalls(), startCalls + 1);
+    assert.equal(await page.locator('[data-zero-wait]').count(), 0);
     // Expired readings can be removed by a redraw before the foreground event.
     const expired = new Date(afterBreak.getTime() + 2 * 60_000);
     await page.clock.setFixedTime(expired);

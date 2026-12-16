@@ -12,6 +12,7 @@
   <script defer src="./worker-data.js"></script>
   <script defer src="./strings.js"></script>
   <script defer src="./destinations.js"></script>
+  <script defer src="./shift-writer.js"></script>
   <script defer src="./live.js"></script>
 </head>
 <body>
@@ -132,6 +133,32 @@
       </div>
       <h2 id="briefing-title"></h2>
       <dl id="comparisons"></dl>
+      <section id="writer" hidden aria-label="인계문과 보고서">
+        <label>공유할 문구<select id="writer-kind"><option value="basic">간단 공유</option><option value="team">교대 인계</option><option value="office">본사 보고</option></select></label>
+        <div id="writer-form" hidden>
+          <label>제목<input id="writer-title" maxlength="40" autocomplete="off"></label>
+          <fieldset><legend>포함할 공항 자료</legend>
+            <label><input type="checkbox" id="writer-peak">시간대별 피크와 예상 인원</label>
+            <label><input type="checkbox" id="writer-daily">하루 예상 출국객</label>
+            <label><input type="checkbox" id="writer-subtotal">근무시간과 해당 구간 합계</label>
+            <label><input type="checkbox" id="writer-compare">하루 예보 비교</label>
+          </fieldset>
+          <label>매번 넣을 문구<textarea id="writer-fixed" maxlength="140" rows="2" autocomplete="off" placeholder="예) 아래 내용은 교대 전 확인 기준입니다."></textarea></label>
+          <p class="note">아래 세 항목은 선택한 날짜와 구역에만 남습니다. 고객 정보와 회사 기밀은 적지 마세요.</p>
+          <label><span id="label-situation">현장 상황</span><textarea id="writer-situation" rows="2" maxlength="160" autocomplete="off"></textarea></label>
+          <label><span id="label-action">완료한 조치</span><textarea id="writer-action" rows="2" maxlength="160" autocomplete="off"></textarea></label>
+          <label><span id="label-request">다음 조 확인 사항</span><textarea id="writer-request" rows="3" maxlength="160" autocomplete="off"></textarea></label>
+          <details><summary>확인·요청 문구 추가</summary><div id="writer-phrases"></div></details>
+          <p class="note">저장을 선택하면 이 기기에만 자동으로 저장됩니다. 공유 전 내용을 확인하세요.</p>
+          <button type="button" id="writer-save" class="soft">이 기기에 저장</button>
+          <button type="button" id="writer-remove" class="danger">이 양식 삭제</button>
+          <div id="writer-confirm" hidden>이 양식과 해당 날짜별 기록을 모두 지울까요?
+            <button type="button" id="writer-cancel">취소</button><button type="button" id="writer-delete">모두 삭제</button>
+          </div>
+          <p id="writer-status" role="status"></p>
+          <h3>공유 미리보기</h3><pre id="writer-preview"></pre><small id="writer-length" role="status"></small>
+        </div>
+      </section>
       <button id="share" class="primary" data-t="share"></button>
       <p class="note" id="share-state" role="status"></p>
       <button class="soft" id="setup" data-dialog="prefs" aria-haspopup="dialog" data-t="setup"></button>
