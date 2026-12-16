@@ -306,19 +306,6 @@ for(const width of [390,1440])test(`empty comparison copy stays small without sh
  await page.screenshot({path:testInfo.outputPath(`empty-comparison-copy-${width}.png`),fullPage:true});
 });
 
-test('missing country days explain the exclusion and show the last complete day',async({page})=>{
- await records(page);
- await page.route('**/api/live/airport-days*',r=>r.fulfill({json:{
-  mode:'airport-days',date:new URL(r.request().url()).searchParams.get('date'),history:[],
-  countryDays:dates.map(date=>({country:'JP',scope:'ALL',date,complete:date<'2026-10-01',value:date<'2026-10-01'?150:null})),
- }}));
- await page.goto('/ko/airport-countries?mode=flights&date=2026-10-19');
- const frame=page.frameLocator('.airport-period-frame');
- await expect(frame.locator('#chart-title')).toHaveText('최근 집계일 · 2026-09-30');
- await expect(frame.locator('.country-gap')).toContainText('목적지와 터미널');
- await expect(frame.locator('#finding-title')).toHaveText('선택한 두 기간을 비교할 수 없습니다');
-});
-
 test('a repeated frame ready message cannot overwrite unsaved dates',async({page})=>{
  await records(page);
  await page.goto('/ko?date=2026-10-19&insight=rhythm');
@@ -336,4 +323,17 @@ test('a repeated frame ready message cannot overwrite unsaved dates',async({page
   });
  });
  await expect(first).toHaveValue('2026-09-12');
+});
+
+test('missing country days explain the exclusion and show the last complete day',async({page})=>{
+ await records(page);
+ await page.route('**/api/live/airport-days*',r=>r.fulfill({json:{
+  mode:'airport-days',date:new URL(r.request().url()).searchParams.get('date'),history:[],
+  countryDays:dates.map(date=>({country:'JP',scope:'ALL',date,complete:date<'2026-10-01',value:date<'2026-10-01'?150:null})),
+ }}));
+ await page.goto('/ko/airport-countries?mode=flights&date=2026-10-19');
+ const frame=page.frameLocator('.airport-period-frame');
+ await expect(frame.locator('#chart-title')).toHaveText('최근 집계일 · 2026-09-30');
+ await expect(frame.locator('.country-gap')).toContainText('목적지와 터미널');
+ await expect(frame.locator('#finding-title')).toHaveText('선택한 두 기간을 비교할 수 없습니다');
 });
