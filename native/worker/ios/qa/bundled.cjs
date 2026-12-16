@@ -207,7 +207,16 @@
     await page.locator('#wait-sheet .dismiss').click();
     await page.locator('[data-tab="work"]').click();
     assert.match(await page.locator('#wait-line').innerText(),/관측/);
+    // Match the installed app probe: a network transition while a prior
+    // live forecast is visible must actually test the new connection.
     online=false;
+    const callsAtDisconnect = calls.filter(url=>url.includes('/summary?')).length;
+    await page.evaluate(()=>{
+      window.dispatchEvent(new Event('online'));
+      window.dispatchEvent(new Event('online'));
+    });
+    await page.locator('#state').filter({hasText:/연결 실패.*저장본/}).waitFor();
+    assert.equal(calls.filter(url=>url.includes('/summary?')).length,callsAtDisconnect+1);
     await page.reload();
     await page.locator('#state').filter({hasText:/연결 실패.*저장본/}).waitFor();
     assert.doesNotMatch(await page.locator('#wait-line').innerText(),/45분/);

@@ -1075,7 +1075,8 @@
   });
   window.addEventListener('online', () => {
     if (document.hidden || loaded?.status === 'cleared' || (request && !loaded)) return;
-    if (loaded?.status === 'saved' || loaded?.status === 'error') refresh(true);
+    // A valid old response does not prove the newly connected network works.
+    refresh(true);
     loadExchange();
   });
   // iOS may deliver both events, or only pageshow on a restored page.
