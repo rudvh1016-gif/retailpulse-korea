@@ -10,6 +10,9 @@ test('both public paths work without scripts, accounts or runtime bindings', asy
     assert.equal(response.status, 200);
     assert.match(response.headers.get('content-type') ?? '', /^text\/html; charset=utf-8/i);
     assert.match(response.headers.get('cache-control') ?? '', /no-store/);
+    assert.deepEqual((response.headers.get('cache-control') ?? '').split(',').map(value => value.trim()).sort(),
+      ['no-store', 'no-transform']);
+    assert.doesNotMatch(response.headers.get('content-security-policy') ?? '', /(?:^|;)\s*(?:script-src(?:-elem)?|connect-src)\s+(?!'none')/i);
     assert.match(response.headers.get('content-security-policy') ?? '', /default-src 'none'/);
     const page = await response.text();
     assert.match(page, /<html lang="ko">/);
