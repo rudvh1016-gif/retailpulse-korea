@@ -108,8 +108,8 @@ function LocalizedGlance({children,briefing,date,lang}:{children:ReactNode;brief
   {(lang==='ko'||view==='overview')&&<div className="glance-stage" data-inactive={view!=='overview'||undefined} ref={setStage}/>}
   {lang!=='ko'&&<GlanceTabNavigation view={view} lang={lang}/>}
   <div id="airport-insight-overview" role="tabpanel" aria-labelledby="airport-insight-tab-overview" hidden={view!=='overview'}><GlanceStage.Provider value={stage}>{children}</GlanceStage.Provider></div>
-  {view==='briefing'&&<div id="airport-insight-briefing" role="tabpanel" aria-labelledby="airport-insight-tab-briefing">{briefing}</div>}
   {analysis&&lang==='ko'&&<a className="usage-briefing" href={'/ko?insight=briefing'+(date?'&date='+date:'')+'#shift-report'}>보고 문구 만들기</a>}
+  {view==='briefing'&&<div id="airport-insight-briefing" role="tabpanel" aria-labelledby="airport-insight-tab-briefing">{briefing}</div>}
   {analysis&&<div id="airport-insight-analysis" role="tabpanel" aria-labelledby={'airport-insight-tab-'+active}>
    {lang==='ko'&&<label className="comparison-view">출발편 비교 기준
     <select value={view} onChange={e=>navigate('insight',e.target.value)}>
