@@ -149,7 +149,10 @@ for (const count of [22, 31]) {
       const plot = (await chart.locator('.airport-month-plot').boundingBox())!;
       const ticks = (await chart.locator('.airport-month-ticks').boundingBox())!;
       const figure = (await chart.boundingBox())!;
-      const pitch = width<=600 ? 32 : 44;
+      const pitch = 44;
+      // The visible bars are slim. The entire date slot is the tap target.
+      const minTarget = await buttons.evaluateAll(nodes => Math.min(...nodes.map(node => node.getBoundingClientRect().width)));
+      expect(minTarget).toBeGreaterThanOrEqual(43.9);
       expect(plot.width).toBeCloseTo(Math.max(figure.width, count * pitch), 0);
       expect((await chart.locator('.airport-month-scroll').boundingBox())!.width).toBeCloseTo(figure.width,0);
       expect(ticks.width).toBeCloseTo(plot.width, 0);

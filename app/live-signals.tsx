@@ -1314,7 +1314,7 @@ function AirportMonthChart({ days, lang, numberLocale, unit, today }: {
   const showEachValue = days.length <= 5;
   // The plot, tick labels and touch targets move together. The readout
   // stays outside the scroll region so it always fits the phone.
-  const plotStyle = { minWidth: days.length > 5 ? slots * (compact ? 32 : 44) : undefined };
+  const plotStyle = { minWidth: days.length > 5 ? slots * 44 : undefined };
 
   // The running total is still COMPUTED — the readout below prints the selected
   // day's cumulative figure — it is simply no longer DRAWN. The owner removed
