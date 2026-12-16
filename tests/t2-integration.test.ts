@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {glanceFlights} from '../lib/airport-glance';
-import {integrationDay, mappedFlight, routeBrief} from '../lib/t2-integration';
+import {integrationDay, mappedFlight, numberChanges, routeBrief} from '../lib/t2-integration';
 
 const day='2026-12-17';
 const at=(d:string)=>Date.parse(d+'T00:00:00+09:00');
@@ -70,4 +70,22 @@ test('Paris and Istanbul use only published weekdays in this window',()=>{
  assert.equal(find(20,'KE901','CDG','OZ501'),'KE901');
  assert.equal(find(17,'KE955','IST','OZ551'),'KE955');
  assert.equal(find(18,'KE955','IST','OZ551'),undefined);
+});
+test('the offline reference uses the same dated OZ rules, never a departure count',()=>{
+ for(const invalid of ['2026-12-16','2026-12-27','2026-12-18junk'])assert.deepEqual(numberChanges(invalid),[]);
+ const seen=new Set<string>();
+ for(let d=17;d<=26;d++){
+  const date='2026-12-'+d, rows=numberChanges(date);
+  const order=rows.map(r=>Number(r.oz.slice(2)));
+  assert.deepEqual(order,[...new Set(order)].sort((a,b)=>a-b));
+  for(const {oz,ke,iata} of rows){
+   seen.add(oz);
+   const f={...row('r',ke,iata),scheduledAt:date+'T08:00:00+09:00'};
+   assert.equal(mappedFlight(oz,date,glanceFlights(date,[f],'T2').departures)?.flightNumber,ke,oz+' '+iata);
+   assert.equal(mappedFlight(oz,date,[]),null);
+  }
+ }
+ assert.equal(seen.size,70);
+ assert.equal(numberChanges(day).some(row=>row.oz==='OZ501'),false);
+ assert.equal(numberChanges('2026-12-20').find(row=>row.oz==='OZ501')?.ke,'KE901');
 });

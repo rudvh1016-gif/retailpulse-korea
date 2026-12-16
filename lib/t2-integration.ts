@@ -3,7 +3,6 @@ import type { MapFlight } from './airport-departure-map';
 import { isValidKstDay, kstDayOf } from './kst';
 
 export const t2Bulletin = 'https://www.airport.kr/co_ko/664/subview.do?enc=Zm5jdDF8QEB8JTJGYmJzJTJGY29fa28lMkY4NCUyRjEzOTc0NiUyRmFydGNsVmlldy5kbyUzRg%3D%3D';
-export const ozBulletin = 'https://flyasiana.com/C/KR/KO/customer/notice/detail?id=CM202611030002530975';
 export const launchDay = '2026-12-17';
 const lastDay = '2026-12-26';
 
@@ -47,7 +46,8 @@ export function routeBrief(day: string, departures: readonly MapFlight[]) {
   return { count, peak, hours: counts.flatMap((n, i) => n === peak ? [i] : []), sides };
 }
 
-// ICN outbound only. Source: ozBulletin, international table, checked 2026-12-16.
+// ICN outbound only. Asiana notice CM202611030002530975, international table,
+// checked 2026-12-16 before flyasiana.com began redirecting to the closure page.
 // Excludes Gimpo, domestic, return legs and entries beginning March 2027.
 // A mapping is a search alias, never another departure or a promised booking.
 const changes: Record<string, [string, string]> = {
@@ -77,9 +77,8 @@ const changes: Record<string, [string, string]> = {
   OZ567: ['KE2045', 'UBN'],
 };
 
-export function mappedFlight(term: string, day: string, departures: readonly MapFlight[]) {
-  if (!/^OZ\d{3,4}$/.test(term) || !isValidKstDay(day) || day < launchDay || day > lastDay) return null;
-  if (!changes[term] || departures.some(f => f.flightNumber === term)) return null;
+function publishedNumber(term: string, day: string) {
+  if (!/^OZ\d{3,4}$/.test(term) || !changes[term] || !isValidKstDay(day) || day < launchDay || day > lastDay) return null;
   const weekday = new Date(day + 'T00:00:00Z').getUTCDay();
   const [standard, iata] = changes[term];
   let code = standard;
@@ -88,6 +87,17 @@ export function mappedFlight(term: string, day: string, departures: readonly Map
     else if (![1, 3, 5, 6].includes(weekday)) return null;
   }
   if (term === 'OZ551' && ![2, 4, 6].includes(weekday)) return null;
-  const matches = departures.filter(f => selected(f, day) && f.flightNumber === code && f.destination?.iata === iata);
+  return {oz: term, ke: code, iata};
+}
+
+export function numberChanges(day: string) {
+  return Object.keys(changes).flatMap(term => publishedNumber(term, day) ?? [])
+    .sort((a,b) => Number(a.oz.slice(2)) - Number(b.oz.slice(2)));
+}
+
+export function mappedFlight(term: string, day: string, departures: readonly MapFlight[]) {
+  const pair = publishedNumber(term, day);
+  if (!pair || departures.some(f => f.flightNumber === term)) return null;
+  const matches = departures.filter(f => selected(f, day) && f.flightNumber === pair.ke && f.destination?.iata === pair.iata);
   return matches.length === 1 ? matches[0] : null;
 }

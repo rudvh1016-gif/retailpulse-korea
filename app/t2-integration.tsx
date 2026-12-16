@@ -1,5 +1,7 @@
+import { useEffect, useRef, useState } from 'react';
 import type { MapFlight } from '../lib/airport-departure-map';
-import { integrationDay, launchDay, ozBulletin, routeBrief, t2Bulletin } from '../lib/t2-integration';
+import { destinationOf } from '../lib/airport-destinations';
+import { integrationDay, launchDay, numberChanges, routeBrief, t2Bulletin } from '../lib/t2-integration';
 import { GlanceIcon } from './glance-icons';
 
 type Props = {
@@ -62,6 +64,26 @@ export function CounterGuide({change}: Pick<Props,'change'>) {
   </>;
 }
 
+export function NumberGuide({day}: {day: string}) {
+  const [open,setOpen] = useState(false);
+  const guide = useRef<HTMLDetailsElement>(null);
+  useEffect(()=>{
+    if (open) guide.current?.scrollIntoView({block:'nearest'});
+  },[open]);
+  return <details ref={guide} className="t2-numbers" onToggle={e=>setOpen(e.currentTarget.open)}>
+    <summary>편명 변경표 <GlanceIcon name="down" size={15}/></summary>
+    {open && <div role="region" aria-label="편명 변경표" tabIndex={0}>
+      <table>
+        <caption>12월 {day.slice(-2)}일 · 인천 출발<small>아시아나항공 공지 기준 · 실제 운항은 항공사 확인</small></caption>
+        <thead><tr><th scope="col">이전</th><th scope="col">변경</th><th scope="col">도착지</th></tr></thead>
+        <tbody>{numberChanges(day).map(({oz,ke,iata})=><tr key={oz}>
+          <th scope="row">{oz}</th><td>{ke}</td><td>{destinationOf(iata)?.name ?? iata}</td>
+        </tr>)}</tbody>
+      </table>
+    </div>}
+  </details>;
+}
+
 export function T2Integration({ day, change, departures, collected, openSearch, chooseDate }: Props) {
   const routes = departures && routeBrief(day, departures);
   const { preview } = change;
@@ -80,7 +102,7 @@ export function T2Integration({ day, change, departures, collected, openSearch, 
       <button type="button" className="t2-action" onClick={openSearch}>이전 OZ 편명 검색</button>}
     <div className="t2-evidence">
       <a href={t2Bulletin} target="_blank" rel="noopener noreferrer">인천공항 수속 안내 ↗</a>
-      <a href={ozBulletin} target="_blank" rel="noopener noreferrer">아시아나 편명 변경표 ↗</a>
+      <NumberGuide day={preview ? launchDay : day}/>
     </div>
   </div>;
 }

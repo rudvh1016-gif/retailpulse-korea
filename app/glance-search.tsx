@@ -2,7 +2,8 @@
 
 import {useEffect, useMemo, useRef, useState} from 'react';
 import type {MapFlight} from '../lib/airport-departure-map';
-import { mappedFlight, ozBulletin } from '../lib/t2-integration';
+import { mappedFlight } from '../lib/t2-integration';
+import { NumberGuide } from './t2-integration';
 import {kstNowIsoOf} from '../lib/kst';
 import type {Lang} from './retailpulse-data';
 
@@ -77,8 +78,9 @@ export function GlanceSearch({lang,integration,currentMinute=null,departures,ini
       placeholder={t('도시, 국가, 항공편명','City, country or flight number','城市、国家或航班号','都市・国・便名')}/>
     {integration && !country && <p className="k-note" role="status">{mapped ?
       <>{term} → {mapped.flightNumber} · 출발 예정</> :
-      previous ? <>변경편 미확인 · <a href={ozBulletin} target="_blank" rel="noopener noreferrer">편명 변경표 ↗</a></> :
+      previous ? '변경편 미확인' :
       '이전 아시아나 편명 검색 · 예시 OZ132'}</p>}
+    {integration && previous && !mapped && <NumberGuide key={term} day={integration.day}/>}
     {currentMinute&&departures&&<button type="button" className="shift-edit" style={{minHeight:44}} aria-pressed={!!active}
       onClick={()=>{setFrom(active?null:currentMinute);setChosen(null);}}>
       {active?active.slice(11)+' KST · '+t('이전 출발편도 보기','Include earlier flights','也显示此前航班','以前の便も表示'):t('지금부터 출발편 보기','Show departures from now','查看现在起的航班','今からの出発便を表示')}
