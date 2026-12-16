@@ -8,7 +8,8 @@ import { shouldRouteToSummaryCache } from "./summary-cache-routing";
 import { canonicalSummaryRequest } from "./summary-cache-key";
 import { rewriteNotFoundMetadata } from "./not-found-metadata";
 
-interface Env {
+import {subscriptions,type PushEnv} from '../lib/shift-subscriptions';
+interface Env extends PushEnv {
   ASSETS: Fetcher;
   DB?: D1Database;
   DATA_GO_KR_SERVICE_KEY?: string;
@@ -58,6 +59,7 @@ const worker = {
     if (httpsRedirect) return httpsRedirect;
 
     const url = new URL(request.url);
+    if (url.pathname === '/api/shift-push') return subscriptions(request,env);
 
     if (url.pathname === "/_vinext/image") {
       const allowedWidths = [...DEFAULT_DEVICE_SIZES, ...DEFAULT_IMAGE_SIZES];
