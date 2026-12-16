@@ -1,11 +1,12 @@
 import {test,expect,type Page,type TestInfo} from '@playwright/test';
 import {dutyFreeDatedPresentation,kstExchangeDate,validDutyFreeSnapshot} from '../lib/duty-free-exchange';
+import {expectedExchangeTime,initialExchangeQuote} from './exchange-evidence';
 import {validDutyFreeRecent,type DutyFreeRecent} from '../lib/duty-free-recent';
 
 // Real public reads only: no fixtures, mocked responses, clock changes or provider requests.
 async function openPanel(page:Page){
  const response=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/live/duty-free-exchange');
- await page.goto('/ko/airport');await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
+ const navigation=await page.goto('/ko/airport');await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
  const received=await response,snapshot=await received.json().catch(()=>null);
  const panel=page.getByTestId('airport-duty-free-exchange');await panel.locator('.duty-free-rate-sources>summary').click();
  await expect(panel.locator('[data-rate-day="today"]')).toBeVisible();
@@ -30,7 +31,7 @@ async function openPanel(page:Page){
  }
  await expect(panel.locator('.duty-free-recent-source')).toHaveCount(0);
  await expect(panel).not.toContainText('공항 현장 매장의 동일 적용 여부');
- return {panel,snapshot,httpStatus:received.status()};
+ return {panel,snapshot,httpStatus:received.status(),received,navigation};
 }
 async function openHistory(page:Page,info:TestInfo){
  const {panel}=await openPanel(page);
@@ -55,14 +56,22 @@ async function openHistory(page:Page,info:TestInfo){
 const exact=(data:DutyFreeRecent,i:number)=>`${data.days[i].date} · ${new Intl.NumberFormat('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2}).format(data.days[i].krwPerUsd!)} KRW / USD`;
 
 test('live exchange summary shows only genuine today evidence',async({page},info)=>{
- await page.setViewportSize({width:390,height:844});const {panel,snapshot,httpStatus}=await openPanel(page);
+ await page.setViewportSize({width:390,height:844});const {panel,snapshot,httpStatus,received,navigation}=await openPanel(page);
  const today=panel.locator('[data-rate-day="today"]');
  if(httpStatus===200&&validDutyFreeSnapshot(snapshot)){
   const current=dutyFreeDatedPresentation(snapshot,Date.now()).find(row=>row.current);
   if(current){
    await expect(today).toHaveAttribute('data-rate-date',current.serviceDateKst);await expect(today).toHaveAttribute('data-state','VERIFIED');
-   await expect(today).toContainText(new Intl.NumberFormat('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2}).format(current.krwPerUnit));
-   await expect(today.locator(`time[datetime="${current.verifiedAt}"]`)).toBeVisible();
+   const amount=new Intl.NumberFormat('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2}).format(current.krwPerUnit)+'원';
+   await expect(today.locator('.duty-free-today-value strong')).toHaveText(amount);
+   const initial=navigation?.ok()?await page.evaluate(initialExchangeQuote,await navigation.text()):null;
+   const expected=expectedExchangeTime({day:current.serviceDateKst,amount,verifiedAt:current.verifiedAt},initial,{
+    age:await received.headerValue('age'),date:await received.headerValue('date'),
+   });
+   const checked=today.locator('.duty-free-day-basis time');
+   await expect(checked).toBeVisible();
+   await expect(checked).toHaveAttribute('datetime',expected);
+   await expect(panel.locator('summary .k-rate-time time')).toHaveAttribute('datetime',expected);
   }else{await expect(today).not.toHaveAttribute('data-state','VERIFIED');await expect(today).not.toContainText('1 USD =');}
  }else{await expect(today).not.toHaveAttribute('data-state','VERIFIED');}
  console.log('LIVE_FX_TODAY',JSON.stringify({httpStatus,text:await today.innerText(),state:await today.getAttribute('data-state')}));
