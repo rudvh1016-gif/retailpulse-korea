@@ -310,16 +310,66 @@ html:has(#kt-directory[open]) {overflow:hidden}
   background:none;border:0;color:#13223c;cursor:pointer
 }
 .app.lang-ko .topbar button.kt-directory-button:hover,#kt-directory button:hover {color:#075de4}
-#kt-directory {width:100%;max-width:none;max-height:90dvh;margin:0 0 auto;padding:0;border:0;background:white;color:#13223c;overscroll-behavior:contain}
-#kt-directory::backdrop {background:#0c20356b}
-#kt-directory>div {max-width:1240px;padding:calc(20px + env(safe-area-inset-top)) 32px 38px;margin:auto}
-.kt-directory-title {display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e2e8f1;padding-bottom:16px}
-#kt-directory h2 {margin:0;font:740 24px/1.35 var(--kr-type);letter-spacing:-.035em}
-#kt-directory nav {display:grid;grid-template-columns:repeat(5,1fr);gap:24px;padding-top:22px}
-#kt-directory section {min-width:0}
-#kt-directory h3 {margin:0 0 7px;font:700 18px/1.5 var(--kr-type);color:#153e75}
-#kt-directory a {display:flex;align-items:center;min-height:44px;text-decoration:none;color:#374963;font:520 16px/1.45 var(--kr-type);letter-spacing:-.02em}
-#kt-directory a:hover,#kt-directory a:focus-visible {color:#075de4;text-decoration:underline;text-underline-offset:4px}
+#kt-directory,#kt-flyout {
+ background:#fff;color:#1d1d1f;border:0;border-radius:0;padding:0;overscroll-behavior:contain;
+ --menu-type:var(--kr-type,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif);
+}
+#kt-directory {width:100%;max-width:none;max-height:95dvh;margin:0 0 auto}
+#kt-flyout {position:fixed;inset-inline:0;z-index:10;max-height:calc(100dvh - 96px);overflow:auto}
+#kt-directory::backdrop {background:rgba(30,33,40,.16)}
+.app.lang-ko .site-header:has(#kt-flyout:not([hidden]))::after {
+ content:"";position:fixed;inset:100px 0 0;pointer-events:none;background:rgba(30,33,40,.12)
+}
+#kt-directory>div,#kt-flyout nav {width:min(1176px,94%);margin:auto}
+.kt-directory-title {display:flex;justify-content:space-between;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 0 8px}
+#kt-directory h2 {margin:0;font:650 18px/1.35 var(--menu-type);letter-spacing:-.03em}
+#kt-directory button {color:#333336;border-radius:50%}
+#kt-directory button:hover {background:#e9e9ed;color:#111}
+#kt-directory nav,#kt-flyout nav {
+ display:grid;align-items:start;grid-template-columns:clamp(265px,22vw,350px) minmax(168px,200px) minmax(180px,1fr);gap:28px clamp(24px,3vw,52px);
+ padding:32px 0 46px;max-width:1176px;text-align:left
+}
+#kt-directory nav {padding-top:20px}
+#kt-directory section:first-child {grid-row:span 2}
+:is(#kt-directory,#kt-flyout) section {min-width:0}
+:is(#kt-directory,#kt-flyout) h3 {
+ margin:0 0 12px;color:#6e6e73;font:440 14px/1.5 var(--menu-type);letter-spacing:-.012em
+}
+:is(#kt-directory,#kt-flyout) section a {
+ display:flex;align-items:center;min-height:32px;width:fit-content;max-width:100%;color:#343437;
+ font:570 15px/1.4 var(--menu-type);letter-spacing:-.018em;text-decoration:none;word-break:keep-all
+}
+:is(#kt-directory,#kt-flyout) section:first-child a {
+ font-size:clamp(24px,2vw,30px);font-weight:720;line-height:1.27;min-height:1.62em;letter-spacing:-.035em;color:#1d1d1f
+}
+@layer airportType {
+ :is(#kt-directory,#kt-flyout) h3 {font-weight:440!important}
+ :is(#kt-directory,#kt-flyout) section a {font-weight:590!important;letter-spacing:-.018em!important}
+ :is(#kt-directory,#kt-flyout) section:first-child a {font-weight:720!important;letter-spacing:-.035em!important}
+}
+:is(#kt-directory,#kt-flyout) section a:hover {color:#075bd6}
+:is(#kt-directory,#kt-flyout) :is(a,button):focus-visible {outline:2px solid #075bd6;outline-offset:3px}
+@media (prefers-reduced-motion:no-preference){
+ #kt-flyout:not([hidden]) {animation:kt-panel-in .34s cubic-bezier(.2,.7,.25,1)}
+ #kt-directory {
+  clip-path:inset(0 0 100%);transition:clip-path .25s ease,display .25s allow-discrete,overlay .25s allow-discrete
+ }
+ #kt-directory[open] {clip-path:inset(0);transition-duration:.34s}
+ @starting-style {#kt-directory[open] {clip-path:inset(0 0 100%)}}
+ #kt-directory[open]::backdrop,.site-header:has(#kt-flyout:not([hidden]))::after {animation:kt-glass-in .32s both}
+ :is(#kt-directory[open],#kt-flyout) section>* {
+  animation:kt-menu-link-in .38s cubic-bezier(.22,.72,.2,1) both;animation-delay:calc(35ms + var(--step,0)*32ms)
+ }
+ :is(#kt-directory,#kt-flyout) a:nth-child(2){--step:1}
+ :is(#kt-directory,#kt-flyout) a:nth-child(3){--step:2}
+ :is(#kt-directory,#kt-flyout) a:nth-child(4){--step:3}
+ :is(#kt-directory,#kt-flyout) a:nth-child(5){--step:4}
+ :is(#kt-directory,#kt-flyout) a:nth-child(6){--step:5}
+ :is(#kt-directory,#kt-flyout) section a {transition:color .18s}
+}
+@keyframes kt-menu-link-in {from{opacity:0;transform:translateY(-9px)}to{opacity:1;transform:none}}
+@keyframes kt-panel-in {from{clip-path:inset(0 0 100%)}to{clip-path:inset(0)}}
+@keyframes kt-glass-in {from{opacity:0}to{opacity:1}}
 @media(min-width:1050px) {
  .app.lang-ko .site-header .topbar {width:min(1176px,94%);height:82px;margin:auto;padding:0;gap:12px}
  .app.lang-ko .site-header .topbar .top-nav {display:flex;gap:clamp(12px,1.4vw,25px);align-items:center;justify-content:center}
@@ -337,10 +387,12 @@ html:has(#kt-directory[open]) {overflow:hidden}
  .app.lang-ko:has(.glance-stage) .topbar .k-round {grid-column:3;grid-row:1}
  .app.lang-ko:has(.glance-stage) .topbar .k-search {grid-column:2;grid-row:1}
  .app.lang-ko .topbar .brand-descriptor {display:none}
- #kt-directory>div {padding:calc(12px + env(safe-area-inset-top)) 20px 26px}
- #kt-directory nav {grid-template-columns:repeat(2,1fr);gap:18px 12px}
- #kt-directory h3 {font-size:17px}
- #kt-directory a {font-size:15px}
+ #kt-directory>div {width:auto;padding:0 24px}
+ #kt-directory nav {grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 16px;padding:14px 0 calc(24px + env(safe-area-inset-bottom))}
+ #kt-directory section:first-child {grid-column:1/-1;grid-row:auto}
+ #kt-directory section a {min-height:44px;font-size:15px}
+ #kt-directory section:first-child a {font-size:24px;min-height:44px}
+ #kt-directory h3 {margin:0 0 6px;font-size:13px}
 }
 
 /* A continuous white reading surface from the forecast to the current gates */
