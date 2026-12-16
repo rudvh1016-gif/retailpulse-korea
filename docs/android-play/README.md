@@ -9,12 +9,12 @@
 
 검토 PR의 기반은 #671입니다. 12월 17일 작업 시작 시 main b5682111, #663 6d2afb74, #671 855758ec를 확인했습니다. #663 및 #671의 Android 빌드와 기기 검사는 통과했습니다. #671의 이후 변경 822d5153에서 Android에 적용되는 소개 링크 문구를 반영했습니다. 별도 브랜치에서 Android만 바뀌도록 구성했습니다.
 
-[재빌드한 미서명 AAB](https://github.com/rudvh1016-gif/retailpulse-korea/actions/runs/49835117736/artifacts/17018395140) · [검사 파일 다운로드](https://github.com/rudvh1016-gif/retailpulse-korea/actions/runs/49835117736/artifacts/17015804448) · [release 빌드·lint·bundletool 로그](https://github.com/rudvh1016-gif/retailpulse-korea/actions/runs/49835117736/job/153553315243)
+[재빌드한 미서명 AAB](https://github.com/rudvh1016-gif/retailpulse-korea/actions/runs/49837716514/artifacts/17019571149) · [검사 파일 다운로드](https://github.com/rudvh1016-gif/retailpulse-korea/actions/runs/49837716514/artifacts/17017594211) · [release 빌드·lint·bundletool 로그](https://github.com/rudvh1016-gif/retailpulse-korea/actions/runs/49837716514/job/153562575518)
 
 | 검사 | 배포 전 후보의 실제 결과 |
 |---|---|
-| 구현 커밋 | 4373687822ccb3aded6e92fbf27c3d82816635ef |
-| 크기·SHA-256 | 2,927,525바이트 · 4820c17e030ed51cfa4714a471d0332773d8715680dda437e46b59b74f31d04d |
+| 구현 커밋 | 98ae2ec3ce44852bfe6446d7e676b808da7b7c27 |
+| 크기·SHA-256 | 2,927,580바이트 · 451410ca3f1bb4b2547bc817bdece02eeb349f240a9edfe290b502d6ea8b8caf |
 | API·버전 | compile/target 36, min 26. com.koretaildata.worker.candidate, versionCode 1, versionName 1.0. 계정의 운영 이력 미확인 |
 | 권한 | INTERNET(공개 자료 조회), ACCESS_NETWORK_STATE(WebView의 연결 상태 감지). 둘 다 설치 시 일반 권한 |
 | 서명·무결성 | Google bundletool 1.18.3 validate, dump manifest 및 로컬 ZIP CRC/해시 대조 통과. 서명 파일 없음. 이 AAB는 Play에 바로 업로드할 수 없음 |
@@ -26,9 +26,11 @@
 
 운영용 패키지·버전·서명을 변경한 뒤에는 새 파일로 검사해야 합니다. Google Play의 휴대전화 신규 앱 기준은 [대상 API 36 이상](https://support.google.com/googleplay/android-developer/answer/11926878)입니다.
 
+[갤럭시 사전 점검용 디버그 APK](https://github.com/rudvh1016-gif/retailpulse-korea/actions/runs/49837716603/artifacts/17019172239)는 Play 업로드 전에 설치할 수 있습니다. 최종 릴리스 AAB와 디버그 APK에 들어 있는 전체 화면 에셋의 바이트를 대조했습니다.
+
 ## 실제 기기 화면과 검사 경계
 
-[API 36 에뮬레이터 로그](https://github.com/rudvh1016-gif/retailpulse-korea/actions/runs/49835117777/job/153553316176) · [원본 PNG 6장 다운로드](https://github.com/rudvh1016-gif/retailpulse-korea/actions/runs/49835117777/artifacts/17016089730)
+[API 36 에뮬레이터 로그](https://github.com/rudvh1016-gif/retailpulse-korea/actions/runs/49837716603/job/153562576295) · [원본 PNG 6장 다운로드](https://github.com/rudvh1016-gif/retailpulse-korea/actions/runs/49837716603/artifacts/17018402178)
 
 같은 소스의 디버그 APK를 설치해 확인했습니다. KST 12월 17일 테스트에서 T1은 확인된 출발편 147편, T2는 246편, T2의 예상 출국객이 가장 많은 시간은 06:00~07:00이었습니다. 조회 시점의 수치입니다. 비행기 모드는 Android 설정을 실제 전환했습니다. 1.8초 지연과 일부 소스 오류는 설치 앱의 테스트 세션에만 주입했습니다. 갤럭시·Play 배포본 검증과 14일 테스터 실적은 별도입니다.
 
