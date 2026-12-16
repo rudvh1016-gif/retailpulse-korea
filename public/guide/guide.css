@@ -787,17 +787,14 @@ footer a {
   }
 }
 @media (max-width: 780px) and (prefers-reduced-motion: no-preference) {
-  .appear {
+  body:not(.handheld) .appear:not(.visible):not(:focus-within) {
     opacity: 0;
     transform: translateY(26px);
+  }
+  body:not(.handheld) .appear {
     transition:
       opacity 0.55s,
       transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
-  }
-  .appear.visible,
-  .appear:focus-within {
-    opacity: 1;
-    transform: none;
   }
 }
 .static .pin {
@@ -1193,81 +1190,141 @@ footer {
   .static .bridge {
     width: 100%;
   }
-  .static .stage .board {
-    transform: var(--tilt, none);
-  }
-  .static .type b {
-    clip-path: inset(0 calc(100% - var(--cut, 100%)) 0 0);
+}
+/* Use stable viewport units so hiding the address bar never advances a chapter. */
+.handheld .story {
+  height: 370svh;
+}
+.handheld .story .pin,
+.handheld .gallery.pinned .pin,
+.handheld .end .pin {
+  position: sticky;
+  top: calc(var(--safe) + var(--head));
+  padding: 0;
+  min-height: 0;
+  height: calc(100svh - var(--head) - var(--safe) - env(safe-area-inset-bottom, 0px));
+}
+.handheld .spread {
+  gap: min(3svh, 26px);
+}
+.handheld .steps {
+  order: 1;
+  min-height: 6.6em;
+}
+.handheld .phone {
+  font-size: min(3.5vw, 1.42svh, 14px);
+}
+.handheld .steps h2,
+.handheld .steps .label,
+.handheld .steps .more,
+.handheld .step:not(.active) {
+  display: none;
+}
+.handheld .step {
+  padding: 0 0 0 14px;
+  cursor: default;
+}
+.handheld .step.active b {
+  font-size: clamp(19px, 5.3vw, 26px);
+}
+.handheld .step.active > span {
+  font-size: clamp(14px, 3.9vw, 17px);
+  margin-top: 4px;
+  line-height: 1.42;
+}
+.handheld .step.active {
+  animation: guide-lift 460ms cubic-bezier(0.2, 0.76, 0.18, 1) backwards;
+}
+.handheld .phone .screen {
+  display: block;
+}
+.handheld .phone .screen:not(.on) {
+  pointer-events: none;
+}
+.handheld .bridge {
+  position: absolute;
+  margin: 0;
+  top: 48%;
+  font-size: min(9.2vw, 58px);
+}
+.handheld .type {
+  color: #d9e2ee;
+}
+.handheld .type b {
+  clip-path: inset(0 calc(100% - var(--cut, 100%)) 0 0);
+}
+.handheld .float,
+.handheld .type i {
+  display: block;
+}
+.handheld .gallery.pinned {
+  height: 334svh;
+}
+.handheld .pinned .row {
+  scroll-snap-type: none;
+  padding-inline: calc((100vw - var(--card-width)) / 2);
+}
+.handheld .pinned {
+  --card-width: min(79vw, 360px, 47svh);
+}
+.handheld .pinned .card {
+  width: var(--card-width);
+  transform: translateY(calc(var(--away, 0) * 12px)) scale(calc(1 - var(--away, 0) * 0.075));
+}
+.handheld .pinned .cardtop > img {
+  transition: none;
+  transform: scale(calc(1 + var(--away, 0) * 0.12));
+}
+.handheld .pinned .glass {
+  opacity: calc(1 - var(--away, 0) * 0.65);
+  transform: translateY(calc(var(--away, 0) * 28px));
+}
+.handheld .pinned .note::before {
+  content: "";
+  display: block;
+  margin-bottom: 12px;
+  height: 3px;
+  border-radius: 3px;
+  background: linear-gradient(var(--blue), var(--blue)) var(--position, 0%) 0 / 20% 100% no-repeat #dce4ee;
+}
+.handheld .end {
+  height: 148svh;
+}
+.handheld .end h2 {
+  font-size: min(9vw, 6svh);
+}
+.handheld .large i,
+.handheld .phone .bars i,
+.handheld .hour-chart i {
+  transform-origin: center bottom;
+}
+.handheld .screen.on .bars i,
+.handheld .hour-chart i {
+  animation: guide-grow 570ms calc(130ms + var(--order) * 17ms) cubic-bezier(0.19, 0.74, 0.21, 1) backwards;
+}
+@keyframes guide-grow {
+  from {
+    transform: scaleY(0.04);
   }
 }
-@media (max-width: 780px) and (min-height: 675px) and (prefers-reduced-motion: no-preference) {
-  .static .story {
-    height: 360svh;
+@keyframes guide-lift {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0);
   }
-  .static .story .pin {
-    position: sticky;
-    top: calc(var(--safe) + var(--head));
-    padding: 0;
-    height: calc(100svh - var(--head) - var(--safe) - env(safe-area-inset-bottom, 0px));
+}
+@media (max-height: 740px) {
+  .handheld .gallery .pin {
+    gap: 14px;
   }
-  .static .spread {
-    gap: min(3svh, 26px);
+  .handheld .pinned .card .caption {
+    padding: 9px 6px;
   }
-  .static .steps {
-    order: 1;
+  .handheld .pinned .card .caption b {
+    margin-top: 0;
   }
-  .static .phone {
-    font-size: min(3.5vw, 1.42svh, 14px);
-  }
-  .static .steps h2,
-  .static .steps .label,
-  .static .steps .more,
-  .static .step:not(.active) {
-    display: none;
-  }
-  .static .step {
-    padding: 0 0 0 14px;
-    cursor: default;
-  }
-  .static .step.active b {
-    font-size: clamp(19px, 5.3vw, 26px);
-  }
-  .static .step.active > span {
-    font-size: clamp(14px, 3.9vw, 17px);
-    margin-top: 4px;
-    line-height: 1.42;
-  }
-  .static .screen.on,
-  .static .step.active {
-    animation: screen-in 0.4s ease both;
-  }
-  .static .bridge {
-    position: absolute;
-    margin: 0;
-    top: 48%;
-    font-size: min(9.2vw, 58px);
-  }
-  .static .float {
-    display: block;
-    width: min(27vw, 128px);
-    left: 50%;
-    top: 32%;
-  }
-  .static .type i {
-    display: block;
-  }
-  .static .story .appear {
-    transition: none;
-  }
-  @keyframes screen-in {
-    from {
-      opacity: 0;
-      transform: translateY(12px);
-    }
-    to {
-      opacity: 1;
-      transform: none;
-    }
+  .handheld .steps {
+    min-height: 6em;
   }
 }
 @media (max-width: 355px) {
@@ -2246,4 +2303,102 @@ nav .go,
     position: relative;
     z-index: 1;
   }
+}
+
+/* The card stays in place while each shift detail builds from its own content. */
+.handheld .in-view #shift-graph i {
+  transform-origin: bottom;
+  animation: guide-grow 0.5s calc(0.12s + var(--order) * 36ms) cubic-bezier(0.19, 0.74, 0.21, 1) backwards;
+}
+.handheld .check-lines > div,
+.handheld .store-example,
+.handheld .country-list > div {
+  animation: guide-lift 0.48s cubic-bezier(0.2, 0.76, 0.18, 1) backwards;
+}
+.handheld .check-lines > div:nth-child(2),
+.handheld .country-list > div:nth-child(2) {
+  animation-delay: 0.09s;
+}
+.handheld .store-example,
+.handheld .country-list > div:nth-child(3) {
+  animation-delay: 0.18s;
+}
+.handheld .country-list > div:nth-child(2) i {
+  animation-delay: 0.21s;
+}
+.handheld .country-list > div:nth-child(3) i {
+  animation-delay: 0.3s;
+}
+@media (max-height: 820px) {
+  .handheld .brief-split {
+    row-gap: 12px;
+  }
+  .handheld .brief-words {
+    margin-top: 6px;
+  }
+  .handheld .brief-words p {
+    margin-top: 6px;
+  }
+  .handheld .shift-cap {
+    margin-bottom: 6px;
+  }
+  .handheld .shift-card {
+    padding-block: 12px;
+  }
+  .handheld .check-lines {
+    gap: 9px;
+  }
+  .handheld .store-scene:not([hidden]) {
+    min-height: 295px;
+  }
+}
+
+.handheld .pinned .card:nth-child(2) .glass strong {
+  font-size: clamp(17px, 5vw, 22px);
+  white-space: nowrap;
+}
+@media (max-height: 720px) {
+  /* The card repeats the heading. Leave the examples and controls in view. */
+  .handheld .scrolling .brief-intro h2 {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .handheld .brief-words p {
+    line-height: 1.4;
+  }
+  .handheld .brief-split {
+    row-gap: 8px;
+  }
+  .handheld .shift-scene:not([hidden]) {
+    min-height: 235px;
+    gap: 6px;
+  }
+  .handheld .store-scene:not([hidden]) {
+    min-height: 274px;
+  }
+  .handheld .shift-info {
+    padding-top: 6px;
+  }
+  .handheld .shift-card {
+    padding-block: 10px;
+  }
+  .handheld #shift-graph {
+    height: 66px;
+  }
+}
+
+.handheld .scrolling .brief-pin {
+  min-height: min-content;
+  padding-block: 8px;
+}
+.handheld .copy h1,
+.handheld .copy p,
+.handheld .actions {
+  animation: guide-lift 0.56s cubic-bezier(0.2, 0.76, 0.18, 1) backwards;
+}
+.handheld .copy p {
+  animation-delay: 0.08s;
+}
+.handheld .actions {
+  animation-delay: 0.16s;
 }
