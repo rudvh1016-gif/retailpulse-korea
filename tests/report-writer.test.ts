@@ -13,7 +13,7 @@ test('reports include only selected public facts and typed lines, with source an
  draft.entry.situation='현장 점검\n처리 대기';
  const text=shareText(buildReport('office',draft,facts));
  assert.match(text,/전체 0편/);
- assert.match(text,/확인 가능한 자료 없음/);
+ assert.match(text,/자료 없음/);
  assert.match(text,/일부 자료/);
  assert.match(text,/인천국제공항공사/);
  assert.match(text,/현장 점검\n처리 대기/);

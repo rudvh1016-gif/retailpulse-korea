@@ -45,6 +45,30 @@ function handoffData(day:string,terminal:Terminal,source:string|null,window:Shif
   return {data,location,collected,checked:checked===collected?'':checked};
 }
 
+type ShareLang='ko'|'en'|'zh'|'ja';
+export function sourceLines(collected:string,checked:string,lang:ShareLang):ShareDocument['lines']{
+  const [source,unknown,verified]={
+    ko:['인천국제공항공사 운항자료 수집','수집 시각 미확인','최종 확인'],
+    en:['Incheon International Airport Corporation · Flight data','Collection time unavailable','Last checked'],
+    zh:['仁川国际机场公社航班数据采集','采集时间未知','最后确认'],
+    ja:['仁川国際空港公社の運航データ取得','取得時刻不明','最終確認'],
+  }[lang];
+  const stamp=(value:string)=>{
+    const [date,time]=value.split(' ');
+    const [year,month,day]=date.split('-');
+    const formatted=lang==='ko'?`${year}년 ${Number(month)}월 ${Number(day)}일`:date;
+    return {kind:'note' as const,text:formatted+' '+time+' KST',timestamp:true};
+  };
+  const rows:ShareDocument['lines']=[{kind:'note',text:source,paragraph:true},collected?stamp(collected):{kind:'note',text:unknown}];
+  if(checked&&checked!==collected)rows.push({kind:'note',text:verified},stamp(checked));
+  return rows;
+}
+
+export function briefingLink(lang:ShareLang):ShareDocument['lines'][number]{
+  const text={ko:'오늘 브리핑 열기 · 받는 분 설정 기준',en:'Open today’s briefing with your settings',zh:'按自己的设置查看今日简报',ja:'自分の設定で本日の案内を開く'}[lang];
+  return {kind:'note',text,url:'https://koretaildata.com/'+lang+'?insight=briefing&via=team',paragraph:true};
+}
+
 // Report topics are independent of the short message's wording and line order.
 export function shiftReportSections(day:string,terminal:Terminal,source:string|null,window:ShiftWindowResult|null) {
   const {data,location,collected,checked}=handoffData(day,terminal,source,window);
@@ -54,31 +78,26 @@ export function shiftReportSections(day:string,terminal:Terminal,source:string|n
     upcoming.push({kind:'text',text:range+' KST'},{kind:'item',text:'전체 출발 예정 '+total});
     if(area)upcoming.push({kind:'item',text:area});
   }
-  const basis:ShareDocument['lines']=[{kind:'note',text:'인천국제공항공사 운항 자료 · '+(collected?'수집 '+collected+' KST':'수집 시각 미확인')}];
-  if(checked)basis.push({kind:'note',text:'최종 확인 '+checked+' KST'});
-  const link:ShareDocument['lines']=[
-    {kind:'note',text:'받는 분의 설정으로 오늘 브리핑 열기'},
-    {kind:'note',text:'https://koretaildata.com/ko?insight=briefing&via=team'},
-  ];
+  const basis=sourceLines(collected,checked,'ko');
+  const link=[briefingLink('ko')];
   return {date:day+' · '+location,upcoming,basis,link};
 }
 
 // Only fields below can enter the short message, including the image and share sheet.
-export function handoffDocument(day:string,terminal:Terminal,source:string|null,window:ShiftWindowResult|null,lang:'ko'|'en'|'zh'|'ja'='ko'):ShareDocument {
+export function handoffDocument(day:string,terminal:Terminal,source:string|null,window:ShiftWindowResult|null,lang:ShareLang='ko'):ShareDocument {
+  const {data,location,collected,checked}=handoffData(day,terminal,source,window);
   if (lang!=='ko') {
     const [title,action]={
-      en:['Shift handoff','Check gate changes before handover. Open today’s briefing with your settings.'],
-      zh:['交班提醒','请在交班前确认登机口变更。使用自己的设置打开今日简报。'],
-      ja:['引き継ぎ','交代前に搭乗口の変更をご確認ください。ご自身の設定で本日の案内を開きます。'],
+      en:['Shift handoff','Check gate changes before handover.'],
+      zh:['交班提醒','请在交班前确认登机口变更。'],
+      ja:['引き継ぎ','交代前に搭乗口の変更をご確認ください。'],
     }[lang];
     return {title:'KORETAIL · '+title,lines:[
       {kind:'text',text:day+' · '+terminal},
-      {kind:'note',text:'Incheon International Airport Corporation · '+(kstMinute(source)||'—')+' KST'},
-      {kind:'text',text:action},
-      {kind:'note',text:'https://koretaildata.com/'+lang+'?insight=briefing&via=team'},
+      {kind:'text',text:action,paragraph:true},
+      ...sourceLines(collected,checked,lang),briefingLink(lang),
     ]};
   }
-  const {data,location,collected,checked}=handoffData(day,terminal,source,window);
   const title=day+' '+location+(data?' 출발 예정':' 교대 인계');
   const lines:ShareDocument['lines']=[];
   if(data){
@@ -89,9 +108,6 @@ export function handoffDocument(day:string,terminal:Terminal,source:string|null,
       lines.push({kind:'text',text:range(band)+'  '+band.total+'편'+area});
     }
   }
-  lines.push({kind:'text',text:handoffTasks[0]});
-  const stamp=(time:string)=>time.startsWith(day+' ')?time.slice(-5):time;
-  const basis=collected?'수집 '+stamp(collected):'수집 시각 미확인';
-  lines.push({kind:'note',text:'인천국제공항공사 · '+basis+(checked?' · 확인 '+stamp(checked):'')+(collected||checked?' KST':'')});
+  lines.push({kind:'text',text:handoffTasks[0],paragraph:true},...sourceLines(collected,checked,lang));
   return {title,lines};
 }
