@@ -474,6 +474,8 @@ h2 {
 }
 .float {
   position: absolute;
+  top: 0;
+  left: 0;
   pointer-events: none;
   z-index: 3;
   filter: drop-shadow(0 14px 12px #5984af25);
@@ -2401,6 +2403,101 @@ nav .go,
 }
 .handheld .actions {
   animation-delay: 0.16s;
+}
+
+.motion-choice {
+  display: none;
+}
+.handheld .motion-choice {
+  display: grid;
+  grid-template-columns: 1fr repeat(2, minmax(66px, 25%));
+  gap: 6px;
+  align-items: center;
+  border-top: 1px solid #e4eaf2;
+  margin-top: 8px;
+  padding-top: 14px;
+}
+.motion-choice button {
+  color: var(--sub);
+  background: var(--pale);
+  font-size: 15px;
+  font-weight: 540;
+  min-height: 44px;
+  border-radius: 14px;
+}
+.motion-choice button:hover {
+  color: var(--action);
+}
+.motion-choice button[aria-pressed="true"] {
+  background: var(--action);
+  color: white;
+  font-weight: 650;
+}
+.handheld .links.open {
+  max-height: calc(100svh - var(--head) - var(--safe) - env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Equal travel for both panels keeps the two sets of numbers separated. */
+.vivid .phone .screen {
+  height: 25em;
+}
+.vivid .step.active {
+  animation-name: guide-step-in;
+}
+@keyframes guide-step-in {
+  from {
+    opacity: 0;
+    transform: translate3d(14%, 0, 0);
+  }
+}
+
+/* Keep the scrollable row flat. Only its cards turn, so a swipe stays native. */
+.vivid .pinned .card {
+  transform: perspective(840px) translateX(calc(var(--side, 0) * 7%))
+    rotateY(calc(var(--side, 0) * -32deg)) scale(calc(1 - var(--away, 0) * 0.17));
+}
+.vivid .pinned .cardtop > img {
+  transform: scale(calc(1 + var(--away, 0) * 0.38)) translateX(calc(var(--side, 0) * 10%));
+}
+.vivid .pinned .glass {
+  transform: translateY(calc(var(--away, 0) * 58%)) scale(calc(1 - var(--away, 0) * 0.16));
+}
+.vivid .pinned .caption {
+  transform: translateX(calc(var(--side, 0) * -9%));
+}
+
+/* Keep the header, tabs and action buttons still when a briefing changes. */
+.vivid .shift-scene:not([hidden]) {
+  animation: guide-brief-in 0.52s cubic-bezier(0.2, 0.76, 0.18, 1) backwards;
+}
+.vivid .store-scene:not([hidden]) {
+  animation-name: guide-sheet-in;
+}
+@keyframes guide-brief-in {
+  from {
+    opacity: 0;
+    transform: perspective(800px) translateX(calc(var(--direction) * 17%))
+      rotateY(calc(var(--direction) * -16deg)) scale(0.88);
+  }
+}
+@keyframes guide-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(12%) scale(0.9);
+  }
+}
+.vivid .check-lines svg {
+  animation: guide-check 0.38s 0.12s cubic-bezier(0.23, 1.36, 0.52, 1) backwards;
+}
+.vivid .check-lines > div:nth-child(2) svg {
+  animation-delay: 0.24s;
+}
+@keyframes guide-check {
+  from {
+    transform: scale(0);
+  }
 }
 
 nav .links .guide-install {display:none}
