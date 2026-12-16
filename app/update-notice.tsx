@@ -19,7 +19,7 @@ const copy={
      waits:['出国場の待ち時間','利用できる出国場を待ち時間が長い順に並べました。','待ち時間を見る'],close:'閉じる',week:'1週間表示しない'},
 } as const;
 
-function NoticeRow({item,icon,href,copy,onNavigate}:{item:string;icon:'tasks'|'hourly'|'clock';href:string;copy:readonly [string,string,string];onNavigate:()=>void}){
+function NoticeRow({item,icon,href,copy,onNavigate}:{item:string;icon:'tasks'|'hourly'|'clock'|'board';href:string;copy:readonly [string,string,string];onNavigate:()=>void}){
  const [label,change,action]=copy;
  const content=<><span className="notice-symbol"><GlanceIcon name={icon} size={21}/></span>
    <div><h3>{label}</h3><p id={'notice-'+item}>{change}</p></div><GlanceIcon name="right" size={15}/></>;
@@ -44,6 +44,7 @@ export default function UpdateNotice({lang}:{lang:string}){
   const reconcile=()=>{
    window.clearTimeout(timer);
    const until=noticeDeadline(read('localStorage',UPDATE_NOTICE_UNTIL_KEY,untilFallback),Date.now());
+   if(!explicitOpen&&read('sessionStorage','koretail:service-guide:session',null)==='1'){close();return;}
    if(!explicitOpen&&read('sessionStorage',UPDATE_NOTICE_SESSION_KEY,sessionFallback?'1':null)==='1'){close();return;}
    if(!explicitOpen&&until){close();timer=window.setTimeout(reconcile,Math.min(until-Date.now(),2_147_483_647));return;}
    if(node.open)return;
@@ -75,13 +76,15 @@ export default function UpdateNotice({lang}:{lang:string}){
  }}>
   <div className="update-notice-top">
    <h2 data-heading="section" id="update-notice-title" tabIndex={-1}><span className="heading-marker" aria-hidden="true"/>{UPDATE_NOTICE_TITLE[locale]}</h2>
-   <time dateTime="2026-12-16">2026. 12. 16.</time>
+   <time dateTime="2026-12-16">{locale==='ko'?'2026년 12월 16일':'2026. 12. 16.'}</time>
   </div>
   <div className="update-notice-items">
+   {locale==='ko'&&<NoticeRow item="service-guide" icon="board" href="/service-guide.html#briefing"
+     copy={['서비스 소개 · 내 근무 브리핑','터미널과 근무 시간을 바꿔 보며 브리핑을 미리 살펴보세요','근무 브리핑 소개 보기']} onNavigate={()=>dismiss.current(false)}/>}
    <div className="notice-logo">
     <span aria-hidden="true"/>
     <div><h3>{{ko:'앱 아이콘이 바뀌었어요',en:'New app icon',zh:'新应用图标',ja:'新しいアプリアイコン'}[locale]}</h3>
-     <p>{{ko:'코리테일 웹앱을 새로 설치하면 홈 화면에 새 로고가 표시돼요.',en:'Install the web app again to see the new icon on your Home Screen.',zh:'重新安装网页应用，即可在主屏幕上看到新图标。',ja:'ウェブアプリを再インストールすると、ホーム画面に新しいアイコンが表示されます。'}[locale]}</p></div>
+     <p>{{ko:'코리테일 웹앱을 새로 설치하면 홈 화면에 새 로고가 표시돼요',en:'Install the web app again to see the new icon on your Home Screen.',zh:'重新安装网页应用，即可在主屏幕上看到新图标。',ja:'ウェブアプリを再インストールすると、ホーム画面に新しいアイコンが表示されます。'}[locale]}</p></div>
    </div>
    <NoticeRow item="checkpoint-waits" icon="clock" href={`/${locale}/airport#airport-checkpoints-title`} copy={c.waits} onNavigate={()=>dismiss.current(false)}/>
    <NoticeRow item="shift-briefing" icon="tasks" href={`/${locale}?insight=briefing`} copy={c.brief} onNavigate={()=>dismiss.current(false)}/>

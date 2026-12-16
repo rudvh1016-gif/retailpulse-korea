@@ -1,0 +1,137 @@
+import { expect, test } from '@playwright/test';
+
+test.use({ storageState: { cookies: [], origins: [] } });
+test.beforeEach(async ({page}) => {
+  await page.route('**/api/**', route => route.fulfill({status:503, json:{status:'UNAVAILABLE'}}));
+});
+
+for (const width of [360, 390, 1440]) {
+  test('first arrival, comparison and return at ' + width, async ({page}) => {
+    await page.setViewportSize({width,height:844});
+    await page.goto('/');
+    await expect(page).toHaveURL(/\/service-guide(?:\.html)?$/);
+    const go = page.getByRole('link',{name:'한눈에 열기'});
+    await expect(go).toBeInViewport();
+    await expect(page.locator('.brand img')).toHaveAttribute('src','./kori-welcome-20261216.webp');
+    await expect.poll(() => page.locator('.brand img').evaluate((el:HTMLImageElement)=>el.naturalWidth)).toBeGreaterThan(0);
+    await page.evaluate(() => {
+      const s = document.getElementById('story')!;
+      window.scrollTo({top:s.offsetTop - document.querySelector('header')!.offsetHeight +
+        (s.offsetHeight - s.children[0].getBoundingClientRect().height) * (innerWidth>780?.46:.72),behavior:'instant'});
+    });
+    const table = page.locator('.destinations table');
+    await expect(table).toBeInViewport();
+    await expect(table.locator('.change-rate')).toHaveText(['+1%','△ 2%','+3%']);
+    await expect(table.locator('[data-direction=down]')).toHaveCSS('color','rgb(161, 45, 63)');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await expect(go).toBeInViewport();
+    await go.click();
+    await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
+    await expect(page).toHaveURL(/\/ko$/);
+    await page.reload();
+    const intro = page.getByRole('link',{name:'서비스 소개',exact:true});
+    await expect(intro).toBeVisible();
+    await intro.click();
+    await expect(go).toBeVisible();
+    await page.getByRole('button',{name:'T2',exact:true}).click();
+    await expect(page.locator('#area')).toContainText('T2');
+  });
+}
+
+test('fresh briefing link bypasses introduction', async ({page})=>{
+  await page.goto('/ko?insight=briefing');
+  await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
+  await expect(page).toHaveURL(/\/ko\?insight=briefing$/);
+});
+
+test('blocked storage does not cause a redirect loop',async({page})=>{
+  await page.addInitScript(()=>{Storage.prototype.setItem=()=>{throw new DOMException('disabled')}});
+  await page.goto('/ko');
+  await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
+  await expect(page).toHaveURL(/\/ko$/);
+});
+
+test('reduced motion keeps every example available by button',async({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/service-guide.html');
+  await page.getByRole('button',{name:/어디로 가는 편/}).click();
+  await expect(page.locator('.destinations')).toBeVisible();
+  await expect(page.locator('.story .pin')).toHaveCSS('position','relative');
+});
+
+test('the first chart compares individual hours and changes the terminal peak', async ({page})=>{
+  await page.goto('/service-guide.html');
+  const chart=page.locator('.pass');
+  const count=chart.locator('#people');
+  await expect(count).toHaveText('9,163명');
+  await expect(chart.locator('#hour-diff')).toHaveText('06시보다 1,242명 많아요');
+  await chart.getByRole('button',{name:'한 시간 후'}).click();
+  await expect(count).toHaveText('8,421명');
+  await expect(chart.locator('#hour-diff')).toHaveText('07시보다 742명 적어요');
+  await chart.getByRole('button',{name:/가장 붐비는 7시/}).click();
+  await expect(count).toHaveText('9,163명');
+  await chart.getByRole('button',{name:'T1과 탑승동 예보'}).click();
+  await expect(count).toHaveText('5,223명');
+  await chart.getByRole('button',{name:'T2 예보'}).click();
+  await expect(count).toHaveText('4,584명');
+  const slider=chart.getByRole('slider');
+  await slider.press('Home');
+  await expect(count).toHaveText('0명');
+  await expect(chart.locator('#earlier')).toBeDisabled();
+  await slider.press('End');
+  await expect(chart.locator('#later')).toBeDisabled();
+  await slider.press('ArrowLeft');
+  await expect(count).toHaveText('79명');
+});
+
+test('only entering the dashboard completes the tour, even for prior readers',async({page})=>{
+  await page.addInitScript(()=>localStorage.setItem('koretail-notice:november-passengers-20261207-v1:until', String(Date.UTC(2099,0,1))));
+  await page.goto('/ko');
+  await expect(page).toHaveURL(/service-guide(\.html)?$/);
+  expect(await page.evaluate(()=>localStorage.getItem('koretail:service-guide:entered'))).toBeNull();
+  await page.goto('/ko');
+  await expect(page.locator('header .go')).toBeVisible();
+  await page.locator('header .go').click();
+  await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
+  await page.evaluate(()=>sessionStorage.clear());
+  await page.goto('/ko');
+  await expect(page).toHaveURL(/\/ko$/);
+  await page.goto('/service-guide.html');
+  await expect(page.locator('header .go')).toBeVisible();
+});
+
+for (const width of [320,390,1440]) test('one-line peak and shift preview at '+width, async({page})=>{
+  await page.setViewportSize({width,height:844});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/service-guide.html');
+  await page.evaluate(()=>document.fonts.ready);
+  const hour=await page.locator('#hour').boundingBox(), count=await page.locator('#count').boundingBox();
+  expect(hour!.y+hour!.height).toBeGreaterThan(count!.y);
+  expect(hour!.x+hour!.width).toBeLessThan(count!.x);
+  if(width<900) await page.locator('.menu-toggle').click();
+  await page.locator('nav a[href="#briefing"]').click();
+  await page.selectOption('#shift-place','2');
+  await page.selectOption('#shift-span','12');
+  await expect(page.locator('#high-time')).toHaveText('17:00 – 18:00');
+  await expect(page.locator('#high-num')).toHaveText('2,363명');
+  await page.locator('.brief-next').click();
+  await expect(page.locator('#shift-flights')).toHaveText('122편');
+  await expect(page.locator('.country-list b')).toHaveText(['42편','16편','11편']);
+  await page.locator('.brief-next').click();
+  const tabs=page.locator('.industry-list button');
+  await expect(tabs).toHaveText(['뷰티','패션','주류','담배','식음료']);
+  const replies=new Set<string>();
+  for (const [index,term] of ['테스터 밑면','품번','700mL','도착지 세관','바리스타'].entries()){
+    await tabs.nth(index).click();
+    await expect(tabs.nth(index)).toHaveAttribute('aria-pressed','true');
+    await expect(page.locator('.industry-list [aria-pressed=true]')).toHaveCount(1);
+    await expect(page.locator('.check-lines strong')).toHaveCount(2);
+    await expect(page.locator('.check-lines')).toContainText(term);
+    const reply=await page.locator('#store-phrase').innerText();
+    expect(reply).toMatch(/^“.+”$/);
+    replies.add(reply);
+  }
+  expect(replies.size).toBe(5);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await expect(page.locator('.brief-bottom a')).toHaveAttribute('href','/ko?insight=briefing');
+});

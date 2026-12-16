@@ -158,14 +158,18 @@ test('settings survive closing and relaunching a persistent browser',async({},te
     // Owner removed the public briefing entry; retain browser state/date/public-data coverage.
     const profile = testInfo.outputPath('device-profile');
     const baseURL = String(testInfo.project.use.baseURL);
-    let context = await chromium.launchPersistentContext(profile, { headless: true });
+    const options = { ...testInfo.project.use.launchOptions, headless: true };
+    let context = await chromium.launchPersistentContext(profile, options);
     let page = await context.newPage();
     await fixture(page);
     await page.goto(baseURL + '/ko');
+    // Persistent contexts start with an empty profile, outside Playwright's returning-reader fixture.
+    await page.getByRole('link', {name:'한눈에 열기',exact:true}).click();
+    await expect(page.getByTestId('airport-glance-preview')).toBeVisible();
     const stored = JSON.stringify({ version: 1, role: 'manager', location: 'airport', terminal: 'T2', selectedLocations: ['airport', 'hongdae'], selectedTerminals: ['T2', 'T1'], interests: ['passengers', 'weather'], day: 'tomorrow', selectedDays: ['tomorrow', 'today', 'yesterday'], analytics: false });
     await page.evaluate(value => localStorage.setItem('koretail-personal-v1', value), stored);
     await context.close();
-    context = await chromium.launchPersistentContext(profile, { headless: true });
+    context = await chromium.launchPersistentContext(profile, options);
     page = await context.newPage();
     await fixture(page);
     await page.goto(baseURL + '/ko');

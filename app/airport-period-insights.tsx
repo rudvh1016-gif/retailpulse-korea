@@ -90,8 +90,9 @@ function LocalizedGlance({children,briefing,date,lang}:{children:ReactNode;brief
  const active=lang==='ko'&&analysis?'rhythm':view;
  return <section className="airport-insight-shell" data-insight={active} aria-label={t('인천공항 한눈에')}>
   {lang==='ko'&&<div className="kt-hub">
+    <script dangerouslySetInnerHTML={{__html:firstVisit}}/>
     <div className="kt-app-tools">
-      <strong className="kt-tools-heading">공항 더 살펴보기</strong>
+      <a className="kt-tools-heading kt-guide-link" href="/service-guide.html">서비스 소개<GlanceIcon name="right" size={14}/></a>
       <div ref={mountSettings} className="k-settings-row"/>
     </div>
     <GlanceTabNavigation view={active} lang={lang}/>
@@ -126,3 +127,19 @@ function LocalizedCountries({children,date,lang}:{children:ReactNode;date?:strin
  </section>;
 }
 export function AirportCountryInsights({lang,...props}:{lang:Lang;children:ReactNode;date?:string|null}){return lang==='ko'||lang==='zh'||lang==='en'?<LocalizedCountries {...props} lang={lang}/>:props.children;}
+
+// Before hydration so a new reader never has to close the update dialog first.
+// Direct links, in-site navigation and existing readers go straight to their task.
+const firstVisit = `(() => {
+  try {
+    if (!/^\\/ko\\/?$/.test(location.pathname) || location.search || location.hash || !navigator.onLine) return;
+    if (document.referrer && new URL(document.referrer).origin === location.origin) return;
+    if (localStorage.getItem("koretail:service-guide:entered") === "1") return;
+    // A blocked or read-only store must never trap someone in the introduction.
+    const probe = "koretail:service-guide:probe";
+    localStorage.setItem(probe, "1");
+    if (localStorage.getItem(probe) !== "1") return;
+    localStorage.removeItem(probe);
+    location.replace("/service-guide.html");
+  } catch { /* Keep the original home when storage is unavailable. */ }
+})();`;

@@ -1,6 +1,7 @@
 'use client';
 
 import { useId, useState } from 'react';
+import { industryOrder } from '../lib/industry-ids';
 import type { Lang, Terminal } from './retailpulse-data';
 import { checklistPhaseLabels, checklistPhaseOrder, industryProfiles, type IndustryId } from '../lib/industry-guidance';
 import { airportStoreAreas, counterGuide, industryPlaybooks, type AirportStoreArea } from '../lib/industry-playbooks';
@@ -98,7 +99,7 @@ export function IndustryGuide({ lang, industry, onIndustryChange, airport }: {
     </div>{location}</div>
     {!airport&&limits}
     <div className="industry-tabs" role="group" aria-label={text(lang,'업종 선택','Select a business type','选择业态','業種を選択')}>
-      {(Object.keys(industryProfiles) as IndustryId[]).map(value=><button key={value} type="button" className={industry===value?'active':''} aria-pressed={industry===value}
+      {industryOrder.map(value=><button key={value} type="button" className={industry===value?'active':''} aria-pressed={industry===value}
         onClick={()=>onIndustryChange(value)}>{airport&&<GuideIcon path={industryIcons[value]}/>}{industryProfiles[value].label[lang]}</button>)}
     </div>
     {!industry||!playbook?<p className="prep-note" data-testid="industry-unselected">{text(lang,'업종을 선택하면 내 매장에 맞는 점검 목록을 볼 수 있습니다.','Choose a business type to see your checklist.','选择业态即可查看检查清单。','業種を選択するとチェックリストが表示されます。')}</p>

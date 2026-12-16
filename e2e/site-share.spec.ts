@@ -130,3 +130,19 @@ test('desktop fallback writes the actual browser clipboard and the copied link o
   await expect(page).toHaveURL(/\/ko$/);
   await expect(page.getByTestId('site-share')).toHaveCount(0);
 });
+
+for(const mode of ['native','unsupported','cancel'])test('More shares just the introduction link '+mode,async({page})=>{
+  await page.setViewportSize({width:320,height:680});
+  await prepare(page,mode);
+  await page.goto('/ko/more?terminal=T2&date=2026-12-16#settings');
+  const guide=page.getByTestId('guide-share');
+  await guide.getByRole('button',{name:'서비스 소개 공유'}).click();
+  const link=new URL(await guide.getByRole('textbox').inputValue());
+  expect(link.pathname).toBe('/service-guide.html');
+  expect(link.search+link.hash).toBe('');
+  const result=await page.evaluate(()=>window.siteShareCapture);
+  expect(result.copies).toEqual(mode==='unsupported'?[link.href]:[]);
+  if(mode!=='unsupported')expect(result.shares[0].url).toBe(link.href);
+  await guide.getByRole('link').click();
+  await expect(page.locator('header .go')).toHaveText('한눈에 열기');
+});

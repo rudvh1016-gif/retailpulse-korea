@@ -22,26 +22,26 @@ const retailOffer: LocalizedCheck = {
   id: "price-offer",
   title: row("가격·혜택 안내", "Prices & offers", "价格与优惠说明", "価格・特典の案内"),
   summary: row(
-    "표시 가격·최종 결제 금액과 행사 적용 조건 대조",
+    "가격표와 실제 결제 금액이 다르면 어떤 할인이 적용됐는지 알려 주세요",
     "Match displayed prices, checkout totals and offer terms.",
     "核对标价、结账金额与优惠适用条件",
     "表示価格・最終決済額と特典の適用条件を照合",
   ),
   details: [
     row(
-      "매장 공지의 현재 행사 기간·대상 상품·제외 조건을 정리합니다. 행사가 없으면 정상 판매 기준을 씁니다.",
+      "같은 제품도 색상이나 용량에 따라 할인에서 빠질 수 있으니 오늘 행사 대상인지 확인해 주세요",
       "List current offer dates, eligible items and exclusions from the store's approved notice. If no offer is active, use regular sale terms.",
       "按门店已确认的公告整理当前活动日期、适用商品及除外条件；没有活动时使用正常销售规则。",
       "店舗の承認済み案内から、実施中の特典期間・対象商品・除外条件を整理します。特典がなければ通常の販売条件を使います。",
     ),
     row(
-      "중복 할인·회원/카드 조건·혜택 한도는 해당 행사에 있을 때만 적고, 표시 가격과 계산대 최종 적용가를 서로 맞게 조정합니다.",
+      "쿠폰과 회원 할인, 카드 혜택을 함께 쓸 수 있는지 확인한 뒤 계산대에 뜨는 최종 금액을 알려 주세요",
       "Record stacking, member/card conditions and caps only where the offer specifies them. Match displayed prices to final register prices.",
       "仅记录活动实际规定的叠加、会员或银行卡条件及优惠上限，并核对标价与收银系统最终价格。",
       "併用・会員／カード条件・特典上限は該当するものだけ記載し、表示価格とレジの最終適用額を照合します。",
     ),
     row(
-      "조건이 불명확한 문의를 넘길 담당자를 정하고, 직원 공유에는 확인된 가격·혜택 조건만 포함합니다.",
+      "사은품 행사가 있다면 할인 전 금액이 기준인지 할인 후 금액이 기준인지 살펴보고, 사은품이 몇 개 남았는지도 확인하세요",
       "Name a contact for unresolved offer questions. Share only verified prices and terms with colleagues.",
       "指定处理不明确优惠条件的负责人，只向同事共享已核实的价格与条件。",
       "条件が不明な問合せの引継ぎ先を決め、スタッフには確認済みの価格・特典条件だけを共有します。",
@@ -55,26 +55,26 @@ const checks: Record<IndustryId | "unselected", readonly [LocalizedCheck, Locali
       id: "display-stock",
       title: row("진열 상품·재고", "Display & stock", "陈列商品与库存", "陳列商品・在庫"),
       summary: row(
-        "모델·색상별 재고·품절 대안과 선입선출 관리 확인",
+        "색상과 사이즈별로 바로 판매할 수 있는 옷을 골라 선입선출 원칙에 맞게 진열하세요",
         "Check stock by style/colour, sold-out alternatives and first-in, first-out rotation.",
         "核对款式、颜色库存、缺货替代品及先进先出管理",
         "モデル・色別在庫・欠品時の代替品と先入れ先出し管理を確認",
       ),
       details: [
         row(
-          "진열·행사 상품의 모델·색상을 실제 판매 가능 재고와 맞추고, 예약·불량 등 판매 제외 수량은 구분합니다. 입고일과 상품 상태를 확인해 먼저 입고된 판매 가능 상품부터 진열·판매하는 선입선출을 지킵니다.",
+          "예약·불량 등 판매 제외 상품은 따로 두고, 먼저 입고된 판매 가능 상품부터 진열·판매하는 선입선출 원칙에 맞춰 정리해 주세요",
           "Match displayed and promoted styles/colours to actual saleable stock. Separate reserved, damaged and otherwise unavailable units. Check receipt dates and item condition, then display and sell older saleable stock first using first-in, first-out rotation.",
           "将陈列及活动商品的款式、颜色与实际可售库存核对，区分预留、瑕疵等不可售数量。核对入库日期及商品状态，按先进先出原则优先陈列、销售较早入库的可售商品。",
           "陳列・特典対象商品のモデルと色を実際の販売可能在庫と照合し、取り置き・不良品などの販売不可数を分けます。入荷日と商品状態を確認し、先に入荷した販売可能な商品から陳列・販売する先入れ先出しを徹底します。",
         ),
         row(
-          "품절 상품은 안내할 대체 모델·색상을 적고, 입고일은 확정된 내용만 공유합니다.",
+          "찾는 사이즈가 없으면 같은 사이즈의 다른 색상을 찾아보고, 다음 입고일은 날짜가 정해졌을 때만 알려 주세요",
           "Note available alternative styles/colours for sold-out items. Share restock dates only when confirmed.",
           "为缺货商品记录可提供的替代款式或颜色，只共享已确认的到货日期。",
           "欠品商品に案内できる代替モデル・色を記載し、入荷日は確定した内容だけを共有します。",
         ),
         row(
-          "상자·더스트백 등 포장재를 채우고, 재고 보충 시 기존 상품을 먼저 판매할 수 있도록 정리합니다. 선입선출 점검·보충·포장 담당과 결제 후 인계 지점을 정합니다.",
+          "기존 상품을 먼저 판매할 수 있도록 새로 들어온 옷은 뒤에 두고, 선입선출 점검·보충·포장 담당을 정해 두세요",
           "Replenish suitable boxes, dust bags and wrapping. Keep older saleable stock accessible when restocking. Assign stock-rotation checks, restocking and packing roles, plus a handover point after payment.",
           "补齐适用的包装盒、防尘袋等包装材料，补货时将较早入库的可售商品放在便于取用的位置。明确先进先出检查、补货、包装人员及付款后的交接位置。",
           "商品に合う箱・保存袋などを補充し、補充時は先に入荷した販売可能な商品を取り出しやすく整理します。先入れ先出しの点検・補充・包装担当と決済後の引渡し場所を決めます。",
@@ -88,26 +88,26 @@ const checks: Record<IndustryId | "unselected", readonly [LocalizedCheck, Locali
       id: "tester-stock",
       title: row("테스터·판매 재고", "Testers & stock", "试用品与可售库存", "テスター・販売在庫"),
       summary: row(
-        "색상·용량별 재고와 테스터, 진행 중 증정품 준비",
+        "손님이 발라 보신 색상으로 새 제품이 남아 있는지 확인해 두세요",
         "Match shades/sizes to stock; prepare testers and active gifts.",
         "核对色号、容量库存，准备试用品及当前活动赠品",
         "色・容量別在庫とテスター、実施中の特典品を準備",
       ),
       details: [
         row(
-          "테스터·진열품의 색상·용량을 판매 상품과 맞추고, 품절 색상은 실제 재고가 있는 대안을 적습니다.",
+          "테스터에 적힌 색상 번호와 새 제품 상자의 번호를 맞춰 보고, 같은 색이라도 용량이 다른 제품은 나눠 두세요",
           "Match tester/display shades and sizes to sale items. List in-stock alternatives for unavailable shades.",
           "将试用品、陈列品的色号及容量与销售商品核对，为缺货色号记录确有库存的替代品。",
           "テスター・陳列品の色と容量を販売商品に合わせ、欠品色には在庫のある代替品を記載します。",
         ),
         row(
-          "테스터 상태를 매장 관리 기준에 맞춰 점검하고, 시향지·화장솜 등 사용하는 소모품을 보충합니다.",
+          "테스터 상태를 확인해 교체할 제품은 따로 두고 시향지와 화장솜도 채워 두세요",
           "Inspect testers under store procedures and replenish the blotters, cotton pads or other supplies in use.",
           "按门店管理标准检查试用品状态，补齐试香纸、化妆棉等实际使用的耗材。",
           "店舗の管理基準でテスターの状態を点検し、ムエット・コットンなど使用する消耗品を補充します。",
         ),
         row(
-          "증정 행사가 있으면 실제 증정품 수량·지급 조건을 맞추고, 품절 안내와 포장 담당을 정합니다.",
+          "품절된 색상은 테스트 전에 알려 드리고, 원하시면 재고가 있는 비슷한 색을 함께 보여 주세요",
           "If a gift offer is active, match gift stock to its terms and assign sold-out guidance and packing roles.",
           "如有赠品活动，核对实际赠品数量与发放条件，明确缺货说明及包装负责人。",
           "プレゼント特典がある場合は実在庫と配布条件を照合し、欠品案内・包装の担当を決めます。",
@@ -121,26 +121,26 @@ const checks: Record<IndustryId | "unselected", readonly [LocalizedCheck, Locali
       id: "orders-pickup",
       title: row("주문·픽업 준비", "Orders & pickup", "点单与取餐准备", "注文・受取の準備"),
       summary: row(
-        "판매 가능 메뉴·포장재와 주문·제조·픽업 역할 정리",
+        "지금 주문할 수 있는 메뉴와 음료를 받는 곳부터 확인해 두세요",
         "List available items, packing supplies and order-to-pickup roles.",
         "整理可售菜单、包装耗材及点单到取餐的分工",
         "提供可能メニュー・包装資材と注文から受取までの担当を整理",
       ),
       details: [
         row(
-          "현재 재료·완제품 수량으로 판매 가능한 메뉴를 정리하고, 품절 메뉴는 주문 안내에 바로 반영합니다.",
+          "우유와 시럽, 진열된 디저트가 얼마나 남았는지 보고 주문을 받기 어려운 메뉴는 품절로 표시해 주세요",
           "List what can be sold from current ingredient/prepared-item stock and update ordering information for sold-out items.",
           "按当前原料及成品数量整理可售菜单，将售罄项目及时反映到点单说明中。",
           "現在の材料・調理済み品の数量から提供可能なメニューを整理し、品切れを注文案内に反映します。",
         ),
         row(
-          "쓰는 규격의 음료 용기·덮개·홀더·봉투를 작업 위치에 채우고, 부족한 재료·포장재 보충 담당을 정합니다.",
+          "포장 주문이 몰리기 전에 음료 용기와 홀더를 크기별로 채우고, 여러 잔을 담을 캐리어도 준비해 두세요",
           "Restock the correct drink containers, lids, holders and bags at workstations. Assign ingredient and packing-supply replenishment.",
           "在操作位置补齐对应规格的饮料容器、盖、杯托和袋子，指定原料及包装耗材补充人员。",
           "使用する規格の飲料容器・ふた・ホルダー・袋を作業場所に補充し、材料・包装資材の補充担当を決めます。",
         ),
         row(
-          "실제 주문 대기를 보고 주문·제조·픽업 담당을 나누며, 준비된 주문을 넘길 위치와 호출 방법을 통일합니다.",
+          "주문이 밀리면 누가 음료를 만들고 누가 주문 번호를 부를지 동료와 미리 정해 두세요",
           "Use the actual queue to assign ordering, preparation and pickup roles. Agree where and how to call ready orders.",
           "按实际点单队列安排点单、制作、取餐人员，统一已完成订单的交接位置及叫号方式。",
           "実際の注文待ちを見て注文・調理・受取担当を分け、完成した注文の引渡し場所と呼出方法を合わせます。",
@@ -151,26 +151,26 @@ const checks: Record<IndustryId | "unselected", readonly [LocalizedCheck, Locali
       id: "menu-price",
       title: row("메뉴 가격·안내", "Menu prices & guidance", "菜单价格与说明", "メニュー価格・案内"),
       summary: row(
-        "옵션 포함 결제액과 실제 준비 시간, 메뉴 안내 통일",
+        "추가 요금과 예상 대기 시간을 결제 전에 알려 주세요",
         "Align totals with options, actual preparation times and menu guidance.",
         "统一含选项结账金额、实际制作时间及菜单说明",
         "オプション込みの決済額・実際の準備時間・メニュー案内を統一",
       ),
       details: [
         row(
-          "메뉴판의 가격·크기·추가 옵션을 계산대와 맞추고, 행사 중인 메뉴는 적용·제외 조건을 함께 적습니다.",
+          "사이즈를 바꾸거나 샷을 더하면 얼마가 추가되는지, 할인 후에는 총 얼마인지 계산대에서 확인해 주세요",
           "Match menu prices, sizes and extras to the register. Record eligibility and exclusions for any active menu offer.",
           "核对菜单价格、规格、加料选项与收银系统；有活动的菜单同时记录适用及除外条件。",
           "メニュー表の価格・サイズ・追加オプションをレジと照合し、実施中の特典は適用・除外条件も記載します。",
         ),
         row(
-          "준비 시간은 현재 주문 대기와 제조 담당의 확인을 기준으로 안내하고, 픽업 위치·호출 방식을 함께 알립니다.",
+          "탑승 시간이 얼마 남지 않은 손님께는 바리스타에게 음료가 언제 나오는지 물어본 뒤 안내해 주세요",
           "Give preparation times verified with the kitchen and current queue, together with pickup location and calling method.",
           "按当前排队及制作人员确认的情况说明准备时间，同时说明取餐位置和叫号方式。",
           "準備時間は現在の注文待ちと調理担当の確認に基づいて案内し、受取場所・呼出方法も伝えます。",
         ),
         row(
-          "원재료·알레르기 문의는 매장 공식 자료로 안내하고, 불명확한 항목은 담당자에게 연결합니다.",
+          "알레르기 문의를 받으면 매장 원재료 안내표를 찾아보고, 표에 없는 내용은 담당자에게 확인해 주세요",
           "Answer ingredient/allergen questions from official store materials and refer unclear items to the responsible staff member.",
           "依据门店正式资料回答原料、过敏原问题，不明确的项目转交负责人。",
           "原材料・アレルゲンの問合せは店舗の公式資料で案内し、不明な項目は担当者に引き継ぎます。",
@@ -338,28 +338,28 @@ const checks: Record<IndustryId | "unselected", readonly [LocalizedCheck, Locali
   liquor: [
     {
       id: "product-packing",
-      title: row("상품·포장 준비", "Products & packing", "商品与包装准备", "商品・包装の準備"),
+      title: row("주류 용량과 가격", "Products & packing", "商品与包装准备", "商品・包装の準備"),
       summary: row(
-        "품목·용량별 판매 재고와 상품에 맞는 포장재 준비",
+        "병과 상자에 적힌 용량이 가격표와 같은지 살펴보세요",
         "Match item/size stock and prepare suitable protective packing.",
         "按品种、容量核对可售库存并准备适用包装",
         "品目・容量別の販売在庫と商品に合う包装材を準備",
       ),
       details: [
         row(
-          "품목·용량·포장 단위를 실제 판매 가능 재고와 맞추고, 품절 시 안내할 재고 있는 대안을 적습니다.",
+          "같은 위스키도 700mL와 1L가 있으니 손님이 고른 용량으로 몇 병 남았는지 확인하세요",
           "Match item, size and pack unit to saleable stock. List verified alternatives for sold-out products.",
           "将品种、容量、包装单位与实际可售库存核对，为缺货商品记录确有库存的替代品。",
           "品目・容量・包装単位を販売可能在庫と照合し、欠品時に案内する在庫のある代替品を記載します。",
         ),
         row(
-          "병 제품은 완충재·전용 상자 등 매장 기준의 포장재를 채우고, 포장 상태 점검 담당을 정합니다.",
+          "두 병 가격을 물으시면 다른 제품을 섞어도 할인이 되는지 살펴보고 한 병 가격과 두 병의 총액을 알려 주세요",
           "For bottles, restock store-approved cushioning and boxes, and assign a final packing check.",
           "瓶装商品补齐符合门店标准的缓冲材料、专用包装盒，并指定包装状态检查人员。",
           "瓶商品は店舗基準の緩衝材・専用箱などを補充し、包装状態の点検担当を決めます。",
         ),
         row(
-          "결제 후 상품 수량·포장 단위를 인계할 위치를 정하고, 상품별 안내는 현재 매장 공식 자료를 준비합니다.",
+          "매장 절차에 따라 연령을 확인하고, 포장할 때는 병 수를 다시 센 뒤 병마다 완충재를 둘러 주세요",
           "Agree where quantities and pack units are handed over after payment, and prepare current official product guidance.",
           "确定付款后核对商品数量、包装单位的交接位置，并准备当前门店正式商品说明。",
           "決済後に数量・包装単位を引き継ぐ場所を決め、商品別の案内は現在の店舗公式資料を用意します。",
@@ -450,5 +450,18 @@ export function buildShiftStoreChecks(industry: IndustryId | null, lang: Lang): 
     details: check.details.map((detail) => detail[lang]),
   });
   const [first, second] = checks[industry ?? "unselected"];
+  // The saved Korean category covers both counters. Keep the existing preference key.
+  if (industry === "liquor" && lang === "ko") {
+    return [localize(first), {
+      id: "tobacco-pack",
+      title: "담배 판매 단위와 도착지 안내",
+      summary: "한 갑 가격과 한 보루 가격을 구분해서 알려 주세요",
+      details: [
+        "가격표가 한 갑 기준인지 한 보루 기준인지 살펴보고, 한 보루에 몇 갑이 들어 있는지 포장에서 확인하세요",
+        "매장 절차에 따라 연령을 확인한 뒤 손님이 고른 제품명과 수량을 포장 단위까지 다시 읽어 드리세요",
+        "얼마나 가져갈 수 있는지 물으시면 목적지를 먼저 확인하고 도착지 세관 안내에서 담배 종류별 수량과 단위를 함께 살펴보세요",
+      ],
+    }];
+  }
   return [localize(first), localize(second)];
 }

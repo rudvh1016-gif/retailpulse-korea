@@ -13,7 +13,8 @@ for (const lang of ['ko', 'en', 'zh', 'ja'] as const) for (const width of [390, 
     await page.goto(`/${lang}/business?place=airport&terminal=T1`);
     await expect(page.locator('.app')).toHaveAttribute('data-hydrated', 'true');
     const guide = page.getByTestId('industry-guide');
-    for (const id of ['beauty', 'fashion', 'food', 'convenience', 'popup', 'tourism', 'liquor', 'luxury'] as const) {
+    await expect(guide.locator('.industry-tabs button').last()).toHaveText(industryProfiles.food.label[lang]);
+    for (const id of ['beauty', 'fashion', 'convenience', 'popup', 'tourism', 'liquor', 'luxury', 'food'] as const) {
       await guide.getByRole('button', { name: industryProfiles[id].label[lang], exact: true }).click();
       await guide.locator('.counter-advice > summary').click();
       for (const [index, row] of industryPlaybooks[id].priorities.entries()) {
@@ -52,6 +53,7 @@ for (const lang of ['ko', 'en', 'zh', 'ja'] as const) for (const width of [390, 
     await page.goto(`/${lang}/airport`);
     await expect(page.locator('.app')).toHaveAttribute('data-hydrated', 'true');
     const airport = page.getByTestId('industry-guide');
+    await expect(airport.locator('.industry-tabs button').last()).toHaveText(industryProfiles.food.label[lang]);
     const select = airport.locator('select');
     await expect(select).toHaveValue('landside');
     await select.selectOption('airside');

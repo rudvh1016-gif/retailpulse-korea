@@ -45,7 +45,9 @@ async function saveShift(page:Page){
  // name remains the field label, as confirmed by the browser's ARIA snapshot.
  await settings.getByRole('combobox',{name:'터미널',exact:true}).selectOption('T2');
  await settings.getByRole('combobox',{name:'매장 위치 (선택)',exact:true}).selectOption('WEST');
- await settings.getByRole('combobox',{name:'업종',exact:true}).selectOption('fashion');
+ const industry=settings.getByRole('combobox',{name:'업종',exact:true});
+ await expect(industry.locator('option').last()).toHaveAttribute('value','food');
+ await industry.selectOption('fashion');
  await settings.getByRole('combobox',{name:'근무 시작',exact:true}).selectOption('07:00');
  await settings.getByRole('combobox',{name:'근무 종료',exact:true}).selectOption('15:00');
  await settings.getByRole('button',{name:'저장하고 보기',exact:true}).click();
@@ -188,6 +190,25 @@ for(const width of [320,390,1440])test(`shift briefing shows six destinations an
  await expect(details).toContainText('싱가포르');await expect(details).toContainText('홍콩');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  await page.screenshot({path:info.outputPath(`shift-six-destinations-fifo-${width}.png`),fullPage:true});
+});
+
+test('existing liquor and tobacco preference opens two distinct store checks',async({page})=>{
+ await page.setViewportSize({width:320,height:720});
+ await fixtures(page);
+ await page.addInitScript(({key,value})=>{
+  localStorage.setItem(key,JSON.stringify(value));
+  localStorage.setItem('retailpulse-preferences',JSON.stringify({industry:'liquor'}));
+ },{key:BUSINESS_KEY,value:shift});
+ await page.goto(`/ko?insight=briefing&date=${day}&terminal=T2`);
+ const panel=page.getByTestId('shift-preparation');
+ for(const [id,label,detail] of [['product-packing','주류','두 병의 총액'],['tobacco-pack','담배','도착지 세관']]){
+  const check=panel.getByTestId('shift-store-check-'+id);
+  await expect(check.locator('summary')).toContainText(label);
+  await check.locator('summary').click();
+  await expect(check.locator('li')).toHaveCount(3);
+  await expect(check.locator('ol')).toContainText(detail);
+ }
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
 
 for(const width of [390,1440])test(`tomorrow shows only comparable terminal forecast and its one advice line ${width}`,async({page})=>{

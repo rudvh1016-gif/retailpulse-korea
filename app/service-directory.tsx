@@ -25,7 +25,7 @@ export function ServiceDirectory({href}:{href:(page:Page)=>string}){
     <button aria-label="전체 메뉴 닫기" onClick={close}><GlanceIcon name="close" size={24}/></button></div>
     <nav aria-label="서비스 바로가기">{groups.map(([title,page,items])=>{
      const base=href(page);
-     return <section key={page}><h3>{title}</h3>{items.map(([label,param])=>{
+     return <section key={page}><h3>{title}</h3>{page==='more'&&<a href="/service-guide.html" onClick={close}>서비스 소개</a>}{items.map(([label,param])=>{
       const suffix=!param||param.startsWith('#')?param:(base.includes('?')?'&':'?')+param;
       return <a href={base+suffix} key={label} onClick={close}>{label}</a>;
      })}</section>;

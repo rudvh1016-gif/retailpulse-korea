@@ -18,3 +18,12 @@
   .row { flex-wrap: wrap; gap: 12px; }
   .primary { width: 100%; }
 }
+
+.share[data-testid="guide-share"] {padding:12px 0}
+.share[data-testid="guide-share"] .row {gap:8px; flex-wrap:nowrap}
+.guideLink,.guideShare {display:inline-flex;align-items:center;min-height:44px;gap:8px;font-size:15px;font-weight:550;color:var(--ink);text-decoration:none}
+.guideLink img {object-fit:contain}
+.guideLink span span {font-size:20px;vertical-align:middle}
+.guideShare {flex:none;justify-content:center;color:var(--kori-link,#145adc);background:transparent;padding:0 8px;border:0;cursor:pointer}
+.guideLink:hover,.guideShare:hover {text-decoration:underline;text-underline-offset:4px}
+.guideLink:focus-visible,.guideShare:focus-visible {outline:2px solid var(--kori-link,#145adc);outline-offset:2px}

@@ -50,3 +50,9 @@
 .page-shell > .airport-insight-shell:has(> #airport-insight-overview){padding-bottom:0}
 .airport-insight-shell #airport-insight-overview :is(.airport-focus-operating,.glance-preview){padding-bottom:0}
 .page-shell > .airport-insight-shell:has(> #airport-insight-overview) + .site-footer{margin-top:24px}
+
+.app.lang-ko .kt-hub .kt-tools-heading.kt-guide-link {
+ display:inline-flex;align-items:center;min-height:44px;white-space:nowrap;gap:2px;
+ color:var(--kori-link,#145adc);text-decoration:none
+}
+.kt-guide-link:hover,.kt-guide-link:focus-visible{text-decoration:underline;text-underline-offset:4px}

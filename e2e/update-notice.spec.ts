@@ -4,7 +4,8 @@ import {NOTICE_WEEK_MS,UPDATE_NOTICE_SESSION_KEY,UPDATE_NOTICE_UNTIL_KEY,UPDATE_
 import {clickPassengerNotice,expectKoreanUpdateNotice,expectPassengerNoticeLanding,passengerNoticeHref} from './helpers/notice-passenger-journey';
 test.use({storageState:{cookies:[],origins:[]}});
 test.beforeEach(async({page},info)=>{
- await page.addInitScript(()=>{localStorage.setItem('koretail-analytics-consent-v1','false');});
+ // Test the announcement as a reader who already completed the introduction.
+ await page.addInitScript(()=>{localStorage.setItem('koretail:service-guide:entered','1');localStorage.setItem('koretail-analytics-consent-v1','false');});
  await page.route(/google-analytics\.com|googletagmanager\.com|analytics\.google\.com/,r=>r.abort());
  await page.route('**/api/**',r=>r.fulfill({status:503,json:{error:'test unavailable'}}));
  await page.route('**/api/live/summary*',r=>r.fulfill({json:SUMMARY_FIXTURE}));
@@ -23,7 +24,7 @@ test('the airport work update leads the notice and preserves earlier dismissal p
  await expect(dialog.locator('time')).toHaveAttribute('datetime','2026-12-16');
  await expect(dialog.locator('[data-notice-item="shift-briefing"]')).toContainText('내 근무 브리핑');
  await expect(dialog.locator('[data-notice-item="shift-briefing"]')).toContainText('내일 붐빌 때와 한산할 때');
- expect(await dialog.locator('.update-notice-items>section').evaluateAll(items=>items.map(item=>item.getAttribute('data-notice-item')))).toEqual(['checkpoint-waits','shift-briefing','monthly-passengers']);
+ expect(await dialog.locator('.update-notice-items>section').evaluateAll(items=>items.map(item=>item.getAttribute('data-notice-item')))).toEqual(['service-guide','checkpoint-waits','shift-briefing','monthly-passengers']);
  await expect(dialog.locator('[data-notice-item="checkpoint-waits"]')).toContainText('대기가 긴 순');
  await expect(dialog).not.toContainText('외국인은 뭘 살까?');
  expect(await page.evaluate(()=>sessionStorage.getItem('koretail-notice:airport-period-20261028-v1:closed'))).toBe('1');
@@ -98,8 +99,8 @@ for(const [width,height]of [[1440,1000],[320,568],[360,568],[390,844],[430,700],
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await page.setViewportSize({width,height});await page.goto('/ko');
  const dialog=await expectKoreanUpdateNotice(page);
  await expect(dialog.getByRole('button',{name:'닫기',exact:true})).toBeInViewport({ratio:1});
- await expect(dialog.locator('#update-notice-title')).toBeFocused();await expect(dialog.locator('.update-notice-x')).toHaveCount(0);await expect(dialog.locator('.update-notice-items>section')).toHaveCount(3);
- await expect(dialog.locator('img,canvas')).toHaveCount(0);await expect(dialog.getByRole('link')).toHaveCount(3);
+ await expect(dialog.locator('#update-notice-title')).toBeFocused();await expect(dialog.locator('.update-notice-x')).toHaveCount(0);await expect(dialog.locator('.update-notice-items>section')).toHaveCount(4);
+ await expect(dialog.locator('img,canvas')).toHaveCount(0);await expect(dialog.getByRole('link')).toHaveCount(4);
  await expect(dialog.locator('[data-notice-item="monthly-passengers"]')).toContainText('11월 출발 여객 수');
  await expect(dialog).not.toContainText('3,331,043');
  for(const link of await dialog.getByRole('link').all()){
@@ -112,7 +113,7 @@ for(const [width,height]of [[1440,1000],[320,568],[360,568],[390,844],[430,700],
  const box=await dialog.boundingBox();expect(box!.x).toBeGreaterThanOrEqual(0);expect(box!.y).toBeGreaterThanOrEqual(0);expect(box!.width).toBeLessThanOrEqual(width);expect(box!.height).toBeLessThanOrEqual(height);
  expect(await dialog.evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true);
  await page.screenshot({path:testInfo.outputPath('notice-no-top-close.png')});
- await page.keyboard.press('Shift+Tab');await expect(dialog.getByRole('button',{name:'닫기',exact:true})).toBeFocused();await page.keyboard.press('Tab');await expect(dialog.getByRole('link',{name:'출국장 대기 시간 보기 →',exact:true})).toBeFocused();
+ await page.keyboard.press('Shift+Tab');await expect(dialog.getByRole('button',{name:'닫기',exact:true})).toBeFocused();await page.keyboard.press('Tab');await expect(dialog.getByRole('link',{name:'근무 브리핑 소개 보기 →',exact:true})).toBeFocused();
  await page.keyboard.press('Escape');await expect(dialog).not.toBeVisible();expect(await page.evaluate(()=>document.documentElement.style.overflow)).not.toBe('hidden');
  await page.reload();await expect(dialog).not.toBeVisible();expect(await page.evaluate(key=>sessionStorage.getItem(key),UPDATE_NOTICE_SESSION_KEY)).toBe('1');expect(errors).toEqual([]);
 });
@@ -125,9 +126,9 @@ test('week hiding lasts exactly seven days across reload and another tab',async(
  const other=await context.newPage();await other.goto('/ko');await expect(other.getByRole('dialog')).not.toBeVisible();await other.close();
  await page.clock.fastForward(NOTICE_WEEK_MS-1);await expect(page.getByRole('dialog')).not.toBeVisible();await page.clock.fastForward(1);await expect(page.getByRole('dialog')).toBeVisible();
 });
-for(const lang of ['ko','en','zh','ja'])test(`first shortcut leads directly to airport waits ${lang}`,async({page})=>{
+for(const lang of ['ko','en','zh','ja'])test(`wait shortcut leads directly to airport waits ${lang}`,async({page})=>{
  await page.goto(`/${lang}`);const dialog=page.getByRole('dialog');await expect(dialog).toBeVisible();
- await expect(dialog.locator('.update-notice-items>section')).toHaveCount(lang==='ko'?3:2);
+ await expect(dialog.locator('.update-notice-items>section')).toHaveCount(lang==='ko'?4:2);
  await expect(dialog.locator('time')).toHaveAttribute('datetime','2026-12-16');
  const shortcut=dialog.locator('[data-notice-item="checkpoint-waits"]>a');
  await expect(shortcut).toHaveAttribute('href',`/${lang}/airport#airport-checkpoints-title`);
@@ -151,7 +152,7 @@ for(const [lang,title] of [['ko','내 근무 브리핑'],['en','My shift briefin
 });
 
 test('the preview notice keeps the wait link and links to the production briefing entry',async({page})=>{
- await page.goto('/ko/airport-focus-preview');const dialog=page.getByRole('dialog');await expect(dialog.locator('.update-notice-items>section')).toHaveCount(3);
+ await page.goto('/ko/airport-focus-preview');const dialog=page.getByRole('dialog');await expect(dialog.locator('.update-notice-items>section')).toHaveCount(4);
  await expect(dialog.locator('[data-notice-item="shift-briefing"]>a')).toHaveAttribute('href','/ko?insight=briefing');
  await expect(dialog.locator('[data-notice-item="checkpoint-waits"]>a')).toHaveAttribute('href','/ko/airport#airport-checkpoints-title');
 });
@@ -219,4 +220,13 @@ for(const locale of ['ko','en','zh','ja'])test(`localized notice heading and acc
  await expect(dialog.locator('.update-notice-new')).toHaveCount(0);
  await page.keyboard.press('Escape');
  await expect(dialog).not.toBeVisible();
+});
+
+test('new notice opens the interactive shift tour above the footer',async({page})=>{
+ await page.goto('/ko');
+ const notice=page.getByRole('dialog').getByRole('link').first();
+ await expect(notice).toHaveAttribute('href','/service-guide.html#briefing');
+ await notice.click();
+ await expect(page.locator('#brief-title')).toBeInViewport();
+ await expect(page.locator('#high-num')).toHaveText('5,223명');
 });
