@@ -1,0 +1,81 @@
+.app .k-home button.t2-notice {
+  display:flex; align-items:center; justify-content:flex-start; gap:12px; width:100%;
+  margin-top:12px; padding:12px 16px; border-radius:14px; text-align:start;
+  background:var(--k-bg); color:var(--k-ink); word-break:keep-all;
+}
+.t2-terminal {
+  display:grid; place-items:center; flex:none; width:36px; height:36px;
+  background:var(--k-blue); color:white; border-radius:10px; font-size:16px; font-weight:720;
+}
+.t2-label { display:flex; align-items:baseline; gap:14px; font-size:14px; color:var(--k-sub); min-width:0; overflow-wrap:anywhere }
+.t2-label strong { color:var(--k-ink); font-size:16px; font-weight:700 }
+.t2-notice svg { margin-inline-start:auto; color:var(--k-sub) }
+.t2-notice:hover strong,.t2-notice:active strong { color:var(--k-blue) }
+.t2-notice,.t2-guide :is(button,summary,a) {
+  touch-action:manipulation; cursor:pointer; -webkit-tap-highlight-color:#075de416;
+}
+.k-sheet.t2-sheet {
+  max-height:calc(100dvh - 28px - env(safe-area-inset-top)); padding-block:16px calc(12px + env(safe-area-inset-bottom));
+  word-break:keep-all; overflow-wrap:anywhere; font-variant-numeric:tabular-nums;
+}
+.t2-sheet > .k-between {
+  position:sticky; top:-16px; padding-block:8px; margin-top:-8px; background:white; z-index:1;
+}
+.t2-guide { font-size:15px; line-height:1.45 }
+.t2-guide :is(button,summary,a) { scroll-margin-block:80px 16px }
+.t2-guide :is(dl,dd) { margin:0 }
+.t2-guide .t2-airlines { color:var(--k-sub); font-size:14px; margin-top:-6px }
+.t2-period { display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin:20px 0 8px; font-weight:700 }
+.t2-period span,.t2-guide small { color:var(--k-sub); font-size:13px; font-weight:480 }
+.t2-former {
+  display:flex; flex-wrap:wrap; gap:6px 12px; justify-content:space-between;
+  padding:12px; background:var(--k-bg); border-radius:10px; font-size:14px;
+}
+.t2-former div { display:flex; align-items:baseline; gap:6px }
+.t2-former dt { color:var(--k-sub) }
+.t2-former dd { font-weight:670 }
+.t2-counters { border-top:1px solid var(--k-line) }
+.t2-counters div {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px; align-items:center;
+  padding-block:12px; border-bottom:1px solid var(--k-line);
+}
+.t2-counters dt { font-weight:670 }
+.t2-counters dd { text-align:end }
+.t2-counters strong { color:var(--k-blue); font-weight:730; font-size:20px; line-height:1.1 }
+.t2-guide small { display:block; margin-top:2px }
+.t2-shared { display:flex; align-items:flex-start; gap:7px; padding:14px 0; font-size:14px }
+.t2-shared svg { margin-top:1px; color:var(--k-blue) }
+.t2-shared b { color:var(--k-blue) }
+.t2-shared p { color:var(--k-sub); font-size:13px; margin-top:3px }
+.t2-opening,.t2-flights summary {
+  display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap;
+  gap:2px 10px; border-top:1px solid var(--k-line); font-size:14px; min-height:46px;
+}
+.t2-opening { padding-block:10px }
+.t2-opening small { margin:0 }
+.t2-flights summary { list-style:none }
+.t2-flights summary::-webkit-details-marker { display:none }
+.t2-flights summary:focus-visible { outline:2px solid var(--k-blue); outline-offset:2px }
+.t2-flights summary:hover { color:var(--k-blue) }
+.t2-flights[open] svg { transform:rotate(180deg) }
+.t2-flights p { font-size:14px; margin-bottom:4px }
+.app .t2-guide .t2-action {
+  display:flex; width:100%; align-items:center; justify-content:center; margin-top:12px;
+  border-radius:12px; min-height:48px; font-size:15px; font-weight:660; color:white; background:var(--k-blue);
+}
+.app .t2-guide .t2-action:is(:hover,:active) { background:var(--kori-link,var(--k-ink)) }
+.t2-evidence { display:flex; justify-content:space-evenly; gap:0 8px; flex-wrap:wrap; margin-top:4px }
+.t2-evidence a { display:inline-flex; align-items:center; min-height:44px; font-size:13px; color:var(--k-sub) }
+.t2-evidence a:hover { color:var(--k-blue); text-decoration:underline }
+@media (max-width:760px) {
+  .app .k-home button.t2-notice { padding:10px 12px; margin-top:8px; gap:10px }
+  .t2-label { display:grid; gap:2px; font-size:13px }
+  .t2-counters div { padding-block:10px }
+}
+@media (max-width:360px) {
+  .k-sheet.t2-sheet { padding-inline:16px }
+  .t2-former { padding:10px; gap:6px; font-size:13px }
+  .t2-former div { gap:4px }
+  .t2-counters div { gap:6px }
+  .t2-label strong { font-size:15px }
+}

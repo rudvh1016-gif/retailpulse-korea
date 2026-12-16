@@ -1,8 +1,12 @@
 'use client';
-import {useLayoutEffect,useRef} from 'react';
+import {useLayoutEffect,useRef,useState} from 'react';
 import Link from 'next/link';
 import {usePathname} from 'next/navigation';
 import {NOTICE_WEEK_MS,noticeDeadline,isShiftShortcut,UPDATE_NOTICE_TITLE,UPDATE_NOTICE_OPEN_EVENT,UPDATE_NOTICE_SESSION_KEY,UPDATE_NOTICE_UNTIL_KEY} from '../lib/update-notice-preference';
+import {deviceAirportScope} from '../lib/airport-scope-preference';
+import {integrationDay} from '../lib/t2-integration';
+import {CounterGuide,t2Title,t2Subtitle} from './t2-integration';
+import './t2-integration.css';
 import './update-notice.css';
 import {GlanceIcon} from './glance-icons';
 import ReferenceChangeNotices from './reference-change-notices';
@@ -34,13 +38,14 @@ export default function UpdateNotice({lang}:{lang:string}){
  const focusNotice=preview||locale==='ko';
  const calendarHref=preview?`/${locale}/airport-focus-preview?view=prepare`:`/${locale}/airport-prepare`;
  const allowanceHref=preview?`/${locale}/airport-focus-preview?view=prepare&section=arrival#arrival-allowances`:`/${locale}/airport-prepare#arrival-allowances`;
+ const [change,setChange]=useState<ReturnType<typeof integrationDay>>(null);
  const dialog=useRef<HTMLDialogElement>(null),dismiss=useRef<(week:boolean)=>void>(()=>{});
  useLayoutEffect(()=>{
   const node=dialog.current;if(!node)return;
   let timer:number|undefined,sessionFallback=false,explicitOpen=false,untilFallback:string|null=null,restore:(()=>void)|null=null;
   const read=(storage:'sessionStorage'|'localStorage',key:string,fallback:string|null)=>{try{return window[storage].getItem(key)??fallback;}catch{return fallback;}};
   const unlock=()=>{restore?.();restore=null;};
-  const close=()=>{if(node.open)node.close();unlock();};
+  const close=()=>{if(node.open){node.close();setChange(null);}unlock();};
   const reconcile=()=>{
    window.clearTimeout(timer);
    if(!explicitOpen&&isShiftShortcut(window.location.pathname,window.location.search)){close();return;}
@@ -49,6 +54,11 @@ export default function UpdateNotice({lang}:{lang:string}){
    if(!explicitOpen&&read('sessionStorage',UPDATE_NOTICE_SESSION_KEY,sessionFallback?'1':null)==='1'){close();return;}
    if(!explicitOpen&&until){close();timer=window.setTimeout(reconcile,Math.min(until-Date.now(),2_147_483_647));return;}
    if(node.open)return;
+   // More's place link describes the saved store, which can differ from the selected tab.
+   const {pathname,search}=window.location;
+   const storeLink=/\/(more|business)\/?$/.test(pathname)&&new URLSearchParams(search).has('place');
+   const scope=deviceAirportScope(window.history.state,storeLink?'':search);
+   setChange(integrationDay(null,Date.now(),scope));
    const root=document.documentElement,body=document.body,oldRoot=root.style.overflow,oldBody=body.style.overflow;
    root.style.overflow='hidden';body.style.overflow='hidden';
    restore=()=>{root.style.overflow=oldRoot;body.style.overflow=oldBody;};
@@ -71,7 +81,7 @@ export default function UpdateNotice({lang}:{lang:string}){
  },[]);
  return <dialog ref={dialog} className="update-notice" aria-labelledby="update-notice-title" aria-modal="true" onCancel={event=>{event.preventDefault();dismiss.current(false);}} onKeyDown={event=>{
   if(event.key!=='Tab')return;
-  const items=event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled),a[href]'),first=items[0],last=items[items.length-1];
+  const items=event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],summary'),first=items[0],last=items[items.length-1];
   if(event.shiftKey&&(document.activeElement===first||document.activeElement?.id==='update-notice-title')){event.preventDefault();last?.focus();}
   else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}
  }}>
@@ -85,6 +95,14 @@ export default function UpdateNotice({lang}:{lang:string}){
     <div><h3>{{ko:'앱 아이콘이 바뀌었어요',en:'New app icon',zh:'新应用图标',ja:'新しいアプリアイコン'}[locale]}</h3>
      <p>{{ko:'코리테일 웹앱을 새로 설치하면 홈 화면에 새 로고가 표시돼요',en:'Install the web app again to see the new icon on your Home Screen.',zh:'重新安装网页应用，即可在主屏幕上看到新图标。',ja:'ウェブアプリを再インストールすると、ホーム画面に新しいアイコンが表示されます。'}[locale]}</p></div>
    </div>
+   {locale==='ko'&&change&&<details className="notice-t2" data-notice-item="t2-integration">
+    <summary>
+     <span className="notice-symbol" translate="no">T2</span>
+     <span><strong>{t2Title}</strong><span>{t2Subtitle}</span></span>
+     <GlanceIcon name="down" size={15}/>
+    </summary>
+    <div className="t2-guide"><CounterGuide change={change}/></div>
+   </details>}
    {locale==='ko'&&<NoticeRow item="service-guide" icon="board" href="/service-guide.html"
      copy={['서비스 소개 · 내 근무 브리핑','터미널과 근무 시간을 바꿔 보며 브리핑을 미리 살펴보세요','서비스 소개 보기']} onNavigate={()=>dismiss.current(false)}/>}
    <NoticeRow item="checkpoint-waits" icon="clock" href={`/${locale}/airport#airport-checkpoints-title`} copy={c.waits} onNavigate={()=>dismiss.current(false)}/>

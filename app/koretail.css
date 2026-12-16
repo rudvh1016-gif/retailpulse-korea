@@ -184,7 +184,7 @@
 .app .more-view .preference-block input[type=checkbox] { accent-color: var(--kori-sea); }
 
 /* The first screen mirrors the owner's desktop and iPhone designs. */
-.app:has(.glance-stage) {
+.app:has(.glance-stage),.update-notice .notice-t2 {
   --k-ink: #121e35;
   --k-sub: #5a6b82;
   --k-blue: #075de4;

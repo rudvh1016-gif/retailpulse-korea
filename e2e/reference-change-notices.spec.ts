@@ -12,6 +12,7 @@ test.beforeEach(async({page})=>{
  await page.route('**/api/**',route=>route.fulfill({status:503,json:{error:'unavailable test fixture'}}));
 });
 for(const width of [360,390,430,1440])test(`stored changes appear in the general notice without layout or focus regressions ${width}`,async({page},info)=>{
+ await page.clock.setFixedTime(new Date(at));
  const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
  await page.setViewportSize({width,height:width===360?568:844});
  let calendarReads=0,allowanceReads=0;

@@ -92,7 +92,8 @@ test('hover previews all 24 hourly counts without a click and restores the pinne
   await page.goto('/ko');
   const bars=page.locator('.departure-bars button'),tip=page.locator('.departure-count-tip');
   await expect(bars).toHaveCount(24);
-  await bars.first().evaluate(el=>el.scrollIntoView({block:'center'}));
+  // Finish positioning before hover. Smooth scrolling can move the bar out from under the pointer.
+  await bars.first().evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
   for(const [index,band] of timeline.entries()){
     await bars.nth(index).hover({position:{x:2,y:8}});
     await expect(tip).toHaveText(String(index).padStart(2,'0')+':00–'+String(index+1).padStart(2,'0')+':00 '+band.expectedPassengers.toLocaleString('ko-KR')+'명');
