@@ -79,10 +79,24 @@ test("only the existing primary cycle opts in and retains one serialized fallbac
   const attempt = readFileSync(".github/workflows/collect-attempt.yml", "utf8");
   assert.match(cycle, /RPK_A4_STOP_ON_INITIAL_CONNECT_TIMEOUT: "true"/);
   assert.match(cycle, /retry_congestion:\s+needs: collect/);
-  assert.match(cycle, /a4_max_attempts_per_request: "1"/);
+  assert.match(cycle, /a4_max_attempts_per_request: "2"/);
   assert.doesNotMatch(attempt, /RPK_A4_STOP_ON_INITIAL_CONNECT_TIMEOUT/);
 });
 
 test("later T2 pages keep the original retry policy even when primary opts in", () => {
   assert.equal(boundedA4Policy(DATA_GO_KR_PAGED_POLICY, {A4_STOP_ON_INITIAL_CONNECT_TIMEOUT:true}, false).stopOnInitialConnectTimeout, false);
 });
+
+for (const [terminal,policy,fetcher,delay] of [
+  ['T1',DATA_GO_KR_LOW_CALL_POLICY,fetchAirportCongestionJson,2000],
+  ['T2',DATA_GO_KR_PAGED_POLICY,fetchOfficialJson,5000],
+] as const) {
+  test(terminal+' fresh runner backs off after a timeout and never spends a third request', async()=>{
+    for(const recover of [true,false]){
+      const h=harness([connect(),recover?Response.json({ok:true}):connect()],boundedA4Policy(policy,{A4_MAX_ATTEMPTS_PER_REQUEST:2}),false);
+      if(recover)assert.deepEqual(await fetcher(url,h.options),{ok:true});
+      else await assert.rejects(fetcher(url,h.options),/NETWORK/);
+      assert.deepEqual(h.delays,[delay]);assert.equal(h.calls(),2);
+    }
+  });
+}

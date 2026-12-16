@@ -121,7 +121,7 @@ export const STORAGE_TABLES: readonly TableInventory[] = [
   { table: "airport_flights", recordClass: "B_OBSERVATION_DETAIL", retentionDays: null, prunedBy: null, readWindowDays: 31,
     readers: "항공편 목록, 날짜 선택 가능 여부, 과거 운항 수",
     insertedAt: "retrieved_at", daily: { column: "scheduled_at", kind: "instant", leading: { column: "direction", values: ["departure", "arrival"] } } },
-  { table: "airport_flight_changes", recordClass: "B_OBSERVATION_DETAIL", retentionDays: 30, prunedBy: "lib/collector.ts pruneOperationalHistory (하루 최대 1,500행)", readWindowDays: null,
+  { table: "airport_flight_changes", recordClass: "B_OBSERVATION_DETAIL", retentionDays: 30, prunedBy: "lib/collector.ts pruneOperationalHistory (실행당 최대 1,500행)", readWindowDays: null,
     readers: "변경 이력 보관 (화면 직접 사용 없음)", insertedAt: "observed_at" },
   { table: "airport_congestion", recordClass: "B_OBSERVATION_DETAIL", retentionDays: null, prunedBy: null, readWindowDays: null,
     readers: "기존 출국장 대기 관측과 전환 복구용 자료",
@@ -180,7 +180,7 @@ export const STORAGE_TABLES: readonly TableInventory[] = [
   { table: "outcomes", recordClass: "E_OUTCOME", retentionDays: null, prunedBy: null, readWindowDays: null,
     readers: "예측 대조 실제값", insertedAt: "collected_at" },
   // F — operational evidence.
-  { table: "collector_runs", recordClass: "F_OPERATIONAL_EVIDENCE", retentionDays: 90, prunedBy: "lib/collector.ts pruneOperationalHistory (하루 최대 100행)", readWindowDays: null,
+  { table: "collector_runs", recordClass: "F_OPERATIONAL_EVIDENCE", retentionDays: 90, prunedBy: "lib/collector.ts pruneOperationalHistory (실행당 최대 100행)", readWindowDays: null,
     readers: "수집 실행 기록", insertedAt: "started_at" },
   { table: "operational_incidents", recordClass: "F_OPERATIONAL_EVIDENCE", retentionDays: null, prunedBy: null, readWindowDays: null,
     readers: "장애 기록", insertedAt: "first_seen" },

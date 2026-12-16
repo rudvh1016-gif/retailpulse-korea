@@ -413,6 +413,7 @@ test("operational retention is bounded and never touches predictions or outcomes
     unlinkSync(databasePath);
   });
   applyMigrations(database);
+  database.exec(readFileSync('drizzle/0036_airport_congestion_cutover.sql','utf8'));
   database.prepare(`INSERT INTO collector_runs (run_id, source_id, started_at, status) VALUES (?, ?, ?, ?)`)
     .run("old-run", "TEST", "2025-01-01T00:00:00Z", "SUCCESS");
   const db = new LocalD1Database(database);

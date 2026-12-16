@@ -27,8 +27,10 @@ for(const [lang,width] of [['ko',360],['ko',390],['ko',430],['ko',1280],['en',32
  }else{
   expect(loadedDrawings).toEqual([]);
   // The detail view loads its diagram as it approaches the viewport.
-  await model.scrollIntoViewIfNeeded();
+  await page.locator('.airport-checkpoint-schematics').scrollIntoViewIfNeeded();
  }
+ // The reserved loading box also has the test id but contains no lanes.
+ await expect(model).not.toHaveAttribute('aria-busy','true');
  await expect(model).toBeVisible();
  await expect(model.locator('[data-checkpoint]')).toHaveCount(8);
  expect(await model.locator('[data-checkpoint]').evaluateAll(rows=>rows.map(row=>row.getAttribute('data-checkpoint')))).toEqual(['2D','2C','2B','2A','1D','1C','1B','1A']);
@@ -101,7 +103,9 @@ for(const width of [320,390])test(`checkpoint waiting counts T1 ${width}`,async(
  await page.setViewportSize({width,height:900});await page.emulateMedia({reducedMotion:'reduce'});
  const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
  await page.route('**/api/live/summary*',routeSummary(summary));await page.goto('/ko?terminal=T1');await page.locator('.home-checkpoint-details .kt-diagrams>summary').click();
- const model=page.getByTestId('checkpoint-schematic');await expect(model).toHaveAttribute('data-terminal','T1');await model.scrollIntoViewIfNeeded();
+ const model=page.getByTestId('checkpoint-schematic');await expect(model).toHaveAttribute('data-terminal','T1');
+ await expect(model.locator('[data-checkpoint]')).toHaveCount(8);
+ await model.scrollIntoViewIfNeeded();
  await expect(model.locator('details')).not.toHaveAttribute('open','');
  for(const [key,label] of [['5W','대기 1,234명'],['5E','대기 0명'],['4W','인원 미제공'],['4E','인원 미제공']]){
   const count=model.locator(`[data-checkpoint="${key}"] .checkpoint-schematic-people`);

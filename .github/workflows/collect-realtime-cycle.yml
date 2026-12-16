@@ -72,35 +72,12 @@ jobs:
   # is RESULT_UNKNOWN and is not retried; a source that already succeeded is
   # not retried; an old healthy value in D1 is never read as recovery.
   #
-  # PROVIDER BUDGET, in provider REQUESTS — not collection calls. The earlier
-  # note here counted calls and was wrong by the size of the in-job ladders.
-  #
-  #   T1  dataset 15148225, 1,000/day dev quota.
-  #       normal cycle: 1 URL x up to 4 attempts (DATA_GO_KR_LOW_CALL_POLICY).
-  #       Healthy 1; a measured connect-timeout failure spends 4.
-  #       96 runs/day -> worst case 384/day (38.4%) BEFORE this retry existed.
-  #       bounded retry: 1 request, at most once per cycle -> +96/day.
-  #       CEILING 480/day = 48% of quota.
-  #   T2  dataset 15161098. Quota: no official number is readable from a
-  #       checkout, so the ceiling is stated as a request count, never as a
-  #       percentage — UNVERIFIED_QUOTA, not "safe".
-  #       normal cycle: pages x up to 3 attempts (DATA_GO_KR_PAGED_POLICY). A
-  #       throw exits the page loop, so a connect-timeout failure spends 3,
-  #       not 9. Production totalCount has been 8 — one page — so healthy is
-  #       1 request. 96 runs/day -> worst case 288/day at today's totalCount.
-  #       bounded retry: 1 page x 1 attempt = 1 request -> +96/day.
-  #       CEILING 384/day at today's totalCount. The pre-existing structural
-  #       maximum, if the dataset ever outgrows one page and every page needs
-  #       its full ladder, is 864/day for the normal cycle alone; this PR does
-  #       not change that and does not widen it.
-  #
-  # The retry is bounded to ONE request per source per cycle
-  # (`a4_max_attempts_per_request: 1`) precisely so it can never eat the quota
-  # the next 15-minute cycle needs. That bound costs nothing measurable: every
-  # observed fresh runner succeeded on its FIRST request, in about 10 seconds.
-  # A connect timeout is NOT assumed to cost the provider zero — it is counted
-  # at full price above, because this repository cannot read the provider's
-  # own accounting.
+  # collectionHandoff requires exactly ONE provider request for each failed
+  # terminal. Spend at most two on its fresh runner, with the adapter's
+  # transient-only backoff (T1 2s, T2 5s plus jitter). Total <= 3 per
+  # delegated terminal, or 288/day over 96 cycles. This fits the original
+  # 4/3 first-page budgets. No second page, new job or new timed trigger.
+  # T2's official quota remains unverified. A 429 stops the ladder.
   #
   # ONE retry, never two: `collect-attempt.yml` starts nothing after itself,
   # and the next scheduled cycle is only 15 minutes away. A classified
@@ -115,5 +92,5 @@ jobs:
       handoff_mode: realtime
       attempt: 2
       timeout_minutes: 6
-      a4_max_attempts_per_request: "1"
+      a4_max_attempts_per_request: "2"
     secrets: inherit
