@@ -85,6 +85,68 @@ test('only a current RKSI observation appears on the Korean overview with its lo
  await expect(weather.locator('summary')).toContainText('인천공항 기준');
  await expect(weather.locator('time')).toHaveAttribute('datetime',good.observation!.observedAt);
  await expect(weather.locator('summary')).toContainText('°C');
+ await expect(page.locator('.kt-app-tools').getByTestId('glance-weather')).toBeVisible();
+ await weather.locator('summary').press('Enter');
+ await expect(weather.locator('time')).toBeVisible();
+ await expect(weather.getByRole('link',{name:/항공기상청/})).toHaveAttribute('href',officialWeather);
  await page.clock.fastForward(91*60_000);
  await expect(weather).toHaveCount(0);
+ await expect(page.locator('.glance-weather-entry')).toBeVisible();
+});
+
+const officialWeather='https://amo.kma.go.kr/weather/airport.do?icaoCode=RKSI';
+for(const [width,state] of [[320,'missing'],[360,'failed'],[390,'stale'],[430,'malformed'],[1280,'missing']] as const){
+ test(`glance always offers official RKSI weather above tabs when ${state} at ${width}`,async({page})=>{
+  await page.setViewportSize({width,height:800});
+  await page.clock.setFixedTime(new Date(clock));
+  await page.route('**/api/live/summary*',routeSummary(weatherSummary));
+  let reads=0;
+  await page.route('**/api/airport/weather',route=>{
+   reads++;
+   const json=state==='missing'?{...snapshot,status:'MISSING',observation:null}:state==='stale'?{...snapshot,status:'STALE'}:{...snapshot,station:'RKSS'};
+   return state==='failed'?route.abort():route.fulfill({json});
+  });
+  const external:string[]=[];
+  page.on('request',req=>{if(req.url().startsWith('https://amo.kma.go.kr/'))external.push(req.url());});
+  await page.goto('/ko');
+  const entry=page.locator('.kt-app-tools').getByRole('link',{name:/인천공항 날씨/});
+  await expect(entry).toBeVisible();
+  await expect(entry).toHaveAttribute('href',officialWeather);
+  await expect(entry).toHaveAttribute('rel',/noreferrer/);
+  await expect(entry).toHaveAttribute('target','_blank');
+  await expect.poll(()=>reads).toBe(1);
+  await expect(page.getByTestId('glance-weather')).toHaveCount(0);
+  const box=(await entry.boundingBox())!,tabs=(await page.locator('.airport-insight-tab-nav').boundingBox())!;
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  expect(box.y+box.height).toBeLessThanOrEqual(tabs.y+1);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  expect(external).toEqual([]);
+ });
+}
+
+for(const width of [320,390,430])test(`glance weather and terminal controls reflow at 200% text on ${width}`,async({page})=>{
+ await page.setViewportSize({width,height:900});
+ await page.clock.setFixedTime(new Date(clock));
+ await page.route('**/api/live/summary*',routeSummary(weatherSummary));
+ await page.route('**/api/live/flights*',r=>r.fulfill({json:flights}));
+ await page.route('**/api/airport/weather',r=>r.fulfill({json:snapshot}));
+ await page.goto('/ko');
+ await expect(page.getByTestId('glance-weather')).toBeVisible();
+ await page.evaluate(async()=>{document.documentElement.style.fontSize='200%';await document.fonts.ready;});
+ const boxes=await page.evaluate(()=>{
+  const rect=(s:string)=>document.querySelector(s)!.getBoundingClientRect();
+  return {
+   guide:rect('.kt-guide-link').right,weather:rect('.glance-weather summary').left,
+   title:rect('.glance-heading h1').bottom,date:rect('.k-date').top,
+   terminals:[...document.querySelectorAll('.k-tabs button')].map(el=>el.scrollWidth-el.clientWidth),
+   logo:rect('.k-hero .k-mascot').bottom,count:rect('.k-forecast :is(.departure-reading,.k-empty-count)').top,
+   width:document.documentElement.scrollWidth,
+  };
+ });
+ expect(boxes.guide).toBeLessThanOrEqual(boxes.weather);
+ expect(boxes.title).toBeLessThanOrEqual(boxes.date+1);
+ expect(boxes.terminals).toHaveLength(4);
+ expect(Math.max(...boxes.terminals)).toBeLessThanOrEqual(1);
+ expect(boxes.logo).toBeLessThanOrEqual(boxes.count);
+ expect(boxes.width).toBeLessThanOrEqual(width+1);
 });
