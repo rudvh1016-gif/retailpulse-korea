@@ -112,7 +112,7 @@ export function DepartureOverview(props:Props) {
   const format=new Intl.NumberFormat(lang).format;
   const retrieved=stamp(forecastAt);
   const asOf=stamp(props.generatedAt);
-  const change = lang==='ko' && (scope==='all'||scope==='T2') && props.scopeNote ? integrationDay(day,now) : null;
+  const change = lang==='ko' && props.scopeNote ? integrationDay(day,now,scope) : null;
   const hasNotice = !!change;
   useEffect(()=>{
     if(sheet==='integration'&&!hasNotice)dialog.current?.close();

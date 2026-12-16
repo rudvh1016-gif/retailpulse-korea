@@ -26,6 +26,18 @@ test('T2 notice follows KST including preview, exact early dates and end of moni
  assert.equal(integrationDay('2026-12-27',at(day)),null);
  assert.equal(integrationDay(day,NaN),null);
 });
+test('the shared notice follows the KST window and only the all and T2 scopes',()=>{
+ for(const scope of ['all','T2'] as const){
+  assert.equal(integrationDay(null,at('2026-12-16')-1,scope),null);
+  assert.equal(integrationDay(null,at('2026-12-16'),scope)?.preview,true);
+  assert.equal(integrationDay(null,at(day),scope)?.early,true);
+  assert.equal(integrationDay(null,at('2026-12-27'),scope),null);
+ }
+ for(const scope of ['T1','CONCOURSE'] as const){
+  assert.equal(integrationDay(null,at(day),scope),null);
+  assert.equal(integrationDay(day,at(day),scope),null);
+ }
+});
 test('counts only known operating routes, keeps ties and unassigned gates, never turns missing data into zero',()=>{
  const r=routeBrief(day,list);
  assert.equal(r?.count,2);

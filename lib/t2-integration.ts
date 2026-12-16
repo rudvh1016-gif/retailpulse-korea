@@ -1,3 +1,4 @@
+import type { AirportScope } from './airport-scope-preference';
 import type { MapFlight } from './airport-departure-map';
 import { isValidKstDay, kstDayOf } from './kst';
 
@@ -7,9 +8,12 @@ export const launchDay = '2026-12-17';
 const lastDay = '2026-12-26';
 
 // The early opening applies only on the seven dates in section 2 of the notice.
-export function integrationDay(day: string, now: number) {
-  if (!Number.isFinite(now) || !isValidKstDay(day)) return null;
+export function integrationDay(selectedDay: string | null, now: number, scope: AirportScope = 'all') {
+  if ((scope !== 'all' && scope !== 'T2') || !Number.isFinite(now)) return null;
   const today = kstDayOf(new Date(now).toISOString());
+  // The announcements list follows the current KST day, independent of the flight date picker.
+  const day = selectedDay ?? today;
+  if (!isValidKstDay(day)) return null;
   if (today < '2026-12-16' || day < today || day > lastDay) return null;
   return {
     preview: day < launchDay,

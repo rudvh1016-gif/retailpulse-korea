@@ -12,18 +12,21 @@ type Props = {
 };
 const hour = (h: number) => String(h).padStart(2, '0');
 
+export const t2Title = '대한항공·아시아나항공 통합';
+export const t2Subtitle = '12월 17일(목)부터 체크인 카운터 변경';
+
 export function T2Notice({onOpen}: {onOpen: () => void}) {
   return <button type="button" className="t2-notice" data-testid="t2-integration" aria-haspopup="dialog" onClick={onOpen}>
     <span className="t2-terminal" translate="no">T2</span>
     <span className="t2-label">
-      <strong>대한항공·아시아나항공 통합</strong>
-      <span>12월 17일(목)부터 체크인 카운터 변경</span>
+      <strong>{t2Title}</strong>
+      <span>{t2Subtitle}</span>
     </span>
     <GlanceIcon name="right" size={18}/>
   </button>;
 }
 
-function CounterGuide() {
+export function CounterGuide({change}: Pick<Props,'change'>) {
   return <>
     <p className="t2-airlines" translate="no">아시아나항공 OZ → 대한항공 KE</p>
     <div className="t2-period">12월 16일까지 <span>항공사별</span></div>
@@ -52,18 +55,18 @@ function CounterGuide() {
         <p>세부 창구는 항공사 안내나 공항 전광판에서 확인하세요.</p>
       </div>
     </div>
+    {(change.preview || change.early) && <div className="t2-opening">
+      <span>2번 출국장 <b>05:00</b> 조기 개장 예정</span>
+      <small>12월 17~19일, 23~26일</small>
+    </div>}
   </>;
 }
 
 export function T2Integration({ day, change, departures, collected, openSearch, chooseDate }: Props) {
   const routes = departures && routeBrief(day, departures);
-  const { preview, early } = change;
+  const { preview } = change;
   return <div className="t2-guide">
-    <CounterGuide/>
-    {(preview || early) && <div className="t2-opening">
-      <span>2번 출국장 <b>05:00</b> 조기 개장 예정</span>
-      <small>12월 17~19일, 23~26일</small>
-    </div>}
+    <CounterGuide change={change}/>
     {!preview && <details className="t2-flights">
       <summary>대한항공 일본·유럽행 출발편 <GlanceIcon name="down" size={16}/></summary>
       {routes ? <>

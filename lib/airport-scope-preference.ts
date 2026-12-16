@@ -20,10 +20,10 @@ export function readAirportScope(query: URLSearchParams, storage: Pick<Storage, 
 export function saveAirportScope(scope: AirportScope) {
   try { window.localStorage.setItem(AIRPORT_SCOPE_KEY, scope); } catch { /* Optional device preference. */ }
 }
-export function deviceAirportScope(historyState?: unknown) {
+export function deviceAirportScope(historyState?: unknown, search = window.location.search) {
   let storage: Storage | null = null;
   try { storage = window.localStorage; } catch { /* Storage may be disabled. */ }
-  return readAirportScope(new URLSearchParams(window.location.search), storage, historyState);
+  return readAirportScope(new URLSearchParams(search), storage, historyState);
 }
 
 /** Keep an unqueried All (or a preference-backed entry) stable across Back/Forward. */

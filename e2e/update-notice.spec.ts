@@ -96,6 +96,7 @@ test.describe('notice passenger journey',()=>{
  }
 });
 for(const [width,height]of [[1440,1000],[320,568],[360,568],[390,844],[430,700],[390,500]])test(`first entry is immediate, compact and keyboard safe ${width}x${height}`,async({page},testInfo)=>{
+ await page.clock.setFixedTime(new Date('2026-12-16T20:00:00+09:00'));
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await page.setViewportSize({width,height});await page.goto('/ko');
  const dialog=await expectKoreanUpdateNotice(page);
  await expect(dialog.getByRole('button',{name:'닫기',exact:true})).toBeInViewport({ratio:1});
@@ -113,7 +114,9 @@ for(const [width,height]of [[1440,1000],[320,568],[360,568],[390,844],[430,700],
  const box=await dialog.boundingBox();expect(box!.x).toBeGreaterThanOrEqual(0);expect(box!.y).toBeGreaterThanOrEqual(0);expect(box!.width).toBeLessThanOrEqual(width);expect(box!.height).toBeLessThanOrEqual(height);
  expect(await dialog.evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true);
  await page.screenshot({path:testInfo.outputPath('notice-no-top-close.png')});
- await page.keyboard.press('Shift+Tab');await expect(dialog.getByRole('button',{name:'닫기',exact:true})).toBeFocused();await page.keyboard.press('Tab');await expect(dialog.getByRole('link',{name:'서비스 소개 보기 →',exact:true})).toBeFocused();
+ await page.keyboard.press('Shift+Tab');await expect(dialog.getByRole('button',{name:'닫기',exact:true})).toBeFocused();await page.keyboard.press('Tab');
+ await expect(dialog.locator('.notice-t2 summary')).toBeFocused();
+ await page.keyboard.press('Tab');await expect(dialog.getByRole('link',{name:'서비스 소개 보기 →',exact:true})).toBeFocused();
  await page.keyboard.press('Escape');await expect(dialog).not.toBeVisible();expect(await page.evaluate(()=>document.documentElement.style.overflow)).not.toBe('hidden');
  await page.reload();await expect(dialog).not.toBeVisible();expect(await page.evaluate(key=>sessionStorage.getItem(key),UPDATE_NOTICE_SESSION_KEY)).toBe('1');expect(errors).toEqual([]);
 });
@@ -234,16 +237,19 @@ for(const locale of ['ko','en','zh','ja'])test(`localized notice heading and acc
  await expect(dialog).not.toBeVisible();
 });
 
-for(const width of [320,390,1440])test(`logo first, aligned notice rows and introduction at the top ${width}`,async({page})=>{
+for(const width of [320,390,1440])test(`logo first, T2 second and introduction after the counters ${width}`,async({page})=>{
+ await page.clock.setFixedTime(new Date('2026-12-17T06:30:00+09:00'));
  await page.setViewportSize({width,height:844});
  await page.goto('/ko');
  const dialog=await expectKoreanUpdateNotice(page);
  await expect(dialog.locator('.update-notice-items>.notice-logo:first-child')).toBeVisible();
- const rows=dialog.locator('.update-notice-items>.notice-logo,.update-notice-items>section[data-notice-item]>a');
- await expect(rows).toHaveCount(5);
+ await expect(dialog.locator('.update-notice-items>.notice-t2:nth-child(2) summary')).toBeVisible();
+ await expect(dialog.locator('.update-notice-items>[data-notice-item="service-guide"]:nth-child(3)')).toBeVisible();
+ const rows=dialog.locator('.update-notice-items>.notice-logo,.notice-t2>summary,.update-notice-items>section[data-notice-item]>a');
+ await expect(rows).toHaveCount(6);
  const sizes=await rows.evaluateAll(items=>items.map(item=>{
   const symbol=item.querySelector('.notice-symbol')!.getBoundingClientRect();
-  const title=item.querySelector('h3')!,copy=item.querySelector('p')!;
+  const title=item.querySelector('h3,strong')!,copy=item.querySelector('p,strong+span')!;
   return [symbol.width,symbol.height,title.getBoundingClientRect().left,copy.getBoundingClientRect().left,
    getComputedStyle(title).fontSize,getComputedStyle(copy).fontSize,getComputedStyle(copy).lineHeight];
  }));
@@ -254,4 +260,78 @@ for(const width of [320,390,1440])test(`logo first, aligned notice rows and intr
  await expect(page).toHaveURL(/\/service-guide(?:\.html)?$/);
  await expect(page.locator('h1')).toBeInViewport();
  await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBe(0);
+});
+
+for(const [scope,query] of [['all','terminal=all'],['T2','terminal=T2'],['T1','terminal=T1'],['CONCOURSE','building=CONCOURSE']]){
+ test('notice and glance share the same terminal filter '+scope,async({page})=>{
+  await page.clock.setFixedTime(new Date('2026-12-16T20:00:00+09:00'));
+  await page.setViewportSize({width:390,height:844});
+  await page.addInitScript(value=>localStorage.setItem('koretail-airport-scope',value),scope==='T1'||scope==='CONCOURSE'?'T2':'T1');
+  const visible=scope==='all'||scope==='T2';
+  await page.goto('/ko?date=2026-12-16&'+query);
+  const dialog=await expectKoreanUpdateNotice(page);
+  const row=dialog.locator('[data-notice-item="t2-integration"]');
+  await expect(row).toHaveCount(visible?1:0);
+  if(visible){
+   await row.locator('summary').press('Enter');
+   await expect(row.locator('.t2-counters')).toBeVisible();
+   await expect(row.locator('.t2-former')).toContainText('G·H·J');
+   await expect(row.locator('.t2-counters strong')).toHaveText(['A~D','D·F','G~J']);
+   await expect(row.locator('.t2-shared')).toContainText('D 카운터');
+   expect(await dialog.locator('.update-notice-items').evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true);
+  }
+  await dialog.locator('.update-notice-close').click();
+  const tabs=page.locator('.k-home .k-tabs');
+  const button=(name:string)=>tabs.getByRole('button',{name,exact:true});
+  await expect(button(scope==='CONCOURSE'?'탑승동':scope==='all'?'전체':scope)).toHaveAttribute('aria-pressed','true');
+  const banner=page.getByTestId('t2-integration');
+  await expect(banner).toHaveCount(visible?1:0);
+  for(const name of ['T2','탑승동','전체','T1']){
+   await button(name).click();
+   await expect(banner).toHaveCount(name==='전체'||name==='T2'?1:0);
+  }
+ });
+}
+
+test('More uses the last glance tab even when the store link points to T1',async({page})=>{
+ await page.clock.setFixedTime(new Date('2026-12-17T10:00:00+09:00'));
+ await page.setViewportSize({width:390,height:844});
+ await page.goto('/ko?terminal=T2');
+ const notice=await expectKoreanUpdateNotice(page);
+ await notice.locator('.update-notice-close').click();
+ const nav=page.locator('.bottom-nav');
+ for(const name of ['전체','탑승동','T2','T1']){
+  await page.locator('.k-home .k-tabs').getByRole('button',{name,exact:true}).click();
+  await nav.getByRole('link',{name:'더보기'}).click();
+  await page.getByRole('button',{name:'공지사항 보기 ›',exact:true}).click();
+  await expect(notice).toBeVisible();
+  await expect(notice.locator('.notice-t2')).toHaveCount(name==='전체'||name==='T2'?1:0);
+  await notice.locator('.update-notice-close').click();
+  await nav.getByRole('link',{name:'한눈에'}).click();
+ }
+});
+
+test('More respects the saved terminal, notice expiry and week hiding',async({page})=>{
+ await page.clock.setFixedTime(new Date('2026-12-26T23:59:00+09:00'));
+ await page.addInitScript(key=>{
+  localStorage.setItem(key,String(Date.UTC(2099,0,1)));
+  localStorage.setItem('koretail-airport-scope','CONCOURSE');
+ },UPDATE_NOTICE_UNTIL_KEY);
+ await page.goto('/ko/more?place=airport&terminal=T1');
+ await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
+ const open=page.getByRole('button',{name:'공지사항 보기 ›',exact:true});
+ const notice=page.locator('dialog.update-notice');
+ for(const scope of ['CONCOURSE','T2','T1','all']){
+  await page.evaluate(value=>localStorage.setItem('koretail-airport-scope',value),scope);
+  await open.click();
+  await expect(notice).toBeVisible();
+  await expect(notice.locator('.notice-t2')).toHaveCount(scope==='T2'||scope==='all'?1:0);
+  await page.keyboard.press('Escape');
+  await expect(notice).toBeHidden();
+ }
+ await page.clock.setFixedTime(new Date('2026-12-27T00:00:00+09:00'));
+ await open.click();
+ await expect(notice.locator('.notice-t2')).toHaveCount(0);
+ await expect(notice.locator('.update-notice-items>[data-notice-item="service-guide"]:nth-child(2)')).toBeVisible();
+ expect(await page.evaluate(key=>localStorage.getItem(key),UPDATE_NOTICE_UNTIL_KEY)).toBe(String(Date.UTC(2099,0,1)));
 });
