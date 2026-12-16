@@ -145,7 +145,8 @@ p{margin:.4rem 0;white-space:pre-line}ul{padding-left:1.2rem}
   return new Response(html, { headers: {
     'Content-Type': 'text/html; charset=utf-8',
     'Content-Language': 'ko',
-    'Cache-Control': 'no-store',
+    // Keep these static documents script-free at the edge as well as at origin.
+    'Cache-Control': 'no-store, no-transform',
     'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     'Referrer-Policy': 'no-referrer',
     'X-Content-Type-Options': 'nosniff',

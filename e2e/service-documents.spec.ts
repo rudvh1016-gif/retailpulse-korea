@@ -8,6 +8,9 @@ test('the two iPhone listing URLs resolve anonymously on a small screen without 
       const response = await page.goto(path);
       expect(response?.status()).toBe(200);
       expect(response?.headers()['content-type']).toContain('text/html');
+      expect(response?.headers()['cache-control']?.split(',').map(value => value.trim())).toEqual(
+        expect.arrayContaining(['no-store', 'no-transform']));
+      await expect(page.locator('script')).toHaveCount(0);
       await expect(page.locator('main h1')).toHaveText(path === '/privacy' ? /개인정보/ : '도움말 및 문의');
       await expect(page.locator('main')).toContainText('iPhone');
       await expect(page.locator('footer a[href="' + (path === '/privacy' ? '/support' : '/privacy') + '"]')).toBeVisible();
