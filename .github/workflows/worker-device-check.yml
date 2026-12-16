@@ -105,6 +105,11 @@ jobs:
         with:
           name: koretail-android-emulator
           path: device-screens/android*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: koretail-galaxy-test-apk
+          path: native/worker/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
   store-media:
     runs-on: ubuntu-latest
     steps:
