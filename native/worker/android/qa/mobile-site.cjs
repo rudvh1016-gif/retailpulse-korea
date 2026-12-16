@@ -126,9 +126,15 @@ async function run(){
   // Open the canonical URL from Android's normal Chrome entry point as an independent baseline.
   adb('shell','am','start','-W','-a','android.intent.action.VIEW','-d',origin+'/ko','com.android.chrome');
   await wait(1800);
-  const activity=adb('shell','dumpsys','activity','activities').split('\n').find(l=>l.includes('topResumedActivity'));
+  let activity;
+  for(let i=0;i<10 && !activity;i++){
+    const windows=adb('shell','dumpsys','window','windows');
+    activity=windows.split('\n').find(l=>l.includes('mCurrentFocus') && l.includes('ChromeTabbedActivity'));
+    if(!activity)activity=adb('shell','dumpsys','activity','activities').split('\n').find(l=>/resumedactivity/i.test(l) && l.includes('ChromeTabbedActivity'));
+    if(!activity)await wait(400);
+  }
   console.log('Reference browser',activity);
-  assert(activity?.includes('ChromeTabbedActivity'),'Expected Android Chrome tab');
+  assert(activity,'Expected Android Chrome tab');
   // Android replaces the Custom Tabs target while launching a normal browser tab.
   const normal=await chromium.connectOverCDP('http://127.0.0.1:9222',{timeout:15000});
   let expected;
