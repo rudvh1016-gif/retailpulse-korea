@@ -23,6 +23,7 @@ async function homeLayout(page) {
   await page.evaluate(()=>document.fonts.ready);
   await wait(850);
   return page.evaluate(list=>({
+    mode: ['browser','standalone','minimal-ui','fullscreen'].find(v=>matchMedia('(display-mode: '+v+')').matches),
     width: innerWidth, css:[...document.styleSheets].map(sheet=>sheet.href).filter(Boolean).sort(),
     controls:list.map(selector=>{
       const e=document.querySelector(selector), r=e.getBoundingClientRect(), style=getComputedStyle(e);
@@ -94,6 +95,7 @@ async function run(){
     await page.locator('a[aria-label="'+label+'"]').first().click();
     await page.waitForURL(url=>url.pathname==='/ko/'+route);
     await page.locator('main').waitFor();
+    if(label==='더보기')await page.getByRole('button',{name:'앱처럼 설치'}).first().waitFor();
     if(shot)await capture(page,shot);
     console.log('Verified navigation',label,page.url());
   }
@@ -124,7 +126,9 @@ async function run(){
   await page.goto(origin+'/ko',{waitUntil:'domcontentloaded'});
   const actual=await homeLayout(page);
   // Open the canonical URL from Android's normal Chrome entry point as an independent baseline.
-  adb('shell','am','start','-W','-a','android.intent.action.VIEW','-d',origin+'/ko','com.android.chrome');
+  const appTarget=(await (await context.newCDPSession(page)).send('Target.getTargetInfo')).targetInfo.targetId;
+  const referenceUrl=origin+'/support?android_qa_reference='+Date.now();
+  adb('shell','am','start','-W','-a','android.intent.action.VIEW','-d',referenceUrl,'com.android.chrome');
   await wait(1800);
   let activity;
   for(let i=0;i<10 && !activity;i++){
@@ -137,12 +141,17 @@ async function run(){
   assert(activity,'Expected Android Chrome tab');
   // Android replaces the Custom Tabs target while launching a normal browser tab.
   const normal=await chromium.connectOverCDP('http://127.0.0.1:9222',{timeout:15000});
-  let expected;
+  let expected,referenceTarget;
   for(let i=0;i<25 && !expected;i++){
     for(const ref of normal.contexts()[0].pages()){
-      if(!ref.url().startsWith(origin+'/ko'))continue;
+      if(ref.url()!==referenceUrl)continue;
       try{
         if(await ref.evaluate(()=>document.visibilityState==='visible')){
+          referenceTarget=(await (await normal.contexts()[0].newCDPSession(ref)).send('Target.getTargetInfo')).targetInfo.targetId;
+          assert.notEqual(referenceTarget,appTarget);
+          await ref.goto(origin+'/ko',{waitUntil:'domcontentloaded'});
+          await wait(1800);
+          if(ref.url().includes('/service-guide'))await ref.getByRole('link',{name:'한눈에 열기',exact:true}).first().click();
           expected=await homeLayout(ref);
           if(expected)break;
         }
@@ -151,7 +160,9 @@ async function run(){
     if(!expected)await wait(350);
   }
   assert(expected,'Visible independent Chrome tab');
-  writeFileSync('device-screens/android-parity.json',JSON.stringify({actual,expected,network:[...network]},null,2));
+  writeFileSync('device-screens/android-parity.json',JSON.stringify({actual,expected,appTarget,referenceTarget,network:[...network]},null,2));
+  assert.equal(actual.mode,'browser');
+  assert.equal(actual.mode,expected.mode);
   assert.equal(actual.width,expected.width);
   assert.deepEqual(actual.css,expected.css);
   for(const [i,item] of actual.controls.entries()){

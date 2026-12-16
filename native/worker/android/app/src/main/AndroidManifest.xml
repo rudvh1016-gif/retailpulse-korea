@@ -4,7 +4,6 @@
     <intent><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="https"/></intent>
   </queries>
   <application android:label="코리테일" android:icon="@drawable/koretail" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
-    <meta-data android:name="asset_statements" android:resource="@string/asset_statements"/>
     <activity android:name=".BriefingActivity" android:exported="true">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
     </activity>
