@@ -45,7 +45,9 @@ async function saveShift(page:Page){
  // name remains the field label, as confirmed by the browser's ARIA snapshot.
  await settings.getByRole('combobox',{name:'터미널',exact:true}).selectOption('T2');
  await settings.getByRole('combobox',{name:'매장 위치 (선택)',exact:true}).selectOption('WEST');
- await settings.getByRole('combobox',{name:'업종',exact:true}).selectOption('fashion');
+ const industry=settings.getByRole('combobox',{name:'업종',exact:true});
+ await expect(industry.locator('option').last()).toHaveAttribute('value','food');
+ await industry.selectOption('fashion');
  await settings.getByRole('combobox',{name:'근무 시작',exact:true}).selectOption('07:00');
  await settings.getByRole('combobox',{name:'근무 종료',exact:true}).selectOption('15:00');
  await settings.getByRole('button',{name:'저장하고 보기',exact:true}).click();

@@ -119,9 +119,9 @@ for (const width of [320,390,1440]) test('one-line peak and shift preview at '+w
   await expect(page.locator('.country-list b')).toHaveText(['42편','16편','11편']);
   await page.locator('.brief-next').click();
   const tabs=page.locator('.industry-list button');
-  await expect(tabs).toHaveText(['뷰티','패션','식음료','주류','담배']);
+  await expect(tabs).toHaveText(['뷰티','패션','주류','담배','식음료']);
   const replies=new Set<string>();
-  for (const [index,term] of ['테스터 밑면','품번','바리스타','700mL','도착지 세관'].entries()){
+  for (const [index,term] of ['테스터 밑면','품번','700mL','도착지 세관','바리스타'].entries()){
     await tabs.nth(index).click();
     await expect(tabs.nth(index)).toHaveAttribute('aria-pressed','true');
     await expect(page.locator('.industry-list [aria-pressed=true]')).toHaveCount(1);

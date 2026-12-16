@@ -9,7 +9,7 @@ import { buildBusinessPrep, prepInputFromSummary, type BusinessHours, type PrepA
 import { HOUR_CHOICES, type BusinessPreferences } from '../lib/business-preferences';
 import { actionText, coverageLine, evidenceText, factLine, hoursLabel, isWholeDayFact, levelName, limitLine, placeName, prepCopy, prepSpan, sideNames, statusLine } from '../lib/business-prep-copy';
 import { industryProfiles, type IndustryId } from '../lib/industry-guidance';
-import { unselectedIndustryLabel } from '../lib/industry-ids';
+import { industryOrder, unselectedIndustryLabel } from '../lib/industry-ids';
 import { snapshotOf } from '../lib/last-check';
 import { LastCheckBlock, UsualComparisonBlock } from './business-compare';
 import {usePrepChangeMotion} from './use-choice-motion';
@@ -131,7 +131,7 @@ function Conditions({ lang, place, preferences, saved, storageFailed, industry, 
       <label className="prep-field">{prepCopy.industry[lang]}
         <select value={industry ?? ''} onChange={(event) => { if (event.target.value) onIndustryChange(event.target.value as IndustryId); }}>
           <option value="" disabled>{unselectedIndustryLabel[lang]}</option>
-          {(Object.keys(industryProfiles) as IndustryId[]).map((value) => <option key={value} value={value}>{industryProfiles[value].label[lang]}</option>)}
+          {industryOrder.map((value) => <option key={value} value={value}>{industryProfiles[value].label[lang]}</option>)}
         </select>
       </label>
       <label className="prep-check"><input type="checkbox" checked={wholeDay} onChange={(event) => setWholeDay(event.target.checked)}/>{prepCopy.wholeDayOption[lang]}</label>
