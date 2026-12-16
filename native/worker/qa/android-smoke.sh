@@ -67,6 +67,7 @@ PY
       capture_screen guide "$check" || { sleep 1; continue; }
       if grep -q '도착국 반입 한도' "$RUNNER_TEMP/koretail-guide.xml"; then
         adb exec-out screencap -p > device-screens/android-guide.png
+        node native/worker/android/qa/webview.mjs
         exit 0
       fi
       sleep 1

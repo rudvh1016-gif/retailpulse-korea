@@ -14,9 +14,15 @@ for name in models + ["worker-preview/" + asset for asset in assets] + [
     dest = target / name
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(root / "public" / name, dest)
+# Android owns the reader UI. Continue to share the validators, theme and service tour.
+for item in (root / "native/worker/android/screen").iterdir():
+    if item.is_file():
+        shutil.copyfile(item, target / "worker-preview" / item.name)
+for name in ("ionicons-MIT.txt", "PRETENDARD-OFL-1.1.txt"):
+    shutil.copyfile(root / "docs/licenses" / name, target / "worker-preview/fonts" / name)
 # Native apps use the live service. Historic preview records are never bundled.
 html = target / "worker-preview/live.html"
 html.write_text(html.read_text().replace('<script defer src="./operating-content.js"></script>', '')
                 .replace('<head>', '<head><meta name="koretail-native" content="true">'))
 
-subprocess.run([sys.executable, str(root / "native/worker" / "service-guide/bundle.py"), str(target), "android"], check=True)
+subprocess.run([sys.executable, "-X", "utf8", str(root / "native/worker" / "service-guide/bundle.py"), str(target), "android"], check=True)

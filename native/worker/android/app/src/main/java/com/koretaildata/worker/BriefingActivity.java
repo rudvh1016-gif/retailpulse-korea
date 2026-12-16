@@ -20,6 +20,8 @@ public final class BriefingActivity extends Activity {
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
+        WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags
+                & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0);
         web = new WebView(this);
         setContentView(web);
         web.setOnApplyWindowInsetsListener((v,insets) -> {
@@ -35,7 +37,7 @@ public final class BriefingActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
                 String page = uri.toString().split("#",2)[0];
-                if (page.equals(START) || page.equals(GUIDE)) return false;
+                if (page.equals(START) || page.equals(GUIDE) || page.equals("https://" + HOST + "/worker-preview/privacy.html")) return false;
                 if (("https://" + HOST + "/worker-preview/share-intro").equals(uri.toString())
                         && request.isForMainFrame() && request.hasGesture()
                         && START.equals(String.valueOf(view.getUrl()).split("#", 2)[0])) {
@@ -59,10 +61,11 @@ public final class BriefingActivity extends Activity {
                 String path = uri.getPath();
                 if (path == null || path.contains("..") || path.contains("\\")) return unavailable();
                 try {
-                    if (path.equals("/api/live/summary") || path.equals("/api/live/duty-free-exchange") || path.equals("/api/live/airport-passenger-stats")) {
+                    boolean dated = path.equals("/api/live/summary") || path.equals("/api/live/flights");
+                    if (dated || path.equals("/api/live/duty-free-exchange") || path.equals("/api/live/airport-passenger-stats")) {
                         String date = uri.getQueryParameter("date");
-                        if (path.endsWith("/summary") && (date == null || !date.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}"))) return unavailable();
-                        HttpURLConnection api = (HttpURLConnection) new URL("https://koretaildata.com" + path + (path.endsWith("/summary") ? "?date=" + date : "")).openConnection();
+                        if (dated && (date == null || !date.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}"))) return unavailable();
+                        HttpURLConnection api = (HttpURLConnection) new URL("https://koretaildata.com" + path + (dated ? "?date=" + date : "")).openConnection();
                         api.setConnectTimeout(10000);
                         api.setReadTimeout(15000);
                         api.setInstanceFollowRedirects(false);
@@ -78,12 +81,22 @@ public final class BriefingActivity extends Activity {
                 } catch (Exception error) { return unavailable(); }
             }
         });
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
+        }
         web.loadUrl(START);
     }
     private static WebResourceResponse unavailable() {
         return new WebResourceResponse("text/plain","UTF-8",503,"Unavailable", Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));
     }
     @Override public void onBackPressed() {
-        if (web.canGoBack()) web.goBack(); else super.onBackPressed();
+        handleBack();
+    }
+    private void handleBack() {
+        web.evaluateJavascript("(function(){const d=document.querySelector('dialog[open]');if(!d)return false;d.close();return true;})()", closed -> {
+            if ("true".equals(closed)) return;
+            if (web.canGoBack()) web.goBack(); else finish();
+        });
     }
 }

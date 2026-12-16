@@ -75,6 +75,9 @@ jobs:
     timeout-minutes: 22
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -92,7 +95,8 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: 36
+          profile: pixel_2
           arch: x86_64
           target: google_apis
           script: bash native/worker/qa/android-smoke.sh
