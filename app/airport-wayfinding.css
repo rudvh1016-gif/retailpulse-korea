@@ -3,19 +3,29 @@
  .app.lang-ko, .app.lang-ko :where(button,select,input,textarea,nav a,h1,h2,h3,h4,h5,h6,p,span,b,strong,small,table,th,td,li,summary,time,figcaption,svg text):not(.brand,.brand-name,.focus-brand,.glance-brand) {
   font-family:var(--kr-type)!important;
  }
- .app.lang-ko :where(h1,h2,h3,h4,h5,h6,[data-heading],.k-heading,.airport-flow-item-title,.glance-workday-heading) {
+ .app.lang-ko :where(h1,h2,h3,h4,h5,h6,[data-heading],.k-heading,.k-sheet:has(.k-country) #k-title,.airport-flow-item-title,.glance-workday-heading) {
   font-weight:590!important;letter-spacing:-.015em!important;line-height:1.38!important
  }
- .app.lang-ko :where(nav a,nav button,[role=tab],.k-tabs button,.topbar nav a,.airport-insight-tabs button,summary,th,select) {
+ .app.lang-ko :where(nav a,nav button,[role=tab],.k-tabs button,.topbar nav a,.airport-insight-tabs button,summary,th,select,.k-countries .k-link,.k-country-more) {
   font-weight:500!important;letter-spacing:-.01em!important
  }
- .app.lang-ko :where(td,p,small,li,.prep-note,.k-hint,.k-note,.event-flight-context,.glance-ranking td,.glance-country-name span){
+ .app.lang-ko :where(td,p,small,li,.prep-note,.k-hint,.k-note,.event-flight-context,.glance-ranking td,.glance-country-name span,.k-country > span:nth-last-child(-n+2)){
   font-weight:420!important;letter-spacing:-.008em!important
  }
  .app.lang-ko :where(.glance-ranking th,.glance-ranking td strong,.glance-ranking td b,.glance-ranking .glance-country-name,.focus-event-country,.focus-event-date,.focus-event-row h4,.kt-holiday-detail strong,.airport-rank-row strong,.airport-country-heading .ranking-name) {
   font-weight:510!important
  }
  .app.lang-ko :where(.glance-ranking td:last-child,.airport-country-heading b,.airport-brief-total,.kt-hero-comparison td:last-child,[aria-current=page],.kt-difference strong) {font-weight:630!important}
+ /* Match the destination list, full list and both Top 5 tables. */
+ .app.lang-ko :where(.k-countries .k-heading,.k-home .glance-ranking h2,.k-sheet:has(.k-country) #k-title) {
+  font-size:clamp(1.3125rem,2vw,1.375rem)!important
+ }
+ .app.lang-ko :where(.k-country > b,.kt-rank-name) {
+  font-weight:510!important;letter-spacing:-.01em!important
+ }
+}
+@media(min-width:821px){
+ .app.lang-ko .k-country {font-size:16px}
 }
 /* The larger mascot remains clear of the number and the transfer card. */
 .app.lang-ko .k-home .k-hero .k-mascot {transform:none;right:7%;top:7px;height:151px;width:32%}
