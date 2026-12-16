@@ -75,29 +75,40 @@ test('days like today: numbers, not a similarity score, and the table opens', as
   const similar = section.getByTestId('similar-days').locator(':scope > li');
   await expect(similar.first()).toHaveAttribute('data-day', '2026-08-25');
   await expect(similar.first()).toContainText('8월 25일');
-  await expect(similar.first()).toContainText('출발편 수: 오늘 36편 · 그날 36편');
+  await expect(similar.first().locator('.kt-fact-heading span')).toHaveText(['항목','그날','오늘','증감']);
+  await expect(similar.first().locator('.kt-current')).toHaveText('36편');
   await expect(section.getByTestId('similar-scope')).toContainText('2026-08-03 ~ 2026-08-25');
   await expect(section.getByTestId('similar-scope')).toContainText('같은 요일만 고른 것은 아닙니다');
   await expect(similar.first()).not.toContainText('두드러진 차이 없음');
   await expect(similar.first().locator('.similar-highlights > li')).toHaveCount(5);
-  await expect(similar.first()).toContainText('차이 0편');
-  await expect(similar.first()).toContainText('차이 0%p');
-  await expect(similar.first()).toContainText('일본행: 오늘 83% · 그날 83%');
+  const rows=similar.first().locator('.similar-highlights > li');
+  await expect(rows.first().locator(':scope > span').first()).toHaveText('출발편');
+  await expect(rows.first().locator('.change-rate')).toContainText('0편');
+  await expect(rows.nth(2).locator(':scope > span')).toHaveText(['일본행','83%','83%','0%p']);
+  await expect(similar.first().getByTestId('similar-destination-note')).toHaveCount(0);
   await similar.first().getByTestId('similar-open').click();
   await expect(similar.first()).toContainText('그날 기록에서 가장 많은 출발 시간대: 09 ~ 10시 20편');
   await expect(similar.first().getByTestId('similar-table')).toBeVisible();
+  await expect(similar.first().getByTestId('similar-destination-note')).toBeVisible();
   await expect(similar.first().getByTestId('similar-hours')).toBeVisible();
 });
 
 test('desktop similar calendar stays beside its date and selected-day facts remain explicit',async({page})=>{
   const {section}=await open(page,{width:1440,selected:true});
   const card=section.getByTestId('similar-days').locator(':scope > li').first();
-  await expect(card).toContainText('선택일 36편');
+  await expect(card.locator('.kt-fact-heading')).toContainText('선택일');
+  await expect(card.locator('.similar-highlights > li').first().locator('span').nth(2)).toHaveText('36편');
+  const bounds=await card.evaluate(n=>[n.clientWidth,n.querySelector('ul')!.clientWidth]);
+  expect(bounds[1]).toBeGreaterThan(bounds[0]*.78);
   await expect(card.locator('.similar-highlights')).not.toContainText('오늘');
-  const icon=(await card.locator('.similar-calendar').boundingBox())!;
-  const date=(await card.locator('.similar-date > strong').boundingBox())!;
-  expect(icon.width).toBe(44);
-  expect(date.x-icon.x-icon.width).toBeLessThanOrEqual(9);
+  // Read both rectangles in one animation frame.
+  const geometry=await card.evaluate(node=>{
+    const icon=node.querySelector('.similar-calendar')!.getBoundingClientRect();
+    const date=node.querySelector('.similar-date > strong')!.getBoundingClientRect();
+    return {width:icon.width,gap:date.x-icon.right};
+  });
+  expect(geometry.width).toBe(44);
+  expect(geometry.gap).toBeLessThanOrEqual(9);
   await card.screenshot({path:'test-results/similar-card-desktop.png'});
 });
 

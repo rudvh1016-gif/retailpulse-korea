@@ -47,9 +47,9 @@ for(const lang of ['en','zh'] as const){
   for(const delta of [0,.01,-.01,100,-100,NaN])assert.doesNotMatch(passengerDailyDeltaText(delta,lang),hangul);
  });
 }
-test('country labels retain regional identity and Korean remains byte-for-byte original',()=>{
+test('regional identity and Korean scope stay intact while Christmas labels are unified',()=>{
  assert.equal(briefCountryName('US','괌','en'),'Guam');assert.equal(briefCountryName('US','사이판','zh'),'塞班岛');assert.equal(briefCountryName('US','하와이','en'),'Hawaii');
- for(const event of seed){const ko=briefHoliday(event,'ko');assert.equal(ko.name,event.name);assert.equal(ko.scope,event.scope);assert.equal(ko.meaning,event.meaning_ko||event.scope);assert.equal(ko.country,event.countryLabel);}
+ for(const event of seed){const ko=briefHoliday(event,'ko');if(/성탄|기독탄신일/.test(event.name)){assert.match(ko.name,/크리스마스/);assert.doesNotMatch(ko.name,/성탄/);}else assert.equal(ko.name,event.name);assert.equal(ko.scope,event.scope);assert.equal(ko.meaning,event.meaning_ko||event.scope);assert.equal(ko.country,event.countryLabel);}
  assert.equal(briefText('ko','원문','English','中文'),'원문');
  assert.equal(briefHolidayText('Unreviewed source wording','en'),'Unreviewed source wording');
 });

@@ -17,6 +17,13 @@ for(const lang of ['ko','en','zh','ja'])for(const width of [390,999,1000,1440])t
  const panel=page.locator('.k-sheet[open] .k-results');
  const visible=panel.locator('.k-country'),expected=[...destinations.map(([country])=>country),'UNKNOWN'];
  await expect(visible).toHaveCount(expected.length);
+ if(lang==='ko'){
+  await expect(page.locator('.k-sheet[open] #k-title')).toHaveCSS('font-weight','590');
+  for(const row of [visible.first(),visible.last()]){
+   await expect(row.locator('b')).toHaveCSS('font-weight','510');
+   await expect(row.locator(':scope > span:last-child')).toHaveCSS('font-weight','420');
+  }
+ }
  expect(await visible.evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-country')))).toEqual(expected);
  for(const [index,[country]] of destinations.entries()){
   const row=panel.locator(`.k-country[data-country=${country}]`);

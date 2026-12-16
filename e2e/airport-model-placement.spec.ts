@@ -65,3 +65,35 @@ for(const width of [320,390,1280])test('one horizontal row selects only real gat
  await expect(output).toContainText('KE291');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
+
+for(const width of [390,1440])test('first assigned gate, explicit empty choice and later trip stay in separate windows '+width,async({page})=>{
+ const day='2026-08-31';
+ const flights=[['215','09:20'],['215','14:20'],['217','10:20'],['216','10:40'],['250','11:30']].map(([gate,time],i)=>({
+   physicalFlightId:'assignment-'+i,flightNumber:'KE'+i,terminal:'T2',gate,direction:'departure',
+   scheduledAt:day+'T'+time+':00+09:00',retrievedAt:day+'T00:00:00Z',status:'scheduled',airportCode:'NRT'
+ }));
+ await page.setViewportSize({width,height:900});await page.emulateMedia({reducedMotion:'reduce'});
+ await page.clock.setFixedTime(new Date(day+'T10:09:00+09:00'));
+ await page.route('**/api/**',r=>r.fulfill({status:503,json:{}}));
+ await page.route('**/api/live/summary*',routeSummary(SUMMARY_FIXTURE));
+ let reads=0;
+ await page.route('**/api/live/flights*',r=>{reads++;return r.fulfill({json:{mode:'live-flights',basis:'COLLECTED_FLIGHT_RECORDS',serviceDateKst:day,generatedAt:SUMMARY_FIXTURE.generatedAt,flights,truncated:false,retrievedAt:day+'T00:00:00Z'}});});
+ await page.goto('/ko/airport?terminal=T2');
+ const map=page.getByTestId('departure-map'),model=page.getByTestId('airport-concept-model');
+ await map.locator('[data-preset=CUSTOM]').click();
+ const from=map.getByTestId('map-from'),to=map.getByTestId('map-to');
+ await from.selectOption('10');await to.selectOption('11');
+ const picker=model.locator('.kt-picker'),output=picker.locator('.kt-schedule');
+ await expect(output).toContainText('217번 탑승구');await expect(output).toContainText('KE2');
+ await expect(model.locator('.airport-concept-counts [data-side=WEST]')).toContainText('2편');
+ await picker.getByRole('button',{name:'215번 탑승구',exact:true}).click();
+ await expect(output).toContainText('이 시간대 출발편 없음');
+ await expect(output.locator('.kt-next-flight')).toContainText('다음 출발 14:20');
+ await expect(output).not.toContainText('09:20');
+ await expect(model.locator('.airport-concept-counts [data-side=WEST]')).toContainText('2편');
+ await output.getByRole('button',{name:/217번/}).click();
+ await expect(output).toContainText('KE2');
+ await to.selectOption('12');await from.selectOption('11');
+ await expect(output).toContainText('250번 탑승구');await expect(output).toContainText('KE4');
+ expect(reads).toBe(1);
+});

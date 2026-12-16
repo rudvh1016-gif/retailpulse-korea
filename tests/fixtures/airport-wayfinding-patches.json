@@ -31,8 +31,8 @@
   ],
   "app/live-signals.tsx": [
     [
-      "lang==='ko'&&showPassengers&&expectedTotal!==null&&passengerChanges.length>0&&<h4>출국장 예상 승객</h4>}\n       {showPassengers&&expectedTotal!==null&&([7,28] as const).map(days=>{const change=comparisons?.[days]?.passengers;return change?<AirportPeriodSentence key={`people-${days}`} current={expectedTotal} change={change} kind=\"people\" days={days} lang={lang}/>:null;})}\n       {lang==='ko'&&showFlights&&flightsCount!==null&&flightChanges.length>0&&<h4>출발편</h4>",
-      "showPassengers&&expectedTotal!==null&&([7,28] as const).map(days=>{const change=comparisons?.[days]?.passengers;return change?<AirportPeriodSentence key={`people-${days}`} current={expectedTotal} change={change} kind=\"people\" days={days} lang={lang}/>:null;})"
+      "lang==='ko' ? <ComparisonCards>\n         {showPassengers&&expectedTotal!==null&&passengerChanges.length>0&&<li>\n           <h4>출국장 예상 승객</h4>\n           <div className=\"kt-current\">{expectedTotal.toLocaleString('ko-KR',{maximumFractionDigits:0})}<span>명</span></div>\n           {passengerRows}\n         </li>}\n         {showFlights&&flightsCount!==null&&flightChanges.length>0&&<li>\n           <h4>출발편</h4>\n           <div className=\"kt-current\">{flightsCount.toLocaleString('ko-KR')}<span>편</span></div>\n           {flightRows}\n         </li>}\n       </ComparisonCards> : <>{passengerRows}{flightRows}</>",
+      "showPassengers&&expectedTotal!==null&&([7,28] as const).map(days=>{const change=comparisons?.[days]?.passengers;return change?<AirportPeriodSentence key={`people-${days}`} current={expectedTotal} change={change} kind=\"people\" days={days} lang={lang}/>:null;})}\n       {showFlights&&flightsCount!==null&&flightChanges.map(({days,change})=><AirportPeriodSentence key={`flights-${days}`} current={flightsCount} change={change} kind=\"flights\" days={days} lang={lang}/>)"
     ],
     [
       " hidden={lang==='ko'}>{airportTodayText.expected[lang]} · <strong><RateText text={passengerChanges.join(\" · \")} lang={lang}/></strong></p>}\n      {showFlights && flightsCount !== null && <p className=\"airport-comparison-desktop\" hidden={lang==='ko'}",
@@ -41,6 +41,10 @@
     [
       "lang==='ko'?'환승 검색 예상(도착 기준)':passengerCopy.transfer[lang]} {r.e",
       "passengerCopy.transfer[lang]} {r.e"
+    ],
+    [
+      "const passengerRows=showPassengers&&expectedTotal!==null&&([7,28] as const).map(days=>{\n    const change=comparisons?.[days]?.passengers;\n    return change?<AirportPeriodSentence key={days} current={expectedTotal} change={change} kind=\"people\" days={days} lang={lang}/>:null;\n  });\n  const flightRows=showFlights&&flightsCount!==null&&flightChanges.map(({days,change})=>\n    <AirportPeriodSentence key={days} current={flightsCount} change={change} kind=\"flights\" days={days} lang={lang}/>);\n  return <section className=\"current",
+      "return <section className=\"current"
     ],
     [
       "{lang!=='ko'&&<small className=\"passenger-transfer-limitation\">{passengerCopy.arithmeticNote[lang]}</small>}\n      </> : expectedTotal !== null && forecastStatus === \"COMPLETE\"\n        ? <><strong className=\"airport-brief-total\"><span className=\"airport-metric-label\">{passengerCopy[summary.dayRelation === \"TODAY\" ? \"today\" : \"selected\"][lang]}</span>{\" \"}<span className={flow ? \"airport-metric-value av-display\" : \"airport-metric-value\"}><CountUpNumber value={Math.round(expectedTotal)} locale={numberLocale} animate={Boolean(flow)} /><small>{peopleUnit}</small></span></strong>\n          {lang!=='ko'&&<small className=\"passenger-transfer-limitation\">{passengerCopy.limitation[lang]}</small>}</>\n        : <p className=\"airport-data-missing\">{forecastStatus === \"PARTIAL\" ? airportTodayText.forecastPartial[lang] : airportTodayText.unavailable[lang]}</p>}\n      {lang!=='ko'&&<small className=\"departure-hall-scope-note\">{passengerCopy.scopeSentence[lang](summary.serviceDateKst, scopeLabel)}</small>}",
@@ -61,6 +65,10 @@
     [
       "const popup=useRef<HTMLSpanElement>(null);\n  useEffect(()=>{\n    const rail=scroller.current, label=popup.current;\n    const target=rail?.querySelector<HTMLButtonElement>('button[aria-pressed=\"true\"]');\n    if(!rail||!label||!target)return;\n    const position=()=>{\n      const x=target.offsetLeft+target.offsetWidth/2, left=rail.scrollLeft;\n      const inset=label.offsetWidth/2+4;\n      label.style.left=Math.min(left+rail.clientWidth-inset,Math.max(left+inset,x))+'px';\n      label.style.visibility=x<left||x>left+rail.clientWidth?'hidden':'visible';\n    };\n    position();\n    const observer=new ResizeObserver(position);\n    observer.observe(rail);\n    rail.addEventListener('scroll',position,{passive:true});\n    return ()=>{observer.disconnect();rail.removeEventListener('scroll',position);};\n  },[active,lastDate,days]);\n  if (!days.length) return null;\n  c",
       "if (!days.length) return null;\n  c"
+    ],
+    [
+      "ComparisonCards} from './comparison-cards';\nimport {AirportPeriodSentence} from './air",
+      "AirportPeriodSentence} from './air"
     ]
   ],
   "app/retailpulse-app.tsx": [

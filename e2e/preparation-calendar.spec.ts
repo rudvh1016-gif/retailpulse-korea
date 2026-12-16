@@ -78,9 +78,11 @@ for(const width of [320,390,1440])test(`preparation month grid and preserved det
  await expect(detail).toContainText('크리스마스');await expect(detail).not.toContainText('성탄절');
  await expect(detail.locator('a')).toHaveCount(0);
  await expect(detail).toContainText('한국');
- const december25=detail.locator('.preparation-day-description').filter({has:page.locator(':scope > p').filter({hasText:/^12\/25\(금\)$/})}).filter({hasText:'크리스마스'});
+ const december25=detail.locator('.preparation-day-description').filter({hasText:'크리스마스'});
  await expect(december25).toHaveCount(1);
+ await expect(december25.locator(':scope > p')).toHaveText('12/24~12/26');
  await december25.locator('summary').click();
+ await expect(december25.locator('details')).toContainText('12/25(금)');
  const countryNames=await december25.getByRole('listitem').allTextContents();
  expect(countryNames.length).toBeGreaterThan(2);
  expect(new Set(countryNames).size).toBe(countryNames.length);
@@ -91,4 +93,34 @@ for(const width of [320,390,1440])test(`preparation month grid and preserved det
  await page.screenshot({path:info.outputPath(`preparation-calendar-${width}.png`),fullPage:false});
  const action=page.getByRole('link',{name:'도착국 반입 면세한도 확인하기',exact:false});await expect(action).toHaveAttribute('href','#arrival-allowances');await expect(action.locator('.preparation-arrival-icon')).toHaveCSS('animation-name','none');
  await action.click();await expect(page.locator('#arrival-allowances')).toBeInViewport();expect(errors).toEqual([]);
+});
+
+for(const width of [390,1440])test('Christmas groups countries once and opens with hover or touch '+width,async({page})=>{
+ const day='2026-12-16';
+ await page.setViewportSize({width,height:950});
+ await page.route('**/api/live/summary*',r=>r.fulfill({json:{mode:'live-summary',todayKst:day,serviceDateKst:day,generatedAt:day+'T00:00:00Z',dayRelation:'TODAY',areas:{},airport:{},sources:[]}}));
+ await page.route('**/api/airport/calendar',r=>r.fulfill({status:503,json:{status:'UNAVAILABLE'}}));
+ await page.goto('/ko/airport-prepare',{waitUntil:'domcontentloaded'});
+ const box=page.locator('.focus-holiday-list .kt-holiday-detail').filter({has:page.locator('summary strong',{hasText:/^크리스마스$/})});
+ await expect(box).toHaveCount(1);
+ const summary=box.locator('summary');
+ await expect(summary).toContainText('12/24~12/26');
+ await summary.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+ if(width>500)await summary.hover();else await summary.click();
+ await expect(box).toHaveJSProperty('open',true);
+ const names=await box.getByRole('listitem').allTextContents();
+ expect(names).toEqual(expect.arrayContaining(['체코','미국','영국']));
+ expect(names.length).toBe(new Set(names).size);
+ const countries=await box.getByRole('listitem').evaluateAll(nodes=>new Set(nodes.map(n=>n.getAttribute('data-country'))).size);
+ expect(countries).toBeLessThan(names.length);
+ await expect(summary).toContainText(countries+'개국');
+ if(width>500){
+   await expect(box).toHaveAttribute('data-preview',/above|below/);
+   await box.getByRole('listitem').first().hover({timeout:3000});
+   await page.mouse.move(1,1);
+   await expect(box).toHaveJSProperty('open',false);
+   await summary.focus();await page.keyboard.press('Enter');
+   await expect(box).toHaveJSProperty('open',true);
+ }
+ await summary.press('Escape');await expect(box).toHaveJSProperty('open',false);
 });

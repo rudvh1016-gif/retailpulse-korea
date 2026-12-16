@@ -17,7 +17,8 @@ import { useAirportHistory } from './airport-history-client';
 import { dailyFlightProfile, type ProfileRow } from '../lib/airport-day-profile';
 import { lastSeenOf, radar, similarDays, terminalDay, type LastSeen, type TerminalDay, type ViewTerminal } from '../lib/airport-day-compare';
 import { dayCopy as copy, dayEastShare, dayHourSpan, dayLabel, shortDayLabel, radarLine, similarLines, similarHighlights, topGroups } from '../lib/airport-day-copy';
-import { RateText } from './change-rate';
+import {ComparisonCards} from './comparison-cards';
+import { CountChange, RateText } from './change-rate';
 import './airport-day-radar.css';
 
 const LAST_SEEN_KEY = 'koretail-airport-radar-v1';
@@ -119,7 +120,7 @@ export default function DayRadarBlock({ lang, date, dayRelation, terminal, nowIs
       <p className="prep-note">{copy.similarRule[lang]}</p><p className="prep-note">{copy.similarNote[lang]}</p>
     </details>
     {!similar.length ? <p className="prep-note" data-testid="similar-none">{copy.similarNone(eligible.length, lang)}</p>
-      : <ol className="prep-facts" data-testid="similar-days">{similar.map((item) => {
+      : <ComparisonCards similar enabled={lang==='ko'}>{similar.map((item) => {
         const lines = similarLines(item, current, lang);
         const isOpen = open === item.day.day;
         return <li key={item.day.day} data-day={item.day.day}>
@@ -133,11 +134,27 @@ export default function DayRadarBlock({ lang, date, dayRelation, terminal, nowIs
             <text x="24" y="53" textAnchor="middle">{Number(item.day.day.slice(8,10))}</text>
           </svg>
           <strong>{shortDayLabel(item.day.day,current.day,lang)}</strong></div>
+          {lang==='ko'?<>
+            <div className="kt-current">{item.day.total.toLocaleString('ko-KR')}<span>편</span></div>
+            <div className="kt-fact-heading"><span>항목</span><span>그날</span><span>{dayRelation==='TODAY'?'오늘':'선택일'}</span><span>증감</span></div>
+            <ul className="similar-highlights">{similarHighlights(item,current,lang).map((fact,index)=>{
+              if('text' in fact)return <li key={index}>{fact.text}</li>;
+              const total=fact.label===copy.rows.total.ko;
+              const label=total?'출발편':fact.label.replace('기타국적행','기타 국가').replace('중국(본토)행','중국 본토');
+              return <li key={index}>
+                <span>{label}</span><span>{fact.previous}</span><span>{fact.current}</span>
+                {total?<CountChange delta={current.total-item.day.total} lang={lang} unit="편" integer format={n=>n.toLocaleString('ko-KR')}/>:
+                <RateText lang={lang} text={fact.difference.replace(/^차이 /,'').replace(/^([+] |[+]|△ )0%p$/,'$1<1%p')}/>}
+              </li>;
+            })}</ul>
+          </>:<>
           <ul className="similar-highlights">{similarHighlights(item,current,lang).map((fact,index)=><li key={index}>{'text' in fact?fact.text:<>{fact.label}: {dayRelation==='TODAY'?copy.today[lang]:copy.selectedDay[lang]} <strong>{fact.current}</strong> · {copy.thatDay[lang]} <strong>{fact.previous}</strong> · <RateText text={fact.difference} lang={lang}/></>}</li>)}</ul>
           <p className="prep-note similar-destination-note" data-testid="similar-destination-note">{similarDestinationNote(current,item.day,lang,dayRelation==='TODAY'?copy.today[lang]:copy.selectedDay[lang])}</p>
+          </>}
           <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : item.day.day)} data-disclosure-trigger data-testid="similar-open"
             style={{ border: 0, padding: '8px 0',minHeight:44, background: 'transparent', color: 'var(--blue)', cursor: 'pointer', font: 'inherit' }}>{copy.conciseCompare[lang]}</button>
           {isOpen && <div data-testid="similar-table">
+            {lang==='ko'&&<p className="prep-note similar-destination-note" data-testid="similar-destination-note">{similarDestinationNote(current,item.day,lang,dayRelation==='TODAY'?copy.today[lang]:copy.selectedDay[lang])}</p>}
             {lines.busiest && <p className="prep-note">{copy.busiest[lang]}: {lines.busiest}</p>}
             {item.missing.length > 0 && <p className="prep-note" data-testid="similar-missing">{copy.missingComparison[lang]}: {item.missing.map((name) => name === 'HOLIDAY' ? copy.holidayEvidence[lang] : copy.component[name as keyof typeof copy.component][lang]).join(', ')}</p>}
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
@@ -152,7 +169,7 @@ export default function DayRadarBlock({ lang, date, dayRelation, terminal, nowIs
             <HourBars lang={lang} current={current} other={item.day}/>
           </div>}
         </li>;
-      })}</ol>}
+      })}</ComparisonCards>}
   </div>;
 }
 

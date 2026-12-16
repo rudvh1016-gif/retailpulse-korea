@@ -1,4 +1,4 @@
-import {normalizeHolidayName,groupHolidayDates} from '../lib/holiday-dates';
+import {groupHolidayDates} from '../lib/holiday-dates';
 import type {ReactNode} from 'react';
 import type {BriefHoliday} from '../lib/holiday-flight-brief';
 import type {Lang} from './retailpulse-data';
@@ -17,7 +17,7 @@ function EventDate({date,lang}:{date:string;lang:Lang}){
 /** A route-country metric belongs inside its matching country, not after the list. */
 export function PreparationEvent({event,children,flights,planning=false,lang='ko'}:{event:BriefHoliday;children?:ReactNode;flights?:EventFlightContext;planning?:boolean;lang?:Lang}){
  const label=briefHoliday(event,lang);
- const title=lang==='ko'?normalizeHolidayName(label.name):label.name;
+ const title=label.name;
  // Keep partial-day exclusions visible; only shorten the exact reviewed source wording.
  const turkeyScope='공화국 기념일. 전날 10월 28일 오후 1시부터 휴일이나 이 카드에는 온종일인 29일만 표시합니다.';
  const timing=event.scope===turkeyScope?(lang==='ja'?'10/28 13時から祝日 · 表示は10/29のみ':briefText(lang,'10/28 13시부터 휴일 · 표시는 10/29만','Holiday starts 10/28 at 13:00 · only 10/29 shown','假期自10/28 13:00开始 · 仅显示10/29')):/오전|오후|반일|시간|\d{1,2}:\d{2}|\d+시|half.day|partial.day/i.test(event.scope)?label.scope:null;

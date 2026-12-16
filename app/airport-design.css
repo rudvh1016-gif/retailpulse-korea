@@ -295,11 +295,15 @@
 .kt-step:first-child svg {transform:rotate(180deg)}
 .kt-step:disabled {opacity:.3}
 .kt-numbers {
-  display:flex;position:relative;flex:1;min-width:0;overflow-x:auto;gap:7px;
+  --gate-count:9;display:flex;position:relative;flex:1;min-width:0;overflow-x:auto;gap:7px;
   overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none;
 }
 .kt-numbers::-webkit-scrollbar{display:none}
-.app.lang-ko .kt-numbers button {flex:0 0 54px;font-size:16px;font-weight:650;background:#f3f6fa;border-radius:13px;scroll-snap-align:center;color:var(--kt-ink)}
+/* Odd counts keep the selected gate centred without cutting a number in half. */
+@container(max-width:529px){.kt-numbers{--gate-count:7}}
+@container(max-width:427px){.kt-numbers{--gate-count:5}}
+@container(max-width:325px){.kt-numbers{--gate-count:3}}
+.app.lang-ko .kt-numbers button {flex:0 0 calc((100% + 7px) / var(--gate-count) - 7px);font-size:16px;font-weight:650;background:#f3f6fa;border-radius:13px;scroll-snap-align:center;color:var(--kt-ink)}
 .app.lang-ko .kt-numbers button[aria-pressed=true] {color:#fff;background:var(--kt-blue)}
 .app.lang-ko .kt-schedule>div {display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:45px;border-bottom:1px solid var(--kt-line);font-size:15px;font-weight:570}
 .app.lang-ko .kt-schedule time {color:#2255a3;font-weight:660}
@@ -311,7 +315,6 @@
 @container(max-width:320px) {
   .app.lang-ko .kt-sides button strong {font-size:13px}
   .app.lang-ko .kt-sides {gap:4px}
-  .app.lang-ko .kt-numbers button {flex-basis:46px}
 }
 @container(max-width:259px) {
   .app.lang-ko .kt-sides button strong {font-size:12px;letter-spacing:-.055em}
@@ -413,3 +416,12 @@
 .app.lang-ko .kt-prep .focus-section-heading {margin-bottom:14px}
 .app.lang-ko .kt-prep .focus-holiday-list li {padding-block:12px;border-color:#e5eaf1}
 .app.lang-ko .kt-prep .focus-day-count {background:#edf5ff;color:#075de4;border-radius:10px}
+
+.app.lang-ko .kt-numbers button[data-assigned=false]:not([aria-pressed=true]) {color:#61718a;background:#f9fafc;font-weight:430}
+.app.lang-ko .kt-numbers button[data-assigned=true]:not([aria-pressed=true]) {color:#124582;background:#e5f0ff}
+.app.lang-ko .kt-picker .kt-gate-suggestion {
+  display:inline-flex;align-items:center;justify-content:center;gap:4px;
+  min-height:44px;padding:8px 14px;background:#e6f0ff;border-radius:12px;
+  color:#075bcc;font:550 14px/1.45 var(--kr-type);margin-top:6px;
+}
+.app.lang-ko .kt-picker .kt-schedule>.kt-next-flight {font-size:14px}
