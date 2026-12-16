@@ -18,7 +18,7 @@ for(const width of [390,1440])test(`English preserves airport menus, analysis an
  await expect.poll(()=>new URL(page.url()).pathname).toBe('/en');
  expect(new URL(page.url()).searchParams.get('date')).toBe('2026-10-19');
  await expect(page.getByRole('heading',{name:'Airport changes to watch',exact:true})).toBeVisible();
- await expect(page.getByRole('heading',{name:'Times and terminals',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Times and terminals',exact:true})).toHaveCount(0);
  await expect(page.getByRole('heading',{name:'Route and holiday planning',exact:true})).toBeVisible();
  await expect(page.locator('#airport-glance-tabs [role=tab]')).toHaveText(['Airport at a glance','My shift briefing','When were departures busiest?','Are there more weekend flights?','Which terminal changed?','Did flights increase during holidays?']);
  for(const label of ['When were departures busiest?','Are there more weekend flights?','Which terminal changed?','Did flights increase during holidays?']){

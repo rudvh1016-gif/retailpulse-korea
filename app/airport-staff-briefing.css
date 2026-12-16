@@ -221,3 +221,5 @@
 @media(max-width:600px){
  .glance-insights[aria-labelledby="airport-staff-briefing-title"] .staff-brief-grid{--staff-brief-body-leading:1.75}
 }
+
+.glance-insights .staff-brief-grid>section:only-child{grid-column:1/-1}
