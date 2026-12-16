@@ -100,7 +100,7 @@ test('only entering the dashboard completes the tour, even for prior readers',as
   await expect(page.locator('header .go')).toBeVisible();
 });
 
-for (const width of [320,390,1440]) test('one-line peak and shift preview at '+width, async({page})=>{
+for (const width of [320,390,393,1440]) test('one-line peak and shift preview at '+width, async({page})=>{
   await page.setViewportSize({width,height:844});
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.goto('/service-guide.html');
@@ -127,8 +127,18 @@ for (const width of [320,390,1440]) test('one-line peak and shift preview at '+w
     await expect(page.locator('.industry-list [aria-pressed=true]')).toHaveCount(1);
     await expect(page.locator('.check-lines strong')).toHaveCount(2);
     await expect(page.locator('.check-lines')).toContainText(term);
-    const reply=await page.locator('#store-phrase').innerText();
+    const phrase=page.locator('#store-phrase');
+    const reply=await phrase.innerText();
     expect(reply).toMatch(/^“.+”$/);
+    const fits=await phrase.evaluate(el=>{
+      const range=document.createRange();
+      range.selectNodeContents(el);
+      const text=range.getBoundingClientRect();
+      const box=el.parentElement!.getBoundingClientRect();
+      return text.height<=parseFloat(getComputedStyle(el).lineHeight)+1
+        && text.left>=box.left-1 && text.right<=box.right+1;
+    });
+    expect(fits,reply+' should fit on one line').toBe(true);
     replies.add(reply);
   }
   expect(replies.size).toBe(5);
