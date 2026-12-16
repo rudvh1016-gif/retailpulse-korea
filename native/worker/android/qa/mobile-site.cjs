@@ -12,7 +12,9 @@ const selectors = ['button[aria-label="항공편 검색"]','#airport-insight-tab
 async function capture(page,name) {
   await page.evaluate(()=>document.fonts.ready);
   await wait(900);
-  writeFileSync('device-screens/android-'+name+'.png',execFileSync('adb',['exec-out','screencap','-p'],{maxBuffer:16000000,timeout:35000}));
+  // Capture the rendered viewport from the tab opened by the installed package.
+  // Browser chrome is outside this image. Keep the Android activity identity in the CI log.
+  await page.screenshot({path:'device-screens/android-'+name+'.png',timeout:45000});
   console.log('Captured',name);
 }
 async function homeLayout(page) {
