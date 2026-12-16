@@ -1,3 +1,4 @@
+import { recheckAfterMaintenance } from './recheck-daily';
 import { appendFile } from 'node:fs/promises';
 import { CloudflareD1RestDatabase } from '../lib/d1-rest';
 import { applySeoulCleanup, cleanupSlots, planSeoulCleanup, seoulCleanupSkipReason, seoulDailyAllowance } from '../lib/retired-seoul-cleanup';
@@ -64,6 +65,21 @@ try {
     console.warn('::warning title=Seoul cleanup evidence::Post-run inventory unavailable');
   }
   if (requested && gates.enabled && !usage) throw Error('SEOUL_ACCOUNT_USAGE_UNAVAILABLE');
+  // Follow up only after a successful automatic pass. Never retry maintenance
+  // or turn a manual inventory into a write to the incident ledger.
+  if (automatic && usage) {
+    try {
+      const dailyRecheck = await recheckAfterMaintenance(db as unknown as D1Database, process.env,
+        db.usageSnapshot(), () => accountUsage(utcDay, config));
+      console.log(JSON.stringify({ dailyRecheck }));
+      if (process.env.GITHUB_STEP_SUMMARY) {
+        await appendFile(process.env.GITHUB_STEP_SUMMARY,
+          '\n### Daily incident verification\n\n`' + JSON.stringify(dailyRecheck) + '`\n');
+      }
+    } catch {
+      console.warn('::warning title=Daily incident verification::RECHECK_UNVERIFIED');
+    }
+  }
 } catch (error) {
   const reason = error instanceof Error && /^SEOUL_[A-Z_]+$/.test(error.message) ? error.message : 'SEOUL_CLEANUP_UNVERIFIED';
   console.error(JSON.stringify({ status: 'STOPPED', reason }));
