@@ -175,7 +175,16 @@ export function InstallAppButton({ lang }: { lang: InstallLang }) {
       type="button"
       className="install-app-button"
       aria-label={guide.buttonLabel}
-      onClick={() => { setOpen(true); if (!guideSeen.current) { guideSeen.current = true; trackPersonalEvent('pwa_install_prompt_seen', {language:lang}); } }}
+      onClick={() => {
+        if (!guideSeen.current) { guideSeen.current = true; trackPersonalEvent('pwa_install_prompt_seen', {language:lang}); }
+        // A full document navigation avoids the nested, scroll-locked dialog
+        // that leaves Safari's own toolbar out of reach. Never simulate Share.
+        if (platform === "ios" && !installed) {
+          window.location.assign(`/install/${lang}.html`);
+          return;
+        }
+        setOpen(true);
+      }}
       aria-haspopup="dialog"
       aria-controls="install-dialog"
       aria-expanded={open}
