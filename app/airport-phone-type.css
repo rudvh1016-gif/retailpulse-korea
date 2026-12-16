@@ -74,7 +74,7 @@
   }
   @container comparison (max-width:297px) {
    & :is(.focus-week-comparison,.focus-flight-comparison,.focus-passenger-comparison-core) {
-    padding-inline:6px;margin-inline:-6px;
+    padding-inline:4px;
     &::before,&::after {display:none}
    }
   }
@@ -82,6 +82,6 @@
 }
 
 @media(max-width:350px) {
- .app.lang-ko .k-hero .kt-hero-comparison {margin-inline:-6px;padding-inline:8px}
+ .app.lang-ko .k-hero .kt-hero-comparison {margin-inline:-6px;padding-inline:4px}
  .app.lang-ko .kt-hero-comparison table th:first-child {width:36%}
 }
