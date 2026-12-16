@@ -17,7 +17,7 @@ for(const lang of ['en','zh','ko'])for(const width of [390,1440])test(`${lang} f
  await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
  if(lang==='ko')await page.locator('.kt-compare-evidence>summary').click();
  const brief=page.locator('.focus-report'),planning=lang==='ko'?page.locator('.kt-home-stories'):brief;await expect(brief).toContainText('112,403');
- if(lang==='ko')await expect(page.locator('.kt-hero-comparison table')).toContainText('환승 포함 112,403명');
+ if(lang==='ko')await expect(page.locator('.kt-hero-comparison > table')).toContainText('환승 포함 112,403명');
  else await expect(brief).toContainText(lang==='en'?'30-second work briefing':'上班后30秒速览');
  await expect(planning).toContainText(lang==='en'?'Next week':lang==='zh'?'下周':'다음 주');
  await expect(planning).not.toContainText(lang==='en'?'Next month':lang==='zh'?'下月':'다음 달');
@@ -25,9 +25,10 @@ for(const lang of ['en','zh','ko'])for(const width of [390,1440])test(`${lang} f
  const comparison=brief.locator('.focus-passenger-comparison');
  await expect(comparison).toContainText('120,000');
  if(lang==='ko'){
-  const change=page.locator('.kt-hero-comparison tbody tr:last-child td').first();
+  const change=page.locator('.kt-hero-comparison > table tbody tr:last-child td').first();
   await expect(change).toContainText('△ 7,597명');
-  await expect(change).toContainText('(△ 6.3%)');
+  await expect(change).not.toContainText('%');
+  await expect(page.locator('.kt-rates tbody tr:last-child td').first()).toContainText('△ 6.3%');
   await expect(comparison).not.toContainText('7,597');
  }else for(const value of ['7,597','△ 6%'])await expect(comparison).toContainText(value);
  if(lang==='ko'){await expect(brief.locator('.focus-report-basis,.focus-calculation-evidence,.focus-passenger-calculation')).toHaveCount(0);await expect(brief).not.toContainText('2,640,000');}else{

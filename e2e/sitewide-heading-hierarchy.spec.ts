@@ -48,8 +48,8 @@ async function verifyHeadings(page:Page,textScale=1){
   const range=document.createRange();if(textNode)range.selectNodeContents(textNode);
   const approvedBand=node.matches('.airport-focus-shell .focus-report h3.focus-brief-band,.glance-insights[aria-labelledby="airport-staff-briefing-title"] h3.airport-flow-item-title');
   const icon=node.querySelector(':scope > svg.ui-line-icon');
-  const boldAirportTitle = node.matches('.app.lang-ko .airport-insight-shell:has(.glance-stage) > .glance-heading h1[data-heading="page"]');
-  return {newFlow:!!node.closest(".lang-ko #airport-insight-overview .glance-insights"),boldAirportTitle,mobileFlowRail:innerWidth<=600&&node.matches('.glance-insights[aria-labelledby="airport-staff-briefing-title"] .staff-brief-grid>section>.airport-flow-item-title'),serviceGuide:!!node.closest(".lang-ko .service-guide-layout"),compactGuide:!!node.closest('.site-usage-guide'),markerGlyph:marker?getComputedStyle(marker,"::before").content:null,connected:node.isConnected,fontDefined:!!font.weight&&!!font.size&&!!font.family,approvedBand,iconCount:node.querySelectorAll(':scope > svg.ui-line-icon').length,iconHidden:icon?.getAttribute('aria-hidden'),paddingEnd:parseFloat(style.paddingInlineEnd),border:style.borderInlineStartWidth,background:style.backgroundColor,figuresTitle:node.classList.contains('focus-figures-title'),blackMiddle:node.matches('.focus-report h3,.airport-top-reference > h3,.airport-month-flights > h3'),flowItem:node.classList.contains('airport-flow-item-title'),question:node.classList.contains('focus-trend-question'),text:node.textContent?.trim(),role:node.getAttribute('data-heading'),size:parseFloat(style.fontSize),
+  const korean=!!node.closest('.app.lang-ko');
+  return {newFlow:!!node.closest(".lang-ko #airport-insight-overview .glance-insights"),korean,mobileFlowRail:innerWidth<=600&&node.matches('.glance-insights[aria-labelledby="airport-staff-briefing-title"] .staff-brief-grid>section>.airport-flow-item-title'),serviceGuide:!!node.closest(".lang-ko .service-guide-layout"),compactGuide:!!node.closest('.site-usage-guide'),markerGlyph:marker?getComputedStyle(marker,"::before").content:null,connected:node.isConnected,fontDefined:!!font.weight&&!!font.size&&!!font.family,approvedBand,iconCount:node.querySelectorAll(':scope > svg.ui-line-icon').length,iconHidden:icon?.getAttribute('aria-hidden'),paddingEnd:parseFloat(style.paddingInlineEnd),border:style.borderInlineStartWidth,background:style.backgroundColor,figuresTitle:node.classList.contains('focus-figures-title'),blackMiddle:node.matches('.focus-report h3,.airport-top-reference > h3,.airport-month-flights > h3'),flowItem:node.classList.contains('airport-flow-item-title'),question:node.classList.contains('focus-trend-question'),text:node.textContent?.trim(),role:node.getAttribute('data-heading'),size:parseFloat(style.fontSize),
    left:bounds.left,right:bounds.right,overflow:node.scrollWidth-node.clientWidth,paddingStart:parseFloat(style.paddingInlineStart),
    textLeft:textNode?range.getClientRects()[0]?.left:null,whiteSpace:style.whiteSpace,clipped:node.scrollHeight>node.clientHeight+1&&style.overflowY!=='visible',
    leftAligned:style.textAlign==='left'||(style.textAlign==='start'&&style.direction==='ltr'),contentLeft:bounds.left+parseFloat(style.borderLeftWidth),
@@ -83,7 +83,7 @@ async function verifyHeadings(page:Page,textScale=1){
   expect(row.clipped,`unclipped heading: ${row.text}`).toBe(false);
   const palette={page:['rgb(34, 35, 38)','750'],section:['rgb(34, 35, 38)','700'],subsection:['rgb(34, 35, 38)','600']} as const;
   const [color,weight]=row.newFlow&&row.flowItem?['rgb(18, 30, 53)','700']:row.flowItem?[page.viewportSize()!.width<=600?'rgb(49, 87, 119)':'rgb(16, 39, 67)','700']:row.approvedBand?['rgb(34, 35, 38)','600']:row.blackMiddle?['rgb(34, 35, 38)','700']:palette[row.role as keyof typeof palette];
-  expect([row.color,row.weight]).toEqual([color,row.boldAirportTitle?'815':row.staticCjk?'600':weight]);
+  expect([row.color,row.weight]).toEqual([color,row.korean?'590':row.staticCjk?'600':weight]);
   expect(row.fontReady,`requested shipped font loaded: ${row.text}`).toBe(true);
   expect(row.opacity).toBe('1');
   expect(row.left,`left edge: ${row.text}`).toBeGreaterThanOrEqual(-1);
@@ -115,7 +115,7 @@ async function verifyAirportFlowTitles(page:Page,enlarged=false){
   if(newFlow){
    const font=page.viewportSize()!.width<=600?14:16;
    expect(row.size).toBe(font*(enlarged?2:1)+'px');
-   expect(row.weight).toBe('700');
+   expect(row.weight).toBe('590');
    expect(row.color).toBe(row.staff?'rgb(18, 30, 53)':'rgb(83, 101, 126)');
    expect(row.bodyGap!).toBeGreaterThanOrEqual(0);expect(row.bodyGap!).toBeLessThanOrEqual(22);
    expect(row.overflow).toBeLessThanOrEqual(1);continue;
@@ -184,8 +184,8 @@ for(const width of [320,390,768,1440])for(const route of routes)test(`sitewide h
  await verifyHeadings(page);if(!route)await verifyAirportFlowTitles(page);
  if(route==='airport'){
   const pageTitle=page.locator('.airport-view .view-intro h1'),middle=page.locator('#airport-forecast-title');
-  await expect(pageTitle).toHaveCSS('color','rgb(34, 35, 38)');await expect(pageTitle).toHaveCSS('font-weight','750');
-  await expect(middle).toHaveCSS('color','rgb(34, 35, 38)');await expect(middle).toHaveCSS('font-weight','600');
+  await expect(pageTitle).toHaveCSS('color','rgb(34, 35, 38)');await expect(pageTitle).toHaveCSS('font-weight','590');
+  await expect(middle).toHaveCSS('color','rgb(34, 35, 38)');await expect(middle).toHaveCSS('font-weight','590');
   expect(await pageTitle.evaluate(e=>parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThan(await middle.evaluate(e=>parseFloat(getComputedStyle(e).fontSize)));
  }
  if(!route){
@@ -200,11 +200,11 @@ for(const width of [320,390,768,1440])for(const route of routes)test(`sitewide h
   const parentSize=await page.locator('#airport-staff-briefing-title').evaluate(e=>parseFloat(getComputedStyle(e).fontSize));
   for(const heading of await staff.all())expect(parentSize).toBeGreaterThan(await heading.evaluate(e=>parseFloat(getComputedStyle(e).fontSize)));
   const body=page.locator('.staff-brief-grid p').first();
-  await expect(body).toHaveCSS('font-size','14px');await expect(body).toHaveCSS('font-weight','400');
+  await expect(body).toHaveCSS('font-size','14px');await expect(body).toHaveCSS('font-weight','420');
   // The approved hierarchy distinguishes these peers by size, weight and spacing,
   // rather than enlarging every title above the existing numeric/body values.
   for(const heading of await staff.all()){
-   await expect(heading).toHaveCSS('font-size',width<=600?'14px':'16px');await expect(heading).toHaveCSS('font-weight','700');
+   await expect(heading).toHaveCSS('font-size',width<=600?'14px':'16px');await expect(heading).toHaveCSS('font-weight','590');
    expect(await heading.evaluate(e=>Number(getComputedStyle(e).fontWeight))).toBeGreaterThan(await body.evaluate(e=>Number(getComputedStyle(e).fontWeight)));
   }
   await expect(page.locator('.staff-brief-grid').getByText('품목별 확인',{exact:true})).toHaveCount(0);

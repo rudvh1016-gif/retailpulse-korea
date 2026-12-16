@@ -240,7 +240,7 @@ for (const width of [320, 393, 1440]) test(`home header shows a dated rate witho
   await expect(summary).toBeInViewport({ratio: 1});
   await expect(header.locator('.k-exchange details')).not.toHaveAttribute('open');
   const heading = page.locator('.airport-insight-shell > .glance-heading h1');
-  await expect(heading).toHaveCSS('font-weight', '815');
+  await expect(heading).toHaveCSS('font-weight', '590');
   await expect(heading).toHaveCSS('font-family', /Pretendard/);
   const decorations = await header.evaluate(node => {
     const mark = node.querySelector('.k-asof');

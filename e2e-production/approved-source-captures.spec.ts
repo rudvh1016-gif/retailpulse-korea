@@ -38,6 +38,8 @@ test('whole-airport official hourly comparison live 1440', async ({ page }, test
   await expect(section.locator('#airport-hourly-comparison')).toBeVisible();
   // A terminal-only chart cannot satisfy this check: official historical
   // reference data and its basis must actually be rendered for the whole airport.
+  await expect(section.locator('.airport-flow-reference')).toHaveCount(0);
+  await section.locator('.flow-compare-toggle').click();
   await expect(section.locator('.airport-flow-reference')).toHaveAttribute('data-month', /^\d{4}-\d{2}$/);
   await expect(section.getByTestId('airport-flow-reference-legend')).toBeVisible();
   await expect(section.locator('.airport-flow-reference-note a')).toHaveAttribute('href', 'https://www.data.go.kr/data/15095070/openapi.do');

@@ -24,6 +24,12 @@ type Props={country:string;label:string;context?:EventFlightContext;lang:Lang};
 /** Always resolve by this event's country; no ranked-route fallback. Dates are flight dates, not event dates. */
 export function EventCountryFlights({country,label,context,lang}:Props){
  const {text,number,metric,scope,unit,route}=values(country,label,context,lang);
+ if(lang==='ko'&&!metric.originContext)return <div className="event-country-flights" data-country={metric.country} data-flight-day={context?.day} data-flight-scope={context?.scope}>
+  <p className="staff-route-metric">{route} <b>{metric.count===null?'—':number.format(metric.count)+unit}</b></p>
+  <small className="event-flight-context">{context?.day.slice(5).replace('-','/')} · {scope}
+   {metric.delta!==null&&metric.mean!==null&&metric.mean>0&&<> · {metric.month?.slice(5)}월{metric.partial?` (${metric.days}/${metric.expectedDays}일)`:''} 일평균 대비 <CountChange delta={metric.delta} format={number.format} unit={unit} lang={lang}/></>}
+  </small>
+ </div>;
  if(metric.originContext)return <div className="event-country-flights event-origin-context" data-country="KR"><p>{text.origin}</p></div>;
  return <div className="event-country-flights" data-country={metric.country} data-flight-day={context?.day} data-flight-scope={context?.scope}>
   <p className="event-flight-context">{text.selected} {context?.day||'—'} · {scope}</p>

@@ -77,9 +77,9 @@ function NumberRail({gates,building,flights,period}:Omit<PickerProps,'scope'>&{g
   </>;
 }
 
-export function GateDisclosure(props:PickerProps) {
-  const [open,setOpen]=useState(false);
-  return <details className="kt-gates" onToggle={e=>setOpen(e.currentTarget.open)}>
+export function GateDisclosure({initialOpen=false,...props}:PickerProps & {initialOpen?:boolean}) {
+  const [open,setOpen]=useState(initialOpen);
+  return <details className="kt-gates" open={open} onToggle={e=>setOpen(e.currentTarget.open)}>
     <summary>구역별 탑승구<GlanceIcon name="down" size={18}/></summary>
     {open&&<GatePicker {...props}/>}
   </details>;

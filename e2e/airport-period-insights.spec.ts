@@ -7,7 +7,7 @@ import calendarSeed from '../data/airport-focus-preview/calendar-context.json' w
 import calendarManual from '../data/official-calendar/priority-country-multiyear.json' with {type:'json'};
 const calendar={events:[...calendarSeed.events.filter(e=>e.country!=='CN'),...calendarManual.events],sources:[],calendarCoverage:[{country:'CN',year:2026,scope:'national',verifiedAt:calendarManual.checkedOn}]};
 const dates=Array.from({length:48},(_,i)=>new Date(Date.UTC(2026,8,i+1)).toISOString().slice(0,10));
-const hour=(n:number)=>Array.from({length:24},(_,h)=>h===8?n:0);
+const hour=(n:number,day:string)=>Array.from({length:24},(_,h)=>h===(day<'2026-10-01'?8:9)?n:0);
 for(const [label,path,heading] of [['공항한눈에','/ko','인천공항 한눈에'],['공항현황','/ko/airport','인천공항'],['국가별 흐름','/ko/airport-countries','국가별 흐름'],['미리 준비','/ko/airport-prepare','국가별 입국 면세 한도']] as const)test(`인천공항 이용 방법 링크 이동: ${label}`,async({page})=>{
  await page.goto('/ko/more');
  await expect(async()=>{await page.getByRole('button',{name:'인천공항 이용 방법'}).click();await expect(page.getByTestId('airport-usage-guide')).toHaveAttribute('open','',{timeout:500});}).toPass();
@@ -21,7 +21,7 @@ async function records(page:Page){
  await page.route('**/api/live/flights*',r=>r.fulfill({json:flights}));
  await page.route('**/api/live/airport-months*',r=>r.fulfill({json:months}));
  const countryDays=dates.flatMap(date=>['JP','CN'].filter(country=>country!=='CN'||date!=='2026-10-07').map(country=>({country,scope:'ALL',date,complete:true,value:country==='JP'?(date>='2026-09-21'&&date<='2026-09-23'?160:150):100})));
- await page.route('**/api/live/airport-days*',r=>r.fulfill({json:{mode:'airport-days',date:new URL(r.request().url()).searchParams.get('date'),history:dates.map(day=>({T1:{day,total:300,hours:hour(300),complete:true},T2:{day,total:250,hours:hour(250),complete:true}})),countryDays,countryDaysByTerminal:{T1:countryDays.map(row=>({...row,scope:'T1',value:row.value-40})),T2:countryDays.map(row=>({...row,scope:'T2',value:40}))}}}));
+ await page.route('**/api/live/airport-days*',r=>r.fulfill({json:{mode:'airport-days',date:new URL(r.request().url()).searchParams.get('date'),history:dates.map(day=>({T1:{day,total:300,hours:hour(300,day),complete:true},T2:{day,total:250,hours:hour(250,day),complete:true}})),countryDays,countryDaysByTerminal:{T1:countryDays.map(row=>({...row,scope:'T1',value:row.value-40})),T2:countryDays.map(row=>({...row,scope:'T2',value:40}))}}}));
 }
 for(const width of [320,1440])test(`country comparison switches actual terminal records and shows flags ${width}`,async({page})=>{
  await page.setViewportSize({width,height:900});await records(page);await page.goto('/ko/airport-countries?mode=flights&date=2026-10-19');
@@ -41,13 +41,18 @@ for(const width of [360,390,430,1440])test(`airport period comparison preserves 
  let historyRequests=0;page.on('request',r=>{if(r.url().includes('/api/live/airport-days')&&r.frame().parentFrame())historyRequests++;});
  await page.goto('/ko?date=2026-10-19');
  await expect(page.getByRole('heading',{name:'인천공항 한눈에',exact:true})).toBeVisible();
- await expect(page.locator('.k-home .kt-hero-comparison table')).toBeVisible();
+ await expect(page.locator('.k-home .kt-hero-comparison > table')).toBeVisible();
  await expect(page.locator('.airport-period-frame')).toHaveCount(0);expect(historyRequests).toBe(0);
  await expect(async()=>{const tab=page.getByRole('tab',{name:'출발편 비교',exact:true});await tab.click();await expect(tab).toHaveAttribute('aria-selected','true',{timeout:500});}).toPass();
  const frame=page.frameLocator('.airport-period-frame');
  await expect(frame.getByText('기준 기간과 비교 기간의 시간대별 출발편 비중입니다.')).toBeVisible();
- await expect(frame.locator('#takeaway')).toContainText('기준 대비 하루 평균 출발편');
- await expect(frame.locator('#boundary')).toContainText('하루 출발편 중 비중 · 예정시각 기준');
+ await expect(frame.locator('#takeaway')).toContainText('하루 평균 출발편');
+ await expect(frame.locator('#boundary')).toContainText('출발 예정 시각 기준');
+ await expect(frame.locator('#bands .time-slot')).toHaveCount(4);
+ await frame.locator('#hourly-detail summary').click();
+ await expect(frame.locator('#hourly-table tbody tr')).toHaveCount(24);
+ await expect(frame.locator('#hourly-table .increase').first()).toHaveCSS('color','rgb(7, 93, 228)');
+ await expect(frame.locator('#hourly-table .decrease').first()).toHaveCSS('color','rgb(200, 39, 65)');
  await frame.getByLabel('기준 기간 시작일').fill('2026-09-12');await frame.getByLabel('기준 기간 종료일').fill('2026-09-18');
  await frame.getByLabel('비교 기간 시작일').fill('2026-10-01');await frame.getByLabel('비교 기간 종료일').fill('2026-10-30');
  await frame.getByRole('button',{name:'기간 적용',exact:true}).click();

@@ -27,9 +27,9 @@ test('one airport-flow heading groups the original metrics followed immediately 
 test('merged detail body keeps the two requested topics and source context',()=>{
  assert.match(briefing,/day\|\|'기준일 확인 중'/);
  assert.match(briefing,/KST 수집/);
- assert.match(routeHoliday,/공식 일정 확인/);
- assert.match(routeHoliday,/\{event\.verifiedAt\}/);
- assert.match(routeHoliday,/href=\{event\.sourceURL\}/);
+ assert.doesNotMatch(routeHoliday,/공식 일정 확인/);
+ assert.doesNotMatch(routeHoliday,/\{event\.verifiedAt\}/);
+ assert.doesNotMatch(routeHoliday,/href=\{event\.sourceURL\}/);
  assert.deepEqual([...briefing.matchAll(/<h3 data-heading="subsection" className="airport-flow-item-title"><span className="heading-marker" aria-hidden="true"\/>(.*?)<\/h3>/g)].map(match=>match[1]),['<span className="airport-flow-check" aria-hidden="true">✓</span>시간·터미널','<span className="airport-flow-check" aria-hidden="true">✓</span>노선·휴일 준비']);
  for(const text of ['노선 국가 기준'])assert.ok((briefing+routeHoliday+read('../app/event-country-flights.tsx')).includes(text));
  for(const path of ['/airport${suffix}','/airport-countries${suffix}'])assert.ok(briefing.includes(path));
@@ -46,7 +46,8 @@ test('merged details span the summary grid while retaining readable source-note 
 });
 
 test('peak briefing reuses the existing departures and localizes zone counts without a new request',()=>{
- assert.match(glance,/peak=\{staffDeparturePeak\(day,data\?\.departures\?\?null\)\}/);
+ assert.match(glance,/const peak=staffDeparturePeak\(day,data\?\.departures\?\?null\)/);
+ assert.match(glance,/peak=\{peak\} samePeak=\{samePeak\}/);
  assert.ok(briefing.includes('staffDepartureGateLines(peak,lang).map(line=>'));
  assert.ok(briefing.includes('className="staff-terminal-label"'));
  assert.ok(briefing.includes("data-terminal={label==='T1'?'T1':label==='T2'?'T2':'CONCOURSE'}"));

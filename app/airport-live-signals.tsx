@@ -16,7 +16,6 @@ import {AirportWaitSnapshot} from "./airport-wait-snapshot";
 import { usePresentationClock } from "./area-demand-card";
 import { AirportFlowFigure } from "./airport-flow-figure";
 import { useTimeBandReference } from "./airport-passenger-stats-client";
-import { FlightCountPrism } from "./flight-count-prism";
 import { kstStamp } from "../lib/demand-presentation";
 import { flightBoardingLocation } from "../lib/flight-scope";
 import { boardingAreaOf, gateSideOf, type GateSide } from "../lib/airport-sides";
@@ -341,7 +340,7 @@ export function AirportArrivalSummary({ lang, terminal = "all", date = null }: {
         <div><p className="eyebrow">OFFICIAL FORECAST · {scopeLabel}</p><h3 data-heading="subsection" id="airport-arrival-flow-title"><span className="heading-marker" aria-hidden="true"/>{arrivalSectionText.flowTitle[lang]}</h3></div>
         <p>{arrivalSectionText.flowOnly[lang]}</p>
       </div>
-      <p className="flow-note">{flowCoverageSentence(lang, summary.serviceDateKst, scopeLabel, timeline)}{isPartial ? ` ${airportTodayText.partialBody[lang]}` : ""}</p>
+      <p className="flow-note" hidden={lang==='ko'&&!isPartial}>{flowCoverageSentence(lang, summary.serviceDateKst, scopeLabel, timeline)}{isPartial ? ` ${airportTodayText.partialBody[lang]}` : ""}</p>
       {timeline.length > 0
         ? <AirportFlowFigure
           showModel={false}
@@ -498,7 +497,7 @@ export function AirportTodaySummary({ lang, terminal = "all", date = null }: { l
             <li className="airport-gate-head" aria-hidden="true"><span>{airportTodayText.rankLabel[lang]}</span><strong>{airportTodayText.airlineColumn[lang]}</strong><b>{airportTodayText.departureShareColumn[lang]}</b></li>
             {ranking.airlines.map((row, index) => <li className="airport-rank-row airport-airline-row" key={row.iata ?? `label-${index}`}>
               <span>{String(index + 1).padStart(2, "0")}</span>
-              <strong>{row.iata ? <i>{row.iata}</i> : null}{airlineDisplayName(row, lang)}<em>{row.country ? regionName(row.country, lang) : airportTodayText.countryUnverified[lang]}</em><FlightCountPrism flights={row.flights} maximum={Math.max(...ranking.airlines.map(item=>item.flights))}/></strong>
+              <strong>{row.iata ? <i>{row.iata}</i> : null}{airlineDisplayName(row, lang)}<em>{row.country ? regionName(row.country, lang) : airportTodayText.countryUnverified[lang]}</em><span className="rank-meter" aria-hidden="true"><span style={{width:(row.share*100)+'%'}}/></span></strong>
               <b>{row.flights.toLocaleString(numberLocale)}{flightUnit}<small>{formatShare(row.share)}</small></b>
             </li>)}
           </ol>
@@ -519,7 +518,7 @@ export function AirportTodaySummary({ lang, terminal = "all", date = null }: { l
             <li className="airport-gate-head" aria-hidden="true"><span>{airportTodayText.rankLabel[lang]}</span><strong>{airportTodayText.countryColumn[lang]}</strong><b>{airportTodayText.departureShareColumn[lang]}</b></li>
             {ranking.countries.map((row, index) => <li className="airport-rank-row airport-country-row" key={row.country ?? "unverified"}>
               <span>{String(index + 1).padStart(2, "0")}</span>
-              <strong>{row.country ? <i>{row.country}</i> : null}{row.country ? regionName(row.country, lang) : airportTodayText.countryUnverified[lang]}<em>{row.airlines.toLocaleString(numberLocale)}{airportTodayText.airlinesUnit[lang]}</em><FlightCountPrism flights={row.flights} maximum={Math.max(...ranking.countries.map(item=>item.flights))}/></strong>
+              <strong>{row.country ? <i>{row.country}</i> : null}{row.country ? regionName(row.country, lang) : airportTodayText.countryUnverified[lang]}<em>{row.airlines.toLocaleString(numberLocale)}{airportTodayText.airlinesUnit[lang]}</em><span className="rank-meter" aria-hidden="true"><span style={{width:(row.share*100)+'%'}}/></span></strong>
               <b>{row.flights.toLocaleString(numberLocale)}{flightUnit}<small>{formatShare(row.share)}</small></b>
             </li>)}
           </ol> : <p className="airport-empty-line">{flightsCount === null ? noFlightsText : airportTodayText.noAirlineList[lang]}</p>}
@@ -538,8 +537,8 @@ export function AirportTodaySummary({ lang, terminal = "all", date = null }: { l
         order; the personal home renders the same brief with no chart. */}
     <AirportAtAGlance summary={summary} lang={lang} terminal={terminal} showCrowding={false} flow={
     <section className="airport-detail-section airport-forecast" aria-labelledby="airport-forecast-title">
-      <div className="airport-detail-head"><div><p className="eyebrow">OFFICIAL FORECAST · {scopeLabel}</p><h3 data-heading="subsection" id="airport-forecast-title"><span className="heading-marker" aria-hidden="true"/>{airportTodayText.forecastTitle[lang]}</h3></div><p>{airportTodayText.forecastOnly[lang]}</p></div>
-      <p className="flow-note">{flowCoverageSentence(lang, summary.serviceDateKst, scopeLabel, timeline)}{isForecastPartial ? ` ${airportTodayText.partialBody[lang]}` : ''}</p>
+      <div className="airport-detail-head"><div><p className="eyebrow">OFFICIAL FORECAST · {scopeLabel}</p><h3 data-heading="subsection" id="airport-forecast-title"><span className="heading-marker" aria-hidden="true"/>{airportTodayText.forecastTitle[lang]}</h3></div><p hidden={lang==='ko'}>{airportTodayText.forecastOnly[lang]}</p></div>
+      <p className="flow-note" hidden={lang==='ko'&&!isForecastPartial}>{flowCoverageSentence(lang, summary.serviceDateKst, scopeLabel, timeline)}{isForecastPartial ? ` ${airportTodayText.partialBody[lang]}` : ''}</p>
       {timeline.length > 0
         ? <AirportFlowFigure
           timeline={timeline}
@@ -588,10 +587,10 @@ export function AirportTodaySummary({ lang, terminal = "all", date = null }: { l
 
     {lang!=='ko'&&composition}
 
-    <section className="airport-detail-section airport-checkpoints" aria-labelledby="airport-checkpoints-title">
+    {lang!=='ko'&&<section className="airport-detail-section airport-checkpoints"  aria-labelledby="airport-checkpoints-title">
       <div className="airport-detail-head"><div><p className="eyebrow">CURRENT OBSERVATION · {scopeLabel}</p><h3 data-heading="subsection" id="airport-checkpoints-title"><span className="heading-marker" aria-hidden="true"/>{airportTodayText.current[lang]}</h3></div><p>{airportTodayText.currentNote[lang]}</p></div>
       <Suspense fallback={<div style={{minBlockSize:340}} aria-busy="true"/>}><div className="airport-checkpoint-schematics" style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,320px),1fr))',gap:20}}>{(['T1','T2'] as const).filter(value=>isAll||value===terminal).map(value=><AirportCheckpointSchematic key={value} terminal={value} rows={rankedCheckpoints[value]??[]} now={presentationNow} lang={lang}/>)}</div></Suspense>
-    </section>
+    </section>}
   </section>;
 }
 
@@ -626,7 +625,7 @@ function airlineDisplayName(row: RankedAirlineRow, lang: Lang): string {
 }
 
 function formatShare(share: number): string {
-  return `${Math.round(share * 100)}%`;
+  return share>0 && share<.01 ? "<1%" : `${Math.round(share * 100)}%`;
 }
 
 /* ── A2 · Official passenger-terminal facility directory ─────────────── */

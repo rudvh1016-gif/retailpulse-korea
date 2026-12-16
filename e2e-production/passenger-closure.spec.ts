@@ -52,8 +52,12 @@ for(const width of [390,1280]) test(`production Seoul and airport truth closure 
   await page.screenshot({path:`production-visual-results/closure-tomorrow-${width}.png`,fullPage:false});
   for(const path of ['/ko/more','/ko/about']) {
     await page.goto(path);
-    await expect(page.getByText('한눈에의 예상 인원은 출국장 예고와 별도 환승 예고의 단순 합계입니다. 출국장 예고에는 내·외국인 구분이 없습니다.',{exact:false}).first()).toBeVisible();
-    await expect(page.getByText(passengerCopy.noSum.ko,{exact:false}).first()).toBeVisible();
+    const definitions = page.locator('.usage-key');
+    const hall = definitions.locator('div').filter({hasText:'출국장 예상 승객'});
+    const combined = definitions.locator('div').filter({hasText:'환승 포함'});
+    await expect(hall.getByText('환승객을 제외한 예상 인원입니다. 출국장 예고에는 내·외국인 구분이 없습니다.')).toBeVisible();
+    await expect(combined.getByText('출국장 예고와 별도 환승 예고의 단순 합계입니다.')).toBeVisible();
+    await expect(combined.getByText(passengerCopy.noSum.ko)).toBeVisible();
     await expect(page.locator('body')).not.toContainText('공항 승객에는 내국인과 환승객 등이 포함');
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   }

@@ -55,7 +55,7 @@ async function expectContainedNumbers(table:Locator){
   const range=document.createRange();range.selectNodeContents(cell);
   const box=cell.getBoundingClientRect(),text=range.getBoundingClientRect(),style=getComputedStyle(cell);
   const lines=new Set(Array.from(range.getClientRects(),rect=>Math.round(rect.top)));
-  return {compact:innerWidth<=600,zone:!!cell.closest('[data-testid="airport-month-zones"]'),header:cell.tagName==='TH',column:(cell as HTMLTableCellElement).cellIndex,value:cell.textContent,whiteSpace:style.whiteSpace,fontSize:Number.parseFloat(style.fontSize),left:text.left-box.left,right:box.right-text.right,lines:lines.size};
+  return {compact:innerWidth<=600,ko:!!cell.closest('.lang-ko'),zone:!!cell.closest('[data-testid="airport-month-zones"]'),header:cell.tagName==='TH',column:(cell as HTMLTableCellElement).cellIndex,value:cell.textContent,whiteSpace:style.whiteSpace,fontSize:Number.parseFloat(style.fontSize),left:text.left-box.left,right:box.right-text.right,lines:lines.size};
  }));
  for(const cell of cells){
   expect(cell.whiteSpace,JSON.stringify(cell)).toBe('nowrap');
@@ -63,7 +63,8 @@ async function expectContainedNumbers(table:Locator){
   expect(cell.left,JSON.stringify(cell)).toBeGreaterThanOrEqual(-1);
   expect(cell.right,JSON.stringify(cell)).toBeGreaterThanOrEqual(-1);
   // Owner-approved phone hierarchy: quiet month headers, baseline, then current/rate.
-  if(cell.compact)expect(cell.fontSize,JSON.stringify(cell)).toBe(cell.zone?(cell.header?11:cell.column===1?12:13):12);
+  if(cell.ko&&cell.zone)expect(cell.fontSize,JSON.stringify(cell)).toBeGreaterThanOrEqual(cell.header?13:14);
+  else if(cell.compact)expect(cell.fontSize,JSON.stringify(cell)).toBe(cell.zone?(cell.header?11:cell.column===1?12:13):12);
   else expect(cell.fontSize,JSON.stringify(cell)).toBeGreaterThanOrEqual(13);
  }
  expect(await table.evaluate(element=>element.scrollWidth<=element.clientWidth+1)).toBe(true);
@@ -78,7 +79,7 @@ for(const {lang,width} of cases)test(`compact monthly country cards and airline 
  const section=await openMonthly(page,lang,width);
  const monthLabels=lang==='ko'?['9월','10월']:lang==='en'?['Sep','Oct']:['9月','10月'];
  const basis=section.getByTestId('airport-month-basis');
- if(lang==='ko')await expect(basis).toHaveText('2026-09월 전체 수집분 일평균 / 2026-10월-10일 MTD 일평균');
+ if(lang==='ko')await expect(basis).toHaveText('2026년 9/1~9/30 → 10/1~10/10');
 
  const zones=section.getByTestId('airport-month-zones');
  await expect(zones.locator('h4')).toBeVisible();
@@ -88,7 +89,7 @@ for(const {lang,width} of cases)test(`compact monthly country cards and airline 
  expect(await zones.locator('h4').evaluate(el=>getComputedStyle(el).color)).toBe('rgb(34, 35, 38)');
  for(const disclosure of await section.locator(':scope > details').all()) {
   const label=disclosure.locator(':scope > summary');
-  expect(await label.evaluate(el=>Number(getComputedStyle(el).fontWeight))).toBeGreaterThanOrEqual(600);
+  expect(await label.evaluate(el=>Number(getComputedStyle(el).fontWeight))).toBeGreaterThanOrEqual(lang==='ko'?500:600);
   expect(await label.evaluate(el=>getComputedStyle(el).color)).toBe('rgb(34, 35, 38)');
   await label.focus();await page.keyboard.press('Enter');await expect(disclosure).toHaveAttribute('open','');
   expect(await label.evaluate(el=>getComputedStyle(el).color)).toBe('rgb(34, 35, 38)');
@@ -101,8 +102,9 @@ for(const {lang,width} of cases)test(`compact monthly country cards and airline 
  await expect(period).toBeVisible();
  const closed={ko:'9월 마감',en:'Sep full month',zh:'9月 全月',ja:'9月 全月'}[lang];
  await expect(period).toContainText(closed);
- await expect(period).toContainText('10/10 MTD');
- if(lang==='ko')await expect(period).toContainText('9월 마감 (30일)→10/10 MTD (10일)');
+ const cutoff=lang==='ko'?'10/10까지':'10/10 MTD';
+ await expect(period).toContainText(cutoff);
+ if(lang==='ko')await expect(period).toContainText('9월 마감 (30일)→10/10까지 (10일)');
  const cards=countries.locator('li[data-country]');
  await expect(cards).toHaveCount(3);
  await expect(countries.locator('svg.airport-country-bars')).toHaveCount(0);
@@ -110,8 +112,8 @@ for(const {lang,width} of cases)test(`compact monthly country cards and airline 
  // 46/30 and 22/10 are different denominators, not an equal-length month comparison.
  await expect(japan.locator('.airport-country-bar-row strong')).toHaveText(['1.5','2.2']);
  for(const card of await cards.all()){
-  await expect(card.locator('.airport-country-bar-month')).toHaveText([closed,'10/10 MTD']);
-  await expect(card.locator('.airport-country-heading h5')).not.toBeEmpty();
+  await expect(card.locator('.airport-country-bar-month')).toHaveText([closed,cutoff]);
+  await expect(card.locator('.airport-country-heading .ranking-name')).not.toBeEmpty();
   const flag=card.locator('.airport-country-heading img');
   await expect(flag).toHaveAttribute('alt','');
   await expect(flag).toHaveAttribute('width','24');
@@ -121,7 +123,7 @@ for(const {lang,width} of cases)test(`compact monthly country cards and airline 
   await card.locator('details summary').click();
   await expect(card.locator('.kt-zone-detail p')).toHaveCount(4);
   const layout=await card.evaluate(element=>{
-   const heading=element.querySelector('.airport-country-heading')!,name=heading.querySelector('h5')!.getBoundingClientRect(),rate=heading.querySelector(':scope > span')!.getBoundingClientRect();
+   const heading=element.querySelector('.airport-country-heading')!,name=heading.querySelector('.ranking-name')!.getBoundingClientRect(),rate=heading.querySelector(':scope > span:last-child')!.getBoundingClientRect();
    const zones=Array.from(element.querySelectorAll('.kt-zone-detail > p'),node=>node.getBoundingClientRect().top);
    const bars=Array.from(element.querySelectorAll('.airport-country-bar-row'),bar=>{
     const label=bar.querySelector('.airport-country-bar-month')!.getBoundingClientRect(),track=bar.querySelector('.airport-country-bar-track')!.getBoundingClientRect(),value=bar.querySelector('strong')!.getBoundingClientRect();

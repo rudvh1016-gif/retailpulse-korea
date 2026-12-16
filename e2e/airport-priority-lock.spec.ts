@@ -38,7 +38,7 @@ const WITH_TRANSFER = {
 import { passengerCopy } from "../lib/passenger-copy";
 import { mtdCopy } from "../lib/airport-mtd-copy";
 
-const ORDER = [
+const COMMON_ORDER = [
   '[data-testid="airport-sum-total"]',
   '[data-testid="airport-sum-formula"]',
   ".passenger-transfer-limitation",
@@ -95,7 +95,8 @@ for (const lang of ["ko", "en", "zh", "ja"] as const) {
       await expect(formula).toContainText("47,320");
       await expect(formula).toContainText(passengerCopy.transferComponent[lang]);
       await expect(formula).toContainText("11,044");
-      await expect(page.locator(".passenger-transfer-limitation").first()).toContainText(passengerCopy.arithmeticNote[lang]);
+      if(lang==='ko')await expect(page.locator('.passenger-transfer-limitation,.departure-hall-scope-note')).toHaveCount(0);
+      else await expect(page.locator(".passenger-transfer-limitation").first()).toContainText(passengerCopy.arithmeticNote[lang]);
 
       // The arithmetic must be CHECKABLE BY EYE, which is the only reason to
       // show it as arithmetic at all. The first attempt laid the terms across a
@@ -135,6 +136,7 @@ for (const lang of ["ko", "en", "zh", "ja"] as const) {
 
       // Vertical order, from real geometry.
       const tops: number[] = [];
+      const ORDER=COMMON_ORDER.filter(s=>lang!=='ko'||s!=='.passenger-transfer-limitation');
       for (const selector of ORDER) {
         const box = await page.locator(selector).first().boundingBox();
         expect(box, `${selector} must be rendered`).not.toBeNull();

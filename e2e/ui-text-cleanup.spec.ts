@@ -40,7 +40,7 @@ for(const width of [320,390,430,1280]) {
   await countries.scrollIntoViewIfNeeded();
   await expect(countries.locator('h5')).toHaveCount(3);
   for(const heading of await countries.locator('h5').all()) {
-   await expect(heading).toHaveCSS('font-weight','600');
+   await expect(heading).toHaveCSS('font-weight','590');
    await expect(heading).toHaveCSS('color','rgb(0, 0, 0)');
   }
   await expect(countries.getByTestId('country-unverified-details')).toHaveCount(0);

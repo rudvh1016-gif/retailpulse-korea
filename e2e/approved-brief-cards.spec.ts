@@ -50,15 +50,17 @@ for(const [direction,delta,color] of [['up',1000,'rgb(7, 90, 210)'],['down',-100
  await page.locator('.kt-compare-evidence>summary').click();
  const report=page.locator('.focus-report[data-brief-cards=approved]');await expect(report).not.toContainText('공항 리테일 분석');
  await expect(report.getByText('계산 기준',{exact:true})).toHaveCount(0);await expect(report.locator('.focus-people-metric details')).toHaveCount(0);
- const changes=page.locator('.kt-hero-comparison tbody tr:first-child td>[data-direction]');
+ const changes=page.locator('.kt-hero-comparison > table tbody tr:first-child td>[data-direction]');
  await expect(changes).toHaveCount(2);
- for(const count of await changes.all()){
+ const rates=page.locator('.kt-rates tbody tr:first-child td>[data-direction]');
+ await expect(rates).toHaveCount(2);
+ for(const count of await changes.or(rates).all()){
   await expect(count).toHaveAttribute('data-direction',direction);
   await expect(count).toHaveCSS('color',color);
-  await expect(count.locator('small')).toHaveCSS('color',color);
+  await expect(count.locator('small')).toHaveCount(0);
   const marker=direction==='down'?'△ ':direction==='up'?'+':'0';
   await expect(count).toContainText(marker);
-  await expect(count.locator('small')).toContainText('('+marker);
+  await expect(count).not.toContainText('(');
  }
  await expect(report.locator('.focus-week-change')).toHaveCount(0);
 });

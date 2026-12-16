@@ -13,7 +13,8 @@ for(const width of [360,390,430,820,1440]){
   const app=page.locator('.app[data-hydrated="true"]');
   const source=app.locator('#airport-insight-overview .glance-preview > footer');
   const footer=app.locator('.page-shell > .site-footer');
-  await expect(source.getByRole('link',{name:'공식 공항 지도 ↗'})).toBeVisible();
+  await expect(source).toBeVisible();
+  await expect(source.locator('a[href*="/geomap/"]')).toHaveCount(0);
   const checkSpacing=async()=>{
    const tools=app.locator('.kt-app-tools'),nav=app.locator('.airport-insight-tab-nav');
    await expect(tools.locator('.kt-tools-heading')).toBeVisible();

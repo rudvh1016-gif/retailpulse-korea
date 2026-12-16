@@ -96,7 +96,7 @@ test('hidden passenger preferences remain stored without inventing missing trans
     await expect(page.getByTestId('personal-briefing')).toHaveCount(0);
     await enterAirportDetail(page);
     await expect(page.locator('.airport-brief-total')).toBeVisible();
-    await expect(page.locator('.passenger-transfer-limitation')).toBeVisible();
+    await expect(page.locator('.passenger-transfer-limitation')).toHaveCount(0);
     await expect(page.locator('[data-basis="ARITHMETIC_ONLY"]')).toHaveCount(0);
     expect(await page.evaluate(key => localStorage.getItem(key), PREFERENCE_KEY)).toBe(JSON.stringify(p));
 });

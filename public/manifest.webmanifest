@@ -11,25 +11,25 @@
   "lang": "ko",
   "icons": [
     {
-      "src": "/favicon-20261213b.svg",
+      "src": "/favicon-20261216.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
     },
     {
-      "src": "/icon-192-20261213b.png",
+      "src": "/icon-192-20261216.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icon-512-20261213b.png",
+      "src": "/icon-512-20261216.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icon-maskable-512-20261213b.png",
+      "src": "/icon-maskable-512-20261216.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

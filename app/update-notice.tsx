@@ -76,9 +76,14 @@ export default function UpdateNotice({lang}:{lang:string}){
  }}>
   <div className="update-notice-top">
    <h2 data-heading="section" id="update-notice-title" tabIndex={-1}><span className="heading-marker" aria-hidden="true"/>{UPDATE_NOTICE_TITLE[locale]}</h2>
-   <time dateTime="2026-12-14">2026. 12. 14.</time>
+   <time dateTime="2026-12-16">2026. 12. 16.</time>
   </div>
   <div className="update-notice-items">
+   <div className="notice-logo">
+    <span aria-hidden="true"/>
+    <div><h3>{{ko:'앱 아이콘이 바뀌었어요',en:'New app icon',zh:'新应用图标',ja:'新しいアプリアイコン'}[locale]}</h3>
+     <p>{{ko:'코리테일 웹앱을 새로 설치하면 홈 화면에 새 로고가 표시돼요.',en:'Install the web app again to see the new icon on your Home Screen.',zh:'重新安装网页应用，即可在主屏幕上看到新图标。',ja:'ウェブアプリを再インストールすると、ホーム画面に新しいアイコンが表示されます。'}[locale]}</p></div>
+   </div>
    <NoticeRow item="checkpoint-waits" icon="clock" href={`/${locale}/airport#airport-checkpoints-title`} copy={c.waits} onNavigate={()=>dismiss.current(false)}/>
    <NoticeRow item="shift-briefing" icon="tasks" href={`/${locale}?insight=briefing`} copy={c.brief} onNavigate={()=>dismiss.current(false)}/>
    {locale==='ko'&&<NoticeRow item="monthly-passengers" icon="hourly" href="/ko/airport-countries?mode=passengers#airport-route-passengers"

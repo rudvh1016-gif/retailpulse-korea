@@ -40,7 +40,7 @@ function Pillar({ item, lang, onSelect, showBuilding = false, rank, selected }: 
   const unit = { ko: '편', en: ' flights', zh: '班', ja: '便' }[lang];
   return <button type="button" className="gate-pillar gate-visual-card" onClick={onSelect} aria-pressed={selected} aria-label={`${item.building} ${mapCopy.gate[lang]} ${item.gate}, ${item.flights}${unit}`} data-flights={item.flights} data-gate={item.gate}>
     <span className="gate-visual-name">{showBuilding ? `${item.building} ` : ''}{item.gate} {mapCopy.gate[lang]}</span>
-    {art && <img src={`/visuals/gates/gate-${art}-192.webp`} srcSet={`/visuals/gates/gate-${art}-192.webp 192w, /visuals/gates/gate-${art}-384.webp 384w`} sizes="(max-width: 430px) 120px, 160px" width="384" height="288" loading="lazy" alt="" aria-hidden="true" />}
+    {art && <img src={`/visuals/gates/sign-${art}.svg`} width="32" height="32" alt="" aria-hidden="true" />}
     <span className="gate-visual-count"><strong>{item.flights}</strong>{unit}</span>
     {rank && <small className="gate-visual-rank">{rankLabel[rank][lang]}</small>}
   </button>;
@@ -84,18 +84,18 @@ export default function AirportGatePillars({ lang, terminal, date }: { lang: Lan
         <summary>※ {mapCopy.side.UNVERIFIED[lang]} <strong className={styles.unverifiedCount}>{unverified.length}{unit}</strong><span className={compactStyles.toggle} aria-hidden="true"/></summary>
         {unverifiedOpen && <ul>{unverified.map(flight => <li key={`${flight.day}:${flight.id}`}>{flight.flightNumber} · {flight.building} · {flight.gate ?? copy.unknown[lang]} · {flight.scheduledAt.slice(11,16)} KST</li>)}</ul>}
       </details>}
-      <details className={styles.list} open={open} onToggle={event => setOpen(event.currentTarget.open)} data-testid="gate-all-list"><summary>{copy.all[lang]} <span data-disclosure-meta>({gates.length})</span></summary>
+      {lang!=='ko'&&<details className={styles.list} open={open} onToggle={event => setOpen(event.currentTarget.open)} data-testid="gate-all-list"><summary>{copy.all[lang]} <span data-disclosure-meta>({gates.length})</span></summary>
         {open && <>{!loaded.payload.truncated && leaders.length > 0 && <p className="gate-leader-names">{copy.most[lang]} · {mapCopy.gate[lang]} {leaders.map(item => terminal === 'all' ? `${item.building} ${item.gate}` : item.gate).join(' · ')}{leaders.length > 1 ? ` (${copy.leaders[lang]})` : ''}</p>}<p className="prep-note">{copy.note[lang]}</p><div className="gate-search"><label>{copy.search[lang]}<svg className="gate-search-icon" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="5"/><path d="m12 12 5 5"/></svg><input ref={searchRef} type="search" name="gate-search" placeholder={copy.placeholder[lang]} autoComplete="off" value={search} onChange={e => { setSearch(e.target.value); setVisible(20); }}/></label>
           {search && <button type="button" className="gate-clear" onClick={() => {setSearch('');setVisible(20);searchRef.current?.focus();}}>{copy.clear[lang]}</button>}</div>
           <div className="gate-zone-filters" role="group" aria-label={copy.zone[lang]}>{(['ALL','WEST','CENTER','EAST','UNVERIFIED','CONCOURSE'] as const).map(value => <button type="button" key={value} data-zone={value} aria-pressed={zone === value} onClick={() => {setZone(value);setVisible(20);}}>{value === 'ALL' ? copy.allZones[lang] : value === 'CONCOURSE' ? mapCopy.building.CONCOURSE[lang] : mapCopy.side[value][lang]}</button>)}</div>
           <p className="prep-note" role="status">{list.length} / {gates.length}</p>
           <ul className="gate-full-list">{list.slice(0,visible).map(gate => <li key={gate.key}><button type="button" onClick={() => select(gate.key)} aria-pressed={selected === gate.key}>{gate.building} · {gate.gate} · {mapCopy.side[gate.side][lang]}<strong>{gate.flights}{unit}</strong></button></li>)}</ul>{visible < list.length && <button className="airport-flight-more" type="button" onClick={() => setVisible(n=>n+20)}>{copy.more[lang]} ({list.length-visible})</button>}{!list.length && <p role="status">{mapCopy.empty[lang]}</p>}
         </>}
-      </details>
+      </details>}
       {picked && <section className="gate-selected" data-testid="gate-selected" aria-live="polite"><h5>{picked.building} · {picked.gate} · {copy.details[lang]}</h5><p data-flights={picked.flights}><strong>{picked.flights}</strong>{unit}</p><ul>{selectedFlights.map(f => <li key={`${f.day}:${f.id}`}>{f.flightNumber} · {f.scheduledAt.slice(11, 16)} KST · {f.destinationCode ?? '—'}</li>)}</ul>{!selectedFlights.length && <p>{mapCopy.noFlightsAtGate[lang]}</p>}</section>}
-      <p className="prep-note">{copy.unknown[lang]}: {flights.filter(f => !f.gate).length}{unit} · {loaded.payload.basis === 'OFFICIAL_DEPARTURE_SCHEDULE' ? mapCopy.basisSchedule[lang] : mapCopy.basisCollected[lang]}{loaded.payload.retrievedAt ? ` · ${kstStamp(loaded.payload.retrievedAt)} KST` : ''}</p>
+      {lang!=='ko'&&<><p className="prep-note">{copy.unknown[lang]}: {flights.filter(f => !f.gate).length}{unit} · {loaded.payload.basis === 'OFFICIAL_DEPARTURE_SCHEDULE' ? mapCopy.basisSchedule[lang] : mapCopy.basisCollected[lang]}{loaded.payload.retrievedAt ? ` · ${kstStamp(loaded.payload.retrievedAt)} KST` : ''}</p>
       <p className="prep-note">{copy.unknownBuilding[lang]}: {maps[0]?.unknownBuilding ?? 0}{unit}</p>
-      <a className={styles.officialMap} href="https://www.airport.kr/geomap/ap_ko/view.do" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" aria-hidden="true"><path d="m2 4 5-2 6 2 5-2v14l-5 2-6-2-5 2V4Zm5-2v14m6-12v14"/></svg>{mapCopy.officialMap[lang]}</a>
+      <a className={styles.officialMap} href="https://www.airport.kr/geomap/ap_ko/view.do" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" aria-hidden="true"><path d="m2 4 5-2 6 2 5-2v14l-5 2-6-2-5 2V4Zm5-2v14m6-12v14"/></svg>{mapCopy.officialMap[lang]}</a></>}
     </>}
   </div>;
 }

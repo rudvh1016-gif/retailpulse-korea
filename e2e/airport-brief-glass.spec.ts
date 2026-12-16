@@ -38,7 +38,7 @@ for(const width of [390,1440])test(`number-first today/week report stays opaque 
  await expect(report.locator('[data-line-icon="month"],.focus-country-month-trend')).toHaveCount(0);
  for(const evidence of await nextWeek.locator('.focus-event-details').all()){
   await expect(evidence).not.toHaveAttribute('open','');await evidence.locator('summary').click();
-  await expect(evidence.locator('a').last()).toHaveAttribute('href',new RegExp('^https://'));await evidence.locator('summary').click();await expect(evidence).not.toHaveAttribute('open','');
+  await expect(evidence.locator('a')).toHaveCount(0);await evidence.locator('summary').click();await expect(evidence).not.toHaveAttribute('open','');
  }
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });

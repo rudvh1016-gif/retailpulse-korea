@@ -8,7 +8,7 @@ for(const [lang,width] of [['ko',360],['ko',390],['ko',430],['ko',1440],['en',39
  await page.goto(`/${lang}/airport-glance`);await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');await expect(page.getByTestId('airport-glance-preview')).toBeVisible();await expect(page.locator('main')).toHaveCount(1);await expect(page.locator('.glance-header')).toHaveCount(0);
  const nav=page.locator(width<1000?'.bottom-nav':'.top-nav');await expect(nav).toBeVisible();const expected=[...labels[lang]] as string[];await expect(nav.locator('a')).toHaveCount(expected.length);for(let i=0;i<expected.length;i++){if(width<1000)await expect(nav.locator('a').nth(i)).toHaveAttribute('aria-label',expected[i]);else await expect(nav.locator('a').nth(i)).toHaveText(expected[i]);}
  await expect(nav.locator('a').first()).toHaveAttribute('aria-current','page');await expect(page.locator('.glance-heading')).not.toContainText('공개 반영 전');
- if(lang==='ko'){await page.getByRole('button',{name:'탑승동',exact:true}).click();await expect(page.locator('.glance-detail-link').first()).toHaveAttribute('href',/building=CONCOURSE/);}
+ if(lang==='ko'){await page.locator('.k-home .k-tabs').getByRole('button',{name:'탑승동',exact:true}).click();await expect(page.locator('.glance-detail-link').first()).toHaveAttribute('href',/building=CONCOURSE/);}
  await nav.locator('a').last().click();await expect(page).toHaveURL(new RegExp(`/${lang}/more`));await expect(page.locator(`.more-section-links a[href^="/${lang}/business"]`)).toBeVisible();await page.goBack();await expect(page.getByTestId('airport-glance-preview')).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);expect(errors).toEqual([]);
 });

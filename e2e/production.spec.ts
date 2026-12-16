@@ -30,7 +30,7 @@ for (const [locale, htmlLang] of locales) {
 }
 
 const localeFonts = [
-  ["ko", "KORETAIL Sans Variable"],
+  ["ko", "Pretendard Variable"],
   ["en", "KORETAIL Sans Variable"],
   ["zh", "Noto Sans SC Variable"],
   ["ja", "Noto Sans JP Variable"],
@@ -54,7 +54,7 @@ for (const [locale, primaryFamily] of localeFonts) {
         .sort(),
     );
     // The Korean header uses two navigation weights and a stronger wordmark.
-    expect(weights).toEqual(locale === "ko" ? ["400", "600", "610", "720", "820"] : ["400", "600"]);
+    expect(weights).toEqual(locale === "ko" ? ["400", "420", "500", "600", "820"] : ["400", "600"]);
   });
 }
 
@@ -177,19 +177,14 @@ test("airport summary keeps forecast, flights, gate and checkpoints truthful on 
   await expect(topGateRow).toHaveAttribute('data-gate','27');
   await expect(topGateRow).toHaveAttribute('data-flights','18');
   await expect(topGateRow.locator('..')).toContainText('T1');
-  await expect(page.getByText(/출국장 체크포인트 관측 · 탑승 게이트 아님/)).toBeVisible();
-  const checkpointModel = page.locator('[data-testid="checkpoint-schematic"][data-terminal="T2"]');
-  await checkpointModel.scrollIntoViewIfNeeded();
-  await expect(checkpointModel.locator('figcaption')).toContainText('T2');
-  await checkpointModel.locator('summary').click();
-  const busiestCheckpoint = checkpointModel.locator('[data-observation="DG1_B"]');
-  await expect(busiestCheckpoint).toHaveCount(1);
-  await expect(busiestCheckpoint).toContainText('\uCD9C\uAD6D\uC7A5 1B');
-  await expect(busiestCheckpoint).toContainText('60+\uBD84');
-  await expect(busiestCheckpoint).toContainText('\uB300\uAE30 \uC778\uC6D0');
-  await expect(busiestCheckpoint).toContainText('43\uBA85');
-  // Internal zone codes stay out of the reader-facing name.
-  await expect(page.locator(".airport-checkpoints")).not.toContainText("DG1_B");
+  const waits=page.locator('#wait-times');
+  await expect(page.locator('.airport-checkpoints')).toHaveCount(0);
+  await expect(waits.locator('.checkpoint-line[data-layout=T2] li').filter({hasText:'1B'})).toContainText('60+분');
+  await waits.locator('.wait-source>summary').click();
+  const observation=waits.locator('[data-observation="DG1_B"]');
+  await expect(observation).toContainText('1B');
+  await expect(observation).toContainText('43명');
+  await expect(waits).not.toContainText('DG1_B');
   await expect(page.getByRole('heading',{name:'출발편이 가장 많은 게이트'})).toBeVisible();
   await expect(page.locator('[data-overall-leader="true"] .gate-pillar')).toHaveCount(1);
   await expect(page.locator(".airport-period-label")).toContainText(/2026.*08.*31/);
@@ -368,7 +363,7 @@ test("a day with no stored departures says so instead of blaming gate coverage",
   await expect(page.locator(".airport-gates")).not.toContainText("게이트 정보 범위가 충분하지 않아");
 });
 
-test("the airport page reads summary -> next -> composition -> observation table, in that order", async ({ page }) => {
+test("the airport summary keeps observations above composition without a second checkpoint diagram", async ({ page }) => {
   await page.route("**/api/live/summary*", routeSummary(SUMMARY_FIXTURE));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/ko/airport");
@@ -377,28 +372,27 @@ test("the airport page reads summary -> next -> composition -> observation table
     if (!box) throw new Error(`${selector} is not rendered`);
     return box.y;
   };
-  // 요약 -> 다음 -> 구성 -> 관측 표. 검색대 상세 표는 2026-09-04에 맨 아래로
-  // 내렸다(소유자: "잘 안 봐"). 맨 위 요약이 이미 지금 가장 긴 대기를 관측으로
-  // 말하므로, 표는 일부러 펼쳐 보는 참고 자료다.
+  // 대기 시간 요약은 상단에, 출국장 배치도는 한눈에에서만 보여 준다.
   const brief = await top(".airport-current-brief");
   await expect(page.locator(".airport-today-grid")).not.toBeVisible();
   await expect(page.locator(".airport-summary-details")).not.toBeVisible();
   const forecast = await top(".airport-forecast");
   const composition = await top(".airport-composition");
-  const checkpoints = await top(".airport-checkpoints");
+  const checkpoints = await top("#wait-times");
   expect(brief).toBeLessThan(forecast);
   // 2026-09-13: 시간대별 차트는 하루 합계를 시간대로 갈라 보여주므로 그 합계를
   // 실은 요약 바로 아래다. 예전에는 접힌 상세 격자 다음이라, 시간대 모양을
   // 보려면 닫힌 블록을 지나쳐 내려가야 했다.
   expect(forecast).toBeLessThan(composition);
-  // 세 구성 보기는 하나의 탭 묶음 안에 있고, 표는 그 뒤에 남는다.
-  expect(composition).toBeLessThan(checkpoints);
-  const checkpointModel = page.locator('[data-testid="checkpoint-schematic"][data-terminal="T2"]');
-  await checkpointModel.scrollIntoViewIfNeeded();
-  await expect(checkpointModel.locator('figcaption')).toContainText('출국장 대기');
-  await checkpointModel.locator('summary').click();
-  await expect(checkpointModel.locator('[data-observation="DG1_B"]')).toContainText('60+분');
-  await expect(checkpointModel.locator('[data-observation="DG1_B"]')).toContainText('43명');
+  expect(checkpoints).toBeLessThan(composition);
+  const waits=page.locator('#wait-times');
+  await expect(page.locator('.airport-checkpoints')).toHaveCount(0);
+  await expect(waits.locator('.checkpoint-line[data-layout=T2] li').filter({hasText:'1B'})).toContainText('60+분');
+  await waits.locator('.wait-source>summary').click();
+  const observation=waits.locator('[data-observation="DG1_B"]');
+  await expect(observation).toContainText('1B');
+  await expect(observation).toContainText('43명');
+  await expect(waits).not.toContainText('DG1_B');
   await expect(page.getByRole("heading", { name: "출국장 공식 예상 승객 흐름" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "오늘 출발편 구성" })).toBeVisible();
 });
@@ -542,14 +536,14 @@ test("selecting T1 or T2 changes every top metric, not just the current departur
   await expect(page.getByText("261편", { exact: true })).toBeVisible();
   await expect(page.locator(".airport-today-grid").getByText("30,100명", { exact: true })).toHaveCount(0);
   await expect(page.locator('[data-overall-leader="true"] .gate-pillar')).toHaveCount(1);
-  const terminalCheckpoint = page.locator('[data-testid="checkpoint-schematic"][data-terminal="T2"]');
-  await terminalCheckpoint.scrollIntoViewIfNeeded();
-  await terminalCheckpoint.locator('summary').click();
-  const observation = terminalCheckpoint.locator('[data-observation="DG1_B"]');
-  await expect(observation.getByText('출국장 1B', { exact: true })).toBeVisible();
-  await expect(observation).toContainText('60+분');
+  const waits=page.locator('#wait-times');
+  await expect(page.locator('.airport-checkpoints')).toHaveCount(0);
+  await expect(waits.locator('.checkpoint-line[data-layout=T2] li').filter({hasText:'1B'})).toContainText('60+분');
+  await waits.locator('.wait-source>summary').click();
+  const observation=waits.locator('[data-observation="DG1_B"]');
+  await expect(observation).toContainText('1B');
   await expect(observation).toContainText('43명');
-
+  await expect(waits).not.toContainText('DG1_B');
   await page.locator("#airport-data-flow").getByRole("tab", { name: "전체 T1·T2", exact: true }).click();
   await expect(page.locator(".airport-today-grid").getByText("47,320명", { exact: true })).toBeVisible();
 });

@@ -15,9 +15,17 @@ for(const lang of ['ko','en','zh','ja'] as const)for(const width of [360,390,430
  await page.route('**/api/live/summary*',routeSummary(weatherSummary));await page.route('**/api/live/flights*',r=>r.fulfill({json:flights}));
  let reads=0;await page.route('**/api/airport/weather',r=>{reads++;return r.fulfill({json:snapshot});});
  await page.goto(`/${lang}/airport?terminal=T2`);
- const halls=page.locator('.airport-checkpoints');await expect(halls).toBeVisible();
+ const halls=page.locator(lang==='ko'?'#wait-times':'.airport-checkpoints');await expect(halls).toBeVisible();
  await expect(page.getByTestId('airport-weather')).toHaveCount(0);
  await expect(page.locator('.airport-forecast')).toContainText('2,900');
+ if(lang==='ko'){
+  await expect(page.getByTestId('checkpoint-schematic')).toHaveCount(0);
+  const source=halls.locator('.wait-source');
+  await source.locator('summary').press('Enter');
+  await expect(source.locator('li')).toHaveCount(weatherSummary.airport.congestion.filter(row=>row.terminal==='T2').length);
+  await source.locator('summary').press('Space');
+  await expect(source).toHaveJSProperty('open',false);
+ }else{
  const model=halls.getByTestId('checkpoint-schematic');await model.scrollIntoViewIfNeeded();
  await expect(model).toHaveAttribute('data-terminal','T2');await expect(model.locator('figcaption')).toContainText('T2');
  const toggle=model.locator('summary'),details=model.locator('details');await expect(details).toHaveJSProperty('open',false);
@@ -27,6 +35,7 @@ for(const lang of ['ko','en','zh','ja'] as const)for(const width of [360,390,430
  expect(await toggle.evaluate(el=>el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
  await toggle.press('Space');await expect(details).toHaveJSProperty('open',false);await expect(toggle).toBeFocused();
  await expect(model.locator('[data-observation]').first()).toBeHidden();
+ }
  expect(await tofuCharacters(halls)).toEqual([]);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  expect(reads).toBe(0);expect(errors).toEqual([]);
 });

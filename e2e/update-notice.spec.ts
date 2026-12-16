@@ -20,7 +20,7 @@ test('the airport work update leads the notice and preserves earlier dismissal p
  await page.goto('/ko');
  const dialog=page.getByRole('dialog');
  await expect(dialog).toBeVisible();
- await expect(dialog.locator('time')).toHaveAttribute('datetime','2026-12-14');
+ await expect(dialog.locator('time')).toHaveAttribute('datetime','2026-12-16');
  await expect(dialog.locator('[data-notice-item="shift-briefing"]')).toContainText('내 근무 브리핑');
  await expect(dialog.locator('[data-notice-item="shift-briefing"]')).toContainText('내일 붐빌 때와 한산할 때');
  expect(await dialog.locator('.update-notice-items>section').evaluateAll(items=>items.map(item=>item.getAttribute('data-notice-item')))).toEqual(['checkpoint-waits','shift-briefing','monthly-passengers']);
@@ -128,7 +128,7 @@ test('week hiding lasts exactly seven days across reload and another tab',async(
 for(const lang of ['ko','en','zh','ja'])test(`first shortcut leads directly to airport waits ${lang}`,async({page})=>{
  await page.goto(`/${lang}`);const dialog=page.getByRole('dialog');await expect(dialog).toBeVisible();
  await expect(dialog.locator('.update-notice-items>section')).toHaveCount(lang==='ko'?3:2);
- await expect(dialog.locator('time')).toHaveAttribute('datetime','2026-12-14');
+ await expect(dialog.locator('time')).toHaveAttribute('datetime','2026-12-16');
  const shortcut=dialog.locator('[data-notice-item="checkpoint-waits"]>a');
  await expect(shortcut).toHaveAttribute('href',`/${lang}/airport#airport-checkpoints-title`);
  if(lang==='en')expect(await dialog.innerText()).not.toMatch(/[가-힣]/);
@@ -175,6 +175,8 @@ for(const width of [390,1440])for(const start of ['/ko','/ko/airport?terminal=T1
  const target=page.locator('svg#airport-hourly-comparison');
  await expect(target).toBeVisible();
  const reference=target.locator('.airport-flow-reference path');
+ await expect(reference).toHaveCount(0);
+ await page.locator('.airport-hero .flow-compare-toggle').evaluate((el:HTMLElement)=>el.click());
  await expect(reference).toHaveAttribute('d',/M.+L/);
  expect(await reference.evaluate(e=>getComputedStyle(e).stroke)).not.toBe('none');
  await expect.poll(()=>target.evaluate(e=>{

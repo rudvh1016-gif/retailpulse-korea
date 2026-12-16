@@ -21,7 +21,7 @@ for(const lang of ['en','zh'] as const){
    assert.doesNotMatch(rendered,hangul,event.id);
    assert.ok(rendered.includes(event.start.slice(5).replace('-','/')));
    assert.ok(rendered.includes(event.end.slice(5).replace('-','/')));
-   if(event.sourceURL)assert.ok(rendered.includes(event.sourceURL.replaceAll('&','&amp;')));
+   if(event.sourceURL)assert.ok(!rendered.includes(event.sourceURL.replaceAll('&','&amp;')));
    assert.ok(rendered.includes(`data-country="${event.country}"`));
   }
   assert.equal(JSON.stringify(seed),original);

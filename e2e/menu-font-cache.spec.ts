@@ -18,7 +18,7 @@ for(const width of [1000,1440])test(`menu uses one face even when a legacy font 
  const cdp=await page.context().newCDPSession(page);await cdp.send('DOM.enable');await cdp.send('CSS.enable');
  const {root}=await cdp.send('DOM.getDocument'),{nodeId}=await cdp.send('DOM.querySelector',{nodeId:root.nodeId,selector:'.top-nav a:nth-child(3)'});
  const {fonts}=await cdp.send('CSS.getPlatformFontsForNode',{nodeId}) as {fonts:Array<{glyphCount:number;isCustomFont:boolean;familyName:string}>};
- expect(fonts.filter(font=>font.glyphCount>0).map(font=>({custom:font.isCustomFont,family:font.familyName}))).toEqual([{custom:true,family:'KORETAIL Sans Variable'}]);
+ expect(fonts.filter(font=>font.glyphCount>0).map(font=>({custom:font.isCustomFont,family:font.familyName}))).toEqual([{custom:true,family:'Pretendard Variable'}]);
  expect(legacyRequests).toBe(0);expect(new Set(fontRequests).size).toBe(1);expect(fontRequests.length).toBe(1);
  expect(new URL(fontRequests[0]).searchParams.get('v')).toBe(revision);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);

@@ -8,7 +8,7 @@ const chart=signals.match(/function AirportMonthChart\([\s\S]*?\n\}\n/)?.[0]??''
 const css=read('app/airport-models.css');
 
 test('daily forecast marks are moderately thicker without narrowing the full-day controls',()=>{
- assert.match(chart,/const barWidth = Math\.min\(8, slot \* 0\.66\)/);
+ assert.match(chart,/const barWidth = Math\.min\(3, slot \* 0\.36\)/);
  assert.match(chart,/const slot = width \/ slots/);
  assert.match(chart,/style=\{\{ flex: `0 0 \$\{100 \/ slots\}%` \}\}/);
  assert.match(chart,/<button[^>]*type="button" aria-pressed=\{day\.date === shownDay\.date\}/);
@@ -53,8 +53,8 @@ test('daily readouts are reachable by hover, focus, tap and keyboard without cha
  assert.match(chart,/data-value=\{day\.total\}/);
  for(const count of [10,22,28,29,30,31])for(const [viewport,available] of [[320,292],[390,354],[430,394],[1024,420],[1280,500],[1920,700]]){
   const pitchLimit=44;assert.ok(available<=viewport);
-  const plot=Math.max(available,count*pitchLimit),pitch=plot/count,width=Math.min(8,100/count*.66)*plot/100;
+  const plot=Math.max(available,count*pitchLimit),pitch=plot/count,width=Math.min(3,100/count*.36)*plot/100;
   assert.ok(width>0);assert.ok(pitch-width>0);assert.ok(pitch>=44);
-  assert.ok(Math.abs(width/pitch-.66)<.001);
+  assert.ok(Math.abs(width/pitch-Math.min(.36,count*.03))<.001);
  }
 });
