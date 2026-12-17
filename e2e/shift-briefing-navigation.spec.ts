@@ -319,6 +319,9 @@ test('a temporary building change preserves the saved store and sharing starts w
  await expect(scope).toContainText('서편 근무');
  const message=card.getByTestId('handoff-preview');
  await expect(message).toContainText('13:00–14:00  0편 (서편·중앙 0편)');
+ await expect(message).toContainText('오늘 주요 목적지');
+ await expect(message).toContainText('일본행 2편');
+ await card.getByRole('button',{name:'탑승구 변경',exact:true}).click();
  await expect(message).toContainText('교대 전 탑승구 변경 여부 확인');
  await expect(message).not.toContainText(/https?:|브리핑 열기/);
  await expect(message).not.toContainText(/07:00|15:00–|terminal=|side=|매장명/);
@@ -347,7 +350,7 @@ test('custom slots save only the hours on request, keep handoff private and repe
  const preview=page.getByTestId('handoff-preview');
  await expect(preview).toBeAttached();
  await expect(preview).not.toContainText('07:00–15:00');
- await page.locator('[name=handoff-task]').selectOption('1');
+ await page.locator('.quick-editor').getByRole('button',{name:'포장재 수량'}).click();
  await expect(preview).toContainText('포장');
  await page.reload();
  await page.getByTestId('shift-briefing').getByRole('button',{name:'설정 변경',exact:true}).click();
@@ -445,7 +448,21 @@ test('reports share exactly the preview, save on request, keep the two formats s
  await area.getByRole('button',{name:'간단 전달',exact:true}).click();
  const short=area.getByTestId('handoff-preview');
  await expect(short).not.toContainText(/인계 전용|via=team/);
- await area.locator('[name=handoff-task]').selectOption('2');
+ const quick=area.locator('.quick-editor');
+ await quick.getByRole('button',{name:'진열대 빈자리'}).click();
+ await quick.getByRole('button',{name:'포장재 수량'}).click();
+ await quick.getByRole('button',{name:'근무 중 출발편'}).click();
+ await quick.locator('textarea').fill('재입고 시 진열 부탁드려요');
+ await expect(short).toContainText('재입고 시 진열 부탁드려요');
+ await expect(short).toContainText('교대 전 포장재·쇼핑백 수량 확인');
+ await area.getByRole('button',{name:'교대 인계',exact:true}).click();
+ await expect(preview).not.toContainText('재입고 시 진열 부탁드려요');
+ await area.getByRole('button',{name:'간단 전달',exact:true}).click();
+ await expect(short).toContainText('재입고 시 진열 부탁드려요');
+ expect(await page.evaluate(()=>JSON.stringify(localStorage))).not.toContain('재입고 시 진열 부탁드려요');
+ await page.setViewportSize({width:390,height:1450});
+ await area.evaluate(el=>el.scrollIntoView({block:'center'}));
+ await area.screenshot({path:test.info().outputPath('quick.png')});
  await expect(short).toContainText('교대 전 진열대 빈자리 확인');
  await area.getByRole('button',{name:'공유하기'}).click();
  expect(await page.evaluate(()=>Reflect.get(window,'sharedValue'))).toEqual(await short.textContent());
@@ -456,4 +473,27 @@ test('reports share exactly the preview, save on request, keep the two formats s
   top:node.getBoundingClientRect().top,height:node.clientHeight,fits:node.scrollWidth<=node.clientWidth,
  })));
  expect(layout.every(row=>row.top===layout[0].top&&row.height>=44&&row.fits)).toBe(true);
+});
+
+for(const lang of ['ko','en','zh','ja'])test('quick handoff controls are localized and notes stay private '+lang,async({page})=>{
+ await page.setViewportSize({width:320,height:844});
+ await fixtures(page);
+ await page.addInitScript(({key,value})=>localStorage.setItem(key,JSON.stringify(value)),{key:BUSINESS_KEY,value:shift});
+ await page.goto('/'+lang+'?insight=briefing&terminal=T2&date='+day);
+ const area=page.getByTestId('prep-share'),editor=area.locator('.quick-editor'),preview=area.getByTestId('handoff-preview');
+ await expect(preview).toContainText('13:00–14:00');
+ await expect(editor.locator('fieldset')).toHaveCount(2);
+ if(lang!=='ko')await expect(editor).not.toContainText(/[가-힣]/);
+ await expect(preview).not.toContainText('07:00–15:00');
+ const fields=editor.locator('button[aria-pressed=true]');
+ while(await fields.count())await fields.first().click();
+ await expect(area.locator('.prep-share-actions button').first()).toBeDisabled();
+ await editor.locator('textarea').fill('A&B <check>\nFollow up');
+ await expect(preview).toContainText('A&B <check>');
+ await expect(preview).not.toContainText('KST');
+ await editor.locator('input').check();
+ await expect(preview.locator('a')).toHaveAttribute('href','https://koretaildata.com/'+lang+'?insight=briefing&via=team');
+ expect(await editor.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+ await page.reload();
+ await expect(editor.locator('textarea')).toHaveValue('');
 });
