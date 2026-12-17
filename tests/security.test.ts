@@ -163,3 +163,13 @@ test("manual S2 import stays confirmed, bounded, isolated, and unscheduled", asy
   assert.notEqual(rejected.status, 0);
   assert.match(`${rejected.stdout}${rejected.stderr}`, /oneshot_not_confirmed/);
 });
+
+test("production keeps operational logs without per-request logs or URL query strings", async () => {
+  const config = JSON.parse(await readFile("wrangler.production.jsonc", "utf8"));
+  const settings = config.env.production.observability ?? config.observability;
+  assert.equal(settings.enabled, true);
+  assert.equal(settings.redact_query_string, true);
+  assert.equal(settings.logs.enabled, true);
+  assert.equal(settings.logs.invocation_logs, false);
+  assert.equal(settings.traces.enabled, false);
+});

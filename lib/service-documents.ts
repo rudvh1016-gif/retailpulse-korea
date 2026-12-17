@@ -22,7 +22,8 @@ function approvedPolicy(raw: unknown): Policy | null {
   try {
     const data = JSON.parse(raw);
     if (data?.publish !== true || data?.scope !== 'web-iphone') return null;
-    if (fields.some(key => typeof data[key] !== 'string' || !data[key].trim())) return null;
+    if (fields.some(key => typeof data[key] !== 'string' || !data[key].trim()
+      || /\[(?:공개 전[^\]]*|[^\]]*확인 필요)\]/u.test(data[key]))) return null;
     if (data.operator.length > 100 || !/^[A-Za-z0-9._-]{1,80}$/.test(data.version)
       || !isMailbox(data.email)
       || !/^\d{4}-\d{2}-\d{2}$/.test(data.effectiveDate)
@@ -115,7 +116,11 @@ ${iphoneStorage()}
 <li><a href="https://www.data.go.kr/data/15140153/openapi.do">항공편 운항 정보</a></li>
 <li><a href="https://www.data.go.kr/data/15148225/openapi.do">T1 출국장 혼잡도</a></li>
 <li><a href="https://www.data.go.kr/data/15161098/openapi.do">T2 출국장 혼잡도</a></li>
-<li><a href="https://www.data.go.kr/data/15084084/openapi.do">기상청 단기예보</a></li></ul>
+<li><a href="https://www.data.go.kr/data/15059455/openapi.do">기상청 항공기상전문 · 인천공항 관측</a></li>
+<li><a href="https://www.data.go.kr/data/15084084/openapi.do">기상청 단기예보</a> · 공공누리 제1유형</li></ul>
+<p>날씨 옆에 예보 표시가 있으면 인천공항 주변의 해당 시간대 예측값입니다. 기상청 자료에서 기온과 하늘 상태를 골라 숫자와 아이콘으로 표시합니다.</p>
+<h2>면세환율 기준</h2>
+<p>신라인터넷면세점의 미국 달러 기준 환율을 표시합니다. 다른 면세점이나 오프라인 매장의 결제 환율은 다를 수 있습니다. 화면 상단에서 면세환율을 누르면 적용일과 출처를 확인할 수 있습니다.</p>
 ${contact(policy, email, operator)}
 <h2>일반 오류 제보</h2>
 <p>GitHub 계정이 있으면 화면 이름과 오류가 발생한 순서를 공개로 제보할 수 있습니다. 누구나 글을 볼 수 있습니다. 이름, 연락처, 근무표, 여권·항공권, 고객 정보, 화면 사진이나 백업 파일은 올리지 마세요.</p>

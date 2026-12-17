@@ -45,3 +45,14 @@ npm run lint
 npm run build
 PLAYWRIGHT_PRODUCTION_SERVER=true npm run test:e2e -- e2e/service-documents.spec.ts
 ```
+
+## 2026-12-18 iPhone 검토본 · 운영 반영 전후 구분
+
+운영 화면 확인 당시 Workers 무료 요금제에서 호출 로그와 대시보드 저장이 켜져 있고 샘플링은 100%였다. Traces는 꺼져 있었고 해당 Worker의 내보내기 대상은 표시되지 않았다. 계정 전체의 외부 전송이 없다는 보장은 아니다. [무료 요금제 보관 기준](https://developers.cloudflare.com/observability/pricing/)은 7일이며 한도에 이르면 수집이 멈출 수 있다.
+
+검토본은 호출별 자동 기록을 끄고 요청 주소에서 조회 조건을 가린다. 기존 수집기 오류와 예약 작업 상태 로그는 유지한다. 이 설정은 기존 기록을 지우거나 모든 헤더를 익명화하지 않는다. [Workers 로그 안내](https://developers.cloudflare.com/workers/observability/logs/workers-logs/)에 따라 오류 본문 및 명시적 로그에 요청 객체나 원본 주소를 기록하지 않는다.
+
+1. 운영 반영 전에는 현행 설정을 기준으로 문안과 [Apple 수집 항목](https://developer.apple.com/app-store/app-privacy-details/)을 검토한다. 앱의 웹 분석 차단만으로 수집 없음에 체크하지 않는다.
+2. 승인 후 반영하면 운영 Worker의 호출 로그가 꺼졌는지 확인한다. 식별자가 없는 시험 요청으로 새 기록과 기존 기록을 구분한다. 예약 수집 작업의 상태 확인도 유지한다.
+3. 반영 시각과 남아 있는 기록의 보관 기간을 반영하여 방침을 갱신한다. 앱과 웹의 분석 설정, 서버 운영 기록, 문의 메일은 구분한다. 게시 전 해외 처리 조건과 실제 문의 수신 경로를 확인한다.
+4. 두 공개 주소에서 로그인 없는 200 응답, 게시 표시, 동일한 문의처와 운영자 표기, 앱 내부의 메일 연결을 확인한다. 제작 중인 문안이나 예시 시행일은 공개하지 않는다.

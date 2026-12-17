@@ -128,3 +128,22 @@ test('public operator requires separate opt-in and a valid mailbox, and cannot o
     assert.doesNotMatch(await render('help@example.test','홍길동',JSON.stringify(approved)),/홍길동/);
   }
 });
+
+test('help separates observed and forecast weather and identifies the online exchange rate', async () => {
+  const html = await (await support()).text();
+  for (const id of ['15059455', '15084084']) assert.ok(html.includes('https://www.data.go.kr/data/' + id + '/openapi.do'));
+  assert.match(html, /인천공항 관측/);
+  assert.match(html, /예보 표시/);
+  assert.match(html, /신라인터넷면세점/);
+  assert.match(html, /오프라인 매장/);
+});
+
+test('publication flag cannot accidentally publish unfinished policy fields', async () => {
+  for (const page of ['privacy', 'support'] as const) {
+    for (const overseas of ['[공개 전 서비스별 이전 국가 확인]', '[접속 기록 보관·파기 기간 확인 필요]']) {
+      const text = await (await serviceDocument(page, JSON.stringify({...approved, overseas}))).text();
+      assert.match(text, /data-policy="information"/);
+      assert.ok(!text.includes(overseas) && !text.includes(approved.email));
+    }
+  }
+});
