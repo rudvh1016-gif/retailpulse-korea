@@ -1,5 +1,6 @@
 'use client';
 import {useBusinessPreferences} from './business-preferences';
+import {AirportWeather} from './airport-weather';
 import {GlanceIcon} from './glance-icons';
 import {GlanceStage,GlanceSlots} from './glance-slots';
 import {useContext,useEffect,useLayoutEffect,useRef,useState,useSyncExternalStore,type ReactNode,type KeyboardEvent} from 'react';
@@ -93,6 +94,7 @@ function LocalizedGlance({children,briefing,date,lang}:{children:ReactNode;brief
     <script dangerouslySetInnerHTML={{__html:firstVisit}}/>
     <div className="kt-app-tools">
       <a className="kt-tools-heading kt-guide-link" href="/service-guide.html">서비스 소개<GlanceIcon name="right" size={14}/></a>
+      {view==='overview'&&<AirportWeather lang={lang} compact/>}
       <div ref={mountSettings} className="k-settings-row"/>
     </div>
     <GlanceTabNavigation view={active} lang={lang}/>
@@ -128,19 +130,31 @@ function LocalizedCountries({children,date,lang}:{children:ReactNode;date?:strin
 }
 export function AirportCountryInsights({lang,...props}:{lang:Lang;children:ReactNode;date?:string|null}){return lang==='ko'||lang==='zh'||lang==='en'?<LocalizedCountries {...props} lang={lang}/>:props.children;}
 
-// Before hydration so a new reader never has to close the update dialog first.
-// Direct links, in-site navigation and existing readers go straight to their task.
+// Before hydration, including installed web apps. Keep links to a specific view intact.
 const firstVisit = `(() => {
-  try {
-    if (!/^\\/ko\\/?$/.test(location.pathname) || location.search || location.hash || !navigator.onLine) return;
-    if (navigator.standalone || window.matchMedia('(display-mode: standalone)').matches) return;
-    if (document.referrer && new URL(document.referrer).origin === location.origin) return;
-    if (localStorage.getItem("koretail:service-guide:entered") === "1") return;
-    // A blocked or read-only store must never trap someone in the introduction.
-    const probe = "koretail:service-guide:probe";
-    localStorage.setItem(probe, "1");
-    if (localStorage.getItem(probe) !== "1") return;
-    localStorage.removeItem(probe);
-    location.replace("/service-guide.html");
-  } catch { /* Keep the original home when storage is unavailable. */ }
+  if (!["/ko", "/ko/"].includes(location.pathname) || location.hash) return;
+  const key = "koretail:service-guide:entered";
+  const stores = ["localStorage", "sessionStorage"];
+  // Record entry on arrival, even when the introduction script hasn't loaded yet.
+  if (location.search === "?entry=glance") {
+    history.replaceState(history.state, "", location.pathname);
+    for (const store of stores) {
+      try {
+        window[store].setItem(key, "1");
+        if (window[store].getItem(key) === "1") break;
+      } catch { /* Keep this visit usable if both stores are blocked. */ }
+    }
+    try { sessionStorage.setItem("koretail:service-guide:session", "1"); } catch {}
+    return;
+  }
+  if (!navigator.onLine) return;
+  for (const param of new URLSearchParams(location.search).keys()) {
+    if (!/^(utm_.*|fbclid|gclid|igsh|igshid|ref|source|_gl)$/i.test(param)) return;
+  }
+  for (const store of stores) {
+    try {
+      if (window[store].getItem(key) === "1") return;
+    } catch { /* The guide can still open the home without storage. */ }
+  }
+  location.replace("/service-guide.html");
 })();`;

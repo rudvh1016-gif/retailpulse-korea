@@ -3,7 +3,6 @@
  if(location.origin!=='https://koretaildata.com')return;
  try {
   if(localStorage.getItem('koretail-analytics-consent-v1')===null)localStorage.setItem('koretail-analytics-consent-v1','false');
-  localStorage.setItem('koretail:service-guide:entered','1');
  } catch { /* Disabled storage never prevents navigation. */ }
  // Migrate only local, user-saved fields. Never replace a newer web form or send text to an API.
  const migrated='koretail-iphone-import-v2';

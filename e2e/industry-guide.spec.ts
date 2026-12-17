@@ -64,6 +64,11 @@ for (const lang of ['ko', 'en', 'zh', 'ja'] as const) for (const width of [390, 
     await expect(airport.locator('.airport-operating-context')).not.toContainText(airportStoreAreas.airside.action[lang]);
     await airport.scrollIntoViewIfNeeded();
     await page.screenshot({ path: info.outputPath(`airport-${lang}-${width}.png`) });
+    if(width===390&&lang!=='ko'){
+      await page.evaluate(()=>window.scrollTo({top:850,behavior:'instant'}));
+      await expect.poll(()=>page.evaluate(()=>document.querySelector('.airport-context-nav')!.getBoundingClientRect().top-
+        document.querySelector('.site-header')!.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(-1);
+    }
     const arrivals = { ko: '입국', en: 'ARRIVALS', zh: '入境', ja: '入国' }[lang];
     await page.locator('.airport-context-nav').getByRole('button', { name: arrivals, exact: true }).click();
     await expect(select).toHaveValue('arrival');
@@ -126,7 +131,7 @@ for (const width of [320, 390, 430]) test(`airport concept models and keyboard d
   expect(errors).toEqual([]);
 });
 
-test('airport staff can switch a customer phrase and clear checks without changing site language',async({page})=>{
+test('airport staff can switch a customer phrase and clear checks without changing site language',async({page},info)=>{
   await page.setViewportSize({width:390,height:844});
   await page.route('**/api/live/summary*',routeSummary(SUMMARY_FIXTURE));
   await page.goto('/ko/business?place=airport&terminal=T2');
@@ -138,6 +143,23 @@ test('airport staff can switch a customer phrase and clear checks without changi
     await expect(guide.locator('.counter-phrase p')).not.toBeEmpty();
     await expect(page.locator('html')).toHaveAttribute('lang',/^ko/);
   }
+  const phrase=guide.locator('.counter-phrase');
+  await expect(phrase.locator('p')).toHaveCSS('font-size','14px');
+  await phrase.getByRole('button',{name:'대안 제안'}).click();
+  await phrase.getByRole('button',{name:'English'}).click();
+  await expect(phrase.locator('p')).toContainText('other colors');
+  await expect(phrase.locator('small')).toContainText('다른 색상');
+  await phrase.evaluate(el=>window.scrollBy({top:el.getBoundingClientRect().top-170,behavior:'instant'}));
+  await page.screenshot({path:info.outputPath('counter-phrase.png')});
+  const show=phrase.getByRole('button',{name:'손님께 보여주기'});
+  await show.click();
+  const card=phrase.getByRole('dialog');
+  await expect(card).toContainText('other colors');
+  await expect(card).not.toContainText('다른 색상');
+  await page.screenshot({path:info.outputPath('counter-card.png')});
+  await card.getByRole('button',{name:'닫기'}).click();
+  await expect(show).toBeFocused();
+  await expect(phrase.getByRole('button',{name:'대안 제안'})).toHaveAttribute('aria-pressed','true');
   const list=guide.locator('.operating-checklist');
   await list.locator('summary').click();
   const first=list.locator('input:visible').first();

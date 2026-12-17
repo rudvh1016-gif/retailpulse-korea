@@ -32,7 +32,7 @@ for(const lang of ['ko','en','zh','ja'] as const)for(const width of [320,1440])t
  }
  await expect(page.locator('.focus-passenger-total')).toHaveCSS('font-size',lang==='ko'?'23px':(width===320?'20px':'28px'));
  for(const sentence of await page.locator('.focus-selected-country-changes:not([aria-label])>p').all())expect((await sentence.innerText()).trim()).not.toMatch(/\.$/);
- const flow=page.locator('.glance-insights[aria-labelledby="airport-staff-briefing-title"]');await expect(flow.locator('.airport-flow-item-title')).toHaveCount(lang==='ko'?(width<=600?3:4):5);
+ const flow=page.locator('.glance-insights[aria-labelledby="airport-staff-briefing-title"]');await expect(flow.locator('.airport-flow-item-title')).toHaveCount(lang==='ko'?3:4);
  for(const heading of await flow.locator('.airport-flow-item-title').all()){await expect(heading.locator('.ui-line-icon')).toHaveCount(0);await expect(heading).toHaveCSS('font-size',width<=600?'14px':'16px');await expect(heading).toHaveCSS('font-weight',lang==='ko'?'590':lang==='zh'||lang==='ja'?'600':'700');}
  for(const metric of await flow.locator(':scope > a > strong').all()){const wait=await metric.evaluate(el=>el.parentElement?.getAttribute('data-testid')==='glance-key-wait');await expect(metric).toHaveCSS('font-size',lang==='ko'?(width<=600?'17px':'19px'):width<=600?(wait?'21px':'19px'):'20px');await expect(metric).toHaveCSS('font-weight',lang==='ko'?'720':width<=600?(wait?'700':'650'):'650');}
  const content=flow.locator('.staff-brief-grid');

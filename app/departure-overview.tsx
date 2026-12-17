@@ -1,6 +1,6 @@
+import {displayDate} from '../lib/display-date';
 import { T2Integration, T2Notice } from './t2-integration';
 import { integrationDay } from '../lib/t2-integration';
-import {AirportWeather} from './airport-weather';
 import {HeroComparisons} from './hero-comparisons';
 import type {GlanceOverviewContext} from './airport-glance-preview';
 import {CountryFlag} from './airport-country-flag';
@@ -196,7 +196,6 @@ export function DepartureOverview(props:Props) {
         {searchButton}
       </div>
       {props.scopeNote&&scope==='CONCOURSE'&&<p className="k-scope-hint" data-testid="glance-shared-processing">{props.scopeNote}</p>}
-      {lang==='ko'&&isToday&&!pending&&<AirportWeather lang={lang} compact/>}
       <div className="k-grid">
         <div className="k-hero">
           <div className="k-mascot" aria-hidden="true"/>
@@ -265,7 +264,7 @@ export function DepartureOverview(props:Props) {
       </div>
       {props.comparisons}
       <div className="k-sources">
-        <span>{airport}{retrieved&&<> · {retrieved.slice(0,4)===day.slice(0,4)?retrieved.slice(5):retrieved} {c.collected}</>}</span>
+        <span>{airport}{retrieved&&<> · {displayDate(retrieved.slice(0,4)===day.slice(0,4)?retrieved.slice(5):retrieved)} {c.collected}</>}</span>
         <button className="k-link" onClick={()=>setSheet('info')}>{t('자료 기준','Sources','资料来源','データ基準')}<Icon name="right" size={14}/></button>
       </div>
       {lang!=='ko'&&<div ref={mountSettings} className="k-settings-row"/>}

@@ -71,7 +71,7 @@ test('Chinese rest intervals and unknown classifications retain their distinct m
 test('calendar, holiday disclosures, monthly chart, staff and arrival render in Chinese in normal and missing states',()=>{
  const render=(failed:boolean)=>renderToStaticMarkup(h(AirportFocusData.Provider,{value:{asOf:failed?'':'2026-10-28',trends:failed?[]:[{code:'JP',label:'일본',points:[{month:'2026-08',departures:1000},{month:'2026-09',departures:2000}]}],checkedAt:null,preview:true,failed}},h('div',null,
   h(HolidayList,{lang:'zh',full:true}),h(CountryTrends,{lang:'zh',full:true}),
-  h(StaffBriefing,{lang:'zh',day:'2026-10-28',peak:null,changes:[],flights:{day:'2026-10-28',countries:[],scope:'all',status:'MISSING'},retrievedAt:null}),h(Arrival,{lang:'zh'}))));
+  h(StaffBriefing,{lang:'zh',day:'2026-10-28',changes:[],flights:{day:'2026-10-28',countries:[],scope:'all',status:'MISSING'},retrievedAt:null}),h(Arrival,{lang:'zh'}))));
  for(const failed of [false,true])assert.doesNotMatch(visible(render(failed)),hangul);
  const events=preparationEvents('2026-10-28');
  for(const month of ['2026-10','2026-11','2026-12','2027-01'])assert.doesNotMatch(visible(renderToStaticMarkup(h(PreparationCalendar,{lang:'zh',events:preparationEventsInMonth(events,month),month,today:'2026-10-28',onMonthChange:()=>{}}))),hangul);

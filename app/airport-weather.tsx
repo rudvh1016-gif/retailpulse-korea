@@ -5,6 +5,18 @@ import type {AirportMetarSnapshot} from '../lib/airport-metar-store';
 // Styles are supplied by the existing global CSS, so Node renderers can import this component.
 const styles={"body":"airport-weather-body","basis":"airport-weather-basis","metrics":"airport-weather-metrics","details":"airport-weather-details"};
 
+const airportPage='https://amo.kma.go.kr/weather/airport.do?icaoCode=RKSI';
+function WeatherMark({sky}:{sky:'clear'|'cloudy'|'rain'|'snow'|'mixed'|'unknown'}){
+  const cloud=<path d="M6.1 17.4a4.6 4.6 0 0 1-.7-9.15A6.85 6.85 0 0 1 18.65 9a4.2 4.2 0 1 1 .1 8.4Z" fill="#cddef4" stroke="#567cac" strokeWidth="1.45"/>;
+  return <svg width="24" height="24" viewBox="0 0 24 24" strokeLinecap="round" strokeLinejoin="round" fill="none" aria-hidden="true">
+    {sky==='clear'?<><circle cx="12" cy="12" r="6" fill="#ffbd28" stroke="#ef950d" strokeWidth="1.2"/><path d="M12 1v2.3M12 20.7V23M1 12h2.3m17.4 0H23M4.2 4.2l1.65 1.65M18.15 18.15l1.65 1.65M4.2 19.8l1.65-1.65M18.15 5.85l1.65-1.65" stroke="#ef950d" strokeWidth="1.8"/></>:
+      sky==='cloudy'?<g transform="translate(0 2)">{cloud}</g>:
+      sky==='rain'||sky==='mixed'?<><g transform="translate(1 0) scale(.91)">{cloud}</g><path d="M7.4 18.8 6 21.6m11.8-2.8-1.4 2.8" stroke="#1573ef" strokeWidth="2"/><path d={sky==='mixed'?'M11 18v5m-2-4 4 3m-4 0 4-3':'M12 18.8l-1.4 3.6'} stroke="#1573ef" strokeWidth="1.6"/></>:
+      sky==='snow'?<path d="M12 1.5v21M3 6.75l18 10.5M3 17.25l18-10.5M8.8 3.5 12 6.6l3.2-3.1M8.8 20.5l3.2-3.1 3.2 3.1M3.1 10.5l4.4-1.1-1.2-4.3m11.4 13.8-1.2-4.3 4.4-1.1M3.1 13.5l4.4 1.1-1.2 4.3M17.7 5.1l-1.2 4.3 4.4 1.1" stroke="#1573ef" strokeWidth="1.7"/>:
+      <><path d="M8.7 13.1V5a3.3 3.3 0 0 1 6.6 0v8.1a5 5 0 1 1-6.6 0ZM12 16V8" stroke="currentColor" strokeWidth="1.8"/><circle cx="12" cy="17" r="2.4" fill="currentColor"/></>}
+  </svg>;
+}
+
 const copy={
  ko:{ground:'인천공항 지상 관측 · RKSI',loading:'관측 자료 확인 중',stale:'오래된 관측',wind:'지상풍',temperature:'기온',observed:'관측 시각',retrieved:'조회 시각',details:'상세 정보',direction:'방향',dewpoint:'이슬점',visibility:'시정',source:'공식 출처',scope:'지상 관측이며 항공편의 안전을 판단하는 자료가 아닙니다.'},
  en:{ground:'Incheon Airport ground observation · RKSI',loading:'Checking stored observations',stale:'Older observation',wind:'Surface wind',temperature:'Temperature',observed:'Observed',retrieved:'Retrieved',details:'Details',direction:'Direction',dewpoint:'Dewpoint',visibility:'Visibility',source:'Official source',scope:'Ground observations do not establish route turbulence or flight safety.'},
@@ -52,14 +64,27 @@ export function AirportWeather({ lang, compact=false }: { lang: Lang; compact?: 
   const number=(value:number|undefined)=>typeof value==='number'&&Number.isFinite(value)?value.toLocaleString(locales[lang],{maximumFractionDigits:3}):'—';
   const wind=observation?.measurements.meanWindSpeed,temp=observation?.measurements.airTemperature;
   if(compact){
-    if(!current||(!temp&&!wind))return null;
-    return <details className="glance-weather" data-testid="glance-weather">
-      <summary><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M3 8h10a3 3 0 1 0-3-3M2 12h17a3 3 0 1 0-3-3M5 16h8a3 3 0 1 1-3 3"/></svg>
-       <span>인천공항 기준</span>{temp&&<b>{number(temp.value)} {temp.unit==='Cel'?'°C':temp.unit}</b>}{wind&&<span>지상풍 {number(wind.value)} {wind.unit==='[kn_i]'?'kt':wind.unit}</span>}
-       <time dateTime={observation.observedAt}>{clock(observation.observedAt,lang)}</time>
-      </summary>
-      <p>{t.ground} · {t.observed} {clock(observation.observedAt,lang)} · <a href={snapshot.sourceUrl} rel="noreferrer" target="_blank">기상청 관측 자료 ↗</a></p>
-    </details>;
+    const outlook=(snapshot as (AirportMetarSnapshot & {forecast?:{condition:string;temperature:number;issuedAt:string;targetAt:string}})|null)?.forecast;
+    const hour=Date.parse(outlook?.targetAt??''),issued=Date.parse(outlook?.issuedAt??'');
+    const observed=current&&temp&&Math.abs(temp.value)<=100&&Date.parse(observation.observedAt)<=now&&
+      new Date(Date.parse(observation.observedAt)+9*3600000).toISOString().slice(0,10)===new Date(now+9*3600000).toISOString().slice(0,10);
+    const projected=!observed&&outlook&&Number.isFinite(outlook.temperature)&&Math.abs(outlook.temperature)<=60
+      &&hour<=now&&now<hour+3600000&&issued<=now&&now-issued<12*3600000;
+    const condition=observed?observation.condition:projected?outlook.condition:undefined;
+    const reading=observed?temp.value:projected?outlook.temperature:null;
+    const display=reading===null?'—°C':(Math.round(reading*10)/10).toLocaleString('ko-KR')+'°C';
+    const symbol=condition==='rain'?'rain':condition==='snow'?'snow':condition==='mixed'?'mixed':
+      condition==='clear'?'clear':condition==='cloudy'?'cloudy':'unknown';
+    const label={clear:'맑음',cloudy:'구름',rain:'비',snow:'눈',mixed:'비와 눈',unknown:''}[symbol];
+    const detail=observed?clock(observation.observedAt,lang)+' 관측':projected?clock(outlook.targetAt,lang)+' 예보':'관측 자료 확인 중';
+    const caption=['인천공항 날씨',label,reading===null?'':display,detail,'항공기상청에서 보기 (새 창)'].filter(Boolean).join(' · ');
+    return <a className="glance-weather-entry" href={airportPage} rel="noopener noreferrer" target="_blank"
+      aria-label={caption} title={caption} data-testid={observed?'glance-weather':projected?'glance-forecast':undefined}
+      data-condition={symbol}>
+      <WeatherMark sky={symbol}/>
+      <b>{display}</b>{projected&&<small>예보</small>}
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="1.7" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg>
+    </a>;
   }
   const title = { ko: '공항 날씨', en: 'Airport weather', zh: '机场天气', ja: '空港の天気' }[lang];
   const unavailable = {

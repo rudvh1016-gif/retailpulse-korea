@@ -26,4 +26,6 @@
 
 /* Keep the comparison date, including both parentheses, on its own compact line. */
 .flight-summary-heading{display:block;font-size:calc(1em - 1px)}
-.flight-comparison-baseline{display:block;white-space:nowrap}
+.flight-week-line{display:block;margin-top:4px;font-size:14px;line-height:1.5;font-weight:540;color:#435976;word-break:keep-all}
+.flight-week-line .change-rate,.flight-comparison-baseline{display:inline-block;white-space:nowrap}
+.flight-comparison-baseline{font-size:13px;color:#526780}

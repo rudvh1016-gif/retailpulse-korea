@@ -108,3 +108,17 @@ test('external entities cannot escape the pure bounded parser through the new bo
   const input = response([`<!DOCTYPE x SYSTEM "https://example.invalid/secret">${xml()}`]);
   assert.equal(normalizeAirportMetar(input).status, 'SCHEMA_UNVERIFIED');
 });
+
+test('only observed RKSI weather symbols survive, never a trend, foreign link or inferred sunshine',()=>{
+ const symbol=(part:string,tail='')=>normalizeAirportMetar(response([xml()
+   .replace('</iwxxm:MeteorologicalAerodromeObservation>',part+'</iwxxm:MeteorologicalAerodromeObservation>')
+   .replace('</iwxxm:METAR>',tail+'</iwxxm:METAR>')])).observation?.condition;
+ const present=(code:string)=>'<iwxxm:presentWeather xlink:href="http://codes.wmo.int/306/4678/'+code+'"/>';
+ assert.equal(symbol(present('-RA')),'rain');
+ assert.equal(symbol(present('SHSN')),'snow');
+ assert.equal(symbol(present('RASN')),'mixed');
+ assert.equal(symbol('<iwxxm:cloud><iwxxm:amount xlink:href="http://codes.wmo.int/49-2/CloudAmountReportedAtAerodrome/BKN"/></iwxxm:cloud>'),'cloudy');
+ assert.equal(symbol('',present('RA')),undefined);
+ assert.equal(symbol(present('RA').replace('codes.wmo.int','example.com')),undefined);
+ assert.equal(symbol(''),undefined);
+});

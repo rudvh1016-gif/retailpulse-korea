@@ -633,7 +633,7 @@ export default function Home({ initialLang = "ko", initialView = "airport-glance
         </nav>
         {view === "airport-glance" && <div className="k-header-actions" ref={setGlanceActions} />}
         {glanceSettings ? createPortal(headerTools,glanceSettings) : headerTools}
-        {lang==='ko'&&<ServiceDirectory href={navigationHref}/>}
+        <ServiceDirectory lang={lang} href={navigationHref} label={navLabel}/>
       </header>
       </div>
 

@@ -20,7 +20,7 @@ async function openPanel(page:Page){
  if(last&&last.serviceDateKst<today){
   await expect(prior).toHaveCount(1);
   await expect(prior).toContainText('지난 확인 환율');
-  await expect(prior.locator(`time[datetime="${last.serviceDateKst}"]`)).toHaveText(last.serviceDateKst);
+  await expect(prior.locator(`time[datetime="${last.serviceDateKst}"]`)).toHaveText(last.serviceDateKst.replaceAll('-', '/'));
   await expect(prior.locator(`time[datetime="${last.verifiedAt}"]`)).toBeVisible();
   const amount=new Intl.NumberFormat('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2}).format(last.krwPerUnit);
   await expect(prior).toContainText(`1 USD = ${amount}원`);
@@ -43,7 +43,7 @@ async function openHistory(page:Page,info:TestInfo){
   test.skip(true,`Live stored history unavailable (HTTP ${response.status()}); interaction is not verified.`);
  }
  const history=data as DutyFreeRecent;
- await expect(panel.locator('figcaption')).toContainText(`${history.start} ~ ${history.end} KST`);
+ await expect(panel.locator('figcaption')).toContainText(`${history.start.replaceAll('-', '/')} ~ ${history.end.replaceAll('-', '/')} KST`);
  const observed=history.days.flatMap((day,index)=>day.krwPerUsd===null?[]:[index]);
  if(!observed.length){
   await expect(panel.locator('.duty-free-monthly [role="status"]')).toHaveText('자료 없음');
@@ -53,7 +53,7 @@ async function openHistory(page:Page,info:TestInfo){
  console.log('LIVE_FX_HISTORY',JSON.stringify({asOfDateKst:history.asOfDateKst,start:history.start,end:history.end,observedDays:history.observedDays,days:history.days}));
  return {panel,history,observed};
 }
-const exact=(data:DutyFreeRecent,i:number)=>`${data.days[i].date} · ${new Intl.NumberFormat('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2}).format(data.days[i].krwPerUsd!)} KRW / USD`;
+const exact=(data:DutyFreeRecent,i:number)=>`${data.days[i].date.replaceAll('-', '/')} · ${new Intl.NumberFormat('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2}).format(data.days[i].krwPerUsd!)} KRW / USD`;
 
 test('live exchange summary shows only genuine today evidence',async({page},info)=>{
  await page.setViewportSize({width:390,height:844});const {panel,snapshot,httpStatus,received,navigation}=await openPanel(page);
@@ -83,7 +83,7 @@ test('live exchange ordinary desktop hover reads exact stored dates without clic
  const slider=panel.getByRole('slider');await slider.scrollIntoViewIfNeeded();const bounds=(await slider.boundingBox())!;
  for(const i of [observed[0],observed.at(-1)!]){
   await page.mouse.move(bounds.x+bounds.width*(48+i*256/6)/332,bounds.y+bounds.height-16);
-  await expect(panel.locator('.duty-free-month-readout')).toHaveText(exact(history,i));await expect(slider.getByRole('tooltip')).toContainText(history.days[i].date);
+  await expect(panel.locator('.duty-free-month-readout')).toHaveText(exact(history,i));await expect(slider.getByRole('tooltip')).toContainText(history.days[i].date.replaceAll('-', '/'));
   const tip=(await slider.getByRole('tooltip').boundingBox())!;expect(tip.x).toBeGreaterThanOrEqual(bounds.x-1);expect(tip.x+tip.width).toBeLessThanOrEqual(bounds.x+bounds.width+1);
  }
  await panel.locator('.duty-free-rate-detail').screenshot({path:info.outputPath('live-exchange-hover-1280.png')});

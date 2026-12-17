@@ -38,23 +38,10 @@ for(const width of [390,1440])test(`briefing label removal and peer typography l
  await expect(report).not.toContainText('숫자 비교 기준');
  if(width===390)await expectCompactMetricGap(report);
  expect(await page.locator('.kt-home-stories').evaluate(node=>node.lastElementChild?.classList.contains('focus-preparation-brief'))).toBe(true);
- const flow=page.locator('.glance-insights[aria-labelledby="airport-staff-briefing-title"]'),reference=flow.locator('.staff-brief-grid>section:first-child>p').first();
- if(width<=600){
-  await expect(flow.locator('.airport-staff-briefing')).toHaveCount(0);
-  await expect(flow.getByTestId('glance-key-upcoming')).toBeVisible();
-  await expect(page.locator('.k-countries')).toBeVisible();
- }else{
-  await expect(reference).toBeVisible();
-  // Capture one synchronous DOM snapshot: public data may refresh the holiday
-  // list between awaits, so a previously enumerated nth locator can disappear.
-  const typography=await flow.evaluate(root=>{
-   const peer=root.querySelector('.staff-brief-grid>section:first-child>p')!;
-   const read=(el:Element)=>{const s=getComputedStyle(el);return {fontFamily:s.fontFamily,fontSize:s.fontSize,lineHeight:s.lineHeight,fontWeight:s.fontWeight};};
-   return {reference:read(peer),bodies:[...root.querySelectorAll('.staff-brief-grid>section:first-child>p')].map(read)};
-  });
-  await expect(flow.locator('.staff-brief-grid>section')).toHaveCount(1);
-  expect(typography.bodies.length).toBeGreaterThan(0);
-  for(const body of typography.bodies)expect(body).toEqual(typography.reference);
- }
+ const flow=page.locator('.glance-insights[aria-labelledby="airport-staff-briefing-title"]');
+ await expect(flow.locator('.airport-staff-briefing')).toHaveCount(0);
+ await expect(flow.getByRole('link',{name:/시간대·터미널 자세히/})).toHaveCount(0);
+ await expect(flow.getByTestId('glance-key-upcoming')).toBeVisible();
+ await expect(page.locator('.k-countries')).toBeVisible();
  await page.screenshot({path:info.outputPath(`briefing-polish-${width}.png`),fullPage:true});
 });

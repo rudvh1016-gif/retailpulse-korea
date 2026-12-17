@@ -38,15 +38,41 @@ for (const width of [360, 390, 1440]) {
   });
 }
 
+test('the home link works even before the deferred guide script runs', async({page})=>{
+  await page.route('**/guide/guide.js', route=>route.abort());
+  await page.goto('/service-guide.html');
+  await page.getByRole('link',{name:'한눈에 열기',exact:true}).click();
+  await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
+  await expect(page).toHaveURL(/\/ko$/);
+  expect(await page.evaluate(()=>localStorage.getItem('koretail:service-guide:entered'))).toBe('1');
+  await page.reload();
+  await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
+});
+
 test('fresh briefing link bypasses introduction', async ({page})=>{
   await page.goto('/ko?insight=briefing');
   await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
   await expect(page).toHaveURL(/\/ko\?insight=briefing$/);
 });
 
+for (const scenario of ['standalone','same site','tracking link']) {
+  test('first Korean home visit via '+scenario, async({page,baseURL})=>{
+    if(scenario==='standalone') await page.addInitScript(()=>Object.defineProperty(navigator,'standalone',{value:true}));
+    const path=scenario==='tracking link'?'/ko?utm_source=share&fbclid=test':'/ko';
+    await page.goto(path,scenario==='same site'?{referer:baseURL+'/ko'}:{});
+    await expect(page.locator('header .go')).toBeVisible();
+    await page.locator('header .go').click();
+    await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
+    await page.goto(path);
+    await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
+  });
+}
+
 test('blocked storage does not cause a redirect loop',async({page})=>{
   await page.addInitScript(()=>{Storage.prototype.setItem=()=>{throw new DOMException('disabled')}});
   await page.goto('/ko');
+  await expect(page.locator('header .go')).toBeVisible();
+  await page.locator('header .go').click();
   await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
   await expect(page).toHaveURL(/\/ko$/);
 });
@@ -248,9 +274,12 @@ for (const width of [320, 390, 1440]) {
     await open.click();
     await expect(preview).toBeVisible();
     const text=preview.locator('pre');
-    for(const part of ['공항 매장 근무 보고','2026-12-16 · T2','09:00–10:00 · 28편','일본행 83편','중국 본토행 40편','미국행 20편','베트남행 15편','대만행 11편','태국행 9편','△ 21편 (△ 9%)','△ 18.4편 (△ 8%)','2026-12-16 18:28 KST']) {
+    for(const part of ['공항 매장 근무 보고','2026-12-16 · T2','09:00–10:00 · 28편','일본행 83편','중국 본토행 40편','미국행 20편','베트남행 15편','대만행 11편','태국행 9편','△ 21편 (△ 9%)','△ 18.4편 (△ 8%)','인천국제공항공사 운항자료 수집','2026년 12월 16일 18:28 KST']) {
       await expect(text).toContainText(part);
     }
+    expect(await text.textContent()).toContain('\n\n인천국제공항공사 운항자료 수집\n2026년 12월 16일 18:28 KST');
+    expect(await text.locator('.office-stamp').evaluate(el=>el.getClientRects().length)).toBe(1);
+    expect(await text.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
     await expect(text).not.toContainText('본사 요청 사항');
     await page.keyboard.press('Escape');
     await expect(open).toBeFocused();

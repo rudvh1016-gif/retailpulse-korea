@@ -331,6 +331,8 @@ approvedCanonicalPatches['app/airport-view.tsx'].unshift(
  [`          {lang==='ko'&&<NavigationIcon name={item==='stores'?'business':item}/>}\n`,''],
 );
 approvedCanonicalPatches['app/retailpulse-app.tsx'].unshift(
+ // The same directory now serves all four locales.
+ [`<ServiceDirectory lang={lang} href={navigationHref} label={navLabel}/>`,`{lang==='ko'&&<ServiceDirectory href={navigationHref}/>}`],
  [`{lang==='ko'&&<NavigationIcon name="notice"/>}`,''],
  [`{lang==='ko'&&<NavigationIcon name="about"/>}`,''],
  [`{lang==='ko'&&<NavigationIcon name={item==='airport-countries'?'where-to':item==='airport-prepare'?'today':item}/>}`,''],

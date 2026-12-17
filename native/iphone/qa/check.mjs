@@ -28,11 +28,14 @@ try{
   await page.addInitScript({content:'((trial)=>{'+script+'})('+JSON.stringify(trial)+')'});
   await page.goto(origin+'/record');
   const before=await page.evaluate(()=>({
+   guide:localStorage.getItem('koretail:service-guide:entered'),
    status:localStorage.getItem('koretail-analytics-consent-v1'),
    settings:JSON.parse(localStorage.getItem('koretail-business-v1')),
    report:JSON.parse(localStorage.getItem('koretail-report-v1-team')),
   }));
   assert.equal(before.status,'false');
+  assert.equal(before.guide,null,'The shared site controls the first-visit guide');
+  await page.evaluate(()=>localStorage.setItem('koretail:service-guide:entered','1'));
   assert.equal(before.settings.terminal,'T2');
   assert.deepEqual(before.settings.hours,prefs.shift);
   assert.equal(before.report.entries['2026-08-31/T2/all'].request,'다음 조 확인');
@@ -45,6 +48,7 @@ try{
   await page.goto(origin+'/ko');
   await page.locator('.app[data-hydrated=true] .bottom-nav').waitFor({timeout:12000});
   assert.equal(await page.evaluate(()=>localStorage.getItem('koretail-report-v1-team')),null);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('koretail:service-guide:entered')),'1');
   const status=await page.locator('#root>[role=status]').innerText();
   assert.match(status,[320,430].includes(width)?/저장된 예보가 없습니다/:/저장본/);
   const links=page.locator('.bottom-nav a');

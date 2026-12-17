@@ -1,4 +1,5 @@
 'use client';
+import {displayDate} from '../lib/display-date';
 import {readStoredJson} from '../lib/read-stored-json';
 import {useEffect,useId,useRef,useState} from 'react';
 import {UiLineIcon} from './ui-line-icon';
@@ -23,7 +24,7 @@ export function DutyFreeMonthlyTrend({lang}:{lang:Lang}){
  const values=data?.days.flatMap(row=>row.krwPerUsd===null?[]:[row.krwPerUsd])??[];
  const low=values.length?Math.max(0,Math.floor((Math.min(...values)-5)/10)*10):0,high=values.length?Math.max(low+10,Math.ceil((Math.max(...values)+5)/10)*10):10;
  const x=(i:number)=>48+i*256/6,y=(value:number)=>130-(value-low)/(high-low)*80;
- const label=(i:number)=>{const row=data!.days[i];return `${row.date} · ${row.krwPerUsd===null?words.missing:number.format(row.krwPerUsd)+' KRW / USD'}`;};
+ const label=(i:number)=>{const row=data!.days[i];return `${displayDate(row.date)} · ${row.krwPerUsd===null?words.missing:number.format(row.krwPerUsd)+' KRW / USD'}`;};
  const select=(clientX:number,element:HTMLDivElement)=>{if(!data)return;const bounds=element.getBoundingClientRect();setActive(Math.max(0,Math.min(6,Math.round((((clientX-bounds.left)/bounds.width)*332-48)/256*6))));};
  const chosen=active===null?null:data?.days[active];
  return <section className="duty-free-monthly duty-free-recent">
@@ -37,14 +38,14 @@ export function DutyFreeMonthlyTrend({lang}:{lang:Lang}){
      onPointerMove={event=>{if(dragging.current||event.pointerType==='mouse')select(event.clientX,event.currentTarget);}} onPointerLeave={event=>{if(event.pointerType==='mouse'&&!dragging.current&&event.currentTarget!==document.activeElement)setActive(null);}} onPointerUp={()=>{dragging.current=false;}} onPointerCancel={()=>{dragging.current=false;setActive(null);}} onLostPointerCapture={()=>{dragging.current=false;}} onBlur={()=>{setActive(null);dragging.current=false;}}
      onKeyDown={event=>{const current=active??6,next=event.key==='ArrowRight'?Math.min(6,current+1):event.key==='ArrowLeft'?Math.max(0,current-1):event.key==='Home'?0:event.key==='End'?6:null;if(next!==null){event.preventDefault();setActive(next);}else if(event.key==='Escape'){event.preventDefault();event.stopPropagation();setActive(null);}}}>
      {chosen&&<div className="duty-free-recent-tooltip" role="tooltip" style={{left:`clamp(0px, calc(${x(active!)/332*100}% - 80px), calc(100% - 160px))`}}>
-      <div className="duty-free-tooltip-date"><time dateTime={chosen.date}>{chosen.date}</time><span>KST</span></div>
+      <div className="duty-free-tooltip-date"><time dateTime={chosen.date}>{displayDate(chosen.date)}</time><span>KST</span></div>
       <div className="duty-free-tooltip-value">{chosen.krwPerUsd===null?<strong>{words.missing}</strong>:<><strong>{number.format(chosen.krwPerUsd)}</strong><span> KRW / USD</span></>}</div>
      </div>}
      <svg viewBox="0 0 332 178" aria-hidden="true" focusable="false">
       {values.length>0&&[low,(low+high)/2,high].map(tick=><g key={tick}><line x1="48" x2="304" y1={y(tick)} y2={y(tick)} stroke="#e3e8ed" strokeWidth=".75"/><text x="40" y={y(tick)+3} textAnchor="end">{Math.round(tick).toLocaleString(lang)}</text></g>)}
       {active!==null&&<line className="duty-free-recent-guide" x1={x(active)} x2={x(active)} y1="42" y2="139"/>}
       {data.days.map((row,i)=>{const previous=data.days[i-1];return <g key={row.date}>
-       <text x={x(i)} y="158" textAnchor="middle" className={active===i?'duty-free-recent-date-active':undefined}>{row.date.slice(5)}</text>
+       <text x={x(i)} y="158" textAnchor="middle" className={active===i?'duty-free-recent-date-active':undefined}>{displayDate(row.date.slice(5))}</text>
        {row.krwPerUsd!==null?<>
         {previous?.krwPerUsd!==null&&previous?.krwPerUsd!==undefined&&<line data-rate-segment x1={x(i-1)} y1={y(previous.krwPerUsd)} x2={x(i)} y2={y(row.krwPerUsd)} stroke="#28445f" strokeWidth="1.25"/>}
         <circle data-rate-date={row.date} cx={x(i)} cy={y(row.krwPerUsd)} r={active===i?4:2.5} fill="white" stroke="#28445f" strokeWidth="1.25"/>
@@ -53,7 +54,7 @@ export function DutyFreeMonthlyTrend({lang}:{lang:Lang}){
      </svg>
     </div>
     <p id={`${id}-readout`} className="duty-free-month-readout" aria-live="polite">{active===null?words.choose:label(active)}</p>
-    <figcaption>{data.start} ~ {data.end} KST · {data.observedDays}/7 · KRW / USD{data.missingDates.length?` · ${data.missingDates.length} ${({ko:'일 누락',en:'days missing',zh:'天缺失',ja:'日欠測'})[lang]}`:''}</figcaption>
+    <figcaption>{displayDate(data.start)} ~ {displayDate(data.end)} KST · {data.observedDays}/7 · KRW / USD{data.missingDates.length?` · ${data.missingDates.length} ${({ko:'일 누락',en:'days missing',zh:'天缺失',ja:'日欠測'})[lang]}`:''}</figcaption>
    </figure>}
   </div>}
  </section>;

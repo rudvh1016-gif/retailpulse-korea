@@ -1,4 +1,5 @@
 'use client';
+import {displayDate} from '../lib/display-date';
 import {AirportRouteCountryPassengers} from './airport-route-country-passengers';
 import './airport-reading.css';
 import { contextText } from './operational-context';
@@ -36,7 +37,7 @@ function kstClock(iso: string, date: string): string {
   const at = Date.parse(iso);
   if (!Number.isFinite(at)) return '';
   const kst = new Date(at + 9 * 3_600_000).toISOString();
-  return `${kst.slice(0, 10) === date ? '' : `${kst.slice(5, 10)} `}${kst.slice(11, 16)} KST`;
+  return `${kst.slice(0, 10) === date ? '' : `${displayDate(kst.slice(5, 10))} `}${kst.slice(11, 16)} KST`;
 }
 
 const SIDE_FILL: Record<string, string> = { EAST: 'var(--blue)', WEST: 'var(--green)', CENTER: 'var(--muted)', UNVERIFIED: 'var(--paper)' };

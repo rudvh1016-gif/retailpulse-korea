@@ -4,7 +4,7 @@ import { useLayoutEffect, useId, useRef, useState } from 'react';
 import {animateChoice} from './use-choice-motion';
 import styles from './copy-confirmation.module.css';
 import type { Lang } from './retailpulse-data';
-import { shareCopy, shareText, type ShareDocument } from '../lib/prep-share';
+import { shareCopy, shareText, shareLine, type ShareDocument } from '../lib/prep-share';
 import {useShiftWriter} from './shift-writer';
 import type {ReportFacts} from '../lib/report-writer';
 import { handoffTasks } from '../lib/shift-handoff';
@@ -12,6 +12,13 @@ import { wrapText } from '../lib/share-wrap';
 import { trackPersonalEvent } from '../lib/personal-analytics';
 
 type ShareStatus = 'idle' | 'copied' | 'copyFailed' | 'imageReady' | 'imageFailed' | 'shareChosen' | 'shareCancelled' | 'shareFailed';
+
+function ShiftPreview({doc}:{doc:ShareDocument}){
+  return <><strong>[{doc.title}]</strong>{doc.lines.map((line,index)=>
+    <span key={index} className={'preview-'+line.kind}>{'\n'}{line.url
+      ?<>{line.paragraph?'\n':''}<a href={line.url}>{line.text}</a></>
+      :line.timestamp?<span className="preview-time">{line.text}</span>:shareLine(line)}</span>)}</>;
+}
 
 const IMAGE_WIDTH = 1080;
 const PAD = 72;
@@ -43,9 +50,11 @@ export async function renderShareImage(doc: ShareDocument, fontFamily: string): 
   };
   place('title', doc.title);
   for (const line of doc.lines) {
+    if(line.paragraph)y+=26;
     if (line.kind === 'heading') { y += 18; laid.push({ style: 'heading', text: '', y: y + 4, rule: true }); place('heading', line.text, 12); }
     else if (line.kind === 'note') place('note', line.text, 6);
     else place(line.kind, line.text);
+    if(line.url)place('note',line.url);
   }
   canvas.width = IMAGE_WIDTH;
   // Do not export a cropped report.
@@ -147,8 +156,8 @@ export function PrepShare({ lang, doc, handoff, facts, fileName, analytics = {},
     {picker}
     {report&&<div className="writer-layout">{editor}<section className="writer-result" aria-label="공유할 내용">
       <strong>공유 미리보기</strong>
-      <pre data-testid="report-preview">{text}</pre>
-      <p className="writer-help">선택한 자료와 입력한 문구가 함께 전달됩니다. 보내기 전에 확인하세요.</p>
+      <pre data-testid="report-preview"><ShiftPreview doc={selected}/></pre>
+      <p className="writer-help">선택한 자료와 작성한 내용이 함께 공유돼요</p>
     </section></div>}
     {handoff&&!report&&<div className="shift-handoff">
       {!detailed&&lang==='ko'&&<label className="shift-task">다음 조에 전달할 일
@@ -157,7 +166,7 @@ export function PrepShare({ lang, doc, handoff, facts, fileName, analytics = {},
        </select>
       </label>}
       <label><input type="checkbox" name="detailed-share" checked={detailed} onChange={event=>setDetailed(event.target.checked)}/>{detailChoice}</label>
-      {detailed?<p role="status">{warning}</p>:<pre data-testid="handoff-preview" className="prep-share-preview">{text}</pre>}
+      {detailed?<p role="status">{warning}</p>:<pre data-testid="handoff-preview" className="prep-share-preview"><ShiftPreview doc={selected}/></pre>}
     </div>}
     <div className="prep-share-actions">
       <button type="button" className={styles.button} onClick={copy}>{shareCopy.copy[lang]}<svg ref={confirmation} className={styles.check} data-copied={status==='copied'} viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="m3 8 3 3 7-7" fill="none" stroke="currentColor" strokeWidth="1.5"/></svg></button>
@@ -168,6 +177,6 @@ export function PrepShare({ lang, doc, handoff, facts, fileName, analytics = {},
     {fallback && <label className="prep-share-fallback">{shareCopy.selectable[lang]}
       <textarea readOnly value={text} rows={12} onFocus={(event) => event.currentTarget.select()} data-testid="share-fallback"/>
     </label>}
-    {!report&&<details className="prep-evidence" key={String(detailed)} open={detailed||undefined}><summary>{handoff?previewTitle:shareCopy.preview[lang]}</summary><pre className="prep-share-preview" data-testid="share-preview">{shareText(doc)}</pre></details>}
+    {!report&&<details className="prep-evidence" key={String(detailed)} open={detailed||undefined}><summary>{handoff?previewTitle:shareCopy.preview[lang]}</summary><pre className="prep-share-preview" data-testid="share-preview">{handoff?<ShiftPreview doc={doc}/>:shareText(doc)}</pre></details>}
   </div>;
 }

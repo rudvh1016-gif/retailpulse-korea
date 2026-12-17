@@ -240,7 +240,7 @@ for (const width of [320, 393, 1440]) test(`home header shows a dated rate witho
   const header = page.locator('.topbar');
   const summary = header.locator('.k-exchange summary');
   await expect(summary.getByTestId('duty-free-rate')).toHaveText('1 USD = 1,343.40원');
-  await expect(summary.locator('time')).toHaveText('10-08 11:49 KST');
+  await expect(summary.locator('time')).toHaveText('10/08 11:49 KST');
   await expect(summary).toBeInViewport({ratio: 1});
   await expect(header.locator('.k-exchange details')).not.toHaveAttribute('open');
   const heading = page.locator('.airport-insight-shell > .glance-heading h1');
@@ -265,7 +265,7 @@ for (const width of [320, 393, 1440]) test(`home header shows a dated rate witho
   await page.clock.setFixedTime(new Date('2026-10-09T03:00:00Z'));
   await page.reload();
   await expect(summary.getByTestId('previous-duty-free-rate')).toHaveText('1 USD = 1,343.40원');
-  await expect(summary).toContainText('적용일 2026-10-08');
+  await expect(summary).toContainText('적용일 2026/10/08');
   await expect(summary).toContainText('11:49 KST');
   await expect(summary.getByTestId('duty-free-rate')).toHaveCount(0);
 });

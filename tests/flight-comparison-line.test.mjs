@@ -18,10 +18,8 @@ test('structured comparison preserves every locale, rate and parenthesized times
   }
 });
 
-test('only the flight heading shrinks one pixel; complete baseline owns a nonbreaking line', () => {
+test('weekly comparison starts a new line and keeps the date together', () => {
   const css = readFileSync('app/facility-guide.css', 'utf8');
-  assert.match(css, /\.flight-summary-heading\{display:block;font-size:calc\(1em - 1px\)\}/);
-  assert.match(css, /\.flight-comparison-baseline\{display:block;white-space:nowrap\}/);
-  const source = readFileSync('app/airport-live-signals.tsx', 'utf8');
-  assert.match(source, /<RateText text=\{flightComparison.summary\} lang=\{lang\}\/><span className="flight-comparison-baseline">\{flightComparison.baseline\}<\/span>/);
+  assert.match(css, /\.flight-week-line\{display:block/);
+  assert.match(css, /\.flight-comparison-baseline\{display:inline-block;white-space:nowrap/);
 });

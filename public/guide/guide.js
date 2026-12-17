@@ -1,11 +1,7 @@
-// Opening an introduction link never marks the tour complete on its own.
-document.querySelectorAll('a[href="/ko"]').forEach((link) =>
-  link.addEventListener("click", () => {
-    try {
-      localStorage.setItem("koretail:service-guide:entered", "1");
-    } catch {}
-  }),
-);
+// Cached introductions may still have plain home links.
+document.querySelectorAll('a[href="/ko"]').forEach((link) => {
+  link.href = "/ko?entry=glance";
+});
 try {
   sessionStorage.setItem("koretail:service-guide:session", "1");
 } catch {}
@@ -353,9 +349,18 @@ if (office) {
         lines.push(`- ${i ? "②" : "①"} ${label}: △ ${delta}편 (△ ${rate}%) · 비교 기준 ${base}편 · ${period}`);
       });
     }
-    lines.push("인천국제공항공사 운항 자료 · 수집 2026-12-16 18:28 KST", "항공편 수는 승객 수나 매장 방문·매출 예측이 아닙니다");
+    lines.push("", "인천국제공항공사 운항자료 수집", "2026년 12월 16일 18:28 KST", "항공편 수는 승객 수나 매장 방문·매출 예측이 아닙니다");
     if (!memo.hidden) for (const [label, text] of notes) lines.push("", "■ " + label, text);
-    message.textContent = lines.join("\n");
+    message.replaceChildren();
+    lines.forEach((line, i) => {
+      if (i) message.append("\n");
+      if (line.endsWith(" KST")) {
+        const stamp = document.createElement("span");
+        stamp.className = "office-stamp";
+        stamp.textContent = line;
+        message.append(stamp);
+      } else message.append(line);
+    });
     status.textContent = "";
     dialog.showModal();
     message.scrollTop = 0;

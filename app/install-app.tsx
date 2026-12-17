@@ -172,6 +172,15 @@ export function InstallAppButton({ lang, prompt, more = false }: { lang: Install
   const platform = detectInstallPlatform(userAgent,userAgent ? navigator.maxTouchPoints : 0);
   const { installed, deferred, setDeferred, setJustInstalled } = prompt;
 
+  const label = more && lang === "ko" ? guide.title : guide.buttonLabel;
+
+  // Keep the manual guide available in More, including in home-screen mode.
+  useEffect(() => {
+    const close = () => setOpen(false);
+    window.addEventListener("appinstalled", close);
+    return () => window.removeEventListener("appinstalled", close);
+  }, []);
+
   // The introduction menu links directly to the installation guide in More.
   useEffect(() => {
     const url=new URL(window.location.href);
@@ -180,13 +189,13 @@ export function InstallAppButton({ lang, prompt, more = false }: { lang: Install
       url.searchParams.delete("install");
       window.history.replaceState(window.history.state,"",url);
       // Opening from a link does not grant user activation for an OS prompt.
-      if (!installed) setOpen(true);
+      setOpen(true);
     });
     return ()=>cancelAnimationFrame(id);
-  },[installed,more]);
+  },[more]);
 
   useEffect(() => {
-    if (!open || installed) return;
+    if (!open) return;
     const dialog = dialogRef.current;
     if (!dialog) return;
     const trigger = triggerRef.current;
@@ -223,7 +232,7 @@ export function InstallAppButton({ lang, prompt, more = false }: { lang: Install
       dialog.close();
       trigger?.focus({ preventScroll: true });
     };
-  }, [open, installed]);
+  }, [open]);
 
   const pending = useRef(false);
   async function installNow() {
@@ -232,13 +241,13 @@ export function InstallAppButton({ lang, prompt, more = false }: { lang: Install
       guideSeen.current = true;
       trackPersonalEvent('pwa_install_prompt_seen', {language:lang});
     }
-    if (deferred) {
+    if (!installed && deferred) {
       // Keep the user gesture and consume the browser event just once.
       pending.current=true;
       setDeferred(null);
       try {
         await deferred.prompt();
-        if ((await deferred.userChoice).outcome==="accepted") setJustInstalled(true);
+        if ((await deferred.userChoice).outcome==="accepted") { setJustInstalled(true); setOpen(false); }
         return;
       } catch {
         // An expired prompt can still fall back to this browser's manual steps.
@@ -249,13 +258,13 @@ export function InstallAppButton({ lang, prompt, more = false }: { lang: Install
     setOpen(true);
   }
 
-  if (installed) return null;
+  if (installed && !more) return null;
   return <>
     <button
       ref={triggerRef}
       type="button"
       className="install-app-button"
-      aria-label={guide.buttonLabel}
+      aria-label={more ? undefined : label}
       onClick={installNow}
       aria-haspopup="dialog"
       aria-controls="install-dialog"
@@ -264,12 +273,12 @@ export function InstallAppButton({ lang, prompt, more = false }: { lang: Install
       {more ? <>
         <span className="install-logo" aria-hidden="true"/>
         <span className="install-copy">
-          <strong>{guide.buttonLabel}</strong>
-          <span>{platform === "desktop"
+          <strong>{label}</strong>
+          <span aria-hidden={!installed}>{installed ? guide.installedTitle : platform === "desktop"
             ? {ko:"컴퓨터에 코리테일 설치",en:"Install KORETAIL on your computer",zh:"将 KORETAIL 安装到电脑",ja:"パソコンに KORETAIL を追加"}[lang]
             : {ko:"홈 화면에 코리테일 추가",en:"Add KORETAIL to your home screen",zh:"将 KORETAIL 添加到主屏幕",ja:"ホーム画面に KORETAIL を追加"}[lang]}</span>
         </span>
-        <span className="install-action" aria-hidden="true"><GlanceIcon name="download" size={21}/></span>
+        <span className="install-action" aria-hidden="true"><GlanceIcon name={installed ? "right" : "download"} size={21}/></span>
       </> : <>
         <span className="install-app-label">{guide.buttonLabel}</span>
         <span className="install-app-compact-label" aria-hidden="true">{compactLabel}</span>
@@ -296,7 +305,7 @@ export function InstallAppButton({ lang, prompt, more = false }: { lang: Install
             <GlanceIcon name="close" size={22}/>
           </button>
         </div>
-        <InstallSteps lang={lang} platform={platform} userAgent={userAgent} onInstall={deferred ? installNow : undefined}/>
+        <InstallSteps lang={lang} platform={platform} userAgent={userAgent} onInstall={!installed && deferred ? installNow : undefined}/>
       </div>
     </dialog>}
   </>;

@@ -8,7 +8,7 @@ async function staffBriefingFixtures(page:Page){
  for(const [path,json] of [['flights',flights],['airport-months',months],['airport-passenger-stats',passengerStats]] as const)await page.route(`**/api/live/${path}*`,r=>r.fulfill({json}));
  await page.route('**/api/live/passenger-reference*',r=>r.fulfill({json:{status:'UNAVAILABLE',data:null}}));
 }
-for(const width of [320,390,701,1024,1440])test(`one airport-flow section joins key metrics and staff details ${width}`,async({page},info)=>{
+for(const width of [320,390,701,1024,1440])test(`one airport-flow section keeps key metrics without terminal details ${width}`,async({page},info)=>{
  test.setTimeout(120000);await page.setViewportSize({width,height:1000});await page.emulateMedia({reducedMotion:'reduce'});
  await staffBriefingFixtures(page);
  await page.goto('/ko?date=2026-10-19',{waitUntil:'domcontentloaded'});
@@ -25,40 +25,15 @@ for(const width of [320,390,701,1024,1440])test(`one airport-flow section joins 
 
  const basis=holiday.locator('.kt-holiday-detail');
  expect((await basis.locator('summary').boundingBox())!.height).toBeGreaterThanOrEqual(44);
+ await expect(flow.locator('.airport-staff-briefing')).toHaveCount(0);
+ await expect(flow.getByText(/시간대·터미널 자세히/)).toHaveCount(0);
  if(width<=600){
   await expect(page.locator('.k-trend + .glance-insights')).toHaveCount(1);
   await expect(flow.locator('#focus-holidays')).toHaveCount(0);
   await expect(page.locator('.glance-overview-extras #focus-holidays')).toHaveCount(1);
-  await expect(flow.locator('.airport-staff-briefing')).toHaveCount(0);
-  await expect(flow.getByText(/시간대·터미널 자세히/)).toHaveCount(0);
   expect((await page.locator('.k-countries').boundingBox())!.y).toBeGreaterThan((await flow.boundingBox())!.y);
  }else{
-  const briefing=flow.locator('.airport-staff-briefing');await expect(page.locator('.airport-staff-briefing')).toHaveCount(1);await expect(briefing).toContainText('출발 예정편');
-  await expect(briefing.locator('.staff-brief-grid>section')).toHaveCount(1);
-  await expect(briefing.getByText('품목별 확인',{exact:true})).toHaveCount(0);
-  await expect(briefing.locator('.staff-holiday-event')).toHaveCount(0);
-  await expect(briefing).not.toContainText('노선·휴일 준비');
-  const peerBody=briefing.locator('.staff-brief-grid>section').first().locator(':scope>p').first();
-  await expect(peerBody).toHaveCSS('line-height','23.8px');
-  await expect(briefing).not.toContainText('선택일 전체 예정편·확인된 게이트 기준 · 승객 수 아님');
-  await expect(briefing.locator('.staff-brief-heading')).toContainText('2026-10-19');
-  await expect(briefing.locator('.staff-brief-heading')).toContainText('KST 수집');
-  expect(await flow.getByTestId('glance-key-growth').evaluate(e=>e.nextElementSibling?.classList.contains('airport-staff-briefing'))).toBe(true);
-  expect(await briefing.evaluate(e=>e.nextElementSibling?.classList.contains('glance-overview-extras'))).toBe(true);
-  await expect(peerBody).toHaveText(/\.$/);
-  const flowBox=await flow.boundingBox(),briefingBox=await briefing.boundingBox();
-  expect(briefingBox!.width).toBeCloseTo(flowBox!.width,0);
-  await expect(briefing.locator('.staff-brief-heading small')).toHaveCSS('font-size','12px');
-  const sourceBox=await briefing.locator('.staff-brief-heading').boundingBox(),timeBox=await briefing.locator('.staff-brief-grid>section').first().boundingBox();
-  expect(timeBox!.y-(sourceBox!.y+sourceBox!.height)).toBeGreaterThanOrEqual(4);
-  expect(timeBox!.width).toBeCloseTo((await briefing.locator('.staff-brief-grid').boundingBox())!.width,0);
-  const labels=briefing.locator('.staff-terminal-label');expect(await labels.count()).toBeGreaterThan(0);
-  const colors={T1:'rgb(161, 45, 63)',T2:'rgb(36, 87, 166)',CONCOURSE:'rgb(23, 103, 91)'};
-  for(const label of await labels.all()){
-   const terminal=await label.getAttribute('data-terminal') as keyof typeof colors;
-   await expect(label).toHaveCSS('color',colors[terminal]);await expect(label).toHaveCSS('white-space','nowrap');
-   await expect(label.locator('..').locator('..')).toHaveCSS('margin-bottom','12px');
-  }
+  await expect(flow.locator('[data-testid="glance-key-growth"] + .glance-overview-extras')).toHaveCount(1);
  }
  await expect(basis).not.toHaveAttribute('open','');
  await expect(basis.locator('p').first()).not.toBeVisible();
@@ -81,7 +56,7 @@ for(const width of [320,390,701,1024,1440])test(`one airport-flow section joins 
  await flow.scrollIntoViewIfNeeded();await flow.screenshot({path:info.outputPath(`navy-staff-${width}.png`)});
 });
 
-for(const width of [390,650,1440])test(`home briefing links match the nearby calendar action typography at ${width}px`,async({page})=>{
+for(const width of [390,650,1440])test(`home retains the calendar action without terminal details at ${width}px`,async({page})=>{
  await page.setViewportSize({width,height:1000});
  await page.emulateMedia({reducedMotion:'reduce'});
  await staffBriefingFixtures(page);
@@ -105,22 +80,9 @@ for(const width of [390,650,1440])test(`home briefing links match the nearby cal
  const calendar=holidays.getByRole('button',{name:'30일 일정 보기 ↗',exact:true});
  await expect(holidays).not.toHaveAttribute('aria-busy','true');
  await expect(calendar).toBeVisible();
- if(width<=600){
-  await expect(flow.locator('.staff-brief-heading,.staff-brief-grid')).toHaveCount(0);
-  await expect(flow.getByTestId('glance-key-upcoming')).toBeVisible();
-  return;
- }
- const type=['font-family','font-size','font-weight','line-height','letter-spacing'];
- const calendarType=await calendar.evaluate((el,keys)=>keys.map(key=>getComputedStyle(el).getPropertyValue(key)),type);
- await holidays.locator('.kt-holiday-detail summary').first().click();
- for(const [name,path] of [['시간대·터미널 자세히 ↗','airport']]){
-  const link=(path==='airport'?flow:holidays).getByRole('link',{name,exact:true}).first();
-  await expect(link).toHaveAttribute('href',`/ko/${path}?date=${date}`);
-  for(const [i,property] of type.entries())await expect(link).toHaveCSS(property,calendarType[i]);
-  expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  await link.focus();
-  await expect(link).toHaveCSS('outline-style','solid');
- }
+ await expect(flow.locator('.staff-brief-heading,.staff-brief-grid')).toHaveCount(0);
+ await expect(flow.getByTestId('glance-key-upcoming')).toBeVisible();
+ await expect(calendar).toBeEnabled();
 });
 
 test('the briefing follows the forecast only on phones and stays unique across rotation',async({page})=>{
@@ -135,8 +97,7 @@ test('the briefing follows the forecast only on phones and stays unique across r
   await page.setViewportSize({width,height:844});
   await expect(phoneFlow).toHaveCount(width<=600?1:0);
   await expect(page.locator('#airport-staff-briefing-title')).toHaveCount(1);
-  if(width<=600)await expect(gate).toHaveCount(0);
-  else await expect(gate).toHaveText(/\.$/);
+  await expect(gate).toHaveCount(0);
   await expect(page.locator('#focus-holidays')).toHaveCount(1);
  }
 });

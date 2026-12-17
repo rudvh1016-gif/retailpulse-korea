@@ -22,7 +22,7 @@ for(const width of [320,390,430,600,601,700,701,1440])test(`Mobile and desktop c
  await expect(wait).toHaveAccessibleName(/T2 .*1A · 17분 · 10:00 관측/);
  await expect(flow.getByTestId('glance-key-wait')).toHaveCount(0);
  await expect(flow.getByTestId('glance-key-upcoming')).toHaveAttribute('href',/#airport-departure-model-slot$/);
- await expect(flow.locator('.staff-brief-grid>section')).toHaveCount(width<=600?0:1);
+ await expect(flow.locator('.airport-staff-briefing')).toHaveCount(0);
  const waitNumber=wait.locator('b');
  for(const card of await flow.locator(':scope>a').all()){
   const bounds=(await card.boundingBox())!,title=(await card.locator('.airport-flow-item-title').boundingBox())!;
@@ -48,17 +48,10 @@ for(const width of [320,390,430,600,601,700,701,1440])test(`Mobile and desktop c
   expect(codes.every((c,i)=>!i||Math.abs(c.right-codes[i-1].left)<1)).toBe(true);
  }
  {
-  const cards=flow.locator('.staff-brief-grid>section');
   for(const card of await flow.locator(':scope>a').all()){
    await expect(card.locator('h3')).toBeVisible();await expect(card.locator('strong')).toBeVisible();
    await expect(card.locator(':scope>small')).toBeVisible();await expect(card).toHaveAttribute('href',/^\/ko\//);
   }
-  if(width>600){
-   await expect(flow.locator('.staff-brief-heading')).toContainText('출발편');await expect(flow.locator('.staff-brief-heading')).toContainText('수집');
-   await expect(cards.first().getByRole('link')).toHaveAttribute('href',new RegExp(`/ko/airport\\?date=${date}`));
-   await expect(flow.locator('.staff-holiday-event')).toHaveCount(0);
-   expect((await cards.first().boundingBox())!.width).toBeCloseTo((await flow.locator('.staff-brief-grid').boundingBox())!.width,0);
-  }else await expect(flow.locator(".airport-staff-briefing")).toHaveCount(0);
  }
  await wait.focus();await expect(wait).toBeFocused();await expect(wait).toHaveCSS('outline-style','solid');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);

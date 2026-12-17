@@ -84,7 +84,7 @@ export interface ShareInput {
 
 export interface ShareDocument {
   title: string;
-  lines: Array<{ kind: "heading" | "text" | "item" | "note"; text: string }>;
+  lines: Array<{ kind: "heading" | "text" | "item" | "note"; text: string; paragraph?: boolean; timestamp?: boolean; url?: string }>;
 }
 
 const factSource=(fact:PrepFact):PrepSource=>fact.kind==='CROWD_MAX'?'SEOUL_FORECAST':fact.kind==='RAIN_MAX'||fact.kind==='TEMPERATURE_RANGE'?'KMA_FORECAST':fact.kind==='EVENTS'?'TOURAPI_EVENTS':fact.kind==='HOLIDAY'?'HOLIDAY_CALENDAR':fact.kind==='AIRPORT_PEAK'||fact.kind==='AIRPORT_TOTAL'?'A5_FORECAST':'A1_FLIGHTS';
@@ -143,7 +143,12 @@ export function buildShareDocument(input: ShareInput): ShareDocument {
  return {title:'KORETAIL',lines};
 }
 
+export function shareLine(line:ShareDocument['lines'][number]){
+  const prefix=line.kind==='heading'?'■ ':line.kind==='item'?'- ':'';
+  return (line.paragraph||line.kind==='heading'?'\n':'')+prefix+line.text;
+}
+
 export function shareText(document: ShareDocument): string {
-  return [`[${document.title}]`, ...document.lines.map((line) => (line.kind === "heading" ? `\n■ ${line.text}` : line.kind === "item" ? `- ${line.text}` : line.text))]
+  return [`[${document.title}]`, ...document.lines.map(line=>shareLine(line)+(line.url?'\n'+line.url:''))]
     .join("\n").replace(/\n{3,}/g, "\n\n");
 }
