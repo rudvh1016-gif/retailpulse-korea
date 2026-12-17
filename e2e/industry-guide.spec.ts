@@ -64,6 +64,11 @@ for (const lang of ['ko', 'en', 'zh', 'ja'] as const) for (const width of [390, 
     await expect(airport.locator('.airport-operating-context')).not.toContainText(airportStoreAreas.airside.action[lang]);
     await airport.scrollIntoViewIfNeeded();
     await page.screenshot({ path: info.outputPath(`airport-${lang}-${width}.png`) });
+    if(width===390&&lang!=='ko'){
+      await page.evaluate(()=>window.scrollTo({top:850,behavior:'instant'}));
+      await expect.poll(()=>page.evaluate(()=>document.querySelector('.airport-context-nav')!.getBoundingClientRect().top-
+        document.querySelector('.site-header')!.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(-1);
+    }
     const arrivals = { ko: '입국', en: 'ARRIVALS', zh: '入境', ja: '入国' }[lang];
     await page.locator('.airport-context-nav').getByRole('button', { name: arrivals, exact: true }).click();
     await expect(select).toHaveValue('arrival');
