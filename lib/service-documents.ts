@@ -55,7 +55,8 @@ async function publicationRecord() {
 function contact(policy: Policy | null, email: string | null) {
   return email
     ? `<h2>문의 및 개인정보 요청</h2>
-<p>${policy ? '운영자 ' + policy.operator + ' · ' : '코리테일 문의 · '}<a href="mailto:${email}">${email}</a></p>
+<p>${policy ? '운영자 ' + policy.operator + ' · ' : '운영자 코리테일 · '}<a href="mailto:${email}">${email}</a></p>
+${policy ? '' : '<p>문의에 답하기 위해 보내신 이메일 주소와 내용을 확인합니다. 문의 메일과 답변은 답변 완료 후 30일 이내에 삭제합니다.</p>'}
 <p>오류가 난 화면 이름과 발생한 순서만 적어 주세요. 고객 정보, 여권, 항공권, 근무표나 백업 파일은 보내지 마세요.</p>
 <p>열람·정정·삭제 및 처리 정지는 위 메일로 요청하세요. 개인 자료를 공개 게시판에 남기지 마세요.</p>`
     : `<h2>개인정보 문의</h2>

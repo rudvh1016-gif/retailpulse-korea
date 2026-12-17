@@ -80,6 +80,8 @@ test('standalone support never publishes a draft, operator or policy status', as
     for (const raw of [null, draft, '{']) {
       const html = await (await serviceDocument(page, raw, 'help+app@example.test')).text();
       assert.match(html, /data-policy="information" data-contact="available"/);
+      assert.match(html, /운영자 코리테일/);
+      assert.match(html, /답변 완료 후 30일 이내에 삭제/);
       assert.equal(html.split('mailto:').length, 2);
       assert.ok(html.includes('href="mailto:help+app@example.test">help+app@example.test</a>'));
       assert.doesNotMatch(html, /desk@|Example &|unsafe|<h1>개인정보처리방침<\/h1>/);
@@ -87,7 +89,7 @@ test('standalone support never publishes a draft, operator or policy status', as
     const full = await (await serviceDocument(page, JSON.stringify(approved), 'help@example.test')).text();
     assert.match(full, /data-policy="published" data-contact="available"/);
     assert.match(full, /mailto:desk@koretail\.test/);
-    assert.doesNotMatch(full, /help@example/);
+    assert.doesNotMatch(full, /help@example|답변 완료 후 30일/);
   }
 });
 
