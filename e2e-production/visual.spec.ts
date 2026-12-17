@@ -231,7 +231,7 @@ for (const width of viewports) {
     await expect(settings.locator("select")).toBeVisible();
     await settings.locator("summary").click();
     const trigger = page.locator(".more-view > .install-app-button:first-child");
-    await expect(trigger).toHaveAccessibleName("앱처럼 설치");
+    await expect(trigger).toHaveAccessibleName("앱처럼 설치하기");
     await trigger.click();
     const install = page.getByRole("dialog", { name: "앱처럼 설치하기" });
     await expect(install).toBeVisible();
