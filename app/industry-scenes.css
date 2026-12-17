@@ -106,7 +106,7 @@
 #airport-industry-guide .counter-line p {margin:0;font-family:inherit;font-size:14px;font-weight:500;letter-spacing:-.015em;line-height:1.6;color:#15253d}
 #airport-industry-guide .counter-line small {display:block;margin-top:7px;color:var(--counter-sub);font-size:13px;line-height:1.5}
 #airport-industry-guide .counter-card {width:min(92vw,540px);max-height:90dvh;margin:auto;border:0;border-radius:22px;padding:0;background:white;color:#122440}
-#airport-industry-guide .counter-card::backdrop {background:#10233e88;backdrop-filter:blur(5px)}
+#airport-industry-guide .counter-card::backdrop {background:#10233e88}
 #airport-industry-guide .counter-card header {display:flex;align-items:center;justify-content:space-between;padding:8px 10px 0 22px;font-size:15px}
 #airport-industry-guide .counter-card button {width:44px;display:grid;place-items:center}
 #airport-industry-guide .counter-card [lang] {padding:26px 24px 48px;font-size:clamp(21px,5.8vw,29px);font-weight:580;line-height:1.55;word-break:keep-all;overflow-wrap:anywhere;text-wrap:pretty}
