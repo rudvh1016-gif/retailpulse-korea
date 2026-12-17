@@ -38,6 +38,17 @@ for (const width of [360, 390, 1440]) {
   });
 }
 
+test('the home link works even before the deferred guide script runs', async({page})=>{
+  await page.route('**/guide/guide.js', route=>route.abort());
+  await page.goto('/service-guide.html');
+  await page.getByRole('link',{name:'한눈에 열기',exact:true}).click();
+  await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
+  await expect(page).toHaveURL(/\/ko$/);
+  expect(await page.evaluate(()=>localStorage.getItem('koretail:service-guide:entered'))).toBe('1');
+  await page.reload();
+  await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
+});
+
 test('fresh briefing link bypasses introduction', async ({page})=>{
   await page.goto('/ko?insight=briefing');
   await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
