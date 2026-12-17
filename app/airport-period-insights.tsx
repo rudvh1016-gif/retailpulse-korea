@@ -130,19 +130,20 @@ function LocalizedCountries({children,date,lang}:{children:ReactNode;date?:strin
 }
 export function AirportCountryInsights({lang,...props}:{lang:Lang;children:ReactNode;date?:string|null}){return lang==='ko'||lang==='zh'||lang==='en'?<LocalizedCountries {...props} lang={lang}/>:props.children;}
 
-// Before hydration so a new reader never has to close the update dialog first.
-// Direct links, in-site navigation and existing readers go straight to their task.
+// Before hydration, including installed web apps. Keep links to a specific view intact.
 const firstVisit = `(() => {
-  try {
-    if (!/^\\/ko\\/?$/.test(location.pathname) || location.search || location.hash || !navigator.onLine) return;
-    if (navigator.standalone || window.matchMedia('(display-mode: standalone)').matches) return;
-    if (document.referrer && new URL(document.referrer).origin === location.origin) return;
-    if (localStorage.getItem("koretail:service-guide:entered") === "1") return;
-    // A blocked or read-only store must never trap someone in the introduction.
-    const probe = "koretail:service-guide:probe";
-    localStorage.setItem(probe, "1");
-    if (localStorage.getItem(probe) !== "1") return;
-    localStorage.removeItem(probe);
-    location.replace("/service-guide.html");
-  } catch { /* Keep the original home when storage is unavailable. */ }
+  if (!["/ko", "/ko/"].includes(location.pathname) || !navigator.onLine || location.hash) return;
+  if (location.search === "?entry=glance") {
+    history.replaceState(history.state, "", location.pathname);
+    return;
+  }
+  for (const key of new URLSearchParams(location.search).keys()) {
+    if (!/^(utm_.*|fbclid|gclid|igsh|igshid|ref|source|_gl)$/i.test(key)) return;
+  }
+  for (const store of ["localStorage", "sessionStorage"]) {
+    try {
+      if (window[store].getItem("koretail:service-guide:entered") === "1") return;
+    } catch { /* The guide can still open the home without storage. */ }
+  }
+  location.replace("/service-guide.html");
 })();`;
