@@ -72,7 +72,23 @@ export async function scheduledWeatherDay(primary: Db, target: Db, today: string
       target.usageSnapshot().rowsRead > 5000) throw Error('HISTORY_READ_FAILED');
   if (claimed.results.length) return null;
   // A retained subset or previous copy-only receipt cannot authorize a retry.
-  return oldest < due && await readHistory(target,'weather',oldest) ? due : oldest;
+  // An area's last known observation can keep the oldest day in primary
+  // indefinitely. Seek past existing receipts without retrying their moves.
+  let day=oldest;
+  for (let i=0;i<8;i++) {
+    if (!await readHistory(target,'weather',day)) return day;
+    if (day===due) return null;
+    const next=await primary.prepare(`SELECT issued_at FROM weather_forecast INDEXED BY weather_forecast_issued_area_idx
+      WHERE issued_at >= ? AND issued_at < ? ORDER BY issued_at LIMIT 1`)
+      .bind(shiftKstDay(day,1),shiftKstDay(due,1)).all<{issued_at:string}>();
+    if (!next.success || next.meta?.rows_written!==0 || primary.usageSnapshot().unmeasuredStatements ||
+        target.usageSnapshot().unmeasuredStatements || target.usageSnapshot().rowsRead>5000) throw Error('HISTORY_READ_FAILED');
+    if (!next.results.length) return null;
+    const candidate=next.results[0].issued_at.slice(0,10);
+    if (!isValidKstDay(candidate) || candidate<=day || candidate>due) throw Error('HISTORY_INVALID_TARGET');
+    day=candidate;
+  }
+  return due;
 }
 
 export async function storeDay(primary: Db, target: Db, role: HistoryRole, today: string, bookmark?: string, moveBudget = 0, catchUpDay?: string) {

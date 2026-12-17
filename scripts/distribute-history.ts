@@ -1,7 +1,7 @@
 import { appendFile } from 'node:fs/promises';
 import { historyStores, verifiedInventory, type HistoryRole } from '../lib/d1-free-reserve';
 import { maintenanceLimits } from '../lib/d1-maintenance-guard';
-import { earlierDates, checkHistoryStore, historyMode, distributePartition, placement, type Partition } from '../lib/history-distribution';
+import { coverageDates, checkHistoryStore, historyMode, distributePartition, placement, type Partition } from '../lib/history-distribution';
 import { scheduledWeatherDay, historyBudget, storeDay, readHistory, historyDate } from '../lib/d1-history';
 import { shiftKstDay } from '../lib/kst';
 import { rehearseReaders } from './rehearse-history-readers';
@@ -33,6 +33,12 @@ async function distribute() {
   const response = await fetchOnce('https://api.cloudflare.com/client/v4/accounts/' + accountId + '/d1/database?per_page=100',
     { headers: { authorization: 'Bearer ' + apiToken } });
   const { list, used } = verifiedInventory(await response.json(), databaseId, overflow.databaseId);
+  // Only role totals. Do not access tables or publish identifiers of other projects.
+  await report({ event:'STORAGE_SPLIT', databaseCount:list.length, stores:list.flatMap(entry=>{
+    const role=entry.uuid===databaseId?'primary':entry.uuid===overflow.databaseId?'congestion':
+      (Object.keys(historyStores) as HistoryRole[]).find(k=>historyStores[k]===entry.name);
+    return role?[{role,listedBytes:entry.file_size}]:[];
+  }) });
   const limits = maintenanceLimits(usage, used);
   await report({ limits, used });
   for (const resource of ['reads','writes','storage'] as const) {
@@ -55,7 +61,7 @@ async function distribute() {
     flights:archives.find(a=>a.role==='flights')!.db,
     passengerForecast:archives.find(a=>a.role==='passengerForecast')!.db,
   };
-  const earlier = weatherOnly ? [] : await earlierDates(readers.flights,day);
+  const earlier = weatherOnly ? [] : await coverageDates(readers,day);
   let archiveWrites = 0;
   for (const {role, db} of archives) {
     if (weatherOnly && role !== 'weather') continue;

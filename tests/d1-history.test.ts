@@ -6,7 +6,7 @@ import { CloudflareD1RestDatabase } from '../lib/d1-rest';
 import { scheduledWeatherDay, encodeHistory, historyBudget, readHistory, storeDay } from '../lib/d1-history';
 
 import { compareRange, receiptRows } from '../lib/history-reader';
-import { earlierDates, checkHistoryStore, historyMode, distributePartition, placement, weatherPreview, type Partition } from '../lib/history-distribution';
+import { coverageDates, earlierDates, checkHistoryStore, historyMode, distributePartition, placement, weatherPreview, type Partition } from '../lib/history-distribution';
 import { shiftKstDay } from '../lib/kst';
 import { readFlightsForDate } from '../app/api/live/flights/route';
 import { readPassengerReferenceMonth } from '../lib/passenger-reference-month';
@@ -373,4 +373,47 @@ test('manual weather processing has an independent, explicit operation and no co
   assert.match(workflow,/default: inspect/);
   assert.match(workflow,/group: production-collector/);
   assert.doesNotMatch(workflow,/cron:/);
+});
+
+test('a retained weather day does not block moving the next expired date into its own store', async () => {
+  const {primary,stores} = roleFixture();
+  const archive=stores.weather;
+  const now = new Date().toISOString().slice(0,10);
+  const pinned=shiftKstDay(now,-42), next=shiftKstDay(now,-41);
+  weather(primary.sqlite,'kept','T2',pinned+'T09:00:00+09:00');
+  weather(primary.sqlite,'ready','T1',next+'T09:00:00+09:00');
+  weather(primary.sqlite,'live','T1',now+'T09:00:00+09:00');
+  await storeDay(primary.db,archive.db,'weather',shiftKstDay(pinned,15));
+  archive.sqlite.exec("UPDATE airport_history_v1 SET saved_at='2020-01-01'");
+  const candidate=await scheduledWeatherDay(primary.db,archive.db,now);
+  assert.equal(candidate,next);
+  assert.equal((await storeDay(primary.db,archive.db,'weather',now,'book',12000,candidate!)).moved,1);
+  assert.equal(await scheduledWeatherDay(primary.db,archive.db,now),null);
+  assert.deepEqual(primary.sqlite.prepare('SELECT id FROM weather_forecast ORDER BY id').all().map(x=>x.id),['kept','live']);
+  assert.equal((await readHistory(archive.db,'weather',next))?.count,1);
+});
+
+test('backfill repairs a gap in either store without expanding the daily range or writing during selection', async () => {
+  const {stores}=roleFixture();
+  const first=shiftKstDay(today,-12);
+  for (const role of ['flights','passengerForecast'] as const) {
+    const target=stores[role].sqlite;
+    target.exec('DELETE FROM airport_history_v1');
+    const offset=role==='flights'?56:90;
+    for (let i=0;i<=12;i++) {
+      if (i===(role==='flights'?2:7)) continue;
+      target.prepare('INSERT INTO airport_history_v1(day,role,saved_at) VALUES(?,?,?)')
+        .run(shiftKstDay(today,-offset-i),role,first);
+    }
+  }
+  const readers={flights:stores.flights.db,passengerForecast:stores.passengerForecast.db};
+  const dates=await coverageDates(readers,today);
+  assert.equal(dates.length,6);
+  assert.equal(new Set(dates).size,6);
+  for (const i of [2,7,13]) assert.ok(dates.includes(shiftKstDay(today,-i)));
+  stores.flights.sqlite.prepare('INSERT INTO airport_history_v1(day,role,saved_at) VALUES(?,?,?)')
+    .run(shiftKstDay(today,-58),'flights',today+'T01:00Z');
+  assert.deepEqual(await coverageDates(readers,today),dates);
+  assert.equal(readers.flights.usageSnapshot().rowsWritten+readers.passengerForecast.usageSnapshot().rowsWritten,0);
+  await assert.rejects(coverageDates({ ...readers,passengerForecast:readers.flights },today),/INVALID_TARGET/);
 });

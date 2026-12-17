@@ -56,6 +56,35 @@ export async function earlierDates(flights: Db, today: string) {
   return Array.from({length:6},(_,i)=>shiftKstDay(anchor,-1-i));
 }
 
+// Spend at most one of the existing six cursors per store on missing dates.
+// Ignore receipts written today so a retry visits the same keys. Rotate across
+// gaps so a date without source records cannot starve other missing days.
+export async function coverageDates(stores:Record<keyof typeof hotDays,Db>, today:string) {
+  if (stores.flights===stores.passengerForecast) throw Error('HISTORY_INVALID_TARGET');
+  const older=await earlierDates(stores.flights,today);
+  const repair=new Set<string>();
+  for (const role of ['flights','passengerForecast'] as const) {
+    const db=stores[role], cutoff=shiftKstDay(today,-hotDays[role]);
+    const result=await db.prepare(`SELECT day FROM airport_history_v1
+      WHERE day BETWEEN ? AND ? AND role=? AND saved_at<? ORDER BY day LIMIT 367`)
+      .bind(shiftKstDay(cutoff,-365),cutoff,role,today).all<{day:string}>();
+    if (!result.success || result.meta?.rows_written!==0 || result.results.length>366 ||
+        db.usageSnapshot().unmeasuredStatements || db.usageSnapshot().rowsRead>10000 ||
+        result.results.some(r=>!isValidKstDay(r.day))) throw Error('HISTORY_READ_FAILED');
+    const seen=new Set(result.results.map(r=>r.day));
+    const start=result.results[0]?.day;
+    if (!start) continue;
+    const gaps:string[]=[];
+    for (let i=1;i<=365;i++) {
+      const day=shiftKstDay(cutoff,-i);
+      if (day<=start) break;
+      if (!seen.has(day)) gaps.push(shiftKstDay(today,-i));
+    }
+    if (gaps.length) repair.add(gaps[Math.floor(Date.parse(today)/86400000)%gaps.length]);
+  }
+  return [...new Set([...repair,...older])].slice(0,6);
+}
+
 // Reuse the existing receipt format. Namespaced keys never collide with bare
 // YYYY-MM-DD keys. No schema change, new binding, or replacement of prior data.
 function partition(name: Partition, today: string) {
