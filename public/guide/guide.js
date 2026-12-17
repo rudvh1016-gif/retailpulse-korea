@@ -1,9 +1,14 @@
 // Opening an introduction link never marks the tour complete on its own.
 document.querySelectorAll('a[href="/ko"]').forEach((link) =>
   link.addEventListener("click", () => {
-    try {
-      localStorage.setItem("koretail:service-guide:entered", "1");
-    } catch {}
+    const key = "koretail:service-guide:entered";
+    for (const store of ["localStorage", "sessionStorage"]) {
+      try {
+        window[store].setItem(key, "1");
+        if (window[store].getItem(key) === "1") return;
+      } catch { /* Try tab storage before falling back to a one-time entry. */ }
+    }
+    link.href = "/ko?entry=glance";
   }),
 );
 try {

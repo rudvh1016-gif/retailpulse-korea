@@ -5,7 +5,7 @@ import {clickPassengerNotice,expectKoreanUpdateNotice,expectPassengerNoticeLandi
 test.use({storageState:{cookies:[],origins:[]}});
 test.beforeEach(async({page},info)=>{
  // Test the announcement as a reader who already completed the introduction.
- await page.addInitScript(()=>{localStorage.setItem('koretail:service-guide:entered','1');localStorage.setItem('koretail-analytics-consent-v1','false');});
+ if(!info.title.startsWith('blocked storage')) await page.addInitScript(()=>{localStorage.setItem('koretail:service-guide:entered','1');localStorage.setItem('koretail-analytics-consent-v1','false');});
  await page.route(/google-analytics\.com|googletagmanager\.com|analytics\.google\.com/,r=>r.abort());
  await page.route('**/api/**',r=>r.fulfill({status:503,json:{error:'test unavailable'}}));
  await page.route('**/api/live/summary*',r=>r.fulfill({json:SUMMARY_FIXTURE}));
@@ -179,7 +179,10 @@ test('the preview notice keeps the wait link and opens the introduction from the
 test('blocked storage still permits close without errors or new permissions',async({page})=>{
  const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
  await page.addInitScript(()=>{for(const key of ['localStorage','sessionStorage'])Object.defineProperty(window,key,{get(){throw new DOMException('blocked','SecurityError');}});});
- await page.goto('/ko');await expect(page.getByRole('dialog')).toBeVisible();await page.getByRole('button',{name:'닫기',exact:true}).click();await expect(page.getByRole('dialog')).not.toBeVisible();expect(await page.evaluate(()=>document.documentElement.style.overflow)).not.toBe('hidden');expect(errors).toEqual([]);
+ await page.goto('/ko');
+ await page.getByRole('link',{name:'한눈에 열기',exact:true}).click();
+ await expect(page).toHaveURL(/\/ko$/);
+ await expect(page.getByRole('dialog')).toBeVisible();await page.getByRole('button',{name:'닫기',exact:true}).click();await expect(page.getByRole('dialog')).not.toBeVisible();expect(await page.evaluate(()=>document.documentElement.style.overflow)).not.toBe('hidden');expect(errors).toEqual([]);
 });
 
 for(const width of [390,1440])for(const start of ['/ko','/ko/airport?terminal=T1','/ko/airport?terminal=T2','/ko/airport?building=CONCOURSE'])test(`hourly deep link lands below sticky bars after delayed data from ${start} at ${width}`,async({page},testInfo)=>{

@@ -44,9 +44,24 @@ test('fresh briefing link bypasses introduction', async ({page})=>{
   await expect(page).toHaveURL(/\/ko\?insight=briefing$/);
 });
 
+for (const scenario of ['standalone','same site','tracking link']) {
+  test('first Korean home visit via '+scenario, async({page,baseURL})=>{
+    if(scenario==='standalone') await page.addInitScript(()=>Object.defineProperty(navigator,'standalone',{value:true}));
+    const path=scenario==='tracking link'?'/ko?utm_source=share&fbclid=test':'/ko';
+    await page.goto(path,scenario==='same site'?{referer:baseURL+'/ko'}:{});
+    await expect(page.locator('header .go')).toBeVisible();
+    await page.locator('header .go').click();
+    await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
+    await page.goto(path);
+    await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
+  });
+}
+
 test('blocked storage does not cause a redirect loop',async({page})=>{
   await page.addInitScript(()=>{Storage.prototype.setItem=()=>{throw new DOMException('disabled')}});
   await page.goto('/ko');
+  await expect(page.locator('header .go')).toBeVisible();
+  await page.locator('header .go').click();
   await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
   await expect(page).toHaveURL(/\/ko$/);
 });
