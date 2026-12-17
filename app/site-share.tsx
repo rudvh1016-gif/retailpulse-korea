@@ -46,16 +46,9 @@ const copy = {
 } as const;
 
 export function SiteShare({lang}:{lang: Lang}) {
-  return <>
-    <ShareRow lang={lang}/>
-    {lang==='ko' && <ShareRow lang={lang} guide/>}
-  </>;
-}
-
-function ShareRow({lang,guide=false}:{lang:Lang;guide?:boolean}) {
   const id = useId();
   const words = copy[lang];
-  const url = guide ? new URL('/service-guide.html',siteOrigin).href : siteShareUrl(siteOrigin, lang);
+  const url = siteShareUrl(siteOrigin, lang);
   const [status, setStatus] = useState<SiteShareResult | 'idle'>('idle');
   const [revealed, setRevealed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -72,32 +65,35 @@ function ShareRow({lang,guide=false}:{lang:Lang;guide?:boolean}) {
     setRevealed(true);
     const result = await (copyOnly
       ? copySiteLink(url, navigator)
-      : shareSiteLink({ title: 'KORETAIL', text: guide?'코리테일 서비스 소개 · 인천공항 예보와 내 근무 브리핑':words.text, url }, navigator));
+      : shareSiteLink({ title: 'KORETAIL', text: words.text, url }, navigator));
     if (current !== attempt.current) return;
     setStatus(result);
     setBusy(false);
     inFlight.current = false;
   };
 
-  return <div className={styles.share} data-testid={guide?'guide-share':'site-share'} role="group" aria-labelledby={`${id}-title`}>
+  return <>
+  <div className={styles.share} data-testid="site-share" role="group" aria-labelledby={`${id}-title`}>
     <div className={styles.row}>
-      {guide?<a id={id+'-title'} className={styles.guideLink} href="/service-guide.html">
-        <img alt="" width="38" height="36" src="/kori-welcome-20261216.webp"/>
-        <span>서비스 소개 보기 <span aria-hidden="true">›</span></span>
-      </a>:<div className={styles.intro}>
+      <div className={styles.intro}>
         <p className={styles.title} id={`${id}-title`}>{words.title}</p>
         <p className={styles.help}>{words.help}</p>
-      </div>}
-      <button type="button" className={guide?styles.guideShare:styles.primary} aria-label={guide?'서비스 소개 공유':undefined} onClick={() => void act()} disabled={busy} aria-busy={busy}>
+      </div>
+      <button type="button" className={styles.primary} onClick={() => void act()} disabled={busy} aria-busy={busy}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M6 11H4v10h16V11h-2"/></svg>
-        {busy ? words.busy : guide?'공유':words.share}
+        {busy ? words.busy : words.share}
       </button>
     </div>
     <p className={styles.status} role="status" aria-live="polite" data-status={status}>{status === 'idle' ? '' : words[status]}</p>
     {revealed && <div className={styles.linkRow}>
-      <label className="sr-only" htmlFor={`${id}-url`}>{guide?'서비스 소개 링크':words.link}</label>
-      <input id={`${id}-url`} type="url" name={guide?'guide-share-url':'site-share-url'} readOnly value={url} spellCheck={false} autoComplete="off" onFocus={event => event.currentTarget.select()} onClick={event => event.currentTarget.select()} />
+      <label className="sr-only" htmlFor={`${id}-url`}>{words.link}</label>
+      <input id={`${id}-url`} type="url" name="site-share-url" readOnly value={url} spellCheck={false} autoComplete="off" onFocus={event => event.currentTarget.select()} onClick={event => event.currentTarget.select()} />
       <button type="button" className={styles.copy} onClick={() => void act(true)} disabled={busy}>{words.copy}</button>
     </div>}
-  </div>;
+  </div>
+  {lang==='ko' && <a className={styles.guideLink} href="/service-guide.html">
+        <img alt="" width="38" height="36" src="/kori-welcome-20261216.webp"/>
+        <span>서비스 소개 보기 <span aria-hidden="true">›</span></span>
+      </a>}
+  </>;
 }

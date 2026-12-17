@@ -1,10 +1,10 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { industryOrder } from '../lib/industry-ids';
 import type { Lang, Terminal } from './retailpulse-data';
 import { checklistPhaseLabels, checklistPhaseOrder, industryProfiles, type IndustryId } from '../lib/industry-guidance';
-import { airportStoreAreas, counterGuide, industryPlaybooks, type AirportStoreArea } from '../lib/industry-playbooks';
+import { airportStoreAreas, counterGuide, counterPhrases, counterSituations, industryPlaybooks, type AirportStoreArea } from '../lib/industry-playbooks';
 // The guide's stylesheet (./industry-scenes.css) ships with the shell, which
 // imports it and is the only place the guide renders. Importing it here as
 // well made the bundler give that CSS-only module a chunk of its own: an empty
@@ -29,13 +29,32 @@ function GuideIcon({path}:{path:string}) {
 
 function CustomerPhrase({lang,industry}:{lang:Lang;industry:IndustryId}){
   const [spoken,setSpoken]=useState(lang);
+  const [situation,setSituation]=useState(0);
+  const card=useRef<HTMLDialogElement>(null);
+  const phrase=counterPhrases(industry)[situation];
+  const show=text(lang,'손님께 보여주기','Show customer','展示给顾客','お客様に見せる');
   return <section className="counter-phrase">
     <h3>{text(lang,'손님께 건넬 한마디','What to say','接待用语','接客のひとこと')}</h3>
+    <button type="button" className="counter-show" aria-haspopup="dialog" onClick={()=>card.current?.showModal()}>
+      <GuideIcon path="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/>{show}
+    </button>
     <div className="counter-languages" role="group" aria-label={text(lang,'응대 언어','Customer language','接待语言','接客言語')}>
       {(Object.keys(names) as Lang[]).map(code=><button key={code} type="button" lang={code} aria-pressed={spoken===code}
         onClick={()=>setSpoken(code)}>{names[code]}</button>)}
     </div>
-    <p aria-live="polite" lang={spoken}>{counterGuide[industry].phrase[spoken]}</p>
+    <div className="counter-situations" role="group" aria-label={text(lang,'응대 상황','Situation','接待场景','接客場面')}>
+      {counterSituations.map((option,index)=><button type="button" key={index} aria-pressed={index===situation} onClick={()=>setSituation(index)}>{option[lang]}</button>)}
+    </div>
+    <div className="counter-line" aria-live="polite">
+      <p lang={spoken}>{phrase[spoken]}</p>
+      {spoken!==lang && <small lang={lang}>{phrase[lang]}</small>}
+    </div>
+    <dialog className="counter-card" ref={card} aria-label={show} onClick={e=>{if(e.target===e.currentTarget)card.current?.close();}}>
+      <div>
+        <header><b>KORETAIL</b><button type="button" aria-label={text(lang,'닫기','Close','关闭','閉じる')} onClick={()=>card.current?.close()}><GuideIcon path="M6 6l12 12M6 18 18 6"/></button></header>
+        <div lang={spoken}>{phrase[spoken]}</div>
+      </div>
+    </dialog>
   </section>;
 }
 
@@ -116,7 +135,7 @@ export function IndustryGuide({ lang, industry, onIndustryChange, airport }: {
             <figcaption className="sr-only">{text(lang,'업종별 개념 매장 모형 · 실제 공항 매장 위치가 아닙니다.','Concept store model, not an actual airport store location.','行业概念店铺模型，并非实际机场店铺位置。','業種別の概念店舗模型です。実際の空港店舗の位置ではありません。')}</figcaption>
           </figure>
         </div>
-        <CustomerPhrase key={lang} lang={lang} industry={industry}/>
+        <CustomerPhrase key={lang+industry} lang={lang} industry={industry}/>
       </div>
       <ShiftChecklist key={[industry,storeArea,airport.terminal].join('-')} lang={lang} industry={industry} interactive/>
       <details className="counter-advice" key={industry}>

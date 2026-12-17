@@ -1,6 +1,6 @@
 import type {AirportFlightMonth} from './airport-monthly-flights';
 import type {RateLang} from './change-rate';
-import {classifyComparisonBasis,comparisonBasisLabel} from './comparison-basis';
+import {classifyComparisonBasis,comparisonBasisLabel,mtdLabel} from './comparison-basis';
 
 const locales={ko:'ko-KR',en:'en-US',zh:'zh-CN',ja:'ja-JP'};
 const t=(lang:RateLang,ko:string,en:string,zh:string,ja:string)=>({ko,en,zh,ja})[lang];
@@ -23,8 +23,7 @@ export function airportRankingPeriod(data:AirportFlightMonth|undefined,month:str
  const unit=t(lang,'일',days===1?' day':' days','天','日');
  if(kind==='full-collected')return {label:name+t(lang,' 마감',' full month',' 全月',' 全月'),coverage:days+unit};
  if(kind==='mtd'&&cutoff){
-  const end=Number(month.slice(5))+'/'+Number(cutoff.slice(8));
-  return {label:end+(lang==='ko'?'까지':' MTD'),coverage:days+unit};
+  return {label:mtdLabel(cutoff),coverage:days+unit};
  }
  const count=data?.eligibleDays&&data.eligibleDays>days?days+'/'+data.eligibleDays:String(days);
  return {label:name+t(lang,' 일부',' partial',' 部分',' 一部'),coverage:count+unit};

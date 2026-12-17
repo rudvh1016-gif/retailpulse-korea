@@ -7,6 +7,42 @@
   ],
   "app/install-app.tsx": [
     [
+      "  const { installed, deferred, setDeferred, setJustInstalled } = prompt;\n\n  const label = more && lang === \"ko\" ? guide.title : guide.buttonLabel;\n\n  // Keep the manual guide available in More, including in home-screen mode.\n  useEffect(() => {\n    const close = () => setOpen(false);\n    window.addEventListener(\"appinstalled\", close);\n    return () => window.removeEventListener(\"appinstalled\", close);\n  }, []);\n\n  // The introduction menu links directly to the installation guide in More.\n  useEffect(() => {\n",
+      "  const { installed, deferred, setDeferred, setJustInstalled } = prompt;\n\n  // The introduction menu links directly to the installation guide in More.\n  useEffect(() => {\n"
+    ],
+    [
+      "      window.history.replaceState(window.history.state,\"\",url);\n      // Opening from a link does not grant user activation for an OS prompt.\n      setOpen(true);\n    });\n    return ()=>cancelAnimationFrame(id);\n  },[more]);\n\n  useEffect(() => {\n    if (!open) return;\n    const dialog = dialogRef.current;\n    if (!dialog) return;\n",
+      "      window.history.replaceState(window.history.state,\"\",url);\n      // Opening from a link does not grant user activation for an OS prompt.\n      if (!installed) setOpen(true);\n    });\n    return ()=>cancelAnimationFrame(id);\n  },[installed,more]);\n\n  useEffect(() => {\n    if (!open || installed) return;\n    const dialog = dialogRef.current;\n    if (!dialog) return;\n"
+    ],
+    [
+      "      trigger?.focus({ preventScroll: true });\n    };\n  }, [open]);\n\n  const pending = useRef(false);\n",
+      "      trigger?.focus({ preventScroll: true });\n    };\n  }, [open, installed]);\n\n  const pending = useRef(false);\n"
+    ],
+    [
+      "      trackPersonalEvent('pwa_install_prompt_seen', {language:lang});\n    }\n    if (!installed && deferred) {\n      // Keep the user gesture and consume the browser event just once.\n      pending.current=true;\n",
+      "      trackPersonalEvent('pwa_install_prompt_seen', {language:lang});\n    }\n    if (deferred) {\n      // Keep the user gesture and consume the browser event just once.\n      pending.current=true;\n"
+    ],
+    [
+      "      try {\n        await deferred.prompt();\n        if ((await deferred.userChoice).outcome===\"accepted\") { setJustInstalled(true); setOpen(false); }\n        return;\n      } catch {\n",
+      "      try {\n        await deferred.prompt();\n        if ((await deferred.userChoice).outcome===\"accepted\") setJustInstalled(true);\n        return;\n      } catch {\n"
+    ],
+    [
+      "  }\n\n  if (installed && !more) return null;\n  return <>\n    <button\n",
+      "  }\n\n  if (installed) return null;\n  return <>\n    <button\n"
+    ],
+    [
+      "      type=\"button\"\n      className=\"install-app-button\"\n      aria-label={more ? undefined : label}\n      onClick={installNow}\n      aria-haspopup=\"dialog\"\n",
+      "      type=\"button\"\n      className=\"install-app-button\"\n      aria-label={guide.buttonLabel}\n      onClick={installNow}\n      aria-haspopup=\"dialog\"\n"
+    ],
+    [
+      "        <span className=\"install-logo\" aria-hidden=\"true\"/>\n        <span className=\"install-copy\">\n          <strong>{label}</strong>\n          <span aria-hidden={!installed}>{installed ? guide.installedTitle : platform === \"desktop\"\n            ? {ko:\"컴퓨터에 코리테일 설치\",en:\"Install KORETAIL on your computer\",zh:\"将 KORETAIL 安装到电脑\",ja:\"パソコンに KORETAIL を追加\"}[lang]\n            : {ko:\"홈 화면에 코리테일 추가\",en:\"Add KORETAIL to your home screen\",zh:\"将 KORETAIL 添加到主屏幕\",ja:\"ホーム画面に KORETAIL を追加\"}[lang]}</span>\n        </span>\n        <span className=\"install-action\" aria-hidden=\"true\"><GlanceIcon name={installed ? \"right\" : \"download\"} size={21}/></span>\n      </> : <>\n        <span className=\"install-app-label\">{guide.buttonLabel}</span>\n",
+      "        <span className=\"install-logo\" aria-hidden=\"true\"/>\n        <span className=\"install-copy\">\n          <strong>{guide.buttonLabel}</strong>\n          <span>{platform === \"desktop\"\n            ? {ko:\"컴퓨터에 코리테일 설치\",en:\"Install KORETAIL on your computer\",zh:\"将 KORETAIL 安装到电脑\",ja:\"パソコンに KORETAIL を追加\"}[lang]\n            : {ko:\"홈 화면에 코리테일 추가\",en:\"Add KORETAIL to your home screen\",zh:\"将 KORETAIL 添加到主屏幕\",ja:\"ホーム画面に KORETAIL を追加\"}[lang]}</span>\n        </span>\n        <span className=\"install-action\" aria-hidden=\"true\"><GlanceIcon name=\"download\" size={21}/></span>\n      </> : <>\n        <span className=\"install-app-label\">{guide.buttonLabel}</span>\n"
+    ],
+    [
+      "          </button>\n        </div>\n        <InstallSteps lang={lang} platform={platform} userAgent={userAgent} onInstall={!installed && deferred ? installNow : undefined}/>\n      </div>\n    </dialog>}\n",
+      "          </button>\n        </div>\n        <InstallSteps lang={lang} platform={platform} userAgent={userAgent} onInstall={deferred ? installNow : undefined}/>\n      </div>\n    </dialog>}\n"
+    ],
+    [
       "\nimport { GlanceIcon } from \"./glance-icons\";\nimport { labels, SafariPreview, StepIcon } from \"./install-preview\";\n\ninterface BeforeInstallPromptEvent extends Event {\n",
       "\n/**\n * The \"앱처럼 설치하기\" header button and its guide.\n *\n * Two things a reader needs, in this order:\n *\n *   1. If the browser will do it in one tap, offer that tap. Chrome fires\n *      `beforeinstallprompt` when the site meets its install criteria; the\n *      event is kept so the install can happen from a button the reader can\n *      actually find, instead of a banner they may never see.\n *   2. Otherwise, the manual steps — which is every iPhone, always, because\n *      Safari has no install API at all.\n *\n * Every platform's steps stay on screen; detection only decides which one is\n * listed first. A wrong guess must never hide the instructions that work.\n */\ninterface BeforeInstallPromptEvent extends Event {\n"
     ],

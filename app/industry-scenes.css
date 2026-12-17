@@ -44,9 +44,7 @@
 #airport-industry-guide .airport-shop-model img {display:block;width:100%;height:auto}
 #airport-industry-guide .counter-phrase {min-width:0;align-self:center;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 14px;padding:10px 4px}
 #airport-industry-guide .counter-phrase h3 {margin:0;font-size:16px;letter-spacing:-.025em;font-weight:680}
-#airport-industry-guide .counter-phrase p {width:100%;margin:0;border-left:3px solid var(--counter-blue);padding:0 13px;font-size:18px;line-height:1.55;font-weight:570;word-break:keep-all;text-wrap:pretty}
 #airport-industry-guide :is(.counter-languages,.counter-phases) {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#f1f5fa;border-radius:13px;min-width:0;padding:3px}
-#airport-industry-guide .counter-languages {width:min(100%,290px)}
 #airport-industry-guide .counter-phases {grid-template-columns:repeat(3,minmax(0,1fr));width:min(100%,520px)}
 #airport-industry-guide :is(.counter-languages,.counter-phases) button {border-radius:10px;overflow-wrap:anywhere}
 #airport-industry-guide :is(.counter-languages,.counter-phases) button[aria-pressed=true] {background:white;box-shadow:0 1px 4px #263d6020}
@@ -92,9 +90,23 @@
   #airport-industry-guide .airport-operating-context p {font-size:13px}
   #airport-industry-guide .airport-shop-model {flex-basis:29%}
   #airport-industry-guide .counter-languages {width:100%}
-  #airport-industry-guide .counter-phrase p {font-size:17px;padding-right:0}
   #airport-industry-guide .counter-phrase {gap:8px}
   #airport-industry-guide .checklist-rows label {display:grid;grid-template-columns:auto 1fr;gap:4px 10px}
   #airport-industry-guide .checklist-rows strong {max-width:none}
   #airport-industry-guide .checklist-rows span {grid-column:2}
 }
+#airport-industry-guide .counter-phrase h3 {font-size:15px}
+#airport-industry-guide .counter-show {display:flex;align-items:center;gap:5px;color:var(--counter-blue);font-size:13px;padding:0}
+#airport-industry-guide .counter-show svg {width:16px;height:16px}
+#airport-industry-guide .counter-languages {width:100%}
+#airport-industry-guide .counter-situations {display:grid;width:100%;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+#airport-industry-guide .counter-situations button {font:inherit;font-size:13px;font-weight:550;padding:4px 1px;border-radius:11px;overflow-wrap:anywhere}
+#airport-industry-guide .counter-situations button[aria-pressed=true] {background:#e7f1ff;color:var(--counter-blue);font-weight:650}
+#airport-industry-guide .counter-line {width:100%;border-radius:14px;background:#f4f7fc;padding:12px 14px;word-break:keep-all;overflow-wrap:anywhere;text-wrap:pretty}
+#airport-industry-guide .counter-line p {margin:0;font-family:inherit;font-size:14px;font-weight:500;letter-spacing:-.015em;line-height:1.6;color:#15253d}
+#airport-industry-guide .counter-line small {display:block;margin-top:7px;color:var(--counter-sub);font-size:13px;line-height:1.5}
+#airport-industry-guide .counter-card {width:min(92vw,540px);max-height:90dvh;margin:auto;border:0;border-radius:22px;padding:0;background:white;color:#122440}
+#airport-industry-guide .counter-card::backdrop {background:#10233e88;backdrop-filter:blur(5px)}
+#airport-industry-guide .counter-card header {display:flex;align-items:center;justify-content:space-between;padding:8px 10px 0 22px;font-size:15px}
+#airport-industry-guide .counter-card button {width:44px;display:grid;place-items:center}
+#airport-industry-guide .counter-card [lang] {padding:26px 24px 48px;font-size:clamp(21px,5.8vw,29px);font-weight:580;line-height:1.55;word-break:keep-all;overflow-wrap:anywhere;text-wrap:pretty}

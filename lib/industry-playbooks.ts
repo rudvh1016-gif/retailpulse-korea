@@ -246,3 +246,50 @@ export const counterGuide: Record<IndustryId, { task: Copy; phrase: Copy }> = {
     phrase: l('찾으시는 모델명이나 사진이 있으세요?', 'Do you have the model name or a photo of the item?', '您有想找的款号或商品照片吗？', 'お探しの商品の品番かお写真はございますか？'),
   },
 };
+
+// Counter staff can move from an opening question to a specific check or alternative.
+const followUps: Record<IndustryId, [Copy, Copy]> = {
+  fashion: [
+    l('평소 입으시는 사이즈와 선호하시는 핏을 알려 주시겠어요?', 'What size do you usually wear, and how do you like it to fit?', '您平时穿什么尺码？喜欢合身一点还是宽松一点？', '普段のサイズと、お好みのフィット感を教えていただけますか？'),
+    l('같은 사이즈로 다른 색상도 찾아봐 드릴까요?', 'Would you like me to check other colors in the same size?', '需要我帮您找一下同尺码的其他颜色吗？', '同じサイズでほかの色もお探ししましょうか？')
+  ],
+  beauty: [
+    l('평소 쓰시는 제품의 색상 번호를 보여 주시겠어요?', 'Could you show me the shade number you usually use?', '方便给我看一下您平时用的色号吗？', '普段お使いの色番号を見せていただけますか？'),
+    l('비슷한 색상으로 다른 제형도 보여 드릴까요?', 'Would you like to see a similar shade in a different texture?', '要看看颜色相近、质地不同的款式吗？', '近い色で質感の違うものもご覧になりますか？')
+  ],
+  food: [
+    l('알레르기가 있는 식재료가 있으세요? 주방에 확인해 드릴게요.', 'Do you have any food allergies? I can check with the kitchen.', '您对哪些食材过敏？我可以帮您向厨房确认。', 'アレルギーのある食材はございますか？ 厨房に確認いたします。'),
+    l('포장 가능한 메뉴를 알려 드릴까요?', 'Would you like to see what we can pack to go?', '需要我介绍可以打包的餐点吗？', 'お持ち帰りできるメニューをご案内しましょうか？')
+  ],
+  convenience: [
+    l('사용하실 기기의 충전 단자를 보여 주시겠어요?', 'Could you show me the charging port on your device?', '方便给我看一下设备的充电接口吗？', 'お使いの機器の充電端子を見せていただけますか？'),
+    l('같은 용도로 쓸 수 있는 다른 제품도 찾아봐 드릴까요?', 'Shall I look for another item that does the same thing?', '需要帮您找一下用途相同的其他商品吗？', '同じ用途の別の商品もお探ししましょうか？')
+  ],
+  popup: [
+    l('몇 분이 함께 체험하실 예정이세요?', 'How many people would like to take part together?', '请问一共有几位一起体验？', '何名様でご参加の予定ですか？'),
+    l('다음에 참여할 수 있는 시간을 확인해 드릴까요?', 'Shall I check the next available session?', '需要我查询下一场可以参加的时间吗？', '次に参加できる時間をお調べしましょうか？')
+  ],
+  tourism: [
+    l('예약 내역에서 출발 시각과 만나는 장소를 보여 주시겠어요?', 'Could you show me the departure time and meeting point on your booking?', '能给我看一下订单上的出发时间和集合地点吗？', 'ご予約の出発時刻と集合場所を見せていただけますか？'),
+    l('일정을 바꿀 수 있는지 예약처에 문의해 드릴까요?', 'Shall I ask the booking provider about rescheduling?', '需要我帮您向预订方咨询能否改期吗？', '日程を変更できるか予約先に確認しましょうか？')
+  ],
+  liquor: [
+    l('구매하실 병 수와 한 병당 용량을 함께 확인해 볼까요?', 'Shall we check the number of bottles and the volume of each one?', '我们一起确认一下瓶数和每瓶的容量好吗？', '本数と一本あたりの容量を一緒に確認しましょうか？'),
+    l('더 작은 용량으로도 나오는지 확인해 드릴까요?', 'Shall I check if it comes in a smaller bottle?', '需要帮您确认有没有小瓶装吗？', '小さいサイズがあるかお調べしましょうか？')
+  ],
+  luxury: [
+    l('원하시는 소재와 색상을 알려 주시겠어요?', 'Which material and color would you prefer?', '您喜欢什么材质和颜色？', 'ご希望の素材と色を教えていただけますか？'),
+    l('비슷한 디자인으로 다른 크기도 보여 드릴까요?', 'Would you like to see a similar design in another size?', '要看看设计相似、尺寸不同的款式吗？', '似たデザインで別のサイズもご覧になりますか？')
+  ]
+};
+
+export const counterSituations = [
+  l('첫 응대','Greeting','初次接待','お声がけ'),
+  l('추가 확인','Details','确认需求','確認'),
+  l('대안 제안','Options','其他选择','別の提案'),
+  l('탑승 시간','Boarding','登机时间','搭乗時刻')
+];
+const boarding = l('탑승은 몇 시에 시작하나요? 그 전에 마칠 수 있을지 확인해 드릴게요.', 'What time does boarding start? I’ll check if we can finish before then.', '请问几点开始登机？我帮您确认能否在那之前办好。', 'ご搭乗開始は何時ですか？ それまでに間に合うか確認いたします。');
+export function counterPhrases(industry: IndustryId) {
+  return [counterGuide[industry].phrase, ...followUps[industry], boarding];
+}

@@ -1216,7 +1216,7 @@ test("More starts with an install guide with real steps for Galaxy and iPhone", 
   const button = page.locator(".more-view > .install-app-button");
   await expect(button).toBeVisible();
   await expect(page.locator(".install-app-button")).toHaveCount(1);
-  await expect(page.locator(".more-view > :first-child")).toHaveAccessibleName("앱처럼 설치");
+  await expect(page.locator(".more-view > :first-child")).toHaveAccessibleName("앱처럼 설치하기");
   await button.click();
 
   const dialog = page.locator(".install-modal");
@@ -1341,7 +1341,7 @@ test("the install guide opens from the mobile introduction with a fixed upper-ri
   await expect(page).not.toHaveURL(/install=1/);
 });
 
-test("the install guide uses a native prompt once and hides after installation", async ({ page }) => {
+test("the install guide uses a native prompt once and keeps manual help after installation", async ({ page }) => {
   await page.route("**/api/live/summary*", routeSummary(SUMMARY_FIXTURE));
   await page.goto("/ko/more");
   await expect(page.locator(".app")).toHaveAttribute("data-hydrated", "true");
@@ -1369,7 +1369,10 @@ test("the install guide uses a native prompt once and hides after installation",
   await expect(page.locator(".install-modal")).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event("appinstalled")));
   await expect(page.locator(".install-modal")).toHaveCount(0);
-  await expect(trigger).toHaveCount(0);
+  await expect(trigger).toContainText("이미 설치되어 있습니다");
+  await trigger.click();
+  await expect(page.locator(".install-modal")).toBeVisible();
+  await expect(page.locator(".install-now")).toHaveCount(0);
 });
 
 /** The manifest and icons an install depends on are actually served. */
