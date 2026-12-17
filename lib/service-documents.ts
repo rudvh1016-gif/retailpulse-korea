@@ -130,7 +130,7 @@ export async function serviceDocument(page: Page, raw?: unknown, mailbox?: unkno
   // A standalone mailbox can never enable the policy, operator name, or draft fields.
   const email = policy?.email ?? (isMailbox(record.support) ? record.support : null);
   const operator = policy?.operator ?? (typeof record.operator === 'string' &&
-    /^[가-힣A-Za-z][가-힣A-Za-z .-]{0,99}$/.test(record.operator) ? escapeText(record.operator.trim()) : '');
+    /^[\uAC00-\uD7A3A-Za-z][\uAC00-\uD7A3A-Za-z .-]{0,99}$/.test(record.operator) ? escapeText(record.operator.trim()) : '');
   const privacyTitle = policy ? '개인정보처리방침' : '개인정보 처리 안내';
   const title = page === 'support' ? '도움말 및 문의' : privacyTitle;
   const html = `<!doctype html>
