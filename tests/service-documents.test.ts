@@ -80,8 +80,8 @@ test('standalone support never publishes a draft, operator or policy status', as
     for (const raw of [null, draft, '{']) {
       const html = await (await serviceDocument(page, raw, 'help+app@example.test')).text();
       assert.match(html, /data-policy="information" data-contact="available"/);
-      assert.match(html, /운영자 코리테일/);
-      assert.match(html, /답변 완료 후 30일 이내에 삭제/);
+      assert.doesNotMatch(html, /운영자 코리테일/);
+      assert.match(html, /지체 없이 삭제/);
       assert.equal(html.split('mailto:').length, 2);
       assert.ok(html.includes('href="mailto:help+app@example.test">help+app@example.test</a>'));
       assert.doesNotMatch(html, /desk@|Example &|unsafe|<h1>개인정보처리방침<\/h1>/);
@@ -89,7 +89,7 @@ test('standalone support never publishes a draft, operator or policy status', as
     const full = await (await serviceDocument(page, JSON.stringify(approved), 'help@example.test')).text();
     assert.match(full, /data-policy="published" data-contact="available"/);
     assert.match(full, /mailto:desk@koretail\.test/);
-    assert.doesNotMatch(full, /help@example|답변 완료 후 30일/);
+    assert.doesNotMatch(full, /help@example|지체 없이 삭제/);
   }
 });
 
@@ -113,5 +113,18 @@ test('shared mobile screens explain real iPhone deletion controls and keep expor
       assert.doesNotMatch(body, /근무 설정에서 ‘기기 데이터 초기화’/);
       assert.match(body, /https:\/\/support.apple.com\/ko-kr\/108429/);
     }
+  }
+});
+
+test('public operator requires separate opt-in and a valid mailbox, and cannot override a published policy', async () => {
+  for (const page of ['support','privacy'] as const) {
+    const render = async (email: string, operator: string, raw: string|null = null) =>
+      (await serviceDocument(page,raw,email,operator)).text();
+    const html = await render('help@example.test','홍길동');
+    assert.match(html,/운영자 홍길동 · <a href="mailto:help@example.test"/);
+    assert.doesNotMatch(html,/30일 이내|data-policy="published"/);
+    assert.doesNotMatch(await render('invalid','홍길동'),/홍길동/);
+    assert.doesNotMatch(await render('help@example.test','<b>홍길동<\/b>'),/홍길동/);
+    assert.doesNotMatch(await render('help@example.test','홍길동',JSON.stringify(approved)),/홍길동/);
   }
 });

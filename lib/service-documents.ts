@@ -44,6 +44,7 @@ async function publicationRecord() {
     const { env } = await import('cloudflare:workers');
     return {
       policy: 'KORETAIL_PUBLIC_PRIVACY_POLICY' in env ? env.KORETAIL_PUBLIC_PRIVACY_POLICY : undefined,
+      operator: 'KORETAIL_PUBLIC_SUPPORT_OPERATOR' in env ? env.KORETAIL_PUBLIC_SUPPORT_OPERATOR : undefined,
       support: 'KORETAIL_PUBLIC_SUPPORT_EMAIL' in env ? env.KORETAIL_PUBLIC_SUPPORT_EMAIL : undefined,
     };
   } catch {
@@ -52,11 +53,11 @@ async function publicationRecord() {
   }
 }
 
-function contact(policy: Policy | null, email: string | null) {
+function contact(policy: Policy | null, email: string | null, operator: string) {
   return email
     ? `<h2>문의 및 개인정보 요청</h2>
-<p>${policy ? '운영자 ' + policy.operator + ' · ' : '운영자 코리테일 · '}<a href="mailto:${email}">${email}</a></p>
-${policy ? '' : '<p>문의에 답하기 위해 보내신 이메일 주소와 내용을 확인합니다. 문의 메일과 답변은 답변 완료 후 30일 이내에 삭제합니다.</p>'}
+<p>${operator ? '운영자 ' + operator + ' · ' : '코리테일 문의 · '}<a href="mailto:${email}">${email}</a></p>
+${policy ? '' : '<p>문의에 답하기 위해 보내신 이메일 주소와 내용을 확인합니다. 문의 처리에 더 이상 필요하지 않은 메일과 답변은 지체 없이 삭제합니다. 다른 법령에 따라 보관해야 할 때는 해당 기간 동안 별도로 보관합니다.</p>'}
 <p>오류가 난 화면 이름과 발생한 순서만 적어 주세요. 고객 정보, 여권, 항공권, 근무표나 백업 파일은 보내지 마세요.</p>
 <p>열람·정정·삭제 및 처리 정지는 위 메일로 요청하세요. 개인 자료를 공개 게시판에 남기지 마세요.</p>`
     : `<h2>개인정보 문의</h2>
@@ -68,7 +69,7 @@ function iphoneStorage() {
 <p>앱에 저장된 자료 전체를 지우려면 필요한 자료를 먼저 별도로 보관하세요. 이 버전은 앱 안에 ‘기기 데이터 초기화’ 버튼이 없습니다. 설정 → 일반 → iPhone 저장 공간에서 코리테일을 선택하고 ‘앱 삭제’를 누르면 앱도 함께 삭제됩니다. ‘앱 정리하기’는 문서와 데이터를 남깁니다. 다른 앱에 저장하거나 공유한 사본은 별도로 삭제하세요. <a href="https://support.apple.com/ko-kr/108429">Apple 저장 공간 안내</a></p>`;
 }
 
-function privacy(policy: Policy | null, email: string | null) {
+function privacy(policy: Policy | null, email: string | null, operator: string) {
   return `${policy ? `<p>시행일 ${policy.effectiveDate} · 버전 ${policy.version}</p>
 <h2>처리 항목과 목적</h2><p>${policy.processing}</p>
 <h2>보관 기간과 파기</h2><p>${policy.retention}</p>
@@ -96,10 +97,10 @@ ${iphoneStorage()}
 <h2>자료 요청과 외부 서비스</h2>
 <p>자료를 읽을 때 조회 날짜와 같은 요청 조건, IP 주소 등 통신 정보가 처리될 수 있습니다. 서비스 제공과 오류 확인에 Cloudflare를 이용합니다. 웹에서는 Cloudflare의 방문 통계가 별도로 처리될 수 있습니다.</p>
 <p>웹의 브리핑 공유 문구에는 근무시간과 구역 등이 들어갈 수 있습니다. 보내기 전에 내용을 확인하세요. 공유한 자료는 받는 사람과 선택한 서비스에 남을 수 있습니다. 외부 링크를 열면 해당 사이트의 방침이 적용됩니다.</p>
-${contact(policy, email)}`;
+${contact(policy, email, operator)}`;
 }
 
-function support(policy: Policy | null, email: string | null) {
+function support(policy: Policy | null, email: string | null, operator: string) {
   return `<h2>근무시간으로 조회하기</h2>
 <p>모바일 웹과 iPhone 앱의 <a href="/ko?insight=briefing">내 근무 브리핑</a>에서 터미널과 근무시간을 선택하세요.</p>
 <p>시간대만 지우려면 ‘설정 변경’에서 저장한 시간대를 선택하고 시간 삭제를 누르세요. 현재 근무 조건은 유지됩니다. 웹의 전체 초기화는 필요한 여행 기록을 백업한 뒤 브라우저에서 이 사이트의 저장 데이터를 지우세요.</p>
@@ -115,19 +116,21 @@ ${iphoneStorage()}
 <li><a href="https://www.data.go.kr/data/15148225/openapi.do">T1 출국장 혼잡도</a></li>
 <li><a href="https://www.data.go.kr/data/15161098/openapi.do">T2 출국장 혼잡도</a></li>
 <li><a href="https://www.data.go.kr/data/15084084/openapi.do">기상청 단기예보</a></li></ul>
-${contact(policy, email)}
+${contact(policy, email, operator)}
 <h2>일반 오류 제보</h2>
 <p>GitHub 계정이 있으면 화면 이름과 오류가 발생한 순서를 공개로 제보할 수 있습니다. 누구나 글을 볼 수 있습니다. 이름, 연락처, 근무표, 여권·항공권, 고객 정보, 화면 사진이나 백업 파일은 올리지 마세요.</p>
 <a href="https://github.com/rudvh1016-gif/retailpulse-korea/issues" rel="noreferrer">공개 오류 게시판 열기</a>`;
 }
 
-export async function serviceDocument(page: Page, raw?: unknown, mailbox?: unknown): Promise<Response> {
-  const record = raw === undefined && mailbox === undefined
+export async function serviceDocument(page: Page, raw?: unknown, mailbox?: unknown, publicOperator?: unknown): Promise<Response> {
+  const record = raw === undefined && mailbox === undefined && publicOperator === undefined
     ? await publicationRecord()
-    : { policy: raw, support: mailbox };
+    : { policy: raw, support: mailbox, operator: publicOperator };
   const policy = approvedPolicy(record.policy);
   // A standalone mailbox can never enable the policy, operator name, or draft fields.
   const email = policy?.email ?? (isMailbox(record.support) ? record.support : null);
+  const operator = policy?.operator ?? (typeof record.operator === 'string' &&
+    /^[가-힣A-Za-z][가-힣A-Za-z .-]{0,99}$/.test(record.operator) ? escapeText(record.operator.trim()) : '');
   const privacyTitle = policy ? '개인정보처리방침' : '개인정보 처리 안내';
   const title = page === 'support' ? '도움말 및 문의' : privacyTitle;
   const html = `<!doctype html>
@@ -147,7 +150,7 @@ p{margin:.4rem 0;white-space:pre-line}ul{padding-left:1.2rem}
 </style></head>
 <body data-policy="${policy ? 'published' : 'information'}" data-contact="${email ? 'available' : 'unavailable'}">
 <header><a href="/ko"><strong>KORETAIL</strong></a><a href="#content">본문으로</a></header>
-<main id="content"><h1>${title}</h1>${page === 'privacy' ? privacy(policy, email) : support(policy, email)}</main>
+<main id="content"><h1>${title}</h1>${page === 'privacy' ? privacy(policy, email, operator) : support(policy, email, operator)}</main>
 <footer><a href="/ko">한눈에</a>${page === 'privacy' ? '<a href="/support">도움말 및 문의</a>' : `<a href="/privacy">${privacyTitle}</a>`}</footer>
 </body></html>`;
   return new Response(html, { headers: {
