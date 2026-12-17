@@ -63,7 +63,7 @@ for(const width of [320,390,1440])test(`two comparison baselines stay separate a
  await page.setViewportSize({width,height:1000});await fixtures(page);
  await page.goto(`/ko?date=${day}`,{waitUntil:'domcontentloaded'});await page.locator('.kt-compare-evidence>summary').click();
  const report=page.locator('.focus-report'),people=report.locator('.focus-week-comparison[data-kind=people]'),flight=report.locator('.focus-week-comparison[data-kind=flights]');
- await expect(page.locator('.kt-hero-comparison > table tbody td').first()).toContainText('+2,403명');await expect(people).toContainText('2026-10-12 · 지난주 같은 요일');
+ await expect(page.locator('.kt-hero-comparison > table tbody td').first()).toContainText('+2,403명');await expect(people).toContainText('2026/10/12 · 지난주 같은 요일');
  await expect(page.locator('.kt-hero-comparison > table tbody td').nth(1)).toContainText('△ 10편');await expect(page.locator('.kt-hero-comparison > table tbody td').nth(1).locator('[data-direction=down]')).toHaveCSS('color','rgb(179, 43, 68)');
  await expect(flight).not.toContainText('편/일');await expect(people).not.toContainText('명/일');
  await expect(report.locator('.focus-passenger-comparison .focus-comparison-basis')).toBeVisible();
@@ -100,7 +100,7 @@ test('incomplete/mismatched day is unavailable rather than a fabricated zero',as
  await fixtures(page);await page.route('**/api/live/glance-week-reference*',route=>route.fulfill({json:{status:'READY',month:'2026-10',data:{...reference,passengers:{all:null,T1:null,T2:null},selectedFlights:null}}}));
  await page.goto(`/ko?date=${day}`,{waitUntil:'domcontentloaded'});await page.locator('.kt-compare-evidence>summary').click();
  await expect(page.locator('.focus-week-comparison')).toHaveCount(2);
- for(const row of await page.locator('.focus-week-comparison').all()){await expect(row).toContainText('① 비교 불가');await expect(row.locator('.change-rate')).toHaveCount(0);await expect(row).toContainText('2026-10-12');}
+ for(const row of await page.locator('.focus-week-comparison').all()){await expect(row).toContainText('① 비교 불가');await expect(row.locator('.change-rate')).toHaveCount(0);await expect(row).toContainText('2026/10/12');}
 });
 
 for(const width of [320,390,1440])test(`witnessed today schedule and honest passenger heading at ${width}px`,async({page})=>{

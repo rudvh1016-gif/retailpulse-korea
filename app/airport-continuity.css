@@ -951,6 +951,8 @@ html:has(#kt-directory[open]) {overflow:hidden}
  .app:not(.lang-ko) #kt-directory section a {overflow-wrap:anywhere;word-break:normal;padding-block:6px}
 }
 @media(max-width:480px){
+ /* The localized mobile header has a 44px toolbar above the 48px rate row. */
+ .app:not(.lang-ko) .airport-view>.airport-context-nav {top:calc(92px + var(--safe-area-top))}
  .app:not(.lang-ko):not(:has(.glance-stage)) .site-header .topbar {
   display:grid;grid-template-columns:1fr auto;grid-template-rows:44px auto;height:auto;row-gap:0
  }

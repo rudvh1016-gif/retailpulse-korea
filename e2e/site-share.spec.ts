@@ -46,7 +46,7 @@ for (const width of [320, 390, 1440]) for (const locale of ['ko', 'en', 'zh', 'j
     const link = await share.getByRole('textbox').inputValue();
     const parsed = new URL(link);
     expect(parsed.origin).toBe(new URL(process.env.NEXT_PUBLIC_SITE_ORIGIN ?? 'http://127.0.0.1:4173').origin);
-    expect(parsed.pathname).toBe(`/${locale}`); expect(parsed.search).toBe(''); expect(parsed.hash).toBe('');
+    expect(parsed.pathname).toBe(locale==="ko"?"/service-guide.html":`/${locale}/about`); expect(parsed.search).toBe(''); expect(parsed.hash).toBe('');
     expect(await page.evaluate(() => window.siteShareCapture.copies)).toEqual([link]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await share.getByRole('button').last().click();
@@ -70,7 +70,7 @@ test('native sharing opens once, cancellation does not copy, and a later retry w
   await expect(share.locator('[role="status"]')).toHaveAttribute('data-status', 'shared');
   await expect(primary).toBeEnabled();
   const data = await page.evaluate(() => window.siteShareCapture.shares[1]);
-  expect(data.title).toBe('KORETAIL'); expect(new URL(data.url!).pathname).toBe('/ko');
+  expect(data.title).toBe('KORETAIL'); expect(new URL(data.url!).pathname).toBe('/service-guide.html');
   await share.getByRole('button').last().click();
   expect(await page.evaluate(() => window.siteShareCapture.copies)).toEqual([data.url]);
 });
@@ -112,10 +112,10 @@ test('a language change discards the old pending result and shares the new local
   await expect(share.locator('[role="status"]')).toHaveAttribute('data-status', 'idle');
   await share.getByRole('button', { name: 'Share', exact: true }).click();
   await expect(share.locator('[role="status"]')).toHaveAttribute('data-status', 'shared');
-  expect(new URL(await share.getByRole('textbox').inputValue()).pathname).toBe('/en');
+  expect(new URL(await share.getByRole('textbox').inputValue()).pathname).toBe('/en/about');
 });
 
-test('desktop fallback writes the actual browser clipboard and the copied link opens the locale home', async ({ page, context, baseURL }) => {
+test('desktop fallback writes the actual browser clipboard and the copied link opens the service introduction', async ({ page, context, baseURL }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(baseURL!).origin });
   await page.route('**/api/**', route => route.fulfill({ status: 503, json: { error: 'fixture unavailable' } }));
   // Disable only native sharing: the real Clipboard API must perform this write.
@@ -126,28 +126,36 @@ test('desktop fallback writes the actual browser clipboard and the copied link o
   await expect(share.locator('[role="status"]')).toHaveAttribute('data-status', 'copied');
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toBe(await share.getByRole('textbox').inputValue());
-  expect(new URL(copied).pathname).toBe('/ko');
+  expect(new URL(copied).pathname).toBe('/service-guide.html');
   expect(new URL(copied).search).toBe('');
   expect(new URL(copied).hash).toBe('');
   const destination = new URL(copied);
   await page.goto(`${destination.pathname}${destination.search}${destination.hash}`, { waitUntil: 'domcontentloaded' });
   await expect(page.locator('main')).toBeVisible();
-  await expect(page).toHaveURL(/\/ko$/);
+  await expect(page.locator('header .go')).toHaveText('한눈에 열기');
+  expect(await page.evaluate(()=>window.scrollY)).toBe(0);
   await expect(page.getByTestId('site-share')).toHaveCount(0);
 });
 
-for(const mode of ['native','unsupported','cancel'])test('More shares just the introduction link '+mode,async({page})=>{
-  await page.setViewportSize({width:320,height:680});
-  await prepare(page,mode);
-  await page.goto('/ko/more?terminal=T2&date=2026-12-16#settings');
-  const guide=page.getByTestId('guide-share');
-  await guide.getByRole('button',{name:'서비스 소개 공유'}).click();
-  const link=new URL(await guide.getByRole('textbox').inputValue());
-  expect(link.pathname).toBe('/service-guide.html');
-  expect(link.search+link.hash).toBe('');
-  const result=await page.evaluate(()=>window.siteShareCapture);
-  expect(result.copies).toEqual(mode==='unsupported'?[link.href]:[]);
-  if(mode!=='unsupported')expect(result.shares[0].url).toBe(link.href);
-  await guide.getByRole('link').click();
-  await expect(page.locator('header .go')).toHaveText('한눈에 열기');
+
+for(const locale of ['ko','en','zh','ja'])test('More keeps installation help above a single share in standalone mode '+locale,async({page},info)=>{
+  await page.setViewportSize({width:390,height:844});
+  await prepare(page,'native');
+  await page.addInitScript(()=>Object.defineProperty(navigator,'standalone',{value:true,configurable:true}));
+  await page.goto('/'+locale+'/more');
+  const more=page.locator('.more-view');
+  const install=more.locator(':scope > .install-app-button:first-child');
+  await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
+  await expect(install).toBeInViewport();
+  await expect(more.getByTestId('guide-share')).toHaveCount(0);
+  await expect(more.getByTestId('site-share')).toHaveCount(1);
+  if(locale==='ko'){
+    await expect(install).toContainText('이미 설치되어 있습니다');
+    await expect(more.getByRole('link',{name:'서비스 소개 보기',exact:true})).toHaveAttribute('href','/service-guide.html');
+    await page.screenshot({path:info.outputPath('more-standalone.png')});
+  }
+  await install.click();
+  await expect(page.locator('.install-modal')).toBeVisible();
+  await page.locator('.install-close').click();
+  await expect(install).toBeFocused();
 });

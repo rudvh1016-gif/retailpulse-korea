@@ -33,6 +33,10 @@ export function classifyComparisonBasis(data:ComparisonBasis){
  return {kind:continuous?(cutoff===monthEnd?'full-collected' as const:'mtd' as const):'collected' as const,cutoff:validCutoff?cutoff:null,days:data.includedDays.length};
 }
 
+export function mtdLabel(day:string){
+ return Number(day.slice(5,7))+'/'+Number(day.slice(8))+'mtd';
+}
+
 export function comparisonBasisLabel(data:ComparisonBasis,lang:RateLang){
  const basis=classifyComparisonBasis(data),month=data.month;
  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)||!isValidKstDay(month+'-01'))return t(lang,'자료 확인 중','Checking data','正在确认资料','資料を確認中');
@@ -41,8 +45,7 @@ export function comparisonBasisLabel(data:ComparisonBasis,lang:RateLang){
  if(basis.kind==='closed')return `${monthLabel} ${t(lang,'마감 일평균','finalized monthly actuals mean/day','已结算月实际日均','確定月次実績の日平均')}`;
  const forecast=data.provenance==='forecast'?t(lang,'예보 ','forecast ','预报','予報'):'';
  if(basis.kind==='mtd'){
-  const date=basis.cutoff!;
-  return t(lang,`${month}월-${date.slice(8)}일 MTD ${forecast}일평균`,`${date} MTD ${forecast}mean/day`,`${date} MTD ${forecast}日均`,`${date} MTD ${forecast}日平均`);
+  return mtdLabel(basis.cutoff!)+' '+forecast+t(lang,'일평균','mean/day','日均','日平均');
  }
  if(basis.kind==='full-collected')return `${monthLabel} ${t(lang,`전체 수집분 ${forecast}일평균`,`full-calendar collected ${forecast}mean/day`,`全月有数据日期的${forecast}日均值`,`全月収集分の${forecast}日平均`)}`;
  return `${monthLabel} ${t(lang,`수집분 ${forecast}일평균`,`collected-day ${forecast}average`,`有数据日期的${forecast}日均值`,`収集分の${forecast}日平均`)}`;

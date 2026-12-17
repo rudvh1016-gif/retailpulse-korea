@@ -4,7 +4,7 @@ import { copySiteLink, shareSiteLink, siteShareUrl } from '../lib/site-share';
 
 test('public links keep the current language, without settings or tracking parameters', () => {
   for (const lang of ['ko', 'en', 'zh', 'ja'] as const) {
-    assert.equal(siteShareUrl('https://koretaildata.com/more?terminal=T2#preferences', lang), `https://koretaildata.com/${lang}`);
+    assert.equal(siteShareUrl('https://koretaildata.com/more?terminal=T2#preferences', lang), lang === 'ko' ? 'https://koretaildata.com/service-guide.html' : `https://koretaildata.com/${lang}/about`);
   }
 });
 

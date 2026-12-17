@@ -102,9 +102,9 @@ for(const {lang,width} of cases)test(`compact monthly country cards and airline 
  await expect(period).toBeVisible();
  const closed={ko:'9월 마감',en:'Sep full month',zh:'9月 全月',ja:'9月 全月'}[lang];
  await expect(period).toContainText(closed);
- const cutoff=lang==='ko'?'10/10까지':'10/10 MTD';
+ const cutoff='10/10mtd';
  await expect(period).toContainText(cutoff);
- if(lang==='ko')await expect(period).toContainText('9월 마감 (30일)→10/10까지 (10일)');
+ if(lang==='ko')await expect(period).toContainText('9월 마감 (30일)→10/10mtd (10일)');
  const cards=countries.locator('li[data-country]');
  await expect(cards).toHaveCount(3);
  await expect(countries.locator('svg.airport-country-bars')).toHaveCount(0);

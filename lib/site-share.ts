@@ -6,9 +6,9 @@ type ShareBrowser = {
   clipboard?: { writeText: (text: string) => Promise<void> };
 };
 
-/** Share the public locale home, never this device's filters or personal settings. */
+/** Share the public service introduction, never this device's filters or personal settings. */
 export function siteShareUrl(origin: string, lang: Lang): string {
-  return new URL(`/${lang}`, origin).href;
+  return new URL(lang === "ko" ? "/service-guide.html" : `/${lang}/about`, origin).href;
 }
 
 export async function copySiteLink(url: string, browser: ShareBrowser): Promise<SiteShareResult> {

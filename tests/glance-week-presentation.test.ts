@@ -10,12 +10,12 @@ const reference:GlanceWeekReference={day:'2026-10-30',previousDay:'2026-10-23',p
 for(const lang of ['ko','en','zh','ja'] as const)test(`${lang}: weekly count units, dates and decrease accessibility are distinct from daily means`,()=>{
  for(const kind of ['people','flights'] as const){
   const markup=renderToStaticMarkup(h(GlanceWeekComparison,{total:kind==='people'?90:9,day:reference.day,scope:'all',reference,kind,lang}));
-  assert.match(markup,/①/);assert.match(markup,/2026-10-23/);assert.match(markup,/data-direction="down"/);assert.match(markup,/△ 10%/);
+  assert.match(markup,/①/);assert.match(markup,/2026\/10\/23/);assert.match(markup,/data-direction="down"/);assert.match(markup,/△ 10%/);
   assert.doesNotMatch(markup,/명\/일|편\/일|people\/day|flights\/day|人\/天|班\/天|人\/日|便\/日/);
   if(lang!=='ko')assert.doesNotMatch(markup,/[가-힣]/);
  }
  const missing=renderToStaticMarkup(h(GlanceWeekComparison,{total:90,day:reference.day,scope:'all',reference:null,kind:'people',lang}));
- assert.match(missing,/①/);assert.match(missing,/2026-10-23/);assert.doesNotMatch(missing,/change-rate|0%/);
+ assert.match(missing,/①/);assert.match(missing,/2026\/10\/23/);assert.doesNotMatch(missing,/change-rate|0%/);
  const zero=renderToStaticMarkup(h(GlanceWeekComparison,{total:90,day:reference.day,scope:'all',reference:{...reference,passengers:{all:0,T1:0,T2:0}},kind:'people',lang}));
  assert.doesNotMatch(zero,/%/);assert.match(zero,/90/);
 });
@@ -31,7 +31,7 @@ test('current schedule comparisons retain values without the removed collection-
  const ref={...reference,day:today,previousDay,selectedFlightSnapshot:{day:today,retrievedAt:today+'T00:00:00+09:00',provisional:true as const}};
  for(const lang of ['ko','en','zh','ja'] as const){
   const markup=renderToStaticMarkup(h(GlanceWeekComparison,{total:9,day:today,scope:'all',reference:ref,kind:'flights',lang}));
-  assert.doesNotMatch(markup,/focus-week-snapshot|00:00|KST/);assert.match(markup,/data-direction="down"/);assert.match(markup,/△ 10%/);assert.match(markup,new RegExp(previousDay));assert.doesNotMatch(markup,/명\/일|편\/일|flights\/day|班\/天|便\/日/);
+  assert.doesNotMatch(markup,/focus-week-snapshot|00:00|KST/);assert.match(markup,/data-direction="down"/);assert.match(markup,/△ 10%/);assert.match(markup,new RegExp(previousDay.replaceAll('-', '/')));assert.doesNotMatch(markup,/명\/일|편\/일|flights\/day|班\/天|便\/日/);
   if(lang!=='ko')assert.doesNotMatch(markup,/[가-힣]/);
  }
 });

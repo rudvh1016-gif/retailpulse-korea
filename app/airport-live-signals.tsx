@@ -1413,7 +1413,7 @@ export function FlightBoard({ lang, terminal, date = null }: { lang: Lang; termi
     {summary && <HolidayContext months={summary.holidays} date={summary.serviceDateKst} lang={lang} /> }
     <div className="flight-summary-area">
     {ranking && ranking.totalFlights > 0 && <details className="current-brief flight-summary" open={lang!=="ko"}>
-      <summary><strong><span className="flight-summary-heading">{({ ko: "선택 터미널 출발 운항", en: "Departures in the selected scope", zh: "所选范围的出发航班", ja: "選択範囲の出発運航" })[lang]} {ranking.totalFlights}{unit}{flightComparison ? <> · <RateText text={flightComparison.summary} lang={lang}/><span className="flight-comparison-baseline">{flightComparison.baseline}</span></> : ""}</span></strong></summary>
+      <summary><strong><span className="flight-summary-heading">{({ ko: "선택 터미널 출발 운항", en: "Departures in the selected scope", zh: "所选范围的出发航班", ja: "選択範囲の出発運航" })[lang]} {ranking.totalFlights}{unit}{flightComparison ? <span className="flight-week-line"><RateText text={flightComparison.summary} lang={lang}/> <span className="flight-comparison-baseline">{flightComparison.baseline.replaceAll('-', '/')}</span></span> : ""}</span></strong></summary>
       {terminal === "all" && summary && <FlightScopeNote airport={summary.airport} lang={lang} />}
       {airlineLine && <p>{airlineLine}</p>}
       {countryLine && <p>{({ ko: "항공사 등록 국가 순위", en: "Airline registration-country ranking", zh: "航空公司注册国家排名", ja: "航空会社登録国ランキング" })[lang]} · {countryLine}</p>}

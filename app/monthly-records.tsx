@@ -1,4 +1,5 @@
 'use client';
+import {displayDate} from '../lib/display-date';
 import {readStoredJson} from '../lib/read-stored-json';
 import Image from 'next/image';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
@@ -164,7 +165,7 @@ export function MonthlyRecordsView({ lang, area, onArea }: { lang: Lang; area: R
         <p>{t('sourceLimit')}</p>
         <p>{data.definition.areaCode ?? '—'} · {data.definition.schemaVersion ?? '—'} · Asia/Seoul</p>
       </details>
-      <details className="records-details"><summary>{t('dayList')}</summary><div className="records-table-wrap"><table><caption>{data.current.month} · {t('metric')}</caption><thead><tr><th>{t('date')}</th><th>{t('coverage')}</th><th>{t('metric')}</th><th>{t('status')}</th></tr></thead><tbody>{data.current.days.filter(day => day.status !== 'FUTURE').map(day => <tr key={day.date}><th scope="row">{day.date.slice(5)}</th><td>{day.hours === null ? '—' : `${day.hours}/24`}</td><td>{range(day.min, day.max, lang)}</td><td>{t(day.status === 'COMPLETE' ? 'complete' : day.status === 'PARTIAL' ? 'partial' : day.status === 'IN_PROGRESS' ? 'progress' : 'missing')}</td></tr>)}</tbody></table></div></details>
+      <details className="records-details"><summary>{t('dayList')}</summary><div className="records-table-wrap"><table><caption>{data.current.month} · {t('metric')}</caption><thead><tr><th>{t('date')}</th><th>{t('coverage')}</th><th>{t('metric')}</th><th>{t('status')}</th></tr></thead><tbody>{data.current.days.filter(day => day.status !== 'FUTURE').map(day => <tr key={day.date}><th scope="row">{displayDate(day.date.slice(5))}</th><td>{day.hours === null ? '—' : `${day.hours}/24`}</td><td>{range(day.min, day.max, lang)}</td><td>{t(day.status === 'COMPLETE' ? 'complete' : day.status === 'PARTIAL' ? 'partial' : day.status === 'IN_PROGRESS' ? 'progress' : 'missing')}</td></tr>)}</tbody></table></div></details>
     </div>}
   </section>;
 }
