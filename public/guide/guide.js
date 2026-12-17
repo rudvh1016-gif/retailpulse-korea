@@ -1,16 +1,7 @@
-// Opening an introduction link never marks the tour complete on its own.
-document.querySelectorAll('a[href="/ko"]').forEach((link) =>
-  link.addEventListener("click", () => {
-    const key = "koretail:service-guide:entered";
-    for (const store of ["localStorage", "sessionStorage"]) {
-      try {
-        window[store].setItem(key, "1");
-        if (window[store].getItem(key) === "1") return;
-      } catch { /* Try tab storage before falling back to a one-time entry. */ }
-    }
-    link.href = "/ko?entry=glance";
-  }),
-);
+// Cached introductions may still have plain home links.
+document.querySelectorAll('a[href="/ko"]').forEach((link) => {
+  link.href = "/ko?entry=glance";
+});
 try {
   sessionStorage.setItem("koretail:service-guide:session", "1");
 } catch {}

@@ -132,17 +132,28 @@ export function AirportCountryInsights({lang,...props}:{lang:Lang;children:React
 
 // Before hydration, including installed web apps. Keep links to a specific view intact.
 const firstVisit = `(() => {
-  if (!["/ko", "/ko/"].includes(location.pathname) || !navigator.onLine || location.hash) return;
+  if (!["/ko", "/ko/"].includes(location.pathname) || location.hash) return;
+  const key = "koretail:service-guide:entered";
+  const stores = ["localStorage", "sessionStorage"];
+  // Record entry on arrival, even when the introduction script hasn't loaded yet.
   if (location.search === "?entry=glance") {
     history.replaceState(history.state, "", location.pathname);
+    for (const store of stores) {
+      try {
+        window[store].setItem(key, "1");
+        if (window[store].getItem(key) === "1") break;
+      } catch { /* Keep this visit usable if both stores are blocked. */ }
+    }
+    try { sessionStorage.setItem("koretail:service-guide:session", "1"); } catch {}
     return;
   }
-  for (const key of new URLSearchParams(location.search).keys()) {
-    if (!/^(utm_.*|fbclid|gclid|igsh|igshid|ref|source|_gl)$/i.test(key)) return;
+  if (!navigator.onLine) return;
+  for (const param of new URLSearchParams(location.search).keys()) {
+    if (!/^(utm_.*|fbclid|gclid|igsh|igshid|ref|source|_gl)$/i.test(param)) return;
   }
-  for (const store of ["localStorage", "sessionStorage"]) {
+  for (const store of stores) {
     try {
-      if (window[store].getItem("koretail:service-guide:entered") === "1") return;
+      if (window[store].getItem(key) === "1") return;
     } catch { /* The guide can still open the home without storage. */ }
   }
   location.replace("/service-guide.html");
