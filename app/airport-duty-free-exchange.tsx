@@ -1,4 +1,5 @@
 'use client';
+import {displayDate} from '../lib/display-date';
 import { useEffect, useState } from 'react';
 import {createPortal} from 'react-dom';
 import {kstNowIsoOf} from '../lib/kst';
@@ -29,7 +30,7 @@ export function DutyFreeDayRates({snapshot,now,readFailed,lang,verified}:{snapsh
  const number=new Intl.NumberFormat(locales[lang],{minimumFractionDigits:2,maximumFractionDigits:2});
  const clock=new Intl.DateTimeFormat(locales[lang],{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
  return <div className="duty-free-today" data-rate-day="today" data-rate-date={today??undefined} data-state={row?'VERIFIED':readFailed?'READ_FAILED':status??'UNREAD'}>
-  <div className="duty-free-today-heading"><strong>{words.today}</strong>{today&&<time dateTime={today}>{today}</time>}</div>
+  <div className="duty-free-today-heading"><strong>{words.today}</strong>{today&&<time dateTime={today}>{displayDate(today)}</time>}</div>
   <p className="duty-free-today-value">{row?<><span>1 USD = </span><strong>{number.format(row.krwPerUnit)}{lang==='ko'?'원':' KRW'}</strong></>:<strong>{missing}</strong>}</p>
   {row&&<p className="prep-note duty-free-day-basis">{words.checked} <time dateTime={row.verifiedAt}>{clock.format(new Date(row.verifiedAt))} KST</time></p>}
  </div>;
@@ -127,8 +128,8 @@ export function AirportDutyFreeExchange({lang,initialRate,initialAt,slot}:{lang:
             <span className="duty-free-trigger-closed">{slot&&previous?previousLabel:words.title}</span><span className="duty-free-trigger-open">{words.collapse}</span>
           </strong>
           {(slot||lang==='ko')&&displayed&&checked&&<span className="k-rate-time">
-            {previous&&<span>{words.applies} <time dateTime={previous.day}>{previous.day}</time> · </span>}
-            <time dateTime={displayed.checkedAt}>{checked.slice(previous?(previous.day===checked.slice(0,10)?11:0):5,16).replace('T',' ')} KST</time> {words.checked}
+            {previous&&<span>{words.applies} <time dateTime={previous.day}>{displayDate(previous.day)}</time> · </span>}
+            <time dateTime={displayed.checkedAt}>{displayDate(checked.slice(previous?(previous.day===checked.slice(0,10)?11:0):5,16).replace('T',' '))} KST</time> {words.checked}
           </span>}
           {displayed?<span className="duty-free-rate" data-testid={verifiedToday?'duty-free-rate':'previous-duty-free-rate'}>{rate(displayed.value)}</span>
           :<span className="prep-note">{readFailed?words.readUnavailable:source?.lastAttemptStatus==='ERROR'||source?.lastAttemptStatus==='BLOCKED'?words.failed:words.pending}</span>}
@@ -140,7 +141,7 @@ export function AirportDutyFreeExchange({lang,initialRate,initialAt,slot}:{lang:
         {readFailed&&<p className="prep-note" role="status">{verified?words.readFailed:words.readUnavailable}</p>}
         {(source?.lastAttemptStatus==='ERROR'||source?.lastAttemptStatus==='BLOCKED')&&<p className="prep-note">{words.failed}{source.lastAttemptAt&&Number.isFinite(Date.parse(source.lastAttemptAt))&&<> · {words.attempt} <time dateTime={source.lastAttemptAt}>{clock.format(new Date(source.lastAttemptAt))} KST</time></>}</p>}
         {(source?.lastAttemptStatus==='ERROR'||source?.lastAttemptStatus==='BLOCKED')&&source.nextAttemptAt&&Number.isFinite(Date.parse(source.nextAttemptAt))&&<p className="prep-note">{words.nextAttempt} <time dateTime={source.nextAttemptAt}>{clock.format(new Date(source.nextAttemptAt))} KST</time></p>}
-        {previous&&<p className="prep-note" data-rate-day="previous"><strong>{previousLabel} · {rate(previous.value)}</strong> · {words.applies} <time dateTime={previous.day}>{previous.day}</time> · {words.checked} <time dateTime={previous.checkedAt}>{clock.format(new Date(previous.checkedAt))} KST</time></p>}
+        {previous&&<p className="prep-note" data-rate-day="previous"><strong>{previousLabel} · {rate(previous.value)}</strong> · {words.applies} <time dateTime={previous.day}>{displayDate(previous.day)}</time> · {words.checked} <time dateTime={previous.checkedAt}>{clock.format(new Date(previous.checkedAt))} KST</time></p>}
         <DutyFreeMonthlyTrend lang={lang}/>
         <p className="prep-note duty-free-origin">{words.internet} · {words.source} <a href={dutyFreeSources.shilla} target="_blank" rel="noopener noreferrer">{words.shilla}</a></p>
       </div>

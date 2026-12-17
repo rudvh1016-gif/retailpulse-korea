@@ -29,7 +29,7 @@ test('forecast uses the verified total, KST hours and a separate transfer discla
   const html = render();
   assert.match(html, /4,400/);
   assert.match(html, /환승 제외/);
-  assert.match(html, /12-12 05:00 수집/);
+  assert.match(html, /12\/12 05:00 수집/);
   assert.match(html, /07:00–08:00/);
   assert.match(html, /2,100/);
   assert.equal((html.match(/data-peak=/g) ?? []).length, 24);

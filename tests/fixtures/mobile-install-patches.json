@@ -149,6 +149,10 @@
   ],
   "app/airport-live-signals.tsx": [
     [
+      "      <summary><strong><span className=\"flight-summary-heading\">{({ ko: \"선택 터미널 출발 운항\", en: \"Departures in the selected scope\", zh: \"所选范围的出发航班\", ja: \"選択範囲の出発運航\" })[lang]} {ranking.totalFlights}{unit}{flightComparison ? <span className=\"flight-week-line\"><RateText text={flightComparison.summary} lang={lang}/> <span className=\"flight-comparison-baseline\">{flightComparison.baseline.replaceAll('-', '/')}</span></span> : \"\"}</span></strong></summary>",
+      "      <summary><strong><span className=\"flight-summary-heading\">{({ ko: \"선택 터미널 출발 운항\", en: \"Departures in the selected scope\", zh: \"所选范围的出发航班\", ja: \"選択範囲の出発運航\" })[lang]} {ranking.totalFlights}{unit}{flightComparison ? <> · <RateText text={flightComparison.summary} lang={lang}/><span className=\"flight-comparison-baseline\">{flightComparison.baseline}</span></> : \"\"}</span></strong></summary>"
+    ],
+    [
       "const FACILITY_CATEGORY_ORDER = [\"DUTY_FREE\", \"FOOD\", \"CONVENIENCE\", \"PHARMACY\", \"EXCHANGE_TELECOM\", \"SERVICE\"] as const;\nconst STORE_TERMINALS = [\"T1\", \"T2\", \"CONCOURSE\"] as const;\nconst FACILITY_TERMINAL_ORDER = [...STORE_TERMINALS, \"T1_TRANSPORT\", \"T2_TRANSPORT\"] as const;\n\n",
       "const FACILITY_CATEGORY_ORDER = [\"DUTY_FREE\", \"FOOD\", \"CONVENIENCE\", \"PHARMACY\", \"EXCHANGE_TELECOM\", \"SERVICE\"] as const;\nconst FACILITY_TERMINAL_ORDER = [\"T1\", \"T2\", \"CONCOURSE\", \"T1_TRANSPORT\", \"T2_TRANSPORT\"] as const;\n\n"
     ],

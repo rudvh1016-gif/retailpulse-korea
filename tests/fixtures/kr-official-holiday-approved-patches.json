@@ -35,6 +35,14 @@
   ],
   "app/operational-context.tsx": [
     [
+      "    <small>{record?.source==='KASA_ANNUAL'?t('우주항공청 월력요항·정부 공지 기준 · 이후 임시공휴일은 별도 확인','Official Korean annual almanac and government notices · check later temporary holidays separately','依据韩国官方年度历书及政府公告，之后新增临时公休日请另行确认','韓国の公式暦要項・政府発表に基づきます。追加の臨時休日は別途確認')+(record.verifiedOn?` · ${t('확인','Reviewed','核对','確認')} ${record.verifiedOn.replaceAll('-', '/')}`:''):record?.retrievedAt?`${t('한국천문연구원 과거 자료','Archived KASI holiday data','韩国天文研究院历史资料','韓国天文研究院の過去資料')} · ${kstDay(record.retrievedAt)} KST`:t('이 날짜의 공식 공휴일 일정은 아직 확인되지 않았습니다.','Official holiday coverage is not verified for this date.','该日期的官方公休日安排尚未核实。','この日の公式祝日情報は未確認です。')}</small>",
+      "    <small>{record?.source==='KASA_ANNUAL'?t('우주항공청 월력요항·정부 공지 기준 · 이후 임시공휴일은 별도 확인','Official Korean annual almanac and government notices · check later temporary holidays separately','依据韩国官方年度历书及政府公告，之后新增临时公休日请另行确认','韓国の公式暦要項・政府発表に基づきます。追加の臨時休日は別途確認')+(record.verifiedOn?` · ${t('확인','Reviewed','核对','確認')} ${record.verifiedOn}`:''):record?.retrievedAt?`${t('한국천문연구원 과거 자료','Archived KASI holiday data','韩国天文研究院历史资料','韓国天文研究院の過去資料')} · ${kstDay(record.retrievedAt)} KST`:t('이 날짜의 공식 공휴일 일정은 아직 확인되지 않았습니다.','Official holiday coverage is not verified for this date.','该日期的官方公休日安排尚未核实。','この日の公式祝日情報は未確認です。')}</small>"
+    ],
+    [
+      "  return <p className=\"holiday-context\"><strong>{date.replaceAll('-', '/')} · {days.length?days.map(row=>row.name).join(' · '):weekend?t('주말','Weekend','周末','週末'):t('평일','Weekday','工作日','平日')}</strong>",
+      "  return <p className=\"holiday-context\"><strong>{date} · {days.length?days.map(row=>row.name).join(' · '):weekend?t('주말','Weekend','周末','週末'):t('평일','Weekday','工作日','平日')}</strong>"
+    ],
+    [
       "months?:import('../lib/korean-holiday-feed').KoreanHolidayMonth[]",
       "months?:Array<{month:string;days:Array<{date:string;name:string}>;retrievedAt:string}>"
     ],

@@ -1,3 +1,4 @@
+import {displayDate} from '../lib/display-date';
 import { T2Integration, T2Notice } from './t2-integration';
 import { integrationDay } from '../lib/t2-integration';
 import {HeroComparisons} from './hero-comparisons';
@@ -263,7 +264,7 @@ export function DepartureOverview(props:Props) {
       </div>
       {props.comparisons}
       <div className="k-sources">
-        <span>{airport}{retrieved&&<> · {retrieved.slice(0,4)===day.slice(0,4)?retrieved.slice(5):retrieved} {c.collected}</>}</span>
+        <span>{airport}{retrieved&&<> · {displayDate(retrieved.slice(0,4)===day.slice(0,4)?retrieved.slice(5):retrieved)} {c.collected}</>}</span>
         <button className="k-link" onClick={()=>setSheet('info')}>{t('자료 기준','Sources','资料来源','データ基準')}<Icon name="right" size={14}/></button>
       </div>
       {lang!=='ko'&&<div ref={mountSettings} className="k-settings-row"/>}
