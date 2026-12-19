@@ -58,3 +58,25 @@ test('Korean bottom comparison disclosure and its grey evidence are removed rath
   assert.match(html,/예상 인원 · 단순합계/);assert.match(html,/출국 43,319명/);assert.match(html,/환승 9,600명/);
  }
 });
+
+test('Japanese overview keeps dates, totals and comparison notes localized from timetable to verified records',()=>{
+ const weekReference={day:context.day,previousDay:'2026-10-14',passengers:{all:null,T1:null,T2:55620},flights:{all:560,T1:160,CONCOURSE:139,T2:261},selectedFlights:null};
+ const held={...context,flights:267,weekReference,interruptedFlights:{retrievedAt:'2026-10-20T00:19:53Z',referenceMean:null},flightBaseline:null};
+ const cards=(values:GlanceOverviewContext)=>{
+  const html=render(values,'ja');
+  const visible=html.slice(html.indexOf('<section class="focus-report"'),html.indexOf('<div class="focus-selected-country-stack"'));
+  const notes=html.slice(html.indexOf('<details class="focus-report-basis"'));
+  assert.doesNotMatch(visible+notes,/[가-힣]|\d{4}-\d\d-\d\d/);
+  assert.match(visible,/2026\/10\/21/);
+  assert.match(notes,/比較基準/);
+  return visible+notes;
+ };
+ const before=cards(held);
+ for(const label of ['公式の事前出発予定','267便','261便','52,919人','出国 43,319人','乗継 9,600人'])assert.ok(before.includes(label),label);
+ assert.doesNotMatch(before,/\+6便/);
+ const after=cards({...context,flights:267,weekReference:{...weekReference,selectedFlights:{all:582,T1:173,CONCOURSE:142,T2:267}}});
+ for(const label of ['出発予定便','267便','+6便','2026/09/01','2026/09/30','261.6便'])assert.ok(after.includes(label),label);
+ const pending={...context,flights:null,referenceSum:null,flightBaseline:null,passengerBaseline:null,weekPending:true,comparisonPending:true};
+ assert.match(cards(pending),/比較資料を確認中/);
+ assert.match(cards({...pending,comparisonPending:false,weekPending:false}),/比較不可/);
+});
