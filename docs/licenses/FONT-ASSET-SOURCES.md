@@ -303,3 +303,20 @@ Hangul fixture carries the updated file hash, and both existing coverage
 tests pass. No font family, size, weight or loading-policy change is made.
 Preserve all earlier approval records and protected paths when synchronizing
 the existing font lock hash and scoped approval record.
+
+## 2026-12-20 airport closing report
+
+The Korean report text alone uses KORETAIL Report v1, a renamed variable
+subset of SUIT from @sun-typeface/suit 2.0.5 under SIL OFL 1.1. The original
+copyright, upstream WOFF2 path, digest and license accompany the font in
+`public/fonts/koretail-report-LICENSE.txt`. The app serves the file locally
+when the report is opened. There is no preload or change to the shell font.
+
+Use FontTools 4.61.1 and Brotli 1.2.1 with timestamp recalculation disabled.
+In name records 1, 3, 4, 6, 16, 21, 25 and 256+, replace the family and
+PostScript prefix with KORETAIL Report and KORETAILReport respectively.
+Preserve all name IDs, languages and layout features. Subset to printable
+ASCII, the Hangul syllables in `lib/airport-close.ts`, the seven Korean
+weekday initials, U+25B3 and U+00B7. New glyphs fall back to the UI font.
+The result has 206 codepoints and weighs 45,948 bytes.
+SHA-256 `61ee143eafc9a6618e7121d419a514ffbd4bb603fb1d0279b035766b5d0d09a4`.
