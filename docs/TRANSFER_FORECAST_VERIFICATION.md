@@ -99,3 +99,23 @@ Direct unauthenticated retrieval was verified for both real files; this is not a
 long-term availability guarantee. Network/schema failures remain visible through
 source_health and failed Actions runs, while last-good rows stay available.
 Fixtures preserve exact original bytes encoded as gzip + base64, with no authored values.
+
+## 2026/12/20 환승 예보 점검과 복구
+
+공항공사 [T1](https://www.airport.kr/pni/ap_ko/statisticPredictCrowdedOfInoutExcel.do?selTm=T1&pday=20261220)과 [T2](https://www.airport.kr/pni/ap_ko/statisticPredictCrowdedOfInoutExcel.do?selTm=T2&pday=20261220)의 도착 기준 환승 보안검색 예보는 각각 392명과 11,148명이다.
+[공개 자료](https://koretaildata.com/api/live/summary?date=2026-12-20)의 두 행도 같았다. [배포 후 수집](https://github.com/rudvh1016-gif/retailpulse-korea/actions/runs/50490270374) 시각은 12/19 21:59 KST다. 이날 관측한 [예약 실행](https://github.com/rudvh1016-gif/retailpulse-korea/actions/runs/50496522462)은 23:04 KST에 생성됐다.
+9/13부터 queued인 #34748751924의 job과 artifact는 각각 0건이었다. 이후에도 다른 실행은 완료됐다. 이 기록이 실제 수집을 막았다는 증거는 없다.
+
+### 점검 순서
+
+1. `node --import tsx scripts/check-transfer-coverage.ts 2026-12-20`처럼 서비스 날짜로 조회한다. 날짜를 생략하면 한국 시간 17시 전에는 오늘, 17시부터는 내일을 조회한다. 공항 엑셀을 다시 받거나 DB를 수정하지 않는다.
+2. COMPLETE는 정확한 날짜의 두 터미널에 각각 정수 한 건이 있는 상태다. 0명도 유효하다. NOT_DUE는 발표 전, AWAITING_COLLECTION은 마지막 확인과 공개 캐시 반영을 기다리는 시간이다.
+3. UNVERIFIED는 조회·응답 검증 실패다. 빈 예보로 단정하지 않는다. 전날 19:30 KST가 지나도 한쪽 이상 비었으면 REVIEW_IN_ACTIONS에 해당 터미널만 표시한다. 이 두 상태와 INVALID_DATE는 로컬에서 종료 코드 1로 구분한다.
+4. 이 점검은 사용자에게 대기·누락·복구 알림을 보내지 않는다. 외부 점검도 자동 실행을 추가하지 말고 같은 원칙을 따른다. GitHub의 Collect Realtime Signals → transfer_forecast / collect 단계와 별도 배포 후 실행 기록을 대조한다. 실패 원인과 원본 검토가 필요한 잠금은 운영 기록에 남긴다.
+
+### 예약과 데이터 보존
+
+- 기존 Worker의 168회 정상 일일 호출 중 17:22, 17:37, 18:07, 19:07 KST 네 건에만 예약 시각을 담는다. Worker에는 수집·DB 접근을 추가하지 않는다. 별도 GitHub 환승 cron은 함께 제거한다. 호출이 15분 이상 늦거나 잘못된 시각이면 건너뛴다.
+- 정시 확인, main 수동 실행, 배포 성공 후 확인은 같은 production-collector-transfer 잠금을 사용한다. 다른 수집 작업의 성공을 기다리지 않는다. 동일 날짜의 정상 두 행이 있으면 원본 요청과 쓰기는 0건이다.
+- 일시 오류는 다음 유효 실행 때 빠진 터미널만 다시 확인한다. 파일 서식·날짜·터미널 불일치 등은 그 날짜·터미널에 잠그고 다른 터미널은 처리한다. 터미널명이 없는 기존 영구 잠금은 그대로 보존한다.
+- 운영 확인은 변경 버전의 Worker 배포 후 첫 네 시각의 실행 기록과 공개 자료로 한다. 되돌릴 때는 먼저 Worker가 예약 시각을 보내지 않는 버전을 배포하고, 이후 기존 GitHub 예약을 복구한다. 종료되지 않은 작업을 강제로 중복 실행하지 않는다.

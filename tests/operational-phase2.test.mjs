@@ -361,6 +361,17 @@ for(const [file,edits] of Object.entries(wayfindingPatches)) approvedCanonicalPa
 const installPatches=JSON.parse(readFileSync("tests/fixtures/mobile-install-patches.json","utf8"));
 assert.deepEqual(Object.keys(installPatches),["app/globals.css","app/install-app.tsx","app/retailpulse-app.tsx","app/live-signals.tsx","app/airport-live-signals.tsx"]);
 for(const [file,edits] of Object.entries(installPatches)) (approvedCanonicalPatches[file]??=[]).unshift(...edits);
+// Normalize just the transfer ticket, then verify every other dispatcher byte.
+approvedCanonicalPatches["lib/realtime-dispatch.ts"] = [
+  ['import { transferAlarm } from "./transfer-window";\n\n',''],
+  [`  const realtime = workflow === REALTIME_WORKFLOW_FILE;
+  const transfer = realtime && transferAlarm(alarm);
+  const inputs = realtime && alarm.getUTCHours() === 0 && alarm.getUTCMinutes() === 37
+    ? { maintenance_utc: alarm.toISOString().slice(0, 16) + 'Z' }
+    : transfer ? { transfer_utc: transfer } : undefined;`,
+  `  const inputs = workflow === REALTIME_WORKFLOW_FILE && alarm.getUTCHours() === 0 && alarm.getUTCMinutes() === 37
+    ? { maintenance_utc: alarm.toISOString().slice(0, 16) + 'Z' } : undefined;`],
+];
 // Reverse only the route split, intent preload and shared refresh changes.
 const siteMotionPatches=JSON.parse(readFileSync("tests/fixtures/site-motion-data-patches.json","utf8"));
 assert.deepEqual(Object.keys(siteMotionPatches),["app/[locale]/[slug]/page.tsx","app/live-summary.tsx","app/retailpulse-app.tsx"]);
@@ -388,6 +399,11 @@ test('no new recurring schedule and protected UI remains byte-identical outside 
   for(const file of readdirSync('.github/workflows')){
     const current=readWorkflowFacts(file,readFileSync('.github/workflows/'+file,'utf8'));
     if(file==='collect-sales.yml'){assert.deepEqual(locks.crons[file],['7 22 * * 6']);assert.deepEqual(current.crons,[],'owner retired the Seoul-only weekly schedule');}
+    else if(file==='collect-transfer.yml'){
+      assert.deepEqual(locks.crons[file],['10,30 8 * * *','0 9,10 * * *']);
+      assert.deepEqual(current.crons,[],'transfer uses tagged realtime slots exclusively');
+      assert.ok(current.triggers.includes('workflow_call'));
+    }
     else assert.deepEqual(current.crons,locks.crons[file]??[],file);
   }
   for(const [file,expected] of Object.entries(locks.protectedFiles))assert.equal(createHash('sha256').update(protectedUiBytes(file)).digest('hex'),expected,file);
