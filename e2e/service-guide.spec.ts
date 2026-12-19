@@ -87,6 +87,36 @@ for(const [path,label] of [
   expect(errors).toEqual([]);
 });
 
+for (const [path,referer] of [
+  ['/ko','https://search.naver.com/'],
+  ['/ko?entry=glance','https://www.google.com/'],
+  ['/ko?utm_source=threads',''],
+  ['/',''],
+]) test('a new external home visit reopens the guide after a previous visit '+path, async({page})=>{
+  await page.addInitScript(()=>localStorage.setItem('koretail:service-guide:entered','1'));
+  await page.goto(path,referer ? {referer} : {});
+  await expect(page).toHaveURL(/\/service-guide(?:\.html)?$/);
+  await expect(page.locator('.hero-label')).toHaveText('코리테일 서비스 소개');
+  await page.locator('.hero .actions .go').click();
+  await expect(page).toHaveURL(/\/ko$/);
+  await page.reload();
+  await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
+});
+
+for (const path of ['/ko/airport?terminal=T2#airport-checkpoints-title','/shopping-report/index.html']) {
+  test('an external result shows the introduction again without losing the destination '+path, async({page})=>{
+    await page.addInitScript(()=>localStorage.setItem('koretail:service-guide:entered','1'));
+    await page.goto(path,{referer:'https://www.google.com/'});
+    const intro=page.getByRole('dialog',{name:'인천공항 한눈에'});
+    await expect(intro).toContainText('코리테일 서비스 소개');
+    await intro.getByRole('button').click();
+    expect(await page.evaluate(()=>location.pathname+location.search+location.hash)).toBe(path);
+    await page.reload();
+    await page.waitForLoadState('load');
+    await expect(intro).not.toBeVisible();
+  });
+}
+
 test('the home alias leads to the tour and a direct tour link does not ask a second time',async({page})=>{
   await page.goto('/ko/airport-glance');
   await expect(page).toHaveURL(/\/service-guide(?:\.html)?$/);
@@ -150,6 +180,10 @@ for (const scenario of ['standalone','same site','tracking link']) {
     await page.locator('header .go').click();
     await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
     await page.goto(path);
+    if (scenario==='tracking link') {
+      await expect(page).toHaveURL(/\/service-guide(?:\.html)?$/);
+      await page.locator('header .go').click();
+    }
     await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
   });
 }

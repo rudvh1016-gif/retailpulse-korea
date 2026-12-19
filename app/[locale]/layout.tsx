@@ -10,21 +10,27 @@ const firstVisit = String.raw`(() => {
   const key = "koretail:service-guide:entered";
   const tour = location.hostname === "koretaildata.com" ? "/service-guide" : "/service-guide.html";
   const query = new URLSearchParams(location.search);
+  const home = path === "/ko" || path === "/ko/airport-glance";
+  const params = Array.from(query.keys());
+  const isTracking = name => /^(utm_.*|fbclid|gclid|igsh|igshid|ref|source|_gl|n_(media|query|rank|ad.*))$/i.test(name);
+  const navigation = performance.getEntriesByType("navigation")[0];
+  let from;
+  try { from = new URL(document.referrer); } catch {}
+  // A new link from another site is a new arrival, even after a prior visit.
+  // A reload or a history traversal may retain the original external referrer.
+  const arrival = (!navigation || navigation.type === "navigate") &&
+    (from ? from.origin !== location.origin : params.some(isTracking) || (home && navigation?.redirectCount > 0));
   if (path === "/ko" && query.get("entry") === "glance") {
     query.delete("entry");
     history.replaceState(history.state, "", location.pathname + (query.toString() ? "?" + query : "") + location.hash);
     // The entry URL alone should not skip the tour for a new recipient.
     // When both storage and the referrer are unavailable, avoid a loop.
-    let returning = false;
-    try {
-      const from = new URL(document.referrer);
-      returning = from.origin === location.origin && /^\/service-guide(?:\.html)?$/.test(from.pathname);
-    } catch {}
+    let returning = from?.origin === location.origin && /^\/service-guide(?:\.html)?$/.test(from.pathname);
     try {
       returning = returning || sessionStorage.getItem("koretail:service-guide:session") === "1"
         || localStorage.getItem(key) === "1" || sessionStorage.getItem(key) === "1";
     } catch { returning = true; }
-    if (!returning && navigator.onLine) {
+    if ((!returning || arrival) && navigator.onLine) {
       location.replace(tour);
       return;
     }
@@ -38,12 +44,10 @@ const firstVisit = String.raw`(() => {
     return;
   }
   if (!navigator.onLine) return;
-  for (const store of stores) {
+  if (!arrival) for (const store of stores) {
     try { if (window[store].getItem(key) === "1") return; } catch {}
   }
-  const home = path === "/ko" || path === "/ko/airport-glance";
-  const tracking = Array.from(query.keys()).every(name => /^(utm_.*|fbclid|gclid|igsh|igshid|ref|source|_gl)$/i.test(name));
-  if (home && !location.hash && tracking) {
+  if (home && !location.hash && params.every(isTracking)) {
     location.replace(tour);
     return;
   }

@@ -3,7 +3,8 @@
 (() => {
   const mount = document.getElementById("koretail-arrival");
   const root = document.documentElement;
-  if (!location.pathname.startsWith("/shopping-report") && root.dataset.koretailIntro !== "pending") return;
+  const shopping = location.pathname.startsWith("/shopping-report");
+  if (!shopping && root.dataset.koretailIntro !== "pending") return;
   const stores = ["localStorage", "sessionStorage"];
   const key = "koretail:service-guide:entered";
   if (!mount || mount.shadowRoot || !navigator.onLine || !window.HTMLDialogElement) {
@@ -15,9 +16,16 @@
       try { return window[store].getItem(key) === "1"; } catch { return false; }
     });
   }
-  if (entered()) {
-    delete root.dataset.koretailIntro;
-    return;
+  // App pages have already checked the referrer and navigation type. The
+  // standalone shopping report does not pass through the app layout.
+  if (shopping && entered()) {
+    const navigation = performance.getEntriesByType("navigation")[0];
+    if (navigation && navigation.type !== "navigate") return;
+    let from;
+    try { from = new URL(document.referrer); } catch {}
+    const tagged = Array.from(new URLSearchParams(location.search).keys())
+      .some(name => /^(utm_.*|fbclid|gclid|igsh|igshid|ref|source|_gl|n_(media|query|rank|ad.*))$/i.test(name));
+    if (from ? from.origin === location.origin : !tagged) return;
   }
   const copy = {
     ko: ["코리테일 서비스 소개", "인천공항 한눈에", "터미널별 출국장 대기시간과 시간대별 예상 승객 수, 목적지별 출발편을 확인하세요.", "이 페이지 계속 보기", "공항 한눈에", "서비스 소개 자세히"],
