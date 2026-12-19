@@ -45,6 +45,14 @@ test('a full-day airport close leads with terminal movement and loads passengers
   await dialog.getByRole('button', { name: '보고 문구 보기' }).click();
   await expect(dialog.locator('.ac-report p').first()).toHaveText('8월 30일(일) 인천공항 전체 출발편 동향 보고');
   await expect(dialog.locator('.ac-report')).toContainText('42명');
+  const reportBody = dialog.locator('.ac-report p').nth(1);
+  await expect(reportBody).toHaveCSS('font-size', '14px');
+  await expect(reportBody).toHaveCSS('font-family', /KORETAIL Report/);
+  await expect(reportBody.locator('[data-tone]').first()).toHaveCSS('font-family', /KORETAIL Report/);
+  await expect(dialog.locator('.ac-primary')).not.toHaveCSS('font-family', /KORETAIL Report/);
+  expect(await page.evaluate(async () =>
+    (await document.fonts.load('14px "KORETAIL Report"', '전일 대비 7편 증가')).length,
+  )).toBeGreaterThan(0);
   const dividers = dialog.locator('.ac-report .ac-scene[aria-hidden="true"]');
   await expect(dividers).toHaveCount(3);
   for (const [index, topic] of ['routes', 'gates', 'passengers'].entries()) {
