@@ -1,3 +1,4 @@
+import {AirportClose} from './airport-close';
 import {displayDate} from '../lib/display-date';
 import { T2Integration, T2Notice } from './t2-integration';
 import { integrationDay } from '../lib/t2-integration';
@@ -196,6 +197,7 @@ export function DepartureOverview(props:Props) {
         {searchButton}
       </div>
       {props.scopeNote&&scope==='CONCOURSE'&&<p className="k-scope-hint" data-testid="glance-shared-processing">{props.scopeNote}</p>}
+      {props.scopeNote&&lang==='ko'&&props.isToday&&<AirportClose scope={scope==='CONCOURSE'?'T1':scope} today={day}/>}
       <div className="k-grid">
         <div className="k-hero">
           <div className="k-mascot" aria-hidden="true"/>
