@@ -1,4 +1,8 @@
-# App Store 준비 인계 — 2026-10-08 KST
+# 코리테일 iPhone 근무 앱
+
+현재 iPhone 후보는 [한국어 등록 문안](worker-listing-ko.md), [App Store Connect 입력값 검토본](iphone-ko.json), [개인정보·콘텐츠 권리 검토표](worker-iphone-disclosures.md), [출시 전 검사](worker-release-ko.md)를 따릅니다. 아래 여행 기록 앱은 별도 과거 작업입니다.
+
+## 여행 기록 앱 자료 — 2026-10-08 KST
 
 검토용 초안이다. 시작 main은 `bf9362466145c2f2e047b8c74daedac6fbd72e54`이며 기존 여행 기록·아이콘 검증을 재사용했다. iOS 서명 빌드, TestFlight, 실기기 검증, App Store 제출·공개는 완료하지 않았다.
 
