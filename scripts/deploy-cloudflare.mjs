@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { readCloudflareConfig } from "./validate-cloudflare-environment.mjs";
+import { prepareIndexNow, submitRelease } from "./release-indexnow.mjs";
 
 const stage = process.env.RPK_DEPLOYMENT_STAGE?.trim();
 if (stage !== "staging" && stage !== "production") {
@@ -30,6 +31,22 @@ if (stage === "production" && config.env.production.d1_databases.some(entry => e
   run("npx", ["--no-install", "wrangler", "d1", "execute", ...standby,
     "--command", "SELECT EXISTS(SELECT 1 FROM a4_generation LIMIT 1) AS has_generation", "--json"]);
 }
+let notification;
+try {
+  notification = prepareIndexNow(process.env);
+} catch {
+  console.warn("::warning::IndexNow preparation failed. No notification will be sent.");
+}
 run("npx", ["--no-install", "wrangler", "deploy", "--config", "wrangler.production.jsonc", "--env", stage], {
   CLOUDFLARE_ENV: stage,
 });
+if (notification) {
+  try {
+    const status = await submitRelease(notification);
+    const prefix = [200, 202].includes(status) ? "" : "::warning::";
+    console.log(`${prefix}IndexNow HTTP ${status} for ${notification.paths.join(" ")}. Indexing unverified.`);
+  } catch {
+    // Avoid logging request URLs or response bodies that may carry the key.
+    console.warn("::warning::IndexNow verification or submission failed. Receipt unconfirmed.");
+  }
+}

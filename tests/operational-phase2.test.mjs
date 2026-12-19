@@ -365,6 +365,15 @@ for(const [file,edits] of Object.entries(installPatches)) (approvedCanonicalPatc
 const siteMotionPatches=JSON.parse(readFileSync("tests/fixtures/site-motion-data-patches.json","utf8"));
 assert.deepEqual(Object.keys(siteMotionPatches),["app/[locale]/[slug]/page.tsx","app/live-summary.tsx","app/retailpulse-app.tsx"]);
 for(const [file,edits] of Object.entries(siteMotionPatches)) (approvedCanonicalPatches[file]??=[]).unshift(...edits);
+// Reverse only the canonical Korean guide entry, shared WebSite identifier and Korean site name.
+approvedCanonicalPatches['app/sitemap.ts'].unshift([
+ '    // Cloudflare redirects /service-guide.html to the extensionless Korean page.\n    { url: `${siteOrigin}/service-guide` },\n', ''
+]);
+approvedCanonicalPatches['app/layout.tsx'].unshift(['          "@id": `${siteOrigin}/#website`,\n','']);
+approvedCanonicalPatches['app/seo-config.ts'].unshift(['"@id": `${siteOrigin}/#website`, ','']);
+approvedCanonicalPatches['app/seo-config.ts'].unshift([
+ 'siteName: locale === "ko" ? "코리테일 KORETAIL" : "KORETAIL"', 'siteName: "KORETAIL"'
+]);
 // Reverse only the fixed analytics hooks. Preserve the locked surface hashes.
 approvedCanonicalPatches["app/retailpulse-app.tsx"].unshift(
   ["import {trackAction} from '../lib/personal-analytics';\n", ""],

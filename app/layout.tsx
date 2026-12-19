@@ -73,6 +73,7 @@ export default async function RootLayout({
           "@context": "https://schema.org",
           // WebSite only: WebApplication needs ratings or reviews Google can show, which this site does not have.
           "@type": "WebSite",
+          "@id": `${siteOrigin}/#website`,
           name: "KORETAIL",
           alternateName: ["코리테일", "KORETAIL · Retail Demand Signals for Korea"],
           url: siteOrigin,
