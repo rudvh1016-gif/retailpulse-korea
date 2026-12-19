@@ -1,11 +1,7 @@
 import {test,expect,type Request} from '@playwright/test';
 import {SUMMARY_FIXTURE,routeSummary} from './summary-fixture';
 
-// The business screen's code (its briefing and industry guide) loads with that
-// screen. A phone reaches it through More, so More starts that load once it is
-// idle, and the screen then opens whole in its first frame instead of showing
-// an empty slot while its code arrives. (The shell itself fetches only the
-// industry guide once a loaded screen is idle; the briefing waits for More.)
+// Warming the business view on intent should still avoid an empty first frame.
 // The screen components only (app/business-prep.tsx, not lib/business-prep.ts), in dev or built form.
 const businessCode=(url:string)=>/\/(?:app|assets)\/(business-prep|industry-guide)(?:\.tsx|-[\w-]+\.js)$/.exec(new URL(url).pathname)?.[1];
 test('More prepares the business screen, which then opens without a gap',async({page})=>{
@@ -37,6 +33,9 @@ test('More prepares the business screen, which then opens without a gap',async({
  expect([...requested].filter(code=>code!=='industry-guide'),'airport home does not load the business briefing').toEqual([]);
  await page.locator('.bottom-nav a[href^="/ko/more"]').click();
  await expect(page).toHaveURL(/\/ko\/more(?:\?|$)/);
+ await page.waitForTimeout(1250);
+ expect(requested.has('business-prep'),'More alone does not load the briefing').toBe(false);
+ await page.locator('.more-section-links a[href^="/ko/business"]').focus();
  await expect.poll(()=>[...requested].sort(),{message:'More starts loading the business screen'}).toEqual(['business-prep','industry-guide']);
  // The CI trace has unfinished 503 bodies from background passenger/week
  // references. Wait for the real preloaded scripts and their dependencies,

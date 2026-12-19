@@ -3,7 +3,10 @@ export function observeChartFillVisibility() {
   if (typeof MutationObserver === 'undefined' || typeof window.matchMedia !== 'function') return () => {};
   const horizontal = '.route-country-comparison > i, .route-country-comparison > b, .airport-country-bar-track > span, .cfp-track > i, .airport-month-compare-track > span, .history-bars li > i, .compare-bars div > i, .airport-gate-bar, .flight-side-distribution, .chart-fill-x-svg';
   const vertical = '.chart-fill-y-svg, .airport-month-chart svg > g';
-  const selector = `${horizontal}, ${vertical}`;
+  const compactRows = '.k-share > i, .zone-share > i, .flow-meter > i, .shift-share-track > i, .rank-meter > span';
+  const hourly = '.departure-bars button > i';
+  const resizable = `${compactRows}, ${hourly}, .history-bars li > i, .compare-bars div > i, .airport-gate-bar`;
+  const selector = `${horizontal}, ${vertical}, ${compactRows}, ${hourly}`;
   const media = window.matchMedia('(prefers-reduced-motion: no-preference)');
   const pending = new Map<Element, boolean>();
   const visible = new Set<Element>();
@@ -16,20 +19,22 @@ export function observeChartFillVisibility() {
   const stop = (target: Element) => { active.get(target)?.cancel(); active.delete(target); };
   const stopAll = () => { for (const target of active.keys()) stop(target); };
   const play = (target: Element, refresh = false) => {
-    if (!target.isConnected || !allowed() || typeof target.animate !== 'function') return;
+    if (!target.isConnected || !media.matches || typeof target.animate !== 'function') return;
     const svg = target.namespaceURI === 'http://www.w3.org/2000/svg';
     if (svg && (typeof CSS === 'undefined' || !CSS.supports?.('transform-box', 'fill-box'))) return;
     // Above-the-fold marks may still be playing their original CSS reveal. Never double it.
     if (!refresh && target.getAnimations?.().some(animation => 'animationName' in animation && String(animation.animationName).startsWith('chart-fill-') && animation.playState === 'running')) return;
     stop(target);
-    const scale = target.matches(vertical) ? 'scaleY(0)' : 'scaleX(0)';
-    const animation = target.animate([{transform:scale},{transform:'none'}], {duration:1200,easing:'cubic-bezier(0.22, 0.61, 0.36, 1)'});
+    const duration = target.matches(`${compactRows}, ${hourly}`) ? 420 : 1200;
+    const scale = target.matches(`${vertical}, ${hourly}`) ? 'scaleY(0)' : 'scaleX(0)';
+    const animation = target.animate([{transform:scale},{transform:'none'}], {duration,easing:duration === 420 ? 'cubic-bezier(.2,.7,.3,1)' : 'cubic-bezier(0.22, 0.61, 0.36, 1)'});
     active.set(target, animation);
     const finished = () => { if (active.get(target) === animation) active.delete(target); };
     animation.onfinish = finished;
     animation.oncancel = finished;
   };
   const reveal = () => {
+    if (!pending.size) return;
     if (document.visibilityState !== 'visible' || document.querySelector('dialog[open][aria-modal="true"]')) {
       for (const target of pending.keys()) pending.set(target, true);
       return;
@@ -54,25 +59,26 @@ export function observeChartFillVisibility() {
     for (const record of records) {
       const node = record.target;
       if (!(node instanceof Element)) continue;
-      if (record.attributeName === 'open') { if (!allowed()) stopAll(); reveal(); continue; }
+      if (record.attributeName === 'open') { if (!allowed()) stopAll(); continue; }
       let target: Element | null = null;
-      if (record.attributeName === 'style' && node.matches('.history-bars li > i, .compare-bars div > i, .airport-gate-bar')) target = node;
+      if (record.attributeName === 'style' && node.matches(resizable)) target = node;
       if (record.attributeName === 'data-value' && node.matches('.airport-month-chart .airport-month-bar')) target = node.parentElement;
       if (!target) continue;
-      if (viewport) { pending.set(target, true); reveal(); }
-      else play(target, true); // Existing CSS remains the fallback without viewport observation.
+      if (viewport) pending.set(target, true);
+      else if (allowed()) play(target, true); // Existing CSS remains the fallback without viewport observation.
     }
+    reveal();
   });
   const discover = (element: Element) => {
     const marks = element.matches(selector) ? [element, ...element.querySelectorAll(selector)] : [...element.querySelectorAll(selector)];
     for (const mark of marks) if (!observed.has(mark)) {
       observed.add(mark);
-      changes.observe(mark, {attributes:true,attributeFilter:['style','data-value']});
+      if (mark.matches(resizable)) changes.observe(mark, {attributes:true,attributeFilter:['style']});
       // The monthly SVG value is on its rect while the transform belongs to its group.
-      mark.querySelectorAll('.airport-month-bar').forEach(bar => changes.observe(bar, {attributes:true,attributeFilter:['data-value']}));
+      if (mark.matches('.airport-month-chart svg > g')) mark.querySelectorAll('.airport-month-bar').forEach(bar => changes.observe(bar, {attributes:true,attributeFilter:['data-value']}));
       if (viewport) {
         // Observe fixed tracks/plots, never a mark whose scale changes its own intersection.
-        const anchor = mark.namespaceURI === 'http://www.w3.org/2000/svg' ? mark.closest('svg') ?? mark.parentElement ?? mark : mark.parentElement ?? mark;
+        const anchor = mark.closest('.departure-bars') ?? (mark.namespaceURI === 'http://www.w3.org/2000/svg' ? mark.closest('svg') ?? mark.parentElement ?? mark : mark.parentElement ?? mark);
         const group = anchors.get(anchor) ?? new Set<Element>();
         if (!anchors.has(anchor)) { anchors.set(anchor, group); viewport.observe(anchor); }
         group.add(mark); anchorFor.set(mark, anchor); pending.set(mark, false);
@@ -81,9 +87,9 @@ export function observeChartFillVisibility() {
     }
     const dialogs = element.matches('dialog[aria-modal="true"]') ? [element] : [...element.querySelectorAll('dialog[aria-modal="true"]')];
     dialogs.forEach(dialog => changes.observe(dialog, {attributes:true,attributeFilter:['open']}));
-    reveal();
   };
   discover(document.documentElement);
+  reveal();
   const insertions = new MutationObserver(records => {
     for (const record of records) {
       for (const node of record.removedNodes) if (node instanceof Element) {
@@ -96,6 +102,7 @@ export function observeChartFillVisibility() {
       }
       for (const node of record.addedNodes) if (node instanceof Element) discover(node);
     }
+    reveal();
   });
   insertions.observe(document.documentElement, {subtree:true,childList:true});
   const visibility = () => { if (!allowed()) stopAll(); reveal(); };

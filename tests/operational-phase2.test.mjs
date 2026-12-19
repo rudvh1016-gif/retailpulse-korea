@@ -361,6 +361,10 @@ for(const [file,edits] of Object.entries(wayfindingPatches)) approvedCanonicalPa
 const installPatches=JSON.parse(readFileSync("tests/fixtures/mobile-install-patches.json","utf8"));
 assert.deepEqual(Object.keys(installPatches),["app/globals.css","app/install-app.tsx","app/retailpulse-app.tsx","app/live-signals.tsx","app/airport-live-signals.tsx"]);
 for(const [file,edits] of Object.entries(installPatches)) (approvedCanonicalPatches[file]??=[]).unshift(...edits);
+// Reverse only the route split, intent preload and shared refresh changes.
+const siteMotionPatches=JSON.parse(readFileSync("tests/fixtures/site-motion-data-patches.json","utf8"));
+assert.deepEqual(Object.keys(siteMotionPatches),["app/[locale]/[slug]/page.tsx","app/live-summary.tsx","app/retailpulse-app.tsx"]);
+for(const [file,edits] of Object.entries(siteMotionPatches)) (approvedCanonicalPatches[file]??=[]).unshift(...edits);
 function protectedUiBytes(file){
  const bytes=readFileSync(file);if(!approvedCanonicalPatches[file])return bytes;
  let source=bytes.toString('utf8');

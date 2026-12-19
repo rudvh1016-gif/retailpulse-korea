@@ -14,7 +14,7 @@ import {airportFocusCopy} from '../app/airport-focus-copy.ts';
 test('airport home wrapper renders English copy and keeps Korean copy and links',()=>{
   const source=readFileSync(new URL('../app/airport-focus-production.tsx',import.meta.url),'utf8');
   const start=source.indexOf('export function AirportFocusGlance(');
-  const end=source.indexOf('export function AirportFocusStatus(',start);
+  const end=source.length;
   assert.ok(start>=0&&end>start);
   const jsx=source.slice(start,end).replace('export function','function')+'\nglobalThis.Wrapper=AirportFocusGlance;';
   const compiled=ts.transpileModule(jsx,{compilerOptions:{jsx:ts.JsxEmit.React,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
@@ -25,7 +25,7 @@ test('airport home wrapper renders English copy and keeps Korean copy and links'
     useLiveSummary:()=>undefined,useFlights:()=>undefined,
     usePreparedMonth:()=>({reply:undefined,pending:true,failed:false,retained:false,attempt:0,retry:()=>{}}),
     usePresentationClock:iso=>Date.parse(iso),deviceAirportScope:()=> 'all',
-    FocusLiveData:({children})=>children,
+    FocusLiveData:({children})=>children,AirportFocusShell:({children})=>children,
     AirportGlanceInsights:({children,briefing})=>React.createElement(React.Fragment,null,children,briefing),
     AirportGlance:({artworkNote,overviewExtras})=>React.createElement('div',null,React.createElement('p',null,artworkNote),overviewExtras),
     HolidayList:()=>null,CountryTrends:()=>null,OverviewHeadline:()=>null,GlanceIcon:()=>null,ShiftBriefing:({resources})=>resources,go:()=>{},
