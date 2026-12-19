@@ -98,3 +98,55 @@ test('same observed timestamp does not advance shard-backed source health retrie
  assert.equal(count(f.p,'airport_congestion'),0);
  assert.equal(count(f.s,'a4_generation'),1);
 });
+
+for (const terminal of ['T1','T2']) for (const shard of [false,true]) {
+ test(terminal+' failed connections retain the actual prior '+(shard?'shard snapshot':'primary rows')+' and report an error',async t=>{
+  const f=setup(), options=shard?f.options:undefined;
+  const collect=terminal==='T1'?collectAirportCongestion:collectAirportCongestionT2;
+  const saved=globalThis.fetch;
+  t.after(()=>{globalThis.fetch=saved;f.p.close();f.s.close();});
+  const outage=()=>{globalThis.fetch=async()=>{throw new TypeError('private',{cause:{code:'UND_ERR_CONNECT_TIMEOUT'}});};};
+  const env={...f.env,A4_STOP_ON_INITIAL_CONNECT_TIMEOUT:true};
+  outage();
+  assert.equal((await collect({...env,DB:undefined})).lastGoodPreserved,false);
+  await withProvider(terminal,(_,result)=>assert.equal(result.status,'SUCCESS'))(f,
+    {items:[item(terminal,terminal==='T1'?'1':'DG1_A')],totalCount:1},options);
+  const snapshot=()=>[f.p.prepare('SELECT * FROM airport_congestion').all(),
+    f.p.prepare('SELECT * FROM a4_pointer').all(), f.s.prepare('SELECT * FROM a4_generation').all(),
+    f.p.prepare('SELECT last_event_at,last_retrieved_at FROM source_health').all()];
+  const before=snapshot();
+  for (const retry of [false,true]){
+    const result=await collect(retry?{...f.env,A4_MAX_ATTEMPTS_PER_REQUEST:1}:env,options);
+    assert.equal(result.lastGoodPreserved,true);
+    assert.equal(result.providerRequests,1);
+    assert.equal(result.sourceHealth,'ERROR');
+    assert.equal(result.status,'ERROR');
+    assert.deepEqual(snapshot(),before);
+  }
+  if(shard) f.p.exec('DELETE FROM collector_runs');
+  else f.p.exec('DELETE FROM airport_congestion');
+  const missing=await collect(env,options);
+  if(shard)assert.match(missing.detail,/retainedSnapshot=UNVERIFIED/);
+  else assert.equal(missing.lastGoodPreserved,false,'metadata alone is not a usable observation');
+ });
+}
+
+test('90-day operational log retention preserves both published receipts even after prolonged provider downtime',async()=>{
+ const {pruneOperationalHistory}=await import('../lib/collector');
+ const f=setup(), {p}=f;
+ p.exec(readFileSync('drizzle/0002_reflective_martin_li.sql','utf8'));
+ for(const [terminal,letter] of [['T1','a'],['T2','b']]){
+   const digest=letter.repeat(64);
+   p.prepare('INSERT INTO a4_pointer VALUES(?,?,?,?)').run(terminal,'2025-01-01T00:00:00Z',digest,1);
+   p.prepare('INSERT INTO collector_runs(run_id,source_id,started_at,status) VALUES(?,?,?,?)')
+    .run('a4-overflow-v1:'+digest,terminal,'2025-01-01T00:00:00Z','SUCCESS');
+ }
+ const insert=p.prepare('INSERT INTO collector_runs(run_id,source_id,started_at,status) VALUES(?,?,?,?)');
+ for(let i=0;i<120;i++)insert.run('expired'+i,'job'+i,'2025-02-01T00:00:00Z','ERROR');
+ insert.run('keep','recent','2026-12-14T00:00:00Z','SUCCESS');
+ await pruneOperationalHistory(f.primary,new Date('2026-12-16T00:00:00Z'));
+ assert.equal(p.prepare("SELECT COUNT(*) n FROM collector_runs WHERE run_id LIKE 'a4-overflow-v1:%'").get().n,2);
+ assert.equal(p.prepare("SELECT COUNT(*) n FROM collector_runs WHERE run_id LIKE 'expired%'").get().n,20);
+ assert.equal(p.prepare("SELECT COUNT(*) n FROM collector_runs WHERE run_id='keep'").get().n,1);
+ p.close();f.s.close();
+});
