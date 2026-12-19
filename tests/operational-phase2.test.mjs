@@ -390,6 +390,11 @@ approvedCanonicalPatches["app/airport-view.tsx"].unshift(
   ["  function selectDate(next: string | null) {\n    if (next !== date) trackAction('date_change');\n    setDate(next);\n  }\n", ""],
   ["      <DateNavigator lang={lang} date={date} onChange={selectDate} airportDates={!concourse} compactDatePicker\n", "      <DateNavigator lang={lang} date={date} onChange={setDate} airportDates={!concourse} compactDatePicker\n"],
 );
+// Reverse only the KST day boundary and shared presentation clock changes.
+// Keep every other byte and each of the protected file hashes unchanged.
+const midnightRefreshPatches=JSON.parse(readFileSync('tests/fixtures/kst-midnight-refresh-patches.json','utf8'));
+assert.deepEqual(Object.keys(midnightRefreshPatches),['app/live-summary.tsx','app/presentation-clock.ts']);
+for(const [file,edits] of Object.entries(midnightRefreshPatches)) (approvedCanonicalPatches[file]??=[]).unshift(...edits);
 function protectedUiBytes(file){
  const bytes=readFileSync(file);if(!approvedCanonicalPatches[file])return bytes;
  let source=bytes.toString('utf8');

@@ -10,7 +10,7 @@ import {kstDayOf} from '../lib/kst.ts';
 // Execute the production loader, not a test copy. Only I/O and the wall clock
 // are replaced, while validation, backoff and freshness use their real modules.
 const source = readFileSync(new URL('../app/live-summary.tsx', import.meta.url), 'utf8');
-const compiled = ts.transpileModule(`${source}\nexport {loadSummary, summaryCache, summaryPending, watchSummary, MAX_IDLE_SUMMARIES};`, {
+const compiled = ts.transpileModule(`${source}\nexport {loadSummary, summaryKey, summaryCache, summaryPending, watchSummary, MAX_IDLE_SUMMARIES};`, {
   compilerOptions: {target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX},
 }).outputText;
 const START = Date.parse('2026-11-04T11:01:00+09:00');
@@ -41,7 +41,7 @@ function harness(read) {
       throw new Error(`Unexpected module: ${name}`);
     },
   });
-  return {...exports, calls, timers, window, advance(ms) {now += ms;}, now: () => now,
+  return {...exports, calls, timers, document, window, advance(ms) {now += ms;}, now: () => now,
     load: (date = null, key = 'today') => exports.loadSummary(date, undefined, key),
     due(key = 'today') {now = exports.summaryCache.get(key).recheckAt;},
   };
@@ -181,7 +181,7 @@ test('one clock per key, cleanup after the last card, and bounded idle snapshots
   const h = harness(() => good(h.now()));
   const flush = () => new Promise(resolve => setImmediate(resolve));
   const first = [], second = [];
-  const key = '2026-11-04|';
+  const key = h.summaryKey('2026-11-04');
   const offFirst = h.watchSummary('2026-11-04', undefined, key, entry => first.push(entry.value));
   const offSecond = h.watchSummary('2026-11-04', undefined, key, entry => second.push(entry.value));
   await flush();
@@ -206,4 +206,76 @@ test('one clock per key, cleanup after the last card, and bounded idle snapshots
   h.window.dispatchEvent(new Event('online'));
   await flush();
   assert.equal(h.timers.size, 0);
+});
+
+for (const date of [null, '2026-11-05']) test('KST midnight retires a pending summary even for a fixed date: ' + date, async () => {
+  const flush = () => new Promise(resolve => setImmediate(resolve));
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  const tomorrow = '2026-11-05';
+  const h = harness(() => h.calls.length === 1 ? pending : {
+    ...good(h.now()), todayKst: tomorrow, serviceDateKst: tomorrow,
+  });
+  h.advance(Date.parse('2026-11-04T23:59:59+09:00') - h.now());
+  const oldKey = h.summaryKey(date);
+  const states = [];
+  const stop = h.watchSummary(date, undefined, oldKey, state => states.push(state));
+  await flush();
+  assert.equal(h.calls.length, 1);
+  assert.ok(!h.calls[0].url.includes('_day='));
+  assert.equal(h.timers.size, 1, 'a pending request must not suppress the midnight timer');
+  h.advance(1000);
+  [...h.timers][0]();
+  const nextKey = h.summaryKey(date);
+  assert.notEqual(oldKey, nextKey);
+  assert.equal(states.at(-1).key, nextKey);
+  assert.equal(states.at(-1).value, undefined);
+  stop();
+  const stopNext = h.watchSummary(date, undefined, nextKey, state => states.push(state));
+  h.window.dispatchEvent(new Event('focus'));
+  h.window.dispatchEvent(new Event('pageshow'));
+  await flush();
+  assert.equal(h.calls.length, 2);
+  assert.match(h.calls[1].url, /_day=2026-11-05/);
+  assert.equal(states.at(-1).value.todayKst, tomorrow);
+  release({...good(h.now()-1000), serviceDateKst: date ?? '2026-11-04'});
+  await flush();
+  assert.equal(states.at(-1).value.todayKst, tomorrow);
+  assert.equal(h.summaryPending.size, 0);
+  assert.equal(h.timers.size, 1);
+  stopNext();
+  assert.equal(h.timers.size, 0);
+});
+
+test('resume on the next day rejects a stale server day and uses bounded recovery', async () => {
+  const flush = () => new Promise(resolve => setImmediate(resolve));
+  const h = harness(() => h.calls.length < 3 ? good(h.now()) : {
+    ...good(h.now()), todayKst: '2026-11-05', serviceDateKst: '2026-11-05',
+  });
+  const states = [];
+  const stop = h.watchSummary(null, undefined, h.summaryKey(null), state => states.push(state));
+  await flush();
+  h.document.visibilityState = 'hidden';
+  h.document.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(h.timers.size, 0);
+  h.advance(86_400_000);
+  h.document.visibilityState = 'visible';
+  h.window.dispatchEvent(new Event('focus'));
+  assert.equal(states.at(-1).key, h.summaryKey(null));
+  assert.equal(states.at(-1).value, undefined);
+  stop();
+  const key = h.summaryKey(null);
+  const off = h.watchSummary(null, undefined, key, state => states.push(state));
+  await flush();
+  assert.equal(states.at(-1).value, null);
+  assert.equal(h.summaryCache.get(key).recheckAt - h.now(), 60_000);
+  h.window.dispatchEvent(new Event('focus'));
+  await flush();
+  assert.equal(h.calls.length, 2);
+  h.due(key);
+  h.window.dispatchEvent(new Event('online'));
+  await flush();
+  assert.equal(states.at(-1).value.todayKst, '2026-11-05');
+  assert.equal(h.calls.length, 3);
+  off();
 });

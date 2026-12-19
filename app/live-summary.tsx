@@ -16,13 +16,15 @@ import { isValidSummaryRefreshPayload, summaryRefreshDelay, summaryFailureDelay 
 type SummaryCacheEntry = { value: LiveSummary | null; recheckAt: number; failures: number };
 const summaryCache = new Map<string, SummaryCacheEntry>();
 const summaryPending = new Map<string, Promise<LiveSummary | null>>();
-let initialUndatedSummaryDay: string | undefined;
+let initialSummaryDay: string | undefined;
 const SUMMARY_RECHECK_MS = { empty: 60_000, partial: 120_000, normal: 300_000 };
 
 function summaryKey(date: string | null, month?: string): string {
   // The device day only invalidates the cache. The undated request still lets
   // the server decide today, including the first paint and midnight rollover.
-  return `${date ?? `__today__:${kstDay(new Date().toISOString())}`}|${month ?? ""}`;
+  // A fixed date changes from future to today to past even if its service
+  // date never changes. Pending requests and last-good rows share this epoch.
+  return `${date ?? "__today__"}:${kstDay(new Date().toISOString())}|${month ?? ""}`;
 }
 
 export function nextKstMidnight(now: number): number {
@@ -63,13 +65,12 @@ async function loadSummary(date: string | null, month: string | undefined, key: 
   if (!pending) {
     const query = new URLSearchParams();
     if(date)query.set("date",date);
-    else {
-      const day = kstDay(new Date(Date.now()).toISOString());
-      initialUndatedSummaryDay ??= day;
-      // The first URL consumes the existing server preload. Only a calendar
-      // rollover needs a new URL; the cache key never overrides server today.
-      if (day !== initialUndatedSummaryDay) query.set("_day", day);
-    }
+    const day = kstDay(new Date(Date.now()).toISOString());
+    initialSummaryDay ??= day;
+    // Preserve the first server preload and separate browser caches only at
+    // a day boundary. The edge ignores this hint and still owns server today.
+    const rolled = day !== initialSummaryDay;
+    if (rolled) query.set("_day", day);
     if (month) query.set("month", month);
     // toString(), not .size: URLSearchParams.size only exists in Chrome 113+, Firefox 112+ and Safari 17+.
     const queryText = query.toString();
@@ -82,6 +83,9 @@ async function loadSummary(date: string | null, month: string | undefined, key: 
       });
       if (!isValidSummaryRefreshPayload(payload, date)) throw new Error("SUMMARY_INVALID_RESPONSE");
       const value = payload as LiveSummary;
+      // Never silently carry a known pre-midnight server response across
+      // the boundary. A delayed cache gets the normal bounded failure retry.
+      if (rolled && value.todayKst < day) throw new Error("SUMMARY_STALE_DAY");
       const now = Date.now();
       // A malformed/future cached clock must not pin the page forever.
       if (cached?.value && Date.parse(cached.value.generatedAt) <= now
@@ -149,19 +153,25 @@ function watchSummary(date: string | null, availabilityMonth: string | undefined
   let refreshing = false;
   let retryNotBefore = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const schedule = (due = Infinity) => {
+    clearTimeout(timer);
+    if (!active || document.visibilityState === "hidden") return;
+    const now = Date.now();
+    timer = setTimeout(refresh, Math.max(1, Math.min(nextKstMidnight(now), due) - now));
+  };
   const refresh = () => {
     clearTimeout(timer);
-    if (!active || refreshing || document.visibilityState === "hidden") return;
-    if (retryNotBefore > Date.now()) {
-      timer = setTimeout(refresh, retryNotBefore - Date.now());
-      return;
-    }
+    if (!active || document.visibilityState === "hidden") return;
+    // Midnight takes priority over an old retry deadline or pending request.
     const currentKey = summaryKey(date, availabilityMonth);
     if (currentKey !== key) {
       notify({ key: currentKey, value: summaryCache.get(currentKey)?.value });
       return;
     }
+    if (refreshing) { schedule(); return; }
+    if (retryNotBefore > Date.now()) { schedule(retryNotBefore); return; }
     refreshing = true;
+    schedule();
     void loadSummary(date, availabilityMonth, key).then(value => {
       retryNotBefore = 0;
       if (!active) return;
@@ -179,19 +189,19 @@ function watchSummary(date: string | null, availabilityMonth: string | undefined
       retryNotBefore = Date.now() + SUMMARY_RECHECK_MS.normal;
     }).finally(() => {
       refreshing = false;
-      if (active && document.visibilityState !== "hidden") {
-        timer = setTimeout(refresh, Math.max(1, retryNotBefore - Date.now(), (summaryCache.get(key)?.recheckAt ?? Date.now() + SUMMARY_RECHECK_MS.empty) - Date.now()));
-      }
+      schedule(Math.max(retryNotBefore, summaryCache.get(key)?.recheckAt ?? Date.now() + SUMMARY_RECHECK_MS.empty));
     });
   };
   document.addEventListener("visibilitychange", refresh);
   window.addEventListener("online", refresh);
+  window.addEventListener("focus", refresh);
   window.addEventListener("pageshow", refresh);
   watchers.set(key, { listeners, stop() {
     active = false;
     clearTimeout(timer);
     document.removeEventListener("visibilitychange", refresh);
     window.removeEventListener("online", refresh);
+    window.removeEventListener("focus", refresh);
     window.removeEventListener("pageshow", refresh);
   } });
   refresh();

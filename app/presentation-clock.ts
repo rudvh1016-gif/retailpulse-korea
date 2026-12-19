@@ -1,16 +1,39 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 
-/** A presentation clock only. It never triggers a fetch or changes source times.
- * Moved verbatim from ./area-demand-card, which re-exports it, so the airport
- * glance can use it without downloading that card and its charts. */
+// One presentation clock for the mounted panels. The next wall-clock minute
+// includes KST midnight. No provider timestamps or network reads live here.
+const listeners = new Set<() => void>();
+let time: number | null = null;
+let timer: number | undefined;
+function tick() {
+  window.clearTimeout(timer);
+  if (!listeners.size || document.visibilityState === 'hidden') return;
+  const now = Date.now();
+  time = now;
+  timer = window.setTimeout(tick, 60_000 - now % 60_000);
+  for (const listener of listeners) listener();
+}
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  if (listeners.size === 1) {
+    document.addEventListener('visibilitychange', tick);
+    window.addEventListener('focus', tick);
+    window.addEventListener('pageshow', tick);
+    tick();
+  }
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size) return;
+    document.removeEventListener('visibilitychange', tick);
+    window.removeEventListener('focus', tick);
+    window.removeEventListener('pageshow', tick);
+    window.clearTimeout(timer);
+    time = null;
+  };
+}
+const snapshot = () => time;
+const initial = () => null;
 export function usePresentationClock(reference: string): number {
-  const [time, setTime] = useState<number | null>(null);
-  useEffect(() => {
-    const update = () => setTime(Date.now());
-    const start = window.setTimeout(update, 0);
-    const interval = window.setInterval(update, 60_000);
-    return () => { window.clearTimeout(start); window.clearInterval(interval); };
-  }, []);
-  return time ?? Date.parse(reference);
+  return useSyncExternalStore(subscribe, snapshot, initial) ?? Date.parse(reference);
 }

@@ -1,0 +1,46 @@
+{
+  "app/live-summary.tsx": [
+    [
+      "const summaryPending = new Map<string, Promise<LiveSummary | null>>();\nlet initialSummaryDay: string | undefined;\nconst SUMMARY_RECHECK_MS = { empty: 60_000, partial: 120_000, normal: 300_000 };\n",
+      "const summaryPending = new Map<string, Promise<LiveSummary | null>>();\nlet initialUndatedSummaryDay: string | undefined;\nconst SUMMARY_RECHECK_MS = { empty: 60_000, partial: 120_000, normal: 300_000 };\n"
+    ],
+    [
+      "  // the server decide today, including the first paint and midnight rollover.\n  // A fixed date changes from future to today to past even if its service\n  // date never changes. Pending requests and last-good rows share this epoch.\n  return `${date ?? \"__today__\"}:${kstDay(new Date().toISOString())}|${month ?? \"\"}`;\n}\n",
+      "  // the server decide today, including the first paint and midnight rollover.\n  return `${date ?? `__today__:${kstDay(new Date().toISOString())}`}|${month ?? \"\"}`;\n}\n"
+    ],
+    [
+      "    if(date)query.set(\"date\",date);\n    const day = kstDay(new Date(Date.now()).toISOString());\n    initialSummaryDay ??= day;\n    // Preserve the first server preload and separate browser caches only at\n    // a day boundary. The edge ignores this hint and still owns server today.\n    const rolled = day !== initialSummaryDay;\n    if (rolled) query.set(\"_day\", day);\n    if (month) query.set(\"month\", month);\n",
+      "    if(date)query.set(\"date\",date);\n    else {\n      const day = kstDay(new Date(Date.now()).toISOString());\n      initialUndatedSummaryDay ??= day;\n      // The first URL consumes the existing server preload. Only a calendar\n      // rollover needs a new URL; the cache key never overrides server today.\n      if (day !== initialUndatedSummaryDay) query.set(\"_day\", day);\n    }\n    if (month) query.set(\"month\", month);\n"
+    ],
+    [
+      "      const value = payload as LiveSummary;\n      // Never silently carry a known pre-midnight server response across\n      // the boundary. A delayed cache gets the normal bounded failure retry.\n      if (rolled && value.todayKst < day) throw new Error(\"SUMMARY_STALE_DAY\");\n      const now = Date.now();\n",
+      "      const value = payload as LiveSummary;\n      const now = Date.now();\n"
+    ],
+    [
+      "  let timer: ReturnType<typeof setTimeout> | undefined;\n  const schedule = (due = Infinity) => {\n    clearTimeout(timer);\n    if (!active || document.visibilityState === \"hidden\") return;\n    const now = Date.now();\n    timer = setTimeout(refresh, Math.max(1, Math.min(nextKstMidnight(now), due) - now));\n  };\n  const refresh = () => {\n    clearTimeout(timer);\n    if (!active || document.visibilityState === \"hidden\") return;\n    // Midnight takes priority over an old retry deadline or pending request.\n    const currentKey = summaryKey(date, availabilityMonth);\n",
+      "  let timer: ReturnType<typeof setTimeout> | undefined;\n  const refresh = () => {\n    clearTimeout(timer);\n    if (!active || refreshing || document.visibilityState === \"hidden\") return;\n    if (retryNotBefore > Date.now()) {\n      timer = setTimeout(refresh, retryNotBefore - Date.now());\n      return;\n    }\n    const currentKey = summaryKey(date, availabilityMonth);\n"
+    ],
+    [
+      "    }\n    if (refreshing) { schedule(); return; }\n    if (retryNotBefore > Date.now()) { schedule(retryNotBefore); return; }\n    refreshing = true;\n    schedule();\n    void loadSummary(date, availabilityMonth, key).then(value => {\n",
+      "    }\n    refreshing = true;\n    void loadSummary(date, availabilityMonth, key).then(value => {\n"
+    ],
+    [
+      "      refreshing = false;\n      schedule(Math.max(retryNotBefore, summaryCache.get(key)?.recheckAt ?? Date.now() + SUMMARY_RECHECK_MS.empty));\n    });\n",
+      "      refreshing = false;\n      if (active && document.visibilityState !== \"hidden\") {\n        timer = setTimeout(refresh, Math.max(1, retryNotBefore - Date.now(), (summaryCache.get(key)?.recheckAt ?? Date.now() + SUMMARY_RECHECK_MS.empty) - Date.now()));\n      }\n    });\n"
+    ],
+    [
+      "  window.addEventListener(\"online\", refresh);\n  window.addEventListener(\"focus\", refresh);\n  window.addEventListener(\"pageshow\", refresh);\n",
+      "  window.addEventListener(\"online\", refresh);\n  window.addEventListener(\"pageshow\", refresh);\n"
+    ],
+    [
+      "    window.removeEventListener(\"online\", refresh);\n    window.removeEventListener(\"focus\", refresh);\n    window.removeEventListener(\"pageshow\", refresh);\n",
+      "    window.removeEventListener(\"online\", refresh);\n    window.removeEventListener(\"pageshow\", refresh);\n"
+    ]
+  ],
+  "app/presentation-clock.ts": [
+    [
+      "'use client';\nimport { useSyncExternalStore } from 'react';\n\n// One presentation clock for the mounted panels. The next wall-clock minute\n// includes KST midnight. No provider timestamps or network reads live here.\nconst listeners = new Set<() => void>();\nlet time: number | null = null;\nlet timer: number | undefined;\nfunction tick() {\n  window.clearTimeout(timer);\n  if (!listeners.size || document.visibilityState === 'hidden') return;\n  const now = Date.now();\n  time = now;\n  timer = window.setTimeout(tick, 60_000 - now % 60_000);\n  for (const listener of listeners) listener();\n}\nfunction subscribe(listener: () => void) {\n  listeners.add(listener);\n  if (listeners.size === 1) {\n    document.addEventListener('visibilitychange', tick);\n    window.addEventListener('focus', tick);\n    window.addEventListener('pageshow', tick);\n    tick();\n  }\n  return () => {\n    listeners.delete(listener);\n    if (listeners.size) return;\n    document.removeEventListener('visibilitychange', tick);\n    window.removeEventListener('focus', tick);\n    window.removeEventListener('pageshow', tick);\n    window.clearTimeout(timer);\n    time = null;\n  };\n}\nconst snapshot = () => time;\nconst initial = () => null;\nexport function usePresentationClock(reference: string): number {\n  return useSyncExternalStore(subscribe, snapshot, initial) ?? Date.parse(reference);\n}\n",
+      "'use client';\nimport { useEffect, useState } from 'react';\n\n/** A presentation clock only. It never triggers a fetch or changes source times.\n * Moved verbatim from ./area-demand-card, which re-exports it, so the airport\n * glance can use it without downloading that card and its charts. */\nexport function usePresentationClock(reference: string): number {\n  const [time, setTime] = useState<number | null>(null);\n  useEffect(() => {\n    const update = () => setTime(Date.now());\n    const start = window.setTimeout(update, 0);\n    const interval = window.setInterval(update, 60_000);\n    return () => { window.clearTimeout(start); window.clearInterval(interval); };\n  }, []);\n  return time ?? Date.parse(reference);\n}\n"
+    ]
+  ]
+}
