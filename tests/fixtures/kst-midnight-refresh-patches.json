@@ -1,6 +1,26 @@
 {
   "app/live-summary.tsx": [
     [
+      "      if (lastGood && Date.parse(lastGood.generatedAt) <= now\n        && Date.parse(value.generatedAt) < Date.parse(lastGood.generatedAt)) {",
+      "      if (cached?.value && Date.parse(cached.value.generatedAt) <= now\n        && Date.parse(value.generatedAt) < Date.parse(cached.value.generatedAt)) {"
+    ],
+    [
+      "      const retained = lastGood\n        ? { ...lastGood, clientRefresh: { failedAt: new Date(now).toISOString() } }",
+      "      const retained = cached?.value\n        ? { ...cached.value, clientRefresh: { failedAt: new Date(now).toISOString() } }"
+    ],
+    [
+      "      if (!rolled) initialServerDay ??= value.todayKst;\n      // The device may have a different calendar year. Require the server\n      // date to advance by the elapsed KST days, using its own first date.\n      const elapsedDaysMs = Date.parse(day) - Date.parse(initialSummaryDay!);\n      const expected = Date.parse(initialServerDay ?? initialSummaryDay!) + elapsedDaysMs;\n      if (rolled && Date.parse(value.todayKst) < expected) throw new Error(\"SUMMARY_STALE_DAY\");",
+      "      if (rolled && value.todayKst < day) throw new Error(\"SUMMARY_STALE_DAY\");"
+    ],
+    [
+      "    const rolled = day !== initialSummaryDay;\n    // Never share a pending request across midnight. If the refresh fails,\n    // only an already-loaded selection for the same service date and month\n    // may be shown with its original timestamps and a visible failure notice.\n    const previousDay = kstDay(new Date(Date.now() - 86_400_000).toISOString());\n    const previous = date && rolled && !cached\n      ? summaryCache.get(`${date}:${previousDay}|${month ?? \"\"}`)?.value : undefined;\n    const lastGood = cached?.value ?? (previous?.serviceDateKst === date ? previous : null);",
+      "    const rolled = day !== initialSummaryDay;"
+    ],
+    [
+      "let initialSummaryDay: string | undefined;\nlet initialServerDay: string | undefined;",
+      "let initialSummaryDay: string | undefined;"
+    ],
+    [
       "const summaryPending = new Map<string, Promise<LiveSummary | null>>();\nlet initialSummaryDay: string | undefined;\nconst SUMMARY_RECHECK_MS = { empty: 60_000, partial: 120_000, normal: 300_000 };\n",
       "const summaryPending = new Map<string, Promise<LiveSummary | null>>();\nlet initialUndatedSummaryDay: string | undefined;\nconst SUMMARY_RECHECK_MS = { empty: 60_000, partial: 120_000, normal: 300_000 };\n"
     ],

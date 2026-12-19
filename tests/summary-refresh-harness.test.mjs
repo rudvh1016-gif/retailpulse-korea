@@ -279,3 +279,29 @@ test('resume on the next day rejects a stale server day and uses bounded recover
   assert.equal(h.calls.length, 3);
   off();
 });
+
+test('a fixed date may retain its last good selection across a failed midnight request, never another month or day', async () => {
+ const date='2026-11-05',month='2026-11';
+ const h=harness(()=>{
+  if(h.calls.length===1)return {...good(h.now()),serviceDateKst:date,dayRelation:'FUTURE'};
+  if(h.calls.length<6)throw Error('offline');
+  return {...good(h.now()),todayKst:date,serviceDateKst:date};
+ });
+ h.advance(Date.parse('2030-01-01T23:59:55+09:00')-h.now());
+ const read=(target,period)=>h.loadSummary(target,period,h.summaryKey(target,period));
+ const old=await read(date,month);
+ h.advance(10_000);
+ const failed=await read(date,month);
+ assert.equal(failed.serviceDateKst,date);
+ assert.ok(failed.clientRefresh?.failedAt);
+ assert.equal(failed.generatedAt,old.generatedAt);
+ assert.equal(failed.dayRelation,'FUTURE');
+ assert.equal(await read(null,month),null);
+ assert.equal(await read(date,'2026-12'),null);
+ assert.equal(await read('2026-11-06',month),null);
+ h.due(h.summaryKey(date,month));
+ const restored=await read(date,month);
+ assert.equal(restored.todayKst,date);
+ assert.equal(restored.clientRefresh,undefined);
+ assert.equal(h.calls.length,6);
+});
