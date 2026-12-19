@@ -12,6 +12,11 @@ for (const width of [360, 390, 1440]) {
     await expect(page).toHaveURL(/\/service-guide(?:\.html)?$/);
     const go = page.getByRole('link',{name:'한눈에 열기'});
     await expect(go).toBeInViewport();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+    await expect(page.locator('.hero .copy p')).toContainText('코리테일');
+    await expect(page.locator('footer')).toContainText('코리테일 KORETAIL');
+    await expect(page.locator('footer a[href="/ko/about"]')).toBeVisible();
+    await expect(page.locator('.pass[data-nosnippet]')).toContainText('예시');
     await expect(page.locator('.brand img')).toHaveAttribute('src','./kori-welcome-20261216.webp');
     await expect.poll(() => page.locator('.brand img').evaluate((el:HTMLImageElement)=>el.naturalWidth)).toBeGreaterThan(0);
     await page.evaluate(() => {
