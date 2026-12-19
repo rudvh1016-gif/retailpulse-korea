@@ -3,6 +3,7 @@
  *
  *   npx tsx scripts/ga4-browser-probe.ts --origin=https://koretaildata.com
  *
+ * Starts past the first-visit guide with no stored analytics choice.
  * Opens /ko in Chromium, records every request to a Google tag or analytics
  * host, and walks the real UI. Usage analytics is on by default since
  * 2026-10-14 (docs/approvals/ga4-default-on-20261014.json), except in EU/EEA,
@@ -24,11 +25,12 @@
  * This proves what the browser SENDS. Receipt in the GA property needs the
  * owner's account and stays UNVERIFIED here.
  */
+import { noticeDismissedState } from './update-notice-test-state.mjs';
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { chromium, devices, type Browser, type BrowserContext, type Locator, type Page, type Request } from '@playwright/test';
 import {
-  analyzeTagContainer, compactUtc, cspFindings, ENHANCED_MEASUREMENT_EVENTS, evaluateStep, eventKey, isGa4Transport, isGoogleMeasurementHost,
+  analyzeTagContainer, featureTransportProblems, compactUtc, cspFindings, ENHANCED_MEASUREMENT_EVENTS, evaluateStep, eventKey, isGa4Transport, isGoogleMeasurementHost,
   MARKER_PARAM, measurementIdsIn, parseCollect, requestKind, summarizeEvent, trafficSummary, withMarker,
   type ConsentPhase, type ContainerAnalysis, type EventSummary, type RequestKind, type StepEvidence, type StepVerdict,
 } from './ga4-probe-lib';
@@ -119,7 +121,12 @@ async function runFlow(browser: Browser, profile: Profile, options: ProbeOptions
   const t0 = Date.now();
   const startUrl = `${options.origin}/ko${marker ? `?${MARKER_PARAM}=${marker}` : ''}`;
   const result: FlowResult = { profile: profile.id, startsOn: profile.startsOn, delivered: Boolean(marker), marker, startUrl, browser: null, buildSha: null, steps: [], cspViolations: [], traffic: trafficSummary([]), error: null };
-  const context: BrowserContext = await browser.newContext({ ...profile.descriptor, locale: 'ko-KR', timezoneId: profile.timeZone, serviceWorkers: 'block' });
+  // A pristine /ko redirects to the static guide. Skip only that introduction
+  // and the update dialog, leaving both analytics choices untouched.
+  const context: BrowserContext = await browser.newContext({
+    ...profile.descriptor, locale: 'ko-KR', timezoneId: profile.timeZone, serviceWorkers: 'block',
+    storageState: noticeDismissedState(options.origin),
+  });
   const byRequest = new WeakMap<Request, RecordedRequest>();
   const seen = new Set<string>();
   let current: StepRecord | null = null;
@@ -333,7 +340,7 @@ async function runFlow(browser: Browser, profile: Profile, options: ProbeOptions
       }, { minMs: 5000, maxMs: 25_000, quietMs: 3000 });
     }
     await step('nav_airport', 'menu → 공항', 'granted', 1, '/ko/airport', () => menu('/ko/airport'));
-    await step('nav_where_to', 'menu → 서울 한눈에', 'granted', 1, '/ko/where-to', () => menu('/ko/where-to'));
+    await step('nav_countries', 'menu → 국가별 흐름', 'granted', 1, '/ko/airport-countries', () => menu('/ko/airport-countries'));
     await step('scroll_to_end', 'scroll to the end of the page (Enhanced Measurement scroll check)', 'granted', 0, undefined, async () => {
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       await sleep(800);
@@ -414,7 +421,9 @@ function requirements(flows: FlowResult[], shared: Shared, container: ContainerA
   const withdrawn = all.filter(({ step }) => step.consent === 'withdrawn');
   const lateRetries = withdrawn.reduce((sum, { step }) => sum + step.retransmissions, 0);
   const emEvents = all.flatMap(({ step }) => step.events).filter((event) => event.en && ENHANCED_MEASUREMENT_EVENTS.includes(event.en)).map((event) => event.en);
-  const navIds = ['nav_airport', 'nav_where_to', 'history_back', 'nav_more_again'];
+  const featureProblems = flows.flatMap(flow=>featureTransportProblems(flow.steps.flatMap(step=>step.events))
+    .map(problem=>flow.profile+': '+problem));
+  const navIds = ['nav_airport', 'nav_countries', 'history_back', 'nav_more_again'];
   const googleBlocked = flows.flatMap((flow) => flow.cspViolations.filter((violation) => /google|doubleclick/.test(violation.blocked)).map((violation) => ({ flow, violation })));
   const describeBlocked = ({ flow, violation }: (typeof googleBlocked)[number]) => `${flow.profile}${flow.delivered ? '(delivered)' : ''}: ${violation.directive} blocked ${violation.blocked} ×${violation.count} (param names: ${violation.params || 'none'}${violation.en ? `; en=${violation.en}` : ''})`;
   const ga4Blocked = googleBlocked.filter(({ violation }) => isGa4Transport(violation.blocked));
@@ -440,6 +449,9 @@ function requirements(flows: FlowResult[], shared: Shared, container: ContainerA
         lateRetries ? `${lateRetries} retransmission(s) of hits created BEFORE withdrawal (abort-induced transport retry, not new events)` : 'no retransmissions after withdrawal'] },
     { id: 'R5', title: 'Each in-app menu move or back sends exactly one page_view (no gtag automatic duplicate)', status: verdict(failures((step) => navIds.includes(step.id)), navIds.every((id) => ran(id))),
       evidence: all.filter(({ step }) => navIds.includes(step.id)).map(({ flow, step }) => `${flow.profile}${flow.delivered ? '(delivered)' : ''}/${step.id}: ${describe(step)}`) },
+    { id: 'R6', title: 'Departure opens and seconds reach the intercepted GA4 transport without private input',
+      status: !ran('nav_countries') ? 'UNKNOWN' : featureProblems.length ? 'FAIL' : 'PASS',
+      evidence: featureProblems.length ? featureProblems : [`${flows.length} profile(s) inspected across batched requests`] },
     { id: 'P1', title: 'No automatic GA4 event observed (history moves, back, reload, scroll to end) and no GA4 Enhanced Measurement template served',
       status: emEvents.length || (container && (container.enhancedMeasurement.length > 0)) ? 'FAIL' : container?.format === 'RECOGNISED' && scrollProved ? 'PASS' : 'UNKNOWN',
       evidence: [`automatic GA4 events observed across history moves, back, reload and scroll-to-end: ${emEvents.join(', ') || 'none'}`,

@@ -2,10 +2,53 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readStoredJson} from '../lib/read-stored-json';
 import {createPrimedMonthReads} from '../lib/primed-month-reads';
+import {loadFlights} from '../app/flights-client';
+import {loadAirportHistory} from '../app/airport-history-client';
+import {requestOfficialCalendar} from '../app/official-calendar-client';
 
 const pendingUntilAborted = (signal: AbortSignal) => new Promise<Response>((_resolve, reject) => {
   if (signal.aborted) reject(signal.reason);
   else signal.addEventListener('abort', () => reject(signal.reason), {once: true});
+});
+
+test('airport data loads on WebViews with AbortController but no newer AbortSignal methods', async t => {
+  for (const [target, method] of [[AbortSignal, 'any'], [AbortSignal, 'timeout'], [AbortSignal.prototype, 'throwIfAborted']] as const) {
+    const original = Object.getOwnPropertyDescriptor(target, method);
+    if (!original) continue;
+    Object.defineProperty(target, method, {value: undefined, configurable: true});
+    t.after(() => Object.defineProperty(target, method, original));
+  }
+  const day = '2026-12-20';
+  const replies = new Map([
+    ['/api/live/summary', {serviceDateKst: day}],
+    ['/api/airport/calendar', {events: [], sources: [], calendarReplacementScopes: []}],
+    ['/api/live/flights', {mode: 'live-flights', serviceDateKst: day, flights: []}],
+    ['/api/live/airport-days', {mode: 'airport-days', date: day, history: []}],
+  ]);
+  let reads = 0;
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    assert.ok(init.signal);
+    reads++;
+    return Response.json(replies.get(url.split('?')[0]));
+  });
+  assert.deepEqual(await readStoredJson('/api/live/summary'), {serviceDateKst: day});
+  assert.deepEqual((await requestOfficialCalendar()).events, []);
+  assert.equal((await loadFlights(day)).status, 'OK');
+  assert.equal((await loadAirportHistory(day)).status, 'OK');
+  const view = new AbortController();
+  view.abort();
+  await assert.rejects(readStoredJson('/api/live/summary', {signal: view.signal}), {name: 'AbortError'});
+  assert.equal(reads, 4);
+});
+
+test('only opted-in facility reads consume the stored 404 response', async t => {
+  let status = 404;
+  const body = {mode: 'facility-not-found'};
+  t.mock.method(globalThis, 'fetch', async () => Response.json(body, {status}));
+  await assert.rejects(readStoredJson('/api/stored'), /STORED_READ_FAILED/);
+  assert.deepEqual(await readStoredJson('/api/airport/facility-operations', {acceptNotFound: true}), body);
+  status = 503;
+  await assert.rejects(readStoredJson('/api/airport/facility-operations', {acceptNotFound: true}), /STORED_READ_FAILED/);
 });
 
 test('a stored read preserves options and JSON and never retries an HTTP error', async t => {

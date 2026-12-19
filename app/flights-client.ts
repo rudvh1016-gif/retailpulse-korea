@@ -5,6 +5,7 @@
  * A day opened before the first collection must refresh later in the same visit.
  */
 import { useEffect, useMemo, useState } from 'react';
+import {readStoredJson} from '../lib/read-stored-json';
 import {scopedFlightPayload,type TerminalFlightFallback} from '../lib/airport-flight-scope';
 import {kstDayOf,shiftKstDay} from '../lib/kst';
 import type { MapFlightRow } from '../lib/airport-departure-map';
@@ -21,8 +22,7 @@ export const FLIGHTS_TTL_MS = 120_000;
 async function readFlights(url:string,date:string,day:string):Promise<Loaded>{
   for(let attempt=0;attempt<2;attempt++){
     try{
-      const response=await fetch(url,{headers:{accept:'application/json'},cache:'no-cache',signal:AbortSignal.timeout(15_000)});
-      const payload=response.ok?await response.json() as FlightsPayload:null;
+      const payload=await readStoredJson<FlightsPayload>(url,{headers:{accept:'application/json'},cache:'no-cache'});
       // A held timetable can remain valid today, but the server's day
       // relation must no longer describe the previous KST day.
       if (day !== initialFlightDay && payload?.todayKst && payload.todayKst < day) return {status:'FAILED'};

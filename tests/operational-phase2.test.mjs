@@ -365,6 +365,10 @@ for(const [file,edits] of Object.entries(installPatches)) (approvedCanonicalPatc
 const siteMotionPatches=JSON.parse(readFileSync("tests/fixtures/site-motion-data-patches.json","utf8"));
 assert.deepEqual(Object.keys(siteMotionPatches),["app/[locale]/[slug]/page.tsx","app/live-summary.tsx","app/retailpulse-app.tsx"]);
 for(const [file,edits] of Object.entries(siteMotionPatches)) (approvedCanonicalPatches[file]??=[]).unshift(...edits);
+// Restore the exact previous facility and flight reads before checking the original UI hash.
+approvedCanonicalPatches["app/airport-live-signals.tsx"].unshift(
+ ...JSON.parse(readFileSync("tests/fixtures/airport-stored-read-patches.json","utf8")),
+);
 // Reverse only the canonical Korean guide entry, shared WebSite identifier and Korean site name.
 approvedCanonicalPatches['app/sitemap.ts'].unshift([
  '    // Cloudflare redirects /service-guide.html to the extensionless Korean page.\n    { url: `${siteOrigin}/service-guide` },\n', ''
@@ -395,6 +399,18 @@ approvedCanonicalPatches["app/airport-view.tsx"].unshift(
 const midnightRefreshPatches=JSON.parse(readFileSync('tests/fixtures/kst-midnight-refresh-patches.json','utf8'));
 assert.deepEqual(Object.keys(midnightRefreshPatches),['app/live-summary.tsx','app/presentation-clock.ts']);
 for(const [file,edits] of Object.entries(midnightRefreshPatches)) (approvedCanonicalPatches[file]??=[]).unshift(...edits);
+// Reverse only the approved square Kori card and publisher logo in the test
+// copy. Preserve the original website, routes and icon-family checks.
+for(const file of ['app/layout.tsx','app/seo-config.ts']){
+ approvedCanonicalPatches[file].unshift(['twitter: { card: "summary",','twitter: { card: "summary_large_image",']);
+}
+approvedCanonicalPatches['app/seo-config.ts'].unshift([
+ '/icon-512-20261216.png`, width: 512, height: 512, type: "image/png"',
+ '/og-kori-20261216.jpg`, width: 1200, height: 630, type: "image/jpeg"',
+]);
+approvedCanonicalPatches['app/layout.tsx'].unshift([
+ "          image: socialImage.url,\n          publisher: {\n            \"@type\": \"Organization\",\n            \"@id\": `${siteOrigin}/#publisher`,\n            name: \"KORETAIL\",\n            alternateName: \"코리테일\",\n            url: siteOrigin,\n            logo: { \"@type\": \"ImageObject\", url: socialImage.url, width: socialImage.width, height: socialImage.height },\n          },\n", '',
+]);
 function protectedUiBytes(file){
  const bytes=readFileSync(file);if(!approvedCanonicalPatches[file])return bytes;
  let source=bytes.toString('utf8');

@@ -25,7 +25,7 @@ import {airportMonthPeriodLabel} from '../lib/airport-month-labels';
 import {ChangeRate,CountChange} from './change-rate';
 import {glanceComparableCountries,glanceCountryDeclines,glanceDestinationIncrease,glanceFutureWindow,glanceFlights,glanceDayComparison,glanceCountryRanking,glanceLongestWait,glanceUpcoming,sameDailyChange,type GlanceScope} from '../lib/airport-glance';
 import {mainBuildingMonth} from '../lib/airport-monthly-building';
-import {previousFlightMonth,type AirportMonthlyRollups} from '../lib/airport-monthly-flights';
+import {previousFlightMonth,type AirportMonthlyRollups} from '../lib/airport-monthly-metrics';
 import {selectedZoneShares} from '../lib/airport-zone-shares';
 import {kstDayOf} from '../lib/kst';
 import {passengerReferenceSum,tomorrowTransferStatus,transferForecastTotal} from '../lib/passenger-reference-sum';

@@ -1,5 +1,5 @@
 import {isValidKstDay,kstDayOf} from './kst';
-import {previousFlightMonth,type AirportFlightMonth,type MonthScope} from './airport-monthly-flights';
+import {previousFlightMonth,type AirportFlightMonth,type MonthScope} from './airport-monthly-metrics';
 import type {GlanceScope} from './airport-glance';
 import type {GlanceWeekReference} from './glance-week-comparison';
 export interface CountryDayChange{country:string;previous:number;current:number;delta:number}
