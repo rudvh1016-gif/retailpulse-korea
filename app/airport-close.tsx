@@ -16,7 +16,6 @@ import {
   type Line,
 } from '../lib/airport-close';
 import { shiftKstDay } from '../lib/kst';
-import './airport-close.css';
 
 const label = (scope: CloseScope) => (scope === 'all' ? '전체' : scope);
 const endpoint = '/api/live/airport-close';
@@ -460,8 +459,7 @@ export function AirportClose({ scope, today }: { scope: CloseScope; today: strin
               <button aria-label={showingReport ? '요약본으로 돌아가기' : '한눈에로 돌아가기'} onClick={back}>
                 〈 {showingReport ? '요약본' : '한눈에'}
               </button>
-              <h2 ref={title} tabIndex={-1} id="ac-title" data-heading="subsection">
-                <span className="heading-marker" aria-hidden="true" />
+              <h2 ref={title} tabIndex={-1} id="ac-title" data-heading="subsection"><span className="heading-marker" aria-hidden="true" />
                 {showingReport ? '보고용 문구' : '어제 공항은'}
               </h2>
               <button aria-label="닫기" onClick={() => setOpen(false)}>

@@ -173,9 +173,9 @@ export function reportFor(brief: Brief, scope: CloseScope, forecast?: Forecast |
         amount(east),
         plain(', 서편과 중앙이 '),
         amount(west),
-        plain(' 늘어 ' + (diff > 0 ? '동편' : '서편') + '의 증가 폭이 '),
+        plain(' 늘어 ' + (diff > 0 ? '동편' : '서편') + '의 증가분이 '),
         { text: Math.abs(diff) + '편', tone: 'up' },
-        plain(' 더 컸습니다.'),
+        plain(' 더 많았습니다.'),
       );
     } else
       gate.push(
