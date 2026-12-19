@@ -325,7 +325,7 @@ public final class BriefingActivity extends Activity {
         memo.setFilters(new InputFilter[]{new InputFilter.LengthFilter(300)});
         memo.setSaveEnabled(false);
         memo.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
-        if (Build.VERSION.SDK_INT >= 29) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             memo.setImportantForContentCapture(View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS);
         }
         memo.setImeOptions(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
