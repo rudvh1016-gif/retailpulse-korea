@@ -53,27 +53,16 @@ test('a full-day airport close leads with terminal movement and loads passengers
   expect(await page.evaluate(async () =>
     (await document.fonts.load('14px "KORETAIL Report"', '전일 대비 7편 증가')).length,
   )).toBeGreaterThan(0);
-  const dividers = dialog.locator('.ac-report .ac-scene[aria-hidden="true"]');
-  await expect(dividers).toHaveCount(3);
-  for (const [index, topic] of ['routes', 'gates', 'passengers'].entries()) {
-    const divider = dividers.nth(index);
-    await divider.scrollIntoViewIfNeeded();
-    await expect(divider).toHaveCSS('float', 'none');
-    await expect(divider).toHaveAttribute('data-reveal', 'shown');
-    await expect(divider.locator('.ac-art')).toHaveAttribute('data-art', topic);
-    await expect(divider.locator('.ac-art')).toHaveCSS('transform', 'none');
-    await expect(divider.locator('.ac-art')).toHaveCSS('opacity', '1');
-    expect(await divider.evaluate((el) => {
-      const paragraph = el.parentElement!.getBoundingClientRect();
-      const image = el.querySelector('.ac-art')!.getBoundingClientRect();
-      const text = el.nextElementSibling!.getBoundingClientRect();
-      return Math.abs(image.left + image.right - paragraph.left - paragraph.right) < 2 && image.bottom <= text.top;
-    })).toBe(true);
-  }
+  const report = dialog.locator('.ac-report');
+  await expect(report.locator('.ac-scene, .ac-art, img, svg')).toHaveCount(0);
+  await expect(reportBody).toContainText('증가했습니다.');
+  await expect(report).toContainText('출국 예상 여객은');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await dialog.getByRole('button', { name: 'T2', exact: true }).click();
-  await expect(dividers).toHaveCount(3);
-  await expect(dividers.first().locator('.ac-art')).toHaveCSS('animation-name', 'none');
-  await expect(dividers.first()).toHaveCSS('opacity', '1');
+  await expect(report).toContainText('T2 출발편 동향 보고');
+  await expect(report.locator('.ac-scene, .ac-art, img, svg')).toHaveCount(0);
+  await expect(report).not.toContainText('+0%');
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await report.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   expect(hourReads).toBe(1);
 });

@@ -12,7 +12,6 @@ import {
   scopes,
   shortDate,
   type Brief,
-  type CloseArtwork,
   type Forecast,
   type CloseScope,
   type Line,
@@ -252,29 +251,21 @@ function Lead({ home }: { home: ReturnType<typeof flightLines> }) {
   );
 }
 // Decorative only. Keep the data, scroll position and clipboard independent of motion.
-function CloseArt({ kind }: { kind: CloseArtwork }) {
+function CloseArt({ kind }: { kind: 'routes' | 'gates' | 'passengers' }) {
   const art = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const node = art.current;
     if (!node || reducedMotion() || !window.IntersectionObserver) return;
-    // Observe the stationary divider, never the moving artwork inside it.
-    const divider = node.closest<HTMLElement>('.ac-report .ac-scene');
-    if (divider) divider.dataset.reveal = 'waiting';
     let stop: (() => void) | undefined;
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting || entry.intersectionRatio < 0.35 || stop) return;
       observer.disconnect();
-      if (divider) {
-        divider.dataset.reveal = 'shown';
-        return;
-      }
       const start = kind === 'routes' ? 'translate(-14px, 7px)' : 'translateY(7px)';
       stop = animateChoice(node, [{ opacity: 0.35, transform: start }, { opacity: 1, transform: 'none' }], REVEAL_MS);
     }, { root: node.closest('.ac-content'), threshold: 0.35 });
-    observer.observe(divider ?? node);
+    observer.observe(node);
     return () => {
       observer.disconnect();
-      if (divider) delete divider.dataset.reveal;
       stop?.();
     };
   }, [kind]);
@@ -548,16 +539,9 @@ export function AirportClose({ scope, today }: { scope: CloseScope; today: strin
                       <div className="ac-report">
                         {report.map((line, i) => (
                           <p key={i}>
-                            {line[0]?.art && <CloseArt kind={line[0].art} />}
-                            {line.map(({ text, tone }, j) => {
-                              const end = tone ? text.indexOf(')') + 1 : 0;
-                              return (
-                                <span key={j} data-tone={tone}>
-                                  {end > 0 && <span className="ac-move">{text.slice(0, end)}</span>}
-                                  {text.slice(end)}
-                                </span>
-                              );
-                            })}
+                            {line.map(({ text, tone }, j) => (
+                              <span key={j} data-tone={tone}>{text}</span>
+                            ))}
                           </p>
                         ))}
                         {copied === 'manual' && (

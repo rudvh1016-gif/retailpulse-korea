@@ -320,3 +320,11 @@ ASCII, the Hangul syllables in `lib/airport-close.ts`, the seven Korean
 weekday initials, U+25B3 and U+00B7. New glyphs fall back to the UI font.
 The result has 206 codepoints and weighs 45,948 bytes.
 SHA-256 `61ee143eafc9a6618e7121d419a514ffbd4bb603fb1d0279b035766b5d0d09a4`.
+
+### Text-only airport report
+
+Reproduced the previous report font exactly before appending the 14
+syllables in the revised Korean closing report. The same OFL source,
+renaming, layout features and weights remain in use. The union contains
+220 codepoints in 48,832 bytes. A content version in the stylesheet
+refreshes cached copies. SHA-256 `715ab2b1d2a74ba694ecae08c665b76de789e23e2d0f53d65084b8875b8c360d`.
