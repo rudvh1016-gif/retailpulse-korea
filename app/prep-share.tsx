@@ -7,7 +7,8 @@ import type { Lang } from './retailpulse-data';
 import { shareCopy, shareText, shareLine, type ShareDocument } from '../lib/prep-share';
 import {useShiftWriter} from './shift-writer';
 import type {ReportFacts} from '../lib/report-writer';
-import { handoffTasks } from '../lib/shift-handoff';
+import { handoffDocument, teamNotes, type QuickFacts, type QuickSelection } from '../lib/shift-handoff';
+import { QuickEditor, previewLabel } from './quick-handoff';
 import { wrapText } from '../lib/share-wrap';
 import { trackPersonalEvent } from '../lib/personal-analytics';
 
@@ -74,17 +75,27 @@ export async function renderShareImage(doc: ShareDocument, fontFamily: string): 
   return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('image_encode_failed'))), 'image/png'));
 }
 
-export function PrepShare({ lang, doc, handoff, facts, fileName, analytics = {}, compact = false, shift = false }: { facts?:ReportFacts; handoff?:ShareDocument; shift?: boolean; lang: Lang; doc: ShareDocument; fileName: string; analytics?: Record<string, string>; compact?: boolean }) {
+export function PrepShare({ lang, doc, handoff, facts, fileName, analytics = {}, compact = false, shift = false }: { facts?:ReportFacts; handoff?:QuickFacts; shift?: boolean; lang: Lang; doc: ShareDocument; fileName: string; analytics?: Record<string, string>; compact?: boolean }) {
   const id = useId();
   const section = useRef<HTMLDivElement>(null);
   const [detailed,setDetailed]=useState(false);
-  const [task,setTask]=useState(0);
-  const short=handoff&&lang==='ko'&&task!==0?{...handoff,lines:handoff.lines.map(line=>
-    line.text===handoffTasks[0]?{...line,text:handoffTasks[task]??handoffTasks[0]}:line)}:handoff;
+  const [edited,setSelection]=useState<QuickSelection|null>(null);
+  const selection:QuickSelection=edited??{
+    fields:[...(handoff?.window?['window' as const]:handoff?.volume?['volume' as const]:[]),...(handoff?.destinations.length?['destinations' as const]:[])],tasks:[],memo:'',
+  };
   const {picker,editor,report}=useShiftWriter(facts);
-  const selected=report??(short&&!detailed?short:doc);
+  const short=handoff&&!report&&!detailed?handoffDocument(handoff,selection,lang):null;
+  const empty=short?.lines.length===0;
+  let selected=report??short??doc;
+  if(handoff&&detailed&&!report){
+    const lines=[...doc.lines];
+    const source=lines.findIndex(line=>line.paragraph);
+    lines.splice(source<0?lines.length:source,0,...teamNotes(selection,lang));
+    // Keep operator-entered notes above the source and link in detailed messages too.
+    selected={...doc,lines};
+  }
   const [detailChoice,warning,previewTitle]={
-    ko:['근무시간과 업종을 포함한 상세 문구로 공유','아래 상세 문구에 내 근무 조건이 포함됩니다.','상세 문구 미리보기'],
+    ko:['근무시간과 업종을 포함한 상세 문구로 공유','상세 문구에는 근무시간과 업종이 포함돼요','상세 문구 미리보기'],
     en:['Include shift hours and business type','The detailed message includes your shift settings.','Detailed preview'],
     ja:['勤務時間と業種を含めて共有','詳細には勤務条件が含まれます。','詳細を確認'],
     zh:['分享包含工作时间和行业的详细内容','详细内容包含你的工作设置。','预览详细内容'],
@@ -160,23 +171,20 @@ export function PrepShare({ lang, doc, handoff, facts, fileName, analytics = {},
       <p className="writer-help">선택한 자료와 작성한 내용이 함께 공유돼요</p>
     </section></div>}
     {handoff&&!report&&<div className="shift-handoff">
-      {!detailed&&lang==='ko'&&<label className="shift-task">다음 조에 전달할 일
-       <select name="handoff-task" autoComplete="off" value={task} onChange={e=>setTask(Number(e.target.value))}>
-        {['탑승구 변경 확인','포장재 확인','진열대 확인','대체 상품 확인'].map((label,i)=><option key={label} value={i}>{label}</option>)}
-       </select>
-      </label>}
+      <QuickEditor lang={lang} facts={handoff} value={selection} change={setSelection} detailed={detailed} empty={empty}/>
       <label><input type="checkbox" name="detailed-share" checked={detailed} onChange={event=>setDetailed(event.target.checked)}/>{detailChoice}</label>
-      {detailed?<p role="status">{warning}</p>:<pre data-testid="handoff-preview" className="prep-share-preview"><ShiftPreview doc={selected}/></pre>}
+      {detailed&&<p role="status">{warning}</p>}
+      {!empty&&<><strong className="quick-preview-title">{previewLabel(lang)}</strong><pre data-testid="handoff-preview" className="prep-share-preview"><ShiftPreview doc={selected}/></pre></>}
     </div>}
     <div className="prep-share-actions">
-      <button type="button" className={styles.button} onClick={copy}>{shareCopy.copy[lang]}<svg ref={confirmation} className={styles.check} data-copied={status==='copied'} viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="m3 8 3 3 7-7" fill="none" stroke="currentColor" strokeWidth="1.5"/></svg></button>
-      <button type="button" onClick={image}>{shareCopy.image[lang]}</button>
-      {canShare && <button type="button" onClick={share}>{shareCopy.share[lang]}</button>}
+      <button type="button" className={styles.button} disabled={empty} onClick={copy}>{shareCopy.copy[lang]}<svg ref={confirmation} className={styles.check} data-copied={status==='copied'} viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="m3 8 3 3 7-7" fill="none" stroke="currentColor" strokeWidth="1.5"/></svg></button>
+      <button type="button" disabled={empty} onClick={image}>{shareCopy.image[lang]}</button>
+      {canShare && <button type="button" disabled={empty} onClick={share}>{shareCopy.share[lang]}</button>}
     </div>
     <p className="prep-note" role="status" aria-live="polite" data-testid="share-status" data-status={status}>{status === 'idle' ? '' : shareCopy[status][lang]}</p>
     {fallback && <label className="prep-share-fallback">{shareCopy.selectable[lang]}
       <textarea readOnly value={text} rows={12} onFocus={(event) => event.currentTarget.select()} data-testid="share-fallback"/>
     </label>}
-    {!report&&<details className="prep-evidence" key={String(detailed)} open={detailed||undefined}><summary>{handoff?previewTitle:shareCopy.preview[lang]}</summary><pre className="prep-share-preview" data-testid="share-preview">{handoff?<ShiftPreview doc={doc}/>:shareText(doc)}</pre></details>}
+    {!report&&!detailed&&<details className="prep-evidence"><summary>{handoff?previewTitle:shareCopy.preview[lang]}</summary><pre className="prep-share-preview" data-testid="share-preview">{handoff?<ShiftPreview doc={doc}/>:shareText(doc)}</pre></details>}
   </div>;
 }
