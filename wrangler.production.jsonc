@@ -10,7 +10,17 @@
     "binding": "ASSETS",
     "not_found_handling": "single-page-application"
   },
-  "observability": { "enabled": true },
+  "observability": {
+    "enabled": true,
+    "redact_query_string": true,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": false
+    },
+    "traces": {
+      "enabled": false
+    }
+  },
   "vars": {
     "APP_ENV": "development",
     "ENABLE_BETA_SIGNUPS": "false"
