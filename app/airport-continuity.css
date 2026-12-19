@@ -963,3 +963,11 @@ html:has(#kt-directory[open]) {overflow:hidden}
  .app:not(.lang-ko):not(:has(.glance-stage)) .site-header .topbar:has(.top-nav) {grid-template-columns:auto 1fr auto}
  .app:not(.lang-ko):not(:has(.glance-stage)) .site-header .kt-directory-button {grid-row:1;grid-column:3}
 }
+
+.kt-hero-comparison .kt-departure-basis {
+  margin: 5px 0 0;
+  color: #425775;
+  font: 500 12px/1.45 var(--kr-type);
+  text-align: center;
+  word-break: keep-all;
+}

@@ -10,17 +10,22 @@ import {scopedFlightPayload,type TerminalFlightFallback} from '../lib/airport-fl
 import {kstDayOf,shiftKstDay} from '../lib/kst';
 import type { MapFlightRow } from '../lib/airport-departure-map';
 
-export interface FlightsPayload { mode: string; generatedAt?:string; serviceDateKst?:string; basis?: string; flights: MapFlightRow[]; retrievedAt?: string | null; truncated?: boolean; terminalFallbacks?:Record<string,TerminalFlightFallback<MapFlightRow>> }
+export interface FlightsPayload { mode: string; generatedAt?:string; todayKst?:string; serviceDateKst?:string; basis?: string; flights: MapFlightRow[]; retrievedAt?: string | null; truncated?: boolean; terminalFallbacks?:Record<string,TerminalFlightFallback<MapFlightRow>> }
 export type Loaded = { status: 'OK'; payload: FlightsPayload } | { status: 'FAILED' };
 
+let initialFlightDay: string | undefined;
+const clockDay = () => kstDayOf(new Date(Date.now()).toISOString());
 const pending = new Map<string, Promise<Loaded>>();
 const cached = new Map<string, { at: number; value: Loaded }>();
 export const FLIGHTS_TTL_MS = 120_000;
 
-async function readFlights(url:string,date:string):Promise<Loaded>{
+async function readFlights(url:string,date:string,day:string):Promise<Loaded>{
   for(let attempt=0;attempt<2;attempt++){
     try{
       const payload=await readStoredJson<FlightsPayload>(url,{headers:{accept:'application/json'},cache:'no-cache'});
+      // A held timetable can remain valid today, but the server's day
+      // relation must no longer describe the previous KST day.
+      if (day !== initialFlightDay && payload?.todayKst && payload.todayKst < day) return {status:'FAILED'};
       return payload?.mode==='live-flights'&&(!payload.serviceDateKst||payload.serviceDateKst===date)&&Array.isArray(payload.flights)?{status:'OK',payload}:{status:'FAILED'};
     }catch(error){
       // A 200 header is not a completed body. Retry one interrupted transport
@@ -33,18 +38,19 @@ async function readFlights(url:string,date:string):Promise<Loaded>{
 }
 
 export function loadFlights(date: string, refresh = false): Promise<Loaded> {
-  const clockDay=kstDayOf(new Date(Date.now()).toISOString()),key=`${date}:${clockDay}`;
+  const day=clockDay(),key=`${date}:${day}`;
+  initialFlightDay ??= day;
   let request = pending.get(key);
   if (request) return request;
   const saved = cached.get(key);
   // Coalesce focus/visibility bursts without retaining a successful response forever.
   if (saved && Date.now() - saved.at < (refresh ? 5_000 : FLIGHTS_TTL_MS)) return Promise.resolve(saved.value);
   if (!request) {
-    request = readFlights(`/api/live/flights?date=${encodeURIComponent(date)}&_day=${clockDay}`,date);
+    request = readFlights(`/api/live/flights?date=${encodeURIComponent(date)}&_day=${day}`,date,day);
     pending.set(key, request);
     void request.then((result) => {
       pending.delete(key);
-      if (result.status === 'FAILED') cached.delete(key);
+      if (result.status === 'FAILED' || day !== clockDay()) cached.delete(key);
       else {
         cached.delete(key);
         cached.set(key, { at: Date.now(), value: result });
@@ -56,16 +62,20 @@ export function loadFlights(date: string, refresh = false): Promise<Loaded> {
 }
 
 export function useFlights(date: string | null, scope='all',refreshRevision=0): Loaded | undefined {
-  const [state, setState] = useState<{ date: string; value: Loaded } | undefined>(undefined);
+  const [state, setState] = useState<{ date: string; day: string; value: Loaded } | undefined>(undefined);
   useEffect(() => {
     if (!date) return;
     let live = true;
     let revision = 0;
     const update = (refresh = false) => {
       if (document.visibilityState === 'hidden') return;
-      const requestedRevision = ++revision;
-      // A late held response must not replace newer records of the same date.
-      void loadFlights(date, refresh).then((value) => { if (live && requestedRevision === revision) setState({ date, value }); });
+      const requestedRevision = ++revision, day = clockDay();
+      // Tomorrow's held schedule is not today's observed list. Clear it while
+      // the replacement is in transit, even when the date picker stays fixed.
+      setState(previous => previous?.day === day ? previous : undefined);
+      void loadFlights(date, refresh).then(value => {
+        if (live && requestedRevision === revision && day === clockDay()) setState({ date, day, value });
+      });
     };
     const onFocus = () => update(true);
     const onVisible = () => { if (document.visibilityState === 'visible') update(true); };
@@ -80,14 +90,19 @@ export function useFlights(date: string | null, scope='all',refreshRevision=0): 
     };
     scheduleMidnight();
     window.addEventListener('focus', onFocus);
+    window.addEventListener('pageshow', onFocus);
+    window.addEventListener('online', onFocus);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       live = false;
       window.clearInterval(timer);
       window.clearTimeout(midnightTimer);
       window.removeEventListener('focus', onFocus);
+      window.removeEventListener('pageshow', onFocus);
+      window.removeEventListener('online', onFocus);
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [date,refreshRevision]);
-  return useMemo(()=>state && state.date === date ? state.value.status==='OK'?{...state.value,payload:scopedFlightPayload(state.value.payload,scope)}:state.value : undefined,[state,date,scope]);
+  const day=state ? clockDay() : null;
+  return useMemo(()=>state && state.day === day && state.date === date ? state.value.status==='OK'?{...state.value,payload:scopedFlightPayload(state.value.payload,scope)}:state.value : undefined,[state,day,date,scope]);
 }

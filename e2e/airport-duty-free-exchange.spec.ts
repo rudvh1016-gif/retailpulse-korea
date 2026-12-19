@@ -199,19 +199,27 @@ test('blocked browser storage still reads today and retains it in memory after f
 test('daytime missing stored data gets three short rechecks then the ordinary cadence, with no provider fetch',async({page})=>{
  await page.clock.install({time:new Date('2026-10-08T03:00:00Z')});await page.clock.pauseAt(new Date('2026-10-08T03:00:00Z'));await fixtures(page);
  let reads=0;const missing={...autoSnapshot,sources:autoSnapshot.sources.map(source=>({...source,observation:null,lastAttemptStatus:'NEVER'}))};
- await page.route('**/api/live/duty-free-exchange',r=>{reads++;return r.fulfill({json:missing});});
+ // Distinguish successive empty replies. Playwright finishing an HTTP response
+ // does not mean the page has parsed and stored it or armed the next timer.
+ const stamp=(count:number)=>new Date(Date.parse(autoSnapshot.generatedAt)+(count-1)*1000).toISOString();
+ await page.route('**/api/live/duty-free-exchange',r=>r.fulfill({json:{...missing,generatedAt:stamp(++reads)}}));
  const providerRequests:string[]=[];page.on('request',r=>{if(/shilladfs|ssgdfs|hddfs/.test(r.url()))providerRequests.push(r.url());});
  const storedReply=()=>page.waitForResponse(response=>new URL(response.url()).pathname==='/api/live/duty-free-exchange');
  const initialReply=storedReply();await page.goto('/ko/airport');await (await initialReply).finished();await expect.poll(()=>reads).toBe(1);await expect(page.getByTestId('airport-duty-free-exchange')).toHaveAttribute('data-collection-status','NEVER');
  for(const [delay,count] of [[30_100,2],[60_100,3],[120_100,4]]){
   const reply=storedReply();await page.clock.runFor(delay);await (await reply).finished();
-  // A request counter increments before fetch/json/finally completes. Drain the
-  // delivered response before advancing across its request timeout/retry timers.
-  await page.evaluate(()=>Promise.resolve());await expect.poll(()=>reads).toBe(count);
+  await expect.poll(()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)??'null')?.generatedAt,DUTY_FREE_CACHE_KEY)).toBe(stamp(count));
+  expect(reads).toBe(count);
  }
  await page.clock.runFor(180_000);expect(reads).toBe(4);expect(providerRequests).toEqual([]);
  await page.route('**/api/live/duty-free-exchange',r=>{reads++;return r.fulfill({json:autoSnapshot});});
- await page.clock.runFor(15*60_000);await expect(page.getByTestId('airport-duty-free-exchange')).toHaveAttribute('data-state','VERIFIED_TODAY');
+ // Three minutes have elapsed. Stop at the 15-minute read so the fake clock
+ // cannot fire the 12-second request timeout while the mock is still routing.
+ await page.clock.runFor(12*60_000);
+ await expect(page.getByTestId('airport-duty-free-exchange')).toHaveAttribute('data-state','VERIFIED_TODAY');
+ await page.clock.runFor(3*60_000);
+ expect(reads).toBe(5);expect(providerRequests).toEqual([]);
+ await expect(page.getByTestId('airport-duty-free-exchange')).toHaveAttribute('data-state','VERIFIED_TODAY');
 });
 
 test('known selector block is a visible failure with its next eligibility, not an endless checking claim',async({page})=>{

@@ -1,3 +1,4 @@
+import { initialA1ConnectTimeout } from './airport-recovery-protection';
 import {a1CardEvidence} from './a1-current-snapshot';
 import {retainOperatingFlight} from './airport-flight-dedupe';
 import {reserveAirportRequestBudget,settleAirportRequestBudget} from './airport-request-budget';
@@ -50,6 +51,8 @@ interface AirportTodayEnv {
   A1_MAX_REQUESTS?: number;
   /** Production callers reserve their scan ceiling atomically before any provider request. */
   A1_SHARED_REQUEST_BUDGET?: boolean;
+  /** The direct midnight child may move its one page-one retry to a fresh runner. */
+  A1_DIRECT_FIRST_PAGE?: 'initial' | 'continuation';
   /** One window a day rescans even when today is already recorded; see production-runner. */
   A1_RESCAN_TODAY?: boolean;
 }
@@ -91,6 +94,8 @@ export interface A1TodayCollectionResult {
   detail?: string;
   /** A persistence failure may have committed some writes; never auto-recollect it. */
   executionUncertain?: boolean;
+  /** Internal receipt for a first-page connect timeout only. */
+  a1ReservationId?: string;
 }
 
 type OfficialFetcher = (url: URL, options?: { timeoutMs?: number; retries?: number; retryDelayMs?: number }) => Promise<unknown>;
@@ -151,7 +156,8 @@ export async function fetchA1DeparturesForDate(
   serviceKey: string,
   targetDate: string,
   fetcher: OfficialFetcher = fetchOfficialJson,
-  options: { maxRequests?: number; sleep?: (ms: number) => Promise<void> } = {},
+  options: { maxRequests?: number; sleep?: (ms: number) => Promise<void>;
+    directFirstPage?: AirportTodayEnv['A1_DIRECT_FIRST_PAGE'] } = {},
 ): Promise<A1TodayFetchResult> {
   const targetYmd = compactDate(targetDate);
   if (!isValidKstDay(targetDate)) throw new Error("a1_today_invalid_target_date");
@@ -177,9 +183,13 @@ export async function fetchA1DeparturesForDate(
     for (let attempt = 0; ; attempt += 1) {
       if (requestsIssued >= maxRequests) throw new Error(`a1_today_request_budget_${maxRequests}_page_${pageNo}`);
       requestsIssued += 1;
+      const initial = pageNo === 1 && attempt === 0 && options.directFirstPage === 'initial';
       try {
-        return await fetcher(url, { timeoutMs: 30_000, retries: 0 });
+        return await fetcher(url, { timeoutMs: 30_000, retries: 0,
+          ...(initial ? { diagnoseResponsePhase: true, stopOnInitialConnectTimeout: true } : {}) });
       } catch (error) {
+        if (pageNo === 1 && (options.directFirstPage === 'continuation' ||
+          (initial && initialA1ConnectTimeout('failureStage=FETCH ' + safeSourceFailureDetail(error))))) throw error;
         if (attempt >= 1 || !isTransientSourceFailure(classifySourceFetchFailure(error))) throw error;
         // Allow a short gateway outage to recover without adding requests.
         await sleep(20_000);
@@ -431,7 +441,9 @@ export async function collectAirportFlightsToday(
   }
 
   const targetDate = kstDate(now);
-  const maxRequests=env.A1_SHARED_REQUEST_BUDGET?Math.min(125,env.A1_MAX_REQUESTS??125):env.A1_MAX_REQUESTS;
+  const directFirstPage = env.A1_SHARED_REQUEST_BUDGET ? env.A1_DIRECT_FIRST_PAGE : undefined;
+  const ceiling = directFirstPage === 'continuation' ? 124 : 125;
+  const maxRequests=env.A1_SHARED_REQUEST_BUDGET?Math.min(ceiling,env.A1_MAX_REQUESTS??125):env.A1_MAX_REQUESTS;
   const reservationId=crypto.randomUUID();let issued=0;
   if(env.A1_SHARED_REQUEST_BUDGET){
     let reserved=false;try{reserved=!!env.DB&&await reserveAirportRequestBudget(env.DB,now.toISOString(),maxRequests!,reservationId);}catch{/* Unknown budget never permits a provider request. */}
@@ -439,7 +451,7 @@ export async function collectAirportFlightsToday(
   }
   let failureStage: 'FETCH' | 'STORE' = 'FETCH';
   try {
-    const fetched = await fetchA1DeparturesForDate(env.DATA_GO_KR_SERVICE_KEY, targetDate, (url,options)=>{issued++;return fetcher(url,options);}, { maxRequests });
+    const fetched = await fetchA1DeparturesForDate(env.DATA_GO_KR_SERVICE_KEY, targetDate, (url,options)=>{issued++;return fetcher(url,options);}, { maxRequests, directFirstPage });
     failureStage = 'STORE';
     if (!fetched.trackedToday) {
       // A complete, successful external response can precede today's publication.
@@ -473,7 +485,9 @@ export async function collectAirportFlightsToday(
     await writeCollectorStatus(env.DB, SOURCE_ID, "ERROR", detail);
     await writeSourceHealth(env.DB, SOURCE_ID, "ERROR", detail);
     return { status: "ERROR", records: 0, trackedToday: 0, pagesFetched: 0, providerRequests: issued,
-      executionUncertain: failureStage === 'STORE', detail };
+      executionUncertain: failureStage === 'STORE', detail,
+      ...(directFirstPage === 'initial' && issued === 1 && initialA1ConnectTimeout(detail)
+        ? { a1ReservationId: reservationId } : {}) };
   } finally {
     if(env.A1_SHARED_REQUEST_BUDGET&&env.DB){try{await settleAirportRequestBudget(env.DB,reservationId,issued);}catch{/* Keep the full reservation if the ledger cannot confirm the exact count. */}}
   }

@@ -51,6 +51,7 @@ type Props = {
   scheduled?: number | null;
   transfers?: number | null;
   interrupted?: boolean;
+  advance?: boolean;
   isToday?: boolean;
   onScope?: (scope: GlanceScope) => void;
   onDate?: (day:string|null) => void;
@@ -207,7 +208,7 @@ export function DepartureOverview(props:Props) {
             <p>{passengers!==null?forecastLabel:missing}{passengers!==null&&<> · {c.excludes}</>}</p>
           </div>
           <div className="k-metrics">
-            <button onClick={()=>search()}><span>{props.interrupted?t('수집 운항편','Stored flights','已采集航班','収集便'):t('출발편','Departures','出发航班','出発便')}</span><b>{count(props.scheduled)}{props.scheduled!=null&&<small>{unit}</small>}</b></button>
+            <button data-flight-basis={props.advance?'schedule':props.scheduled==null?'waiting':'verified'} onClick={()=>search()}><span>{props.advance?t('출발 예정','Scheduled','计划出发','出発予定'):props.interrupted?t('수집 운항편','Stored flights','已采集航班','収集便'):t('출발편','Departures','出发航班','出発便')}</span><b>{count(props.scheduled)}{props.scheduled!=null&&<small>{unit}</small>}</b></button>
             <button onClick={()=>setSheet('info')}><span>{t('환승 예상','Transfers','预计中转','乗継予測')}</span><b>{count(props.transfers)}{props.transfers!=null&&lang!=='en'&&<small>{c.people}</small>}</b></button>
             <button onClick={()=>setSheet('hours')}><span>{c.peak}</span><b>{profile?two(profile.first)+'–'+two(profile.first+1):'—'}{profile&&<small>{t('시','h','时','時')}</small>}</b></button>
           </div>

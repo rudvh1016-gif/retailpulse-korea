@@ -142,6 +142,7 @@ jobs:
   airport_today_coverage:
     outputs:
       a1_recovery_eligible: ${{ steps.coverage.outputs.a1_recovery_eligible }}
+      a1_next_date: ${{ steps.tomorrow.outputs.a1_next_date }}
       a1_target_date: ${{ steps.coverage.outputs.a1_target_date }}
     if: vars.ENABLE_PRODUCTION_COLLECTOR == 'true'
     runs-on: ubuntu-latest
@@ -163,6 +164,51 @@ jobs:
         id: coverage
         run: npx tsx scripts/check-airport-today-coverage.ts
         env:
+          CLOUDFLARE_D1_WRITE_TOKEN: ${{ secrets.CLOUDFLARE_D1_WRITE_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+          RPK_CENTRAL_RECOVERY_OWNER_APPROVED: ${{ vars.RPK_CENTRAL_RECOVERY_OWNER_APPROVED }}
+          RPK_CENTRAL_RECOVERY_RUNTIME_ENABLED: ${{ vars.RPK_CENTRAL_RECOVERY_RUNTIME_ENABLED }}
+
+      - name: Check next day's official A1 schedule before KST midnight
+        id: tomorrow
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.run_attempt == '1' }}
+        run: node --import tsx scripts/check-airport-next-schedule.ts
+        env:
+          ENABLE_PRODUCTION_COLLECTOR: ${{ vars.ENABLE_PRODUCTION_COLLECTOR }}
+          CLOUDFLARE_D1_WRITE_TOKEN: ${{ secrets.CLOUDFLARE_D1_WRITE_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+          RPK_CENTRAL_RECOVERY_OWNER_APPROVED: ${{ vars.RPK_CENTRAL_RECOVERY_OWNER_APPROVED }}
+          RPK_CENTRAL_RECOVERY_RUNTIME_ENABLED: ${{ vars.RPK_CENTRAL_RECOVERY_RUNTIME_ENABLED }}
+
+  # Only after a verified D+1 gap. No new timer or dispatch. Recheck the date
+  # and the shared rolling allowance inside the daily/early collector lock.
+  airport_tomorrow_recovery:
+    needs: airport_today_coverage
+    if: ${{ !cancelled() && vars.ENABLE_PRODUCTION_COLLECTOR == 'true' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && needs.airport_today_coverage.outputs.a1_next_date != '' }}
+    concurrency:
+      group: production-collector
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.13.1
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Repair only the missing D+1 schedule
+        run: node --import tsx scripts/check-airport-next-schedule.ts
+        env:
+          ENABLE_PRODUCTION_COLLECTOR: ${{ vars.ENABLE_PRODUCTION_COLLECTOR }}
+          RPK_A1_NEXT_DATE: ${{ needs.airport_today_coverage.outputs.a1_next_date }}
+          DATA_GO_KR_SERVICE_KEY: ${{ secrets.DATA_GO_KR_SERVICE_KEY }}
           CLOUDFLARE_D1_WRITE_TOKEN: ${{ secrets.CLOUDFLARE_D1_WRITE_TOKEN }}
           GITHUB_TOKEN: ${{ github.token }}
           RPK_CENTRAL_RECOVERY_OWNER_APPROVED: ${{ vars.RPK_CENTRAL_RECOVERY_OWNER_APPROVED }}
