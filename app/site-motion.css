@@ -53,7 +53,11 @@
   .app .source-rows > li:nth-child(-n+8) {
     animation: kt-surface-in 180ms ease-out;
   }
-  .app :is(.k-mascot,.airport-scene-picture img,.glance-airport img,.airport-tax-refund[open] img,.more-view a[href="/service-guide.html"] img) {
+  /* The scene image is a coordinate reference for the count and gate labels. */
+  .app :is(.airport-scene-picture img,.glance-airport img,.airport-tax-refund[open] img) {
+    animation: kt-surface-in 260ms ease-out;
+  }
+  .app :is(.k-mascot,.more-view a[href="/service-guide.html"] img) {
     animation: kt-art-in 360ms cubic-bezier(.2,.7,.3,1);
   }
 }
