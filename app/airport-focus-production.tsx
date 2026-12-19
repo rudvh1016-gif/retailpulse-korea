@@ -1,18 +1,15 @@
 'use client';
+import {AirportFocusShell} from './airport-focus-shell';
 import {GlanceIcon} from './glance-icons';
-import {AirportGlanceInsights,AirportCountryInsights} from './airport-period-insights';
+import {AirportGlanceInsights} from './airport-period-insights';
 import {SellerVisitChoice,ShiftOpening} from './shift-entry';
-import {MonthlyAirportScope} from './monthly-airport-scope';
 import {useEffect,useState,type ComponentProps} from 'react';
 import dynamic from 'next/dynamic';
 import {FocusLiveData} from './airport-focus-live-data';
 import AirportGlance from './airport-glance-preview';
-import type {AirportView as AirportViewComponent} from './airport-view';
-const AirportView=dynamic(()=>import('./airport-view').then(module=>module.AirportView));
-import {AirportSceneArtwork} from './airport-scene-model';
-import {AirportRouteCountryPassengers,RoutePassengerPlacement} from './airport-route-country-passengers';
 import {useAirportHashReveal} from './use-airport-hash-reveal';
-import {CountryBriefing,CountryTrends,HolidayList,OverviewHeadline} from './airport-focus-preview';
+import {OverviewHeadline} from './airport-focus-preview';
+import {HolidayList} from './holiday-list';
 import './preparation-calendar.css';
 import {useLiveSummary} from './live-summary';
 import type {Lang} from './retailpulse-data';
@@ -51,16 +48,5 @@ export function AirportFocusGlance(props:ComponentProps<typeof AirportGlance>){
   <div className="shift-panel-controls"><label>{dateCopy.date}<input name="shift-date" autoComplete="off" type="date" value={day} onChange={event=>{if(event.target.value)onDateChange?.(event.target.value);}}/></label><button type="button" onClick={()=>onDateChange?.(null)}>{dateCopy.today}</button><span>KST</span></div>
   {!day&&summary===null?<p className="shift-panel-status" role="status">{dateCopy.missing}</p>:onIndustryChange&&<ShiftBriefing onDateChange={onDateChange} resources={resources} lang={lang} day={day} selectedSummary={summary} industry={industry} onIndustryChange={onIndustryChange} preferredTerminal={preferredTerminal} flights={loaded===undefined?undefined:payload} weekReference={safeReference?.day===day?safeReference:null} nowIso={Number.isFinite(clock)?new Date(clock).toISOString():'1970-01-01T00:00:00Z'}/>}
  </>;
- return <AirportGlanceInsights lang={lang} date={selectedDate} briefing={briefing}><FocusLiveData date={selectedDate} home><div className="airport-focus-shell airport-focus-operating"><AirportGlance {...props} sharedWeekReference={weekReference} onScopeChange={scope=>{setPreferredTerminal(scope==='CONCOURSE'?'T1':scope);onScopeChange?.(scope);}} hideTitle published hideRepeatedFlightSummary hideRepeatedPassengerSummary artworkSrc="/images/airport-glance/approval-v2-1448.webp" artworkSrcSet={[480,960,1100,1200,1448].map(width=>`/images/airport-glance/approval-v2-${width}.webp ${width}w`).join(', ')} artworkSizes="(max-width:365px) calc(100vw - 28px), (max-width:820px) calc(100vw - 36px), (max-width:848px) calc(100vw - 48px), 800px" artworkNote={copy.model} overviewHeading={context=><OverviewHeadline lang={lang} context={context} onCountries={()=>go(lang,'airport-countries',selectedDate)} onPrepare={()=>go(lang,'airport-prepare')}/>} overviewExtras={<div className="focus-forward"><HolidayList lang={lang} onMore={()=>go(lang,'airport-prepare')}/>{lang==='ko'&&<SellerVisitChoice origin="home"/>}{lang!=='ko'&&<section className="focus-staff-links"><h2 data-heading="section"><span className="heading-marker" aria-hidden="true"/>{copy.staff}</h2><p>{copy.staffHelp}</p><a href={`/${lang}/airport${selectedDate?`?date=${encodeURIComponent(selectedDate)}`:''}`}>{copy.terminal}</a><a href={`/${lang}/airport-news`}>{copy.news}</a><a href={`/${lang}/airport-prepare#arrival-allowances`}>{copy.allowances}</a></section>}</div>}/></div></FocusLiveData></AirportGlanceInsights>;
+ return <AirportGlanceInsights lang={lang} date={selectedDate} briefing={briefing}><FocusLiveData date={selectedDate} home><AirportFocusShell><AirportGlance {...props} sharedWeekReference={weekReference} onScopeChange={scope=>{setPreferredTerminal(scope==='CONCOURSE'?'T1':scope);onScopeChange?.(scope);}} hideTitle published hideRepeatedFlightSummary hideRepeatedPassengerSummary artworkSrc="/images/airport-glance/approval-v2-1448.webp" artworkSrcSet={[480,960,1100,1200,1448].map(width=>`/images/airport-glance/approval-v2-${width}.webp ${width}w`).join(', ')} artworkSizes="(max-width:365px) calc(100vw - 28px), (max-width:820px) calc(100vw - 36px), (max-width:848px) calc(100vw - 48px), 800px" artworkNote={copy.model} overviewHeading={context=><OverviewHeadline lang={lang} context={context} onCountries={()=>go(lang,'airport-countries',selectedDate)} onPrepare={()=>go(lang,'airport-prepare')}/>} overviewExtras={<div className="focus-forward"><HolidayList lang={lang} onMore={()=>go(lang,'airport-prepare')}/>{lang==='ko'&&<SellerVisitChoice origin="home"/>}{lang!=='ko'&&<section className="focus-staff-links"><h2 data-heading="section"><span className="heading-marker" aria-hidden="true"/>{copy.staff}</h2><p>{copy.staffHelp}</p><a href={`/${lang}/airport${selectedDate?`?date=${encodeURIComponent(selectedDate)}`:''}`}>{copy.terminal}</a><a href={`/${lang}/airport-news`}>{copy.news}</a><a href={`/${lang}/airport-prepare#arrival-allowances`}>{copy.allowances}</a></section>}</div>}/></AirportFocusShell></FocusLiveData></AirportGlanceInsights>;
 }
-export function AirportFocusStatus(props:ComponentProps<typeof AirportViewComponent>){
- const copy=airportFocusCopy(props.lang);
- return <FocusLiveData date={props.date}><div className="airport-focus-shell airport-focus-operating"><AirportSceneArtwork.Provider value="/airport-models/approval-v3"><RoutePassengerPlacement.Provider value={<a className="focus-country-jump" href={`/${props.lang}/airport-countries?mode=passengers${props.date?`&date=${props.date}`:''}`}>{copy.countryJump}</a>}><AirportView {...props}/></RoutePassengerPlacement.Provider></AirportSceneArtwork.Provider></div></FocusLiveData>;
-}
-function CountryContents({lang,date}:{lang:Lang;date:string|null}){
- useAirportHashReveal('airport-route-passengers');
- const copy=airportFocusCopy(lang);
- const today=useLiveSummary(date)?.todayKst??'',month=(date||today).slice(0,7);
- return <div className="airport-focus-shell airport-focus-operating"><div className="focus-detail">{lang!=='ko'&&lang!=='zh'&&lang!=='en'&&<h1 data-heading="page"><span className="heading-marker" aria-hidden="true"/>{({ko:'T1 + T2 국가별 흐름',en:'T1 + T2 Route-country trends',zh:'T1 + T2 航线国家趋势',ja:'T1 + T2 路線国別の推移'})[lang]}</h1>}<MonthlyAirportScope lang={lang}/><p className="focus-lead">{copy.countriesHelp}</p>{month&&<><CountryBriefing lang={lang} month={month}/><AirportRouteCountryPassengers lang={lang} month={month} terminal="all"/></>}<CountryTrends full lang={lang}/></div></div>;
-}
-export function AirportCountryFlow({lang,date}:{lang:Lang;date:string|null}){return <AirportCountryInsights lang={lang} date={date}><FocusLiveData date={date}><CountryContents lang={lang} date={date}/></FocusLiveData></AirportCountryInsights>;}

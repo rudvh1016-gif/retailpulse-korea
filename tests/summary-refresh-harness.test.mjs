@@ -10,8 +10,8 @@ import {kstDayOf} from '../lib/kst.ts';
 // Execute the production loader, not a test copy. Only I/O and the wall clock
 // are replaced, while validation, backoff and freshness use their real modules.
 const source = readFileSync(new URL('../app/live-summary.tsx', import.meta.url), 'utf8');
-const compiled = ts.transpileModule(`${source}\nexport {loadSummary, summaryCache, summaryPending};`, {
-  compilerOptions: {module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX},
+const compiled = ts.transpileModule(`${source}\nexport {loadSummary, summaryCache, summaryPending, watchSummary, MAX_IDLE_SUMMARIES};`, {
+  compilerOptions: {target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX},
 }).outputText;
 const START = Date.parse('2026-11-04T11:01:00+09:00');
 const good = (now = START) => ({mode: 'live-summary', generatedAt: new Date(now).toISOString(),
@@ -26,7 +26,12 @@ function harness(read) {
   const calls = [];
   class Clock extends Date { constructor(...args) { super(...(args.length ? args : [now])); } static now() { return now; } }
   const exports = {};
-  vm.runInNewContext(compiled, {exports, Date: Clock, URLSearchParams,
+  const timers = new Set();
+  const document = Object.assign(new EventTarget(), {visibilityState:'visible'});
+  const window = new EventTarget();
+  vm.runInNewContext(compiled, {exports, Date: Clock, URLSearchParams, document, window,
+    setTimeout(fn) { timers.add(fn); return fn; },
+    clearTimeout(fn) { timers.delete(fn); },
     require(name) {
       if (name.endsWith('/demand-presentation')) return {kstDay: kstDayOf};
       if (name.endsWith('/summary-recheck')) return {shortensSummaryRecheck};
@@ -36,7 +41,7 @@ function harness(read) {
       throw new Error(`Unexpected module: ${name}`);
     },
   });
-  return {...exports, calls, advance(ms) {now += ms;}, now: () => now,
+  return {...exports, calls, timers, window, advance(ms) {now += ms;}, now: () => now,
     load: (date = null, key = 'today') => exports.loadSummary(date, undefined, key),
     due(key = 'today') {now = exports.summaryCache.get(key).recheckAt;},
   };
@@ -169,4 +174,36 @@ test('an older nonfuture snapshot preserves last-good clocks until a newer respo
   assert.equal(recovered.clientRefresh, undefined);
   assert.equal(h.summaryCache.get('today').failures, 0);
   assert.equal(h.calls.length, 3);
+});
+
+
+test('one clock per key, cleanup after the last card, and bounded idle snapshots', async () => {
+  const h = harness(() => good(h.now()));
+  const flush = () => new Promise(resolve => setImmediate(resolve));
+  const first = [], second = [];
+  const key = '2026-11-04|';
+  const offFirst = h.watchSummary('2026-11-04', undefined, key, entry => first.push(entry.value));
+  const offSecond = h.watchSummary('2026-11-04', undefined, key, entry => second.push(entry.value));
+  await flush();
+  assert.equal(h.timers.size, 1);
+  assert.equal(h.calls.length, 1);
+  assert.equal(first.at(-1), second.at(-1));
+  offFirst();
+  h.due(key);
+  h.window.dispatchEvent(new Event('pageshow'));
+  await flush();
+  assert.equal(h.timers.size, 1);
+  assert.equal(h.calls.length, 2);
+  assert.notEqual(first.at(-1), second.at(-1));
+  for (let i = 0; i < 20; i++) await h.load(null, 'month-' + i);
+  assert.equal(h.summaryCache.size, h.MAX_IDLE_SUMMARIES + 1);
+  assert.equal(h.summaryCache.get(key).value, second.at(-1));
+  assert.ok(!h.summaryCache.has('month-0'));
+  assert.ok(h.summaryCache.has('month-19'));
+  offSecond();
+  assert.equal(h.timers.size, 0);
+  assert.equal(h.summaryCache.size, h.MAX_IDLE_SUMMARIES);
+  h.window.dispatchEvent(new Event('online'));
+  await flush();
+  assert.equal(h.timers.size, 0);
 });
