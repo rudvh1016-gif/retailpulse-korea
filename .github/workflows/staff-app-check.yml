@@ -28,7 +28,7 @@ jobs:
           java -jar "$jar" validate --bundle="$aab"
           java -jar "$jar" dump manifest --bundle="$aab" > android-manifest.xml
           sha256sum "$aab" > android-sha256.txt
-          python3 native/worker/android/qa/inspect.py "$aab" android-manifest.xml
+          python3 native/worker/android/qa/inspect_bundle.py "$aab" android-manifest.xml
           gradle -p native/worker/android :app:dependencies --configuration releaseRuntimeClasspath > android-dependencies.txt
       - uses: actions/upload-artifact@v4
         with:

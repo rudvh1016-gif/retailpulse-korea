@@ -69,3 +69,27 @@ test('Chinese More guide opens with keyboard and keeps all four locale links',as
  await chineseOnly(page.locator('.site-usage-guide'));
  await page.goto('/zh/about');const about=page.locator('.site-usage-guide');await expect(about.getByRole('heading',{level:2})).toBeVisible();await about.getByTestId('usage-method').locator('summary').click();await chineseOnly(about);await expect(about).toContainText('目的地国家不代表乘客国籍');
 });
+
+for(const lang of ['ko','en','zh'])test('monthly destination cards and filters fit mobile '+lang,async({page},info)=>{
+ await fixtures(page);await page.emulateMedia({reducedMotion:'reduce'});
+ await page.setViewportSize({width:390,height:1550});
+ await page.goto('/'+lang+'/airport-countries?mode=flights&period=monthly&date=2026-10-19');
+ const panel=page.locator('.cfp-panel'),first=panel.locator('.cfp-list>li').first();
+ await expect(first).toBeVisible();
+ if(lang==="en")await expect(panel).not.toContainText(/[가-힣]/);
+ await page.evaluate(()=>document.fonts.ready);
+ await panel.evaluate(el=>window.scrollBy({top:el.getBoundingClientRect().top-115,behavior:'instant'}));
+ await page.screenshot({path:info.outputPath('countries-'+lang+'.png')});
+ for(const width of [320,390,768]){
+  await page.setViewportSize({width,height:900});
+  await expect(panel.locator('.cfp-bar-row[data-period=current]').first()).toBeVisible();
+  const overflow=await panel.evaluate(root=>[root,...root.querySelectorAll('.cfp-country-heading,.cfp-bar-row,.cfp-list-tools,.cfp-quick-find button,.cfp-intro,.cfp-scopes')].filter(el=>el.scrollWidth>el.clientWidth+1).map(el=>el.className));
+  expect(overflow).toEqual([]);
+  await expect(first.locator('.cfp-zone-detail summary')).toHaveCSS('display','flex');
+ }
+ await panel.locator('.cfp-quick-find button').first().click();
+ await expect(panel.getByRole('searchbox')).not.toHaveValue('');
+ await expect(panel.locator('.cfp-list>li')).toHaveCount(1);
+ await panel.locator('.cfp-search button').click();
+ await expect(panel.locator('.cfp-list>li')).toHaveCount(8);
+});

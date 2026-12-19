@@ -365,6 +365,14 @@ for(const [file,edits] of Object.entries(installPatches)) (approvedCanonicalPatc
 const siteMotionPatches=JSON.parse(readFileSync("tests/fixtures/site-motion-data-patches.json","utf8"));
 assert.deepEqual(Object.keys(siteMotionPatches),["app/[locale]/[slug]/page.tsx","app/live-summary.tsx","app/retailpulse-app.tsx"]);
 for(const [file,edits] of Object.entries(siteMotionPatches)) (approvedCanonicalPatches[file]??=[]).unshift(...edits);
+// Reverse only the two native entry hints and their install UI guard.
+approvedCanonicalPatches["app/install-app.tsx"].unshift(
+ ["}\n\n// Android Custom Tabs keep the document's initial navigation entry on SPA transitions.\n// Do not store this presentation hint in a user's normal browser preferences.\nfunction inStaffApp() {\n  if (navigator.userAgent.includes(\"KORETAILStaff/\")) return true;\n  const url = performance.getEntriesByType(\"navigation\")[0]?.name ?? location.href;\n  return new URL(url).searchParams.get(\"source\") === \"staff-app\";\n", ""],
+ ["  const native = useSyncExternalStore(subscribeToNothing, inStaffApp, () => false);\n", ""],
+ ["    if(native || !more || url.searchParams.get(\"install\")!==\"1\") return;\n", "    if(!more || url.searchParams.get(\"install\")!==\"1\") return;\n"],
+ ["  },[more,native]);\n", "  },[more]);\n"],
+ ["  if (native || (installed && !more)) return null;\n", "  if (installed && !more) return null;\n"],
+);
 function protectedUiBytes(file){
  const bytes=readFileSync(file);if(!approvedCanonicalPatches[file])return bytes;
  let source=bytes.toString('utf8');

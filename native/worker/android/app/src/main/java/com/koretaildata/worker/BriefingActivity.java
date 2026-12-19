@@ -164,9 +164,6 @@ public final class BriefingActivity extends Activity {
                 v.setPadding(safe.left,safe.top,safe.right,safe.bottom);
                 return insets;
             });
-            getWindow().getInsetsController().setSystemBarsAppearance(
-                    android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS,
-                    android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS);
         }
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -223,6 +220,15 @@ public final class BriefingActivity extends Activity {
         button(footer,t("help"),false,v -> open("/support"));
         button(footer,t("privacy"),false,v -> open("/privacy"));
         setContentView(scroll);
+        if (Build.VERSION.SDK_INT >= 30) {
+            scroll.post(() -> {
+                android.view.WindowInsetsController controller = scroll.getWindowInsetsController();
+                if (controller != null) {
+                    int light = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
+                    controller.setSystemBarsAppearance(light, light);
+                }
+            });
+        }
     }
 
     private String summary() { return places[area]+" · "+shifts[period]+" · "+t("done")+" "+checks.count()+"/4"; }
@@ -283,7 +289,11 @@ public final class BriefingActivity extends Activity {
         String provider = CustomTabsClient.getPackageName(this,null);
         if (provider != null) tab.intent.setPackage(provider);
         try {
-            tab.launchUrl(this,Uri.parse("https://koretaildata.com"+path));
+            Uri location = Uri.parse("https://koretaildata.com"+path);
+            if (!path.equals("/support") && !path.equals("/privacy")) {
+                location = location.buildUpon().appendQueryParameter("source","staff-app").build();
+            }
+            tab.launchUrl(this,location);
         } catch (ActivityNotFoundException error) {
             Toast.makeText(this,t("browser"),Toast.LENGTH_LONG).show();
         }

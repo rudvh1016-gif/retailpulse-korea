@@ -74,6 +74,14 @@ function subscribeToNothing() {
   return () => {};
 }
 
+// Android Custom Tabs keep the document's initial navigation entry on SPA transitions.
+// Do not store this presentation hint in a user's normal browser preferences.
+function inStaffApp() {
+  if (navigator.userAgent.includes("KORETAILStaff/")) return true;
+  const url = performance.getEntriesByType("navigation")[0]?.name ?? location.href;
+  return new URL(url).searchParams.get("source") === "staff-app";
+}
+
 function CopyAddress({lang,ios}:{lang:InstallLang;ios:boolean}) {
   const [result,setResult]=useState<"copied"|"manual"|null>(null);
   const address="https://koretaildata.com/"+lang;
@@ -162,6 +170,7 @@ export function useInstallPrompt() {
 }
 
 export function InstallAppButton({ lang, prompt, more = false }: { lang: InstallLang; prompt: ReturnType<typeof useInstallPrompt>; more?: boolean }) {
+  const native = useSyncExternalStore(subscribeToNothing, inStaffApp, () => false);
   const guide = installGuide(lang);
   const compactLabel = { ko: '앱 설치', en: 'Install', zh: '安装', ja: '追加' }[lang];
   const [open, setOpen] = useState(false);
@@ -184,7 +193,7 @@ export function InstallAppButton({ lang, prompt, more = false }: { lang: Install
   // The introduction menu links directly to the installation guide in More.
   useEffect(() => {
     const url=new URL(window.location.href);
-    if(!more || url.searchParams.get("install")!=="1") return;
+    if(native || !more || url.searchParams.get("install")!=="1") return;
     const id=requestAnimationFrame(()=>{
       url.searchParams.delete("install");
       window.history.replaceState(window.history.state,"",url);
@@ -192,7 +201,7 @@ export function InstallAppButton({ lang, prompt, more = false }: { lang: Install
       setOpen(true);
     });
     return ()=>cancelAnimationFrame(id);
-  },[more]);
+  },[more,native]);
 
   useEffect(() => {
     if (!open) return;
@@ -258,7 +267,7 @@ export function InstallAppButton({ lang, prompt, more = false }: { lang: Install
     setOpen(true);
   }
 
-  if (installed && !more) return null;
+  if (native || (installed && !more)) return null;
   return <>
     <button
       ref={triggerRef}

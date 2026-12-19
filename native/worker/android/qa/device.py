@@ -9,13 +9,14 @@ def adb(*args):
     return subprocess.check_output(["adb", *args], timeout=32)
 
 def find(**where):
-    for _ in range(4):
+    for _ in range(7):
         adb("shell","uiautomator","dump","/sdcard/screen.xml")
         xml = ET.fromstring(adb("exec-out","cat","/sdcard/screen.xml"))
         for node in xml.iter("node"):
             if all(node.get(key) == value for key,value in where.items()):
                 return node
         time.sleep(1)
+    print("Foreground packages", {n.get("package") for n in xml.iter("node")})
     raise AssertionError(where)
 
 def first():
@@ -30,9 +31,13 @@ def snapshot(name):
 
 package = "com.koretaildata.worker.candidate"
 def start():
-    adb("shell","am","start","-W","-n",package+"/com.koretaildata.worker.BriefingActivity")
+    print(adb("shell","am","start","-W","-n",package+"/com.koretaildata.worker.BriefingActivity").decode())
+    time.sleep(2)
+    assert adb("shell","pidof",package).strip()
 
 adb("install","-r","native/worker/android/app/build/outputs/apk/debug/app-debug.apk")
+adb("shell","wm","dismiss-keyguard")
+adb("shell","wm","density","360")
 adb("shell","svc","wifi","disable")
 adb("shell","svc","data","disable")
 try:
@@ -50,6 +55,11 @@ try:
     assert first().get("checked") == "true"
     snapshot("android-restored")
     print("Offline launch, check, area isolation and app restart passed")
+except Exception:
+    snapshot("android-failure")
+    print(adb("logcat","-d","-b","crash","-t","70").decode())
+    raise
 finally:
+    adb("shell","wm","density","reset")
     adb("shell","svc","wifi","enable")
     adb("shell","svc","data","enable")

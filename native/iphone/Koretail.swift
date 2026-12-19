@@ -49,6 +49,7 @@ final class SiteController: UIViewController, WKNavigationDelegate, WKUIDelegate
             let configuration = WKWebViewConfiguration()
             configuration.userContentController.add(rules)
             configuration.defaultWebpagePreferences.preferredContentMode = .mobile
+            configuration.applicationNameForUserAgent = "KORETAILStaff/1.0"
             let page = WKWebView(frame: .zero, configuration: configuration)
             self.page = page
             page.navigationDelegate = self
