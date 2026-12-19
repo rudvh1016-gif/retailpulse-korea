@@ -2746,3 +2746,22 @@ html:has(#office dialog[open]) { overflow: hidden; }
     from { opacity: .12; transform: perspective(850px) translateY(48px) rotateX(-19deg) scale(.92); }
   }
 }
+
+/* Keep the first two service links together on narrow screens. */
+.hero-label {
+  color: var(--action);
+  font-size: 16px;
+  font-weight: 620;
+  letter-spacing: -0.02em;
+  margin-bottom: 14px;
+}
+@media (max-width: 780px) {
+  .hero { padding-top: 28px; gap: 28px; }
+  .hero-label { font-size: 14px; margin-bottom: 9px; }
+  .hero .actions { gap: clamp(12px, 5vw, 24px); }
+  .hero .actions > a { white-space: nowrap; }
+}
+@media (max-width: 365px) {
+  .hero .actions > a { font-size: 14px; }
+  .hero .actions .go { gap: 7px; padding-inline: 15px; }
+}

@@ -171,6 +171,7 @@ export function robotsAllows(robotsTxt: string, path: string, agent = "googlebot
 const INTERNAL_API_PROBES = ["/api/beta-signups", "/api/health"] as const;
 
 const TIMEOUT_MS = 20_000;
+const SHARE_LOGO_PATH = "/icon-512-20261216.png";
 
 export interface Check {
   name: string;
@@ -235,7 +236,7 @@ function attribute(html: string, pattern: RegExp): string | null {
  * it on the production origin is the one failure in this file that costs
  * months, so it is checked first and stated plainly.
  */
-async function checkRobots(context: Context, shareImage?: string): Promise<void> {
+async function checkRobots(context: Context): Promise<void> {
   const { origin } = context;
   const { response, body } = await get(context, `${origin}/robots.txt`);
   if (!check(context, "robots.txt is served", response.status === 200, `status ${response.status}`)) return;
@@ -249,14 +250,18 @@ async function checkRobots(context: Context, shareImage?: string): Promise<void>
     rootAllowed,
     rootAllowed ? "the wildcard group permits the root" : "the wildcard group blocks the root",
   );
-  const agents = ["Googlebot", "Yeti", "bingbot", "OAI-SearchBot", "PerplexityBot", "Claude-SearchBot", "facebookexternalhit"];
-  const paths = ["/", ...expectedPaths()];
-  if (shareImage?.startsWith(origin + "/")) paths.push(shareImage.slice(origin.length));
+  const agents = ["Googlebot", "Yeti", "bingbot", "OAI-SearchBot", "PerplexityBot", "Claude-SearchBot",
+    "facebookexternalhit", "meta-externalfetcher", "Twitterbot"];
+  const logos = [SHARE_LOGO_PATH, "/icon-192-20261216.png", "/favicon-20261216.ico", "/favicon-20261216.svg", "/favicon.ico"];
+  const paths = ["/", ...expectedPaths(), ...logos];
   for (const agent of agents) {
     const blocked = paths.filter(path => !robotsAllows(body, path, agent));
     check(context, `robots.txt allows ${agent} to fetch public pages`, blocked.length === 0,
       blocked.length ? blocked.map(path => `${agent} ${path}`).join(", ") : `${paths.length} paths allowed`);
   }
+  const blockedIcons = logos.filter(path => !robotsAllows(body, path, "Googlebot-Image"));
+  check(context, "robots.txt allows Googlebot-Image to fetch the logo and favicons",
+    blockedIcons.length === 0, blockedIcons.map(path => `Googlebot-Image ${path}`).join(", "));
   const declaredSitemap = lines.find((line) => /^sitemap:/i.test(line))?.slice("sitemap:".length).trim() ?? "";
   check(context,
     "robots.txt points at this origin's sitemap",
@@ -379,8 +384,7 @@ function checkIndexability(context: Context, label: string, response: Response, 
 }
 
 /** The first Korean visit and the native share action both lead to this static page. */
-async function checkServiceGuide(context: Context, response: Response, shareImage?: string): Promise<void> {
-  const head = (await response.text()).split(/<\/head>/i, 1)[0];
+function checkServiceGuide(context: Context, response: Response, head: string): void {
   checkIndexability(context, "/service-guide", response, head);
   const canonical = attribute(head, /<link[^>]+rel="canonical"[^>]+href="([^"]+)"/i);
   const ogUrl = attribute(head, /<meta[^>]+property="og:url"[^>]+content="([^"]+)"/i);
@@ -393,23 +397,47 @@ async function checkServiceGuide(context: Context, response: Response, shareImag
   check(context, "/service-guide uses the Korean and English brand names in search and share titles",
     [title, ogTitle].every(text => text?.includes("코리테일") && text.includes("KORETAIL")),
     `title ${title}, og:title ${ogTitle}`);
+}
 
-  const image = attribute(head, /<meta[^>]+property="og:image"[^>]+content="([^"]+)"/i);
-  check(context, "/service-guide uses the home page's absolute share image URL",
-    image === shareImage && image.startsWith(context.origin + "/"), image ?? "og:image absent");
+/** Reuse the sitemap reads. A second image can still be chosen by a sharing client. */
+function checkShareTags(context: Context, path: string, head: string): void {
+  const logo = context.origin + SHARE_LOGO_PATH;
+  const expected = {
+    "og:image": logo, "og:image:width": "512", "og:image:height": "512",
+    "twitter:image": logo, "twitter:card": "summary",
+  };
+  const tags = (head.match(/<meta\b[^>]*>/gi) ?? []).map(tag => ({
+    name: attribute(tag, /\s(?:property|name)=["']([^"']+)["']/i)?.toLowerCase(),
+    content: attribute(tag, /\scontent=["']([^"']*)["']/i),
+  }));
+  const invalid = Object.entries(expected).filter(([name, value]) => {
+    const matches = tags.filter(tag => tag.name === name);
+    return matches.length !== 1 || matches[0].content !== value;
+  }).map(([name]) => name);
+  for (const tag of tags) {
+    if (tag.name === "og:image:type" && tag.content !== "image/png") invalid.push(tag.name);
+    if (tag.name && ["og:image:url", "og:image:secure_url", "twitter:image:src"].includes(tag.name)
+      && tag.content !== logo) invalid.push(tag.name);
+  }
+  check(context, `${path} shares the official logo in Open Graph and Twitter summary cards`,
+    invalid.length === 0, invalid.length ? `missing, duplicate or wrong: ${invalid.join(", ")}` : logo);
 }
 
 /**
  * A page in the sitemap that does not answer 200 is a page a crawler is
  * invited to and then turned away from, which costs crawl budget and trust.
  */
-async function checkSitemapUrlsResolve(context: Context, urls: string[], shareImage?: string): Promise<void> {
+async function checkSitemapUrlsResolve(context: Context, urls: string[]): Promise<void> {
   const failures: string[] = [];
   for (const url of urls) {
     try {
       const response = await context.fetch(url, { redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MS) });
       if (response.status !== 200) failures.push(`${url} -> ${response.status}`);
-      else if (url === context.origin + "/service-guide") await checkServiceGuide(context, response, shareImage);
+      else {
+        const head = (await response.text()).split(/<\/head>/i, 1)[0];
+        checkShareTags(context, new URL(url).pathname, head);
+        if (url === context.origin + "/service-guide") checkServiceGuide(context, response, head);
+      }
     } catch (error) {
       failures.push(`${url} -> ${(error as Error).message}`);
     }
@@ -497,18 +525,20 @@ async function checkPageIdentity(context: Context, locale: SeoLocale, slug?: Seo
   note(context, { page: label, title, descriptionChars: description.length, structuredTypes: types, todayAnswer: answer });
 }
 
-/** A share with a broken preview image converts worse than one with none. */
-async function checkSocialPreview(context: Context): Promise<string | undefined> {
-  const { origin } = context;
-  const { body } = await get(context, `${origin}/ko`);
-  const image = attribute(body, /<meta[^>]+property="og:image"[^>]+content="([^"]+)"/i);
-  if (!check(context, "the home page declares a share image", Boolean(image), image ?? "og:image absent")) return;
-  const url = image!.startsWith("http") ? image! : `${origin}${image}`;
-  const response = await context.fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
-  const type = response.headers.get("content-type") ?? "";
-  const bytes = (await response.arrayBuffer()).byteLength;
-  check(context, "the share image actually loads", response.status === 200 && type.startsWith("image/") && bytes > 0, `${response.status}; ${type}; ${bytes}B`);
-  return url;
+/** Verify the served bytes independently of the metadata and refuse redirects. */
+async function checkShareLogo(context: Context): Promise<void> {
+  const response = await context.fetch(context.origin + SHARE_LOGO_PATH, {
+    redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  const type = response.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
+  const bytes = Buffer.from(await response.arrayBuffer());
+  // PNG signature, 13-byte IHDR, big-endian dimensions and the closing IEND.
+  const png = bytes.length > 45 && bytes.subarray(0, 16).toString("hex") === "89504e470d0a1a0a0000000d49484452"
+    && bytes.subarray(-12).toString("hex") === "0000000049454e44ae426082";
+  const size = png ? `${bytes.readUInt32BE(16)}x${bytes.readUInt32BE(20)}` : "invalid PNG";
+  check(context, "the official logo loads as a 512x512 PNG",
+    response.status === 200 && type === "image/png" && size === "512x512",
+    `${response.status}; ${type}; ${bytes.length}B; ${size}`);
 }
 
 /** One address per page. Two addresses for one page split its ranking. */
@@ -556,11 +586,11 @@ export async function runDiscoverabilityChecks(options: { origin: string; fetch?
     notes: [],
   };
 
-  const shareImage = await checkSocialPreview(context);
-  await checkRobots(context, shareImage);
+  await checkShareLogo(context);
+  await checkRobots(context);
   await checkContentApisStayUnlisted(context);
   const urls = await checkSitemap(context);
-  if (urls.length > 0) await checkSitemapUrlsResolve(context, urls, shareImage);
+  if (urls.length > 0) await checkSitemapUrlsResolve(context, urls);
   for (const locale of seoLocales) await checkPageIdentity(context, locale);
   for (const slug of ["airport", "business"] as const) await checkPageIdentity(context, "ko", slug);
   for (const slug of ["where-to", "forecast"] as const) await checkRetiredRedirect(context, "ko", slug);

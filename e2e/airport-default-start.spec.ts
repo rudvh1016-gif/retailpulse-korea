@@ -10,6 +10,8 @@ for(const width of [390,1440])test(`default start preserves dated direct routes 
  await page.goto('/?date=2026-10-01&area=hongdae');await expect(page).toHaveURL(/\/ko\?date=2026-10-01&area=hongdae/);
  await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');await expect(page.getByTestId('airport-glance-preview')).toBeVisible();
  await expect(page.locator('.k-date')).toHaveAttribute('data-day','2026-10-01');
+ await expect(page.locator('html')).not.toHaveAttribute('data-koretail-intro', /pending|open/);
+ await expect(page.locator('#koretail-arrival dialog')).toHaveCount(0);
  const nav=page.locator(width<1000?'.bottom-nav':'.top-nav');
  // Retired destinations no longer appear in More; airport history keeps its date.
  const moreLink=nav.locator('a[href^="/ko/more?"]'),moreContext={place:'airport',terminal:'T1',area:null,date:'2026-10-01'};
