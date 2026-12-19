@@ -17,7 +17,8 @@ export function homeCheckpointFallback(terminal:keyof typeof CHECKPOINT_OFFICIAL
   if(!row)continue;
   const {state}=queueHeat(row,now);
   if(state==='current'||state==='zero'||state==='closed')return null;
-  if(state==='stale'&&(!observedAt||Date.parse(row.observedAt)>Date.parse(observedAt)))observedAt=row.observedAt;
+  // A failed refresh invalidates the minutes, not the clock on the last verified observation.
+  if((state==='stale'||state==='failed')&&(!observedAt||Date.parse(row.observedAt)>Date.parse(observedAt)))observedAt=row.observedAt;
  }
  return {observedAt};
 }

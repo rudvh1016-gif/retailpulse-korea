@@ -1,6 +1,7 @@
 import { readAircraftFields, presentAircraftFields, type AircraftFields } from './aircraft-fields';
 import type { CanonicalRecord, QualityStatus, SourceStatus } from "./contracts";
 import { sha256 } from "./hash";
+import { isValidKstDay } from "./kst";
 import {
   parseKmaAmount,
   parseKmaInteger,
@@ -1211,8 +1212,8 @@ export function describeFieldShape(record: Record<string, unknown>, keys: string
   return typeof value === "number" || typeof value === "boolean" ? typeof value : "object";
 }
 
-/** Reads one A4-T1 field; a SCHEMA refusal names the field and its shape. */
-function t1Field<T>(record: Record<string, unknown>, keys: string[], read: () => T): T {
+/** Reads one A4 checkpoint field; a SCHEMA refusal names the field and its shape. */
+function checkpointField<T>(record: Record<string, unknown>, keys: string[], read: () => T): T {
   try {
     return read();
   } catch (error) {
@@ -1231,7 +1232,7 @@ export async function normalizeAirportCongestion(raw: unknown, retrievedAt: stri
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new SourceFetchError("SCHEMA");
   const record = raw as Record<string, unknown>;
   const terminalKeys = ["terminalId", "terminalid"];
-  const rawTerminal = t1Field(record, terminalKeys, () => requiredString(record, terminalKeys));
+  const rawTerminal = checkpointField(record, terminalKeys, () => requiredString(record, terminalKeys));
   const terminal = rawTerminal === "P01" || rawTerminal === "T1" ? "T1" : null;
   if (!terminal) throw new SourceFetchError("SCHEMA", undefined, undefined, { schemaField: `terminalId:${describeFieldShape(record, terminalKeys)}` });
   const { minutes: waitTimeMinutes, raw: waitTimeRaw } = parseWaitTime(optionalString(record, ["waitTime", "waittime"]));
@@ -1239,12 +1240,12 @@ export async function normalizeAirportCongestion(raw: unknown, retrievedAt: stri
   const semanticRecord = {
     sourceId: "INCHEON_DEPARTURE_CONGESTION",
     terminal,
-    zone: t1Field(record, gateKeys, () => requiredString(record, gateKeys)),
+    zone: checkpointField(record, gateKeys, () => requiredString(record, gateKeys)),
     waitTimeMinutes,
     waitTimeRaw,
     // An empty or missing count is "not reported", never 0: the row is refused, not stored as zero.
-    waitingCount: t1Field(record, lengthKeys, () => requiredNumericString(record, lengthKeys)),
-    observedAt: t1Field(record, timeKeys, () => normalizeKstTimestamp(requiredString(record, timeKeys))),
+    waitingCount: checkpointField(record, lengthKeys, () => requiredNumericString(record, lengthKeys)),
+    observedAt: checkpointField(record, timeKeys, () => normalizeKstTimestamp(requiredString(record, timeKeys))),
   } as const;
   return {
     ...semanticRecord,
@@ -1259,6 +1260,27 @@ export async function normalizeAirportCongestion(raw: unknown, retrievedAt: stri
 
 /** Official documented A4-T2 gate IDs (departure-gate checkpoint groups). */
 const A4_T2_GATE_IDS = new Set(["DG1_A", "DG1_B", "DG1_C", "DG1_D", "DG2_A", "DG2_B", "DG2_C", "DG2_D"]);
+// JSON providers sometimes vary only the representation of an integer.
+// Do not coerce nulls, fractions, negative counts or absence into a reported zero.
+function t2WaitingCount(record: Record<string, unknown>, keys: string[]): number {
+  const raw = record.waitLength ?? record.waitlength;
+  if (typeof raw === 'number' && Number.isSafeInteger(raw) && raw >= 0) return raw;
+  const digits = requiredString(record, keys);
+  if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(digits)) throw new SourceFetchError('SCHEMA');
+  const count = Number(digits.replaceAll(',', ''));
+  if (!Number.isSafeInteger(count)) throw new SourceFetchError('SCHEMA');
+  return count;
+}
+
+function t2ObservationTime(record: Record<string, unknown>, keys: string[]): string {
+  const value = requiredString(record, keys);
+  // The documented compact times are KST. Date.parse accepts impossible
+  // calendar days by rolling into the following month and 24:00 as tomorrow.
+  if (!/^\d{8}(?:[01]\d|2[0-3])[0-5]\d(?:[0-5]\d)?$/.test(value)) throw new SourceFetchError('SCHEMA');
+  const iso = normalizeKstTimestamp(value);
+  if (!isValidKstDay(iso.slice(0, 10))) throw new SourceFetchError('SCHEMA');
+  return iso;
+}
 
 /**
  * A4-T2 — 출국장 혼잡도 제2여객터미널 조회 (`15161098`,
@@ -1274,18 +1296,24 @@ const A4_T2_GATE_IDS = new Set(["DG1_A", "DG1_B", "DG1_C", "DG1_D", "DG2_A", "DG
 export async function normalizeAirportCongestionT2(raw: unknown, retrievedAt: string): Promise<CanonicalAirportCongestion> {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new SourceFetchError("SCHEMA");
   const record = raw as Record<string, unknown>;
-  const rawTerminal = requiredString(record, ["terminalId", "terminalid"]);
-  if (rawTerminal !== "P03") throw new SourceFetchError("SCHEMA");
-  const zone = requiredString(record, ["gateId", "gateid"]);
-  const { minutes: waitTimeMinutes, raw: waitTimeRaw } = parseWaitTime(optionalString(record, ["waitTime", "waittime"]));
+  const terminalKeys = ["terminalId", "terminalid"];
+  const gateKeys = ["gateId", "gateid"], lengthKeys = ["waitLength", "waitlength"], timeKeys = ["occurtime", "occurTime"];
+  const rawTerminal = checkpointField(record, terminalKeys, () => requiredString(record, terminalKeys));
+  if (rawTerminal !== "P03") throw new SourceFetchError("SCHEMA", undefined, undefined, { schemaField: `terminalId:${describeFieldShape(record, terminalKeys)}` });
+  const zone = checkpointField(record, gateKeys, () => requiredString(record, gateKeys));
+  const rawWait = record.waitTime ?? record.waittime;
+  const { minutes: waitTimeMinutes, raw: waitTimeRaw } = parseWaitTime(
+    typeof rawWait === "number" && Number.isSafeInteger(rawWait) && rawWait >= 0
+      ? String(rawWait) : optionalString(record, ["waitTime", "waittime"]),
+  );
   const semanticRecord = {
     sourceId: "INCHEON_DEPARTURE_CONGESTION_T2",
     terminal: "T2" as const,
     zone,
     waitTimeMinutes,
     waitTimeRaw,
-    waitingCount: requiredNumericString(record, ["waitLength", "waitlength"]),
-    observedAt: normalizeKstTimestamp(requiredString(record, ["occurtime", "occurTime"])),
+    waitingCount: checkpointField(record, lengthKeys, () => t2WaitingCount(record, lengthKeys)),
+    observedAt: checkpointField(record, timeKeys, () => t2ObservationTime(record, timeKeys)),
   } as const;
   return {
     ...semanticRecord,

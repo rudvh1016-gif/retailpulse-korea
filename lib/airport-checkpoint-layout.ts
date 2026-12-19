@@ -13,7 +13,7 @@ export function checkpointLayout<T extends QueueHeatReading>(terminal:'T1'|'T2',
  for(const row of rows){if(row.terminal!==terminal)continue;const match=identity(terminal,row.zone);if(!match)continue;
   const key=match[1]+match[2],prior=latest.get(key),time=Date.parse(row.observedAt),old=Date.parse(prior?.row.observedAt??'');
   if(!prior||Number.isFinite(time)&&(!Number.isFinite(old)||time>old))latest.set(key,{row,ambiguous:false});
-  else if(time===old&&(row.waitTimeMinutes!==prior.row.waitTimeMinutes||row.waitTimeRaw!==prior.row.waitTimeRaw||row.freshness!==prior.row.freshness))prior.ambiguous=true;
+  else if(time===old&&(row.waitTimeMinutes!==prior.row.waitTimeMinutes||row.waitTimeRaw!==prior.row.waitTimeRaw||row.freshness!==prior.row.freshness||row.collectionStatus!==prior.row.collectionStatus))prior.ambiguous=true;
  }
  return CHECKPOINT_GROUPS[terminal].map(group=>group.map(key=>({key,row:latest.get(key)?.ambiguous?null:latest.get(key)?.row??null,ambiguous:latest.get(key)?.ambiguous??false})));
 }

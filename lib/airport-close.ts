@@ -153,10 +153,7 @@ export function reportFor(brief: Brief, scope: CloseScope, forecast?: Forecast |
     const key = plus ?? minus!;
     const route = [plain(key.label + '행은 총 ' + key.now + '편으로 '), ...compareBoth(key)];
     if (plus && minus)
-      route.push(
-        plain(' ' + minus.label + '행은 전일 대비 '),
-        comparison(minus, 'prior', '했습니다.', '편', false),
-      );
+      route.push(plain(' ' + minus.label + '행은 총 ' + minus.now + '편으로 '), ...compareBoth(minus));
     text.push(route);
   }
   const us = routes.find((x) => x.label === '미국');

@@ -260,3 +260,21 @@ test('warm public reads reuse just the two views and expire on correction, missi
     db.close();
   }
 });
+
+test('a US decline alongside another growing route retains both daily comparisons once', async () => {
+  const { db, client } = setup();
+  try {
+    const data = await readBrief(client, keys);
+    data.days.forEach(({ flights }, i) => {
+      const terminal = flights!.T2!;
+      terminal.countries!.US = [12, 15, 10][i];
+      terminal.countries!.JP = [30, 20, 29][i];
+      terminal.total += terminal.countries!.US + terminal.countries!.JP;
+    });
+    const text = reportFor(data, 'T2').map((line) => line.map((part) => part.text).join('')).join('\n');
+    assert.equal(text.match(/미국행/g)?.length, 1);
+    assert.match(text, /미국행은 총 12편으로 전주 동요일 대비 2편\(\+20%\) 증가했으며, 전일 대비 3편\(△ 20%\) 감소했습니다/);
+  } finally {
+    db.close();
+  }
+});
