@@ -10,16 +10,17 @@ const REQUESTS_USED_SQL = `COALESCE((SELECT SUM(records_read) FROM collector_run
        AND started_at<COALESCE((SELECT MIN(started_at) FROM collector_runs WHERE source_id='INCHEON_FLIGHT_REQUEST_BUDGET' AND started_at>?),?)
        AND status IN ('SUCCESS','ERROR')),0)`;
 
-/** Read-only preflight; the collector's atomic admission below is authoritative. */
-export async function airportRequestBudgetAvailable(db:Pick<D1Database,'prepare'>,nowIso:string,maxRequests=125) {
- if(!Number.isFinite(Date.parse(nowIso))||!Number.isSafeInteger(maxRequests)||maxRequests<1||maxRequests>125)return false;
+/** An optional D+1 repair leaves 125 calls available for the midnight scan.
+ * Read-only preflight; the collector's atomic admission below is authoritative. */
+export async function airportRequestBudgetAvailable(db:Pick<D1Database,'prepare'>,nowIso:string,maxRequests=125,holdback=0) {
+ if(!Number.isFinite(Date.parse(nowIso))||!Number.isSafeInteger(maxRequests)||maxRequests<1||maxRequests>125||![0,125].includes(holdback))return false;
  const since=new Date(Date.parse(nowIso)-86_400_000-30*60_000).toISOString();
  const row=await db.prepare(`SELECT ${REQUESTS_USED_SQL} AS used`).bind(since,since,since,nowIso).first<{used:number}>();
- return !!row&&Number.isSafeInteger(row.used)&&row.used>=0&&row.used+maxRequests<=500;
+ return !!row&&Number.isSafeInteger(row.used)&&row.used>=0&&row.used+maxRequests+holdback<=500;
 }
 
-export async function reserveAirportRequestBudget(db:Pick<D1Database,'prepare'>,nowIso:string,maxRequests:number,runId=crypto.randomUUID()) {
- if(!Number.isFinite(Date.parse(nowIso))||!Number.isSafeInteger(maxRequests)||maxRequests<1||maxRequests>125)return false;
+export async function reserveAirportRequestBudget(db:Pick<D1Database,'prepare'>,nowIso:string,maxRequests:number,runId:string=crypto.randomUUID(),holdback=0) {
+ if(!Number.isFinite(Date.parse(nowIso))||!Number.isSafeInteger(maxRequests)||maxRequests<1||maxRequests>125||![0,125].includes(holdback))return false;
  // Keep reservations another 30 minutes because calls may occur throughout
  // the bounded job, rather than exactly at its start.
  const since=new Date(Date.parse(nowIso)-86_400_000-30*60_000).toISOString();
@@ -29,8 +30,8 @@ export async function reserveAirportRequestBudget(db:Pick<D1Database,'prepare'>,
  const result=await db.prepare(`INSERT INTO collector_runs
   (run_id,source_id,started_at,finished_at,status,records_read,records_written,detail)
   SELECT ?, 'INCHEON_FLIGHT_REQUEST_BUDGET', ?, ?, 'RESERVED', ?, 0, 'A1 rolling-24h request ceiling; reservation, not actual calls'
-  WHERE ${REQUESTS_USED_SQL} + ? <= 500
-  RETURNING run_id`).bind(runId,uniqueAt,nowIso,maxRequests,since,since,since,nowIso,maxRequests).run();
+  WHERE ${REQUESTS_USED_SQL} + ? <= 500 AND NOT EXISTS (SELECT 1 FROM collector_runs WHERE run_id=?)
+  RETURNING run_id`).bind(runId,uniqueAt,nowIso,maxRequests,since,since,since,nowIso,maxRequests+holdback,runId).run();
  return (result.results??[]).some(row=>(row as {run_id?:string}).run_id===runId);
 }
 

@@ -8,7 +8,7 @@ type ScheduleFlight = AircraftFields & { physicalFlightId: string; terminal: str
   airlineCode?: string | null; airportCode?: string | null; gate?: string | null; checkinCounter?: string | null; status?: string };
 export type ScheduledDepartureRow = ScheduledBriefingRow & ScheduleFlight;
 
-function schedulePayload(date: string, records: CanonicalAirportFlight[]): string {
+export function schedulePayload(date: string, records: CanonicalAirportFlight[]): string {
   if (!isValidKstDay(date) || records.some(r => r.scheduledAt.slice(0,10) !== date)) throw new Error('departure_schedule_date_mismatch');
   if (records.length > 2000) throw new Error('departure_schedule_population_bound');
   const unique = new Map(records.map(r => [r.physicalFlightId, r]));
