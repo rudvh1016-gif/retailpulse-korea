@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { selectDay, type Row } from './history-reader';
 import { isValidKstDay, shiftKstDay } from './kst';
+import { archiveLimit, archiveMargin } from './d1-maintenance-guard';
 import type { HistoryRole } from './d1-free-reserve';
 import type { CloudflareD1RestDatabase } from './d1-rest';
 
@@ -71,24 +72,45 @@ export async function scheduledWeatherDay(primary: Db, target: Db, today: string
   if (!claimed.success || claimed.meta?.rows_written !== 0 || target.usageSnapshot().unmeasuredStatements ||
       target.usageSnapshot().rowsRead > 5000) throw Error('HISTORY_READ_FAILED');
   if (claimed.results.length) return null;
-  // A retained subset or previous copy-only receipt cannot authorize a retry.
-  // An area's last known observation can keep the oldest day in primary
-  // indefinitely. Seek past existing receipts without retrying their moves.
-  let day=oldest;
-  for (let i=0;i<8;i++) {
-    if (!await readHistory(target,'weather',day)) return day;
-    if (day===due) return null;
-    const next=await primary.prepare(`SELECT issued_at FROM weather_forecast INDEXED BY weather_forecast_issued_area_idx
-      WHERE issued_at >= ? AND issued_at < ? ORDER BY issued_at LIMIT 1`)
-      .bind(shiftKstDay(day,1),shiftKstDay(due,1)).all<{issued_at:string}>();
-    if (!next.success || next.meta?.rows_written!==0 || primary.usageSnapshot().unmeasuredStatements ||
-        target.usageSnapshot().unmeasuredStatements || target.usageSnapshot().rowsRead>5000) throw Error('HISTORY_READ_FAILED');
-    if (!next.results.length) return null;
-    const candidate=next.results[0].issued_at.slice(0,10);
-    if (!isValidKstDay(candidate) || candidate<=day || candidate>due) throw Error('HISTORY_INVALID_TARGET');
-    day=candidate;
+  const retained = await readHistory(target,'weather',oldest);
+  if (target.usageSnapshot().unmeasuredStatements || target.usageSnapshot().rowsRead > 5000) throw Error('HISTORY_READ_FAILED');
+  if (!retained) return oldest;
+  if (oldest === due) return null;
+
+  // A receipt (including a partial or copy-only move) excludes that day forever.
+  // Look up only its key, skipping runs of retained dates without fetching their
+  // payloads. Never interpret a truncated receipt list as a gap.
+  const remaining = 5000 - target.usageSnapshot().rowsRead;
+  if (remaining < 1) throw Error('HISTORY_BUDGET');
+  const receipts = await target.prepare(`SELECT day,role FROM airport_history_v1
+    WHERE day > ? AND day <= ? ORDER BY day LIMIT ?`).bind(oldest,due,remaining).all<{day:string;role:string}>();
+  if (!receipts.success || receipts.meta?.rows_written !== 0 || target.usageSnapshot().unmeasuredStatements ||
+      target.usageSnapshot().rowsRead > 5000) throw Error('HISTORY_READ_FAILED');
+  if (receipts.results.length >= remaining) throw Error('HISTORY_BUDGET');
+  const gaps: [string,string][] = [];
+  let from = shiftKstDay(oldest,1);
+  for (const { day,role } of receipts.results) {
+    if (role !== 'weather' || !isValidKstDay(day) || day < from || day > due) throw Error('HISTORY_INVALID_TARGET');
+    if (day > from) gaps.push([from,day]);
+    from = shiftKstDay(day,1);
   }
-  return due;
+  if (from <= due) gaps.push([from,shiftKstDay(due,1)]);
+  if (!gaps.length) return null;
+  // One indexed first-row lookup per uncovered interval. An interval with no
+  // source records contributes NULL, so a later backlog is still reachable.
+  const next = await primary.prepare(`SELECT MIN((
+    SELECT issued_at FROM weather_forecast INDEXED BY weather_forecast_issued_area_idx
+    WHERE issued_at >= json_extract(g.value,'$[0]') AND issued_at < json_extract(g.value,'$[1]')
+    ORDER BY issued_at LIMIT 1
+  )) AS issued_at FROM json_each(?) g`).bind(JSON.stringify(gaps)).all<{issued_at:string|null}>();
+  if (!next.success || next.meta?.rows_written !== 0 || next.results.length !== 1 ||
+      primary.usageSnapshot().unmeasuredStatements || primary.usageSnapshot().rowsRead > 90_000) throw Error('HISTORY_READ_FAILED');
+  if (next.results[0].issued_at === null) return null;
+  const candidate = next.results[0].issued_at.slice(0,10);
+  if (!isValidKstDay(candidate) || !gaps.some(([start,end]) => start <= candidate && candidate < end)) {
+    throw Error('HISTORY_INVALID_TARGET');
+  }
+  return candidate;
 }
 
 export async function storeDay(primary: Db, target: Db, role: HistoryRole, today: string, bookmark?: string, moveBudget = 0, catchUpDay?: string) {
@@ -106,7 +128,7 @@ export async function storeDay(primary: Db, target: Db, role: HistoryRole, today
   if (!n) return { role, day, n, moved: 0, status: 'NO_SOURCE_ROWS' };
   const encoded = encodeHistory(source.results);
   const setup = await target.prepare(schema).run();
-  if (!setup.success || !setup.meta?.size_after || setup.meta.size_after + 2_000_000 >= 420_000_000
+  if (!setup.success || !setup.meta?.size_after || setup.meta.size_after + archiveMargin >= archiveLimit
     || target.usageSnapshot().unmeasuredStatements) throw Error('HISTORY_ARCHIVE_FULL');
   const prior = await readHistory(target,role,day);
   if (prior) {
@@ -128,7 +150,7 @@ export async function storeDay(primary: Db, target: Db, role: HistoryRole, today
     VALUES(?,?,?,?,?,?,?)`).bind(day,role,n,encoded.sha,encoded.payload,new Date().toISOString(),bookmark ?? null).run();
   const proof = await readHistory(target,role,day);
   if (target.usageSnapshot().unmeasuredStatements || primary.usageSnapshot().unmeasuredStatements ||
-      !save.success || !save.meta?.size_after || save.meta.size_after >= 420_000_000 || proof?.raw !== encoded.raw || proof.count !== n) throw Error('HISTORY_VERIFY_FAILED');
+      !save.success || !save.meta?.size_after || save.meta.size_after >= archiveLimit || proof?.raw !== encoded.raw || proof.count !== n) throw Error('HISTORY_VERIFY_FAILED');
   // Airport rows are still served through the date picker and historical comparisons.
   // Only expired weather can leave primary. Never modify the immutable forecast ledger.
   if (role !== 'weather' || !bookmark || proof.recovery !== bookmark || save.meta?.changes !== 1) {

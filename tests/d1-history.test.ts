@@ -369,7 +369,7 @@ test('manual weather processing has an independent, explicit operation and no co
   assert.deepEqual(historyMode('workflow_dispatch','retire-weather'),{copy:false,retireWeather:true});
   assert.throws(()=>historyMode('schedule','retire-weather'),/INVALID_OPERATION/);
   const workflow = readFileSync('.github/workflows/distribute-history.yml','utf8');
-  assert.match(workflow,/options: \[inspect, distribute, retire-weather\]/);
+  assert.match(workflow,/options: \[inspect, distribute, retire-weather, preview-extra, copy-extra\]/);
   assert.match(workflow,/default: inspect/);
   assert.match(workflow,/group: production-collector/);
   assert.doesNotMatch(workflow,/cron:/);
@@ -391,6 +391,54 @@ test('a retained weather day does not block moving the next expired date into it
   assert.equal(await scheduledWeatherDay(primary.db,archive.db,now),null);
   assert.deepEqual(primary.sqlite.prepare('SELECT id FROM weather_forecast ORDER BY id').all().map(x=>x.id),['kept','live']);
   assert.equal((await readHistory(archive.db,'weather',next))?.count,1);
+});
+
+test('weather catch-up skips more than eight retained dates without jumping to the cutoff or retrying a move', async () => {
+  const primary = fixture(), archive = fixture();
+  const now = new Date().toISOString().slice(0,10);
+  const pending = shiftKstDay(now,-21), due = shiftKstDay(now,-15);
+  for (let i=0; i<12; i++) {
+    // Sparse copy-only days stay in primary. Empty days in between have no receipt.
+    const day = shiftKstDay(now,-50+i*2);
+    weather(primary.sqlite,'kept'+i,'T1',day+'T09:00:00+09:00');
+    await storeDay(primary.db,archive.db,'weather',shiftKstDay(day,15));
+  }
+  archive.sqlite.exec("UPDATE airport_history_v1 SET saved_at='2020-01-01'");
+  weather(primary.sqlite,'live','T1',now+'T09:00:00+09:00');
+  assert.equal(await scheduledWeatherDay(primary.db,archive.db,now),null);
+  weather(primary.sqlite,'pending','T1',pending+'T09:00:00+09:00');
+  weather(primary.sqlite,'due','T1',due+'T09:00:00+09:00');
+  const candidate = await scheduledWeatherDay(primary.db,archive.db,now);
+  assert.equal(candidate,pending);
+  assert.equal(primary.db.usageSnapshot().rowsWritten,0);
+  const saved = await storeDay(primary.db,archive.db,'weather',now,'book',12000,candidate!);
+  assert.equal(saved.moved,1);
+  assert.equal(await scheduledWeatherDay(primary.db,archive.db,now),null);
+  assert.equal(primary.sqlite.prepare("SELECT COUNT(*) AS n FROM weather_forecast WHERE id LIKE 'kept%'").get()?.n,12);
+  assert.equal(await readHistory(archive.db,'weather',due),null);
+  assert.equal(await scheduledWeatherDay(primary.db,archive.db,shiftKstDay(now,1)),due);
+});
+
+test('weather catch-up stops when the receipt list could be truncated or contains a wrong role', async () => {
+  const primary = fixture(), archive = fixture();
+  const now = new Date().toISOString().slice(0,10);
+  for (const offset of [-24,-23,-22]) {
+    const day = shiftKstDay(now,offset);
+    weather(primary.sqlite,'retained'+offset,'T1',day+'T09:00:00+09:00');
+    await storeDay(primary.db,archive.db,'weather',shiftKstDay(day,15));
+  }
+  archive.sqlite.exec("UPDATE airport_history_v1 SET saved_at='2020-01-01'");
+  const written = archive.db.usageSnapshot().rowsWritten;
+  const measured = archive.db.usageSnapshot.bind(archive.db);
+  const initial = measured().rowsRead;
+  // One read for the oldest receipt, one left to list two remaining keys.
+  archive.db.usageSnapshot = () => ({...measured(),rowsRead:4998+measured().rowsRead-initial});
+  await assert.rejects(scheduledWeatherDay(primary.db,archive.db,now), /HISTORY_BUDGET/);
+  archive.db.usageSnapshot = measured;
+  archive.sqlite.prepare("UPDATE airport_history_v1 SET role='flights' WHERE day=?").run(shiftKstDay(now,-22));
+  await assert.rejects(scheduledWeatherDay(primary.db,archive.db,now), /HISTORY_INVALID_TARGET/);
+  assert.equal(archive.db.usageSnapshot().rowsWritten,written);
+  assert.equal(primary.db.usageSnapshot().rowsWritten,0);
 });
 
 test('backfill repairs a gap in either store without expanding the daily range or writing during selection', async () => {
