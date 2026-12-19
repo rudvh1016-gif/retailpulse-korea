@@ -32,4 +32,15 @@ final class ShiftChecks {
     boolean done(int i) { return (mask & (1L << (offset + i))) != 0; }
     void toggle(int i) { mask ^= 1L << (offset + i); }
     void clear() { mask &= ~(15L << offset); }
+
+    String handover(String scope, String[] tasks, String pending, String complete, String notes, String input) {
+        StringBuilder out = new StringBuilder("[KORETAIL] ").append(date).append(" KST\n")
+                .append(scope).append("\n\n").append(count() == tasks.length ? complete : pending);
+        for (int i = 0; i < tasks.length; i++) {
+            if (!done(i)) out.append("\n• ").append(tasks[i]);
+        }
+        String memo = input.trim();
+        if (!memo.isEmpty()) out.append("\n\n").append(notes).append('\n').append(memo);
+        return out.toString();
+    }
 }

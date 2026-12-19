@@ -1,1 +1,16 @@
-<resources><string name="app_name">KORETAIL</string></resources>
+<resources>
+    <string name="app_name">KORETAIL</string>
+    <string name="independent">KORETAIL 是独立运营的民间服务，不代表政府或仁川国际机场公社。</string>
+    <string name="source_title">机场数据来源</string>
+    <string name="source_note">机场信息采用韩国公共数据门户公开的仁川国际机场公社资料。预报与实际情况可能不同，请向航空公司或机场确认航班信息。</string>
+    <string name="source_pax">旅客预报</string>
+    <string name="source_flights">航班信息</string>
+    <string name="source_t1">T1 出境大厅拥挤程度</string>
+    <string name="source_t2">T2 出境大厅拥挤程度</string>
+    <string name="preview">交接预览</string>
+    <string name="notes">注意事项</string>
+    <string name="memo_hint">补充事项（选填）</string>
+    <string name="memo_privacy">应用不会保存备注。请勿输入姓名、联系方式、护照或机票信息。</string>
+    <string name="send">打开分享菜单</string>
+    <string name="new_day">韩国时间已进入新的一天，请重新确认当日清单。</string>
+</resources>

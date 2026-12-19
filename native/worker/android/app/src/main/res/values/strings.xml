@@ -1,4 +1,17 @@
 <resources>
     <string name="app_name">코리테일</string>
+    <string name="independent">코리테일은 정부·인천국제공항공사와 별개로 운영하는 민간 서비스입니다.</string>
+    <string name="source_title">공항 자료 출처</string>
+    <string name="source_note">공공데이터포털에 공개된 인천국제공항공사 자료를 사용합니다. 예보와 실제 상황은 다를 수 있습니다. 최종 운항 정보는 항공사나 공항에서 확인하세요.</string>
+    <string name="source_pax">승객 예고</string>
+    <string name="source_flights">항공편 운항 정보</string>
+    <string name="source_t1">T1 출국장 혼잡도</string>
+    <string name="source_t2">T2 출국장 혼잡도</string>
+    <string name="preview">인계 미리보기</string>
+    <string name="notes">특이사항</string>
+    <string name="memo_hint">추가로 전달할 일 (선택)</string>
+    <string name="memo_privacy">메모는 저장하지 않습니다. 고객 이름, 연락처, 여권·항공권 정보는 입력하지 마세요.</string>
+    <string name="send">공유창 열기</string>
+    <string name="new_day">한국 시간으로 날짜가 바뀌었습니다. 오늘의 체크 목록을 다시 확인하세요.</string>
     <string name="shift_date" translatable="false">%1$s KST</string>
 </resources>

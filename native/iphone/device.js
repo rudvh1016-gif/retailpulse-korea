@@ -1,3 +1,4 @@
+import {forToday,remember,savedForecast} from './forecast';
 /* global trial */
 (()=>{
  if(location.origin!=='https://koretaildata.com')return;
@@ -31,18 +32,12 @@
    localStorage.setItem(migrated,'1');
   }
  }catch{/* Keep the file origin and all existing drafts on storage failure. */}
+ savedForecast();
  const read=window.fetch.bind(window);
  window.fetch=async function(input,init){
   const response=await read(input,init);
-  if(response.ok && /^https:\/\/koretaildata\.com\/api\/live\/summary(?:\?_day=\d{4}-\d{2}-\d{2})?$/.test(response.url)){
-   response.clone().text().then(text=>{
-    if(text.length>600000)return;
-    const body=JSON.parse(text);
-    if(body.mode!=='live-summary'||body.readStatus?.status!=='COMPLETE'||!body.airport||!body.serviceDateKst||!Number.isFinite(Date.parse(body.generatedAt)))return;
-    const key='koretail-device-forecast-v2';
-    const previous=JSON.parse(localStorage.getItem(key)||'null');
-    if(!previous||!Number.isFinite(Date.parse(previous.generatedAt))||Date.parse(previous.generatedAt)<Date.parse(body.generatedAt))localStorage.setItem(key,text);
-   }).catch(()=>{});
+  if(response.ok && response.url && forToday(new URL(response.url))){
+   response.clone().text().then(remember).catch(()=>{});
   }
   return response;
  };

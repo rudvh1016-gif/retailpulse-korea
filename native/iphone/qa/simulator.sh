@@ -15,10 +15,14 @@ test -s "$app/Web/labels.json"
 test -s "$app/Web/offline.html"
 plutil -lint "$app/PrivacyInfo.xcprivacy"
 xcrun simctl install "$device" "$app"
-for screen in MobileLayout ShiftBoard OfflineCopy; do
+for screen in ColdOffline MobileLayout ShiftBoard OfflineCopy; do
   launch=$(xcrun simctl launch --terminate-running-process "$device" "$id" -AppleLanguages '(ko)' -AppleLocale ko_KR "-Check$screen")
   pid=$(echo "$launch" | awk 'END {print $NF}')
   sleep 18
   ps -p "$pid" -o comm= | grep -F Koretail
   xcrun simctl io "$device" screenshot "iphone-$screen.png"
+  if [[ "$screen" == ColdOffline ]]; then
+    data=$(xcrun simctl get_app_container "$device" "$id" data)
+    test -s "$data/tmp/offline-ready"
+  fi
 done

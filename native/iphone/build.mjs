@@ -13,7 +13,11 @@ await writeFile(resolve(icons,'AppIcon.appiconset/Contents.json'),JSON.stringify
 await copyFile(resolve(repo,'assets-src/kori/icon-1024.png'),resolve(icons,'AppIcon.appiconset/icon.png'));
 // Opening the former file origin allows a one-time local read of the old trial preferences.
 await writeFile(resolve(web,'worker-preview/live.html'),'<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'">');
-await copyFile(resolve(root,'device.js'),resolve(web,'device.js'));
+// Share the exact same schema validation with the remote document and offline reader.
+const device=await build({root,configFile:false,publicDir:false,logLevel:'error',
+  build:{write:false,target:'safari16',lib:{entry:resolve(root,'device.js'),formats:['iife'],name:'KoretailDevice'}}});
+const script=[device].flat().flatMap(item=>item.output).find(item=>item.type==='chunk'&&item.isEntry);
+await writeFile(resolve(web,'device.js'),script.code);
 await copyFile(resolve(repo,'native/shift/labels.json'),resolve(web,'labels.json'));
 const css=[...(await readFile(resolve(repo,'app/layout.tsx'),'utf8')).matchAll(/import\s+["'](.+?\.css)["']/g)].map(m=>'import '+JSON.stringify(resolve(repo,'app',m[1]))+';').join('\n');
 const result=await build({

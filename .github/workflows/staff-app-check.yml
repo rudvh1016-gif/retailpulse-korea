@@ -15,6 +15,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Test submission preflight offline
+        run: python3 -m unittest discover -s native -p test_check_submission.py
       - run: '"$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0"'
       - uses: gradle/actions/setup-gradle@v4
         with:
@@ -58,7 +60,7 @@ jobs:
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
-          profile: pixel_6
+          profile: pixel_2
           arch: x86_64
           target: google_apis
           script: python3 native/worker/android/qa/device.py

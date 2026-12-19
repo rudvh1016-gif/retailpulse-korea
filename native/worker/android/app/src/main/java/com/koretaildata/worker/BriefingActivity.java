@@ -8,16 +8,22 @@ import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.InputFilter;
+import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
 import android.widget.CheckBox;
+import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
@@ -96,7 +102,12 @@ public final class BriefingActivity extends Activity {
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(radius));
         bg.setColor(color);
-        view.setBackground(bg);
+        if (view instanceof Button) {
+            ColorStateList ripple = ColorStateList.valueOf(color == BLUE ? 0x55ffffff : 0x33075ac9);
+            view.setBackground(new RippleDrawable(ripple,bg,null));
+        } else {
+            view.setBackground(bg);
+        }
     }
 
     private LinearLayout box(LinearLayout parent, boolean horizontal, int top) {
@@ -109,12 +120,18 @@ public final class BriefingActivity extends Activity {
         return group;
     }
 
+    private LinearLayout buttonGroup(LinearLayout parent, int top) {
+        android.content.res.Configuration config = getResources().getConfiguration();
+        return box(parent,config.fontScale <= 1.25f && config.screenWidthDp >= 340,top);
+    }
+
     private TextView label(LinearLayout parent, String text, int size, boolean bold) {
         TextView view = new TextView(this);
         view.setText(text);
         view.setTextSize(size);
         view.setTextColor(bold ? INK : MUTED);
         if (bold) view.setTypeface(Typeface.DEFAULT_BOLD);
+        if (Build.VERSION.SDK_INT >= 28 && bold && size >= 17) view.setAccessibilityHeading(true);
         parent.addView(view);
         return view;
     }
@@ -133,7 +150,8 @@ public final class BriefingActivity extends Activity {
         view.setStateListAnimator(null);
         style(view, primary ? BLUE : TINT, 12);
         view.setOnClickListener(action);
-        LinearLayout.LayoutParams layout = new LinearLayout.LayoutParams(0,-2,1);
+        LinearLayout.LayoutParams layout = parent.getOrientation() == LinearLayout.HORIZONTAL
+                ? new LinearLayout.LayoutParams(0,-2,1) : new LinearLayout.LayoutParams(-1,-2);
         layout.setMargins(dp(2),dp(2),dp(2),dp(2));
         parent.addView(view,layout);
         return view;
@@ -141,7 +159,7 @@ public final class BriefingActivity extends Activity {
 
     private void selector(LinearLayout root, int group, String name, String[] items) {
         label(box(root,false,14),name,14,true);
-        LinearLayout row = box(root,true,6);
+        LinearLayout row = buttonGroup(root,6);
         style(row,PANEL,14);
         for (int i = 0; i < items.length; i++) {
             final int index = i;
@@ -175,9 +193,10 @@ public final class BriefingActivity extends Activity {
         head.addView(icon,dp(38),dp(38));
         label(head," KORETAIL",19,true);
         date = label(box(root,false,12),"",13,false);
-        LinearLayout quick = box(root,true,8);
+        LinearLayout quick = buttonGroup(root,8);
         button(quick,t("brief"),true,v -> open("/"+language+"?insight=briefing"));
         button(quick,t("airport"),false,v -> open("/"+language+"/airport"));
+        label(box(root,false,8),getString(R.string.independent),13,false);
         label(box(root,false,16),t("title"),23,true);
         selector(root,0,t("place"),places);
         selector(root,1,t("shift"),shifts);
@@ -187,6 +206,7 @@ public final class BriefingActivity extends Activity {
         status = label(card,"",15,true);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         progress = new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        progress.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         progress.setMax(4);
         progress.setProgressTintList(ColorStateList.valueOf(BLUE));
         card.addView(progress,-1,dp(20));
@@ -206,19 +226,20 @@ public final class BriefingActivity extends Activity {
             card.addView(check,-1,-2);
             rows[i] = check;
         }
-        LinearLayout actions = box(root,true,10);
+        LinearLayout actions = buttonGroup(root,10);
         button(actions,t("share"),true,v -> share());
         reset = button(actions,t("reset"),false,v -> confirmClear());
         label(box(root,false,8),t("note"),13,false);
         label(box(root,false,18),t("live"),17,true);
-        LinearLayout links = box(root,true,8);
+        LinearLayout links = buttonGroup(root,8);
         button(links,t("home"),false,v -> open("/"+language));
         button(links,t("countries"),false,v -> open("/"+language+"/airport-countries"));
         button(links,t("prep"),false,v -> open("/"+language+"/airport-prepare"));
-        LinearLayout footer = box(root,true,6);
+        LinearLayout footer = buttonGroup(root,6);
         button(footer,t("more"),false,v -> open("/"+language+"/more"));
         button(footer,t("help"),false,v -> open("/support"));
         button(footer,t("privacy"),false,v -> open("/privacy"));
+        button(box(root,false,6),getString(R.string.source_title),false,v -> sources());
         setContentView(scroll);
         if (Build.VERSION.SDK_INT >= 30) {
             scroll.post(() -> {
@@ -269,33 +290,119 @@ public final class BriefingActivity extends Activity {
                 }).show();
     }
 
+    private LinearLayout dialogBody(ScrollView scroll) {
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(dp(20),dp(10),dp(20),dp(8));
+        scroll.addView(body);
+        return body;
+    }
+
     private void share() {
         if (checks.refresh(Instant.now())) render();
-        StringBuilder text = new StringBuilder("[KORETAIL] ").append(checks.day()).append(" KST\n")
-                .append(summary()).append("\n\n").append(t(checks.count() == 4 ? "all" : "pending"));
-        for (int i = 0; i < rows.length; i++) {
-            if (!checks.done(i)) text.append("\n• ").append(rows[i].getText());
+        String day = checks.day();
+        String[] tasks = new String[rows.length];
+        for (int i = 0; i < rows.length; i++) tasks[i] = rows[i].getText().toString();
+        String scope = summary();
+        String notes = getString(R.string.notes);
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout body = dialogBody(scroll);
+        TextView preview = label(body,checks.handover(scope,tasks,t("pending"),t("all"),notes,""),15,true);
+        preview.setLineSpacing(dp(3),1);
+        preview.setPadding(dp(12),dp(12),dp(12),dp(12));
+        style(preview,PANEL,12);
+        TextView heading = label(box(body,false,12),notes,15,true);
+        EditText memo = new EditText(this);
+        memo.setId(View.generateViewId());
+        heading.setLabelFor(memo.getId());
+        memo.setHint(R.string.memo_hint);
+        memo.setTextSize(16);
+        memo.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        memo.setMinLines(2);
+        memo.setMaxLines(5);
+        memo.setGravity(Gravity.TOP | Gravity.START);
+        memo.setFilters(new InputFilter[]{new InputFilter.LengthFilter(300)});
+        memo.setSaveEnabled(false);
+        memo.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        if (Build.VERSION.SDK_INT >= 29) {
+            memo.setImportantForContentCapture(View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS);
         }
-        Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,text.toString());
+        memo.setImeOptions(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+        body.addView(memo,-1,-2);
+        label(body,getString(R.string.memo_privacy),13,false);
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(R.string.preview).setView(scroll)
+                .setNegativeButton(t("cancel"),null)
+                .setPositiveButton(R.string.send,(d,id) -> {
+                    checks.refresh(Instant.now());
+                    if (!day.equals(checks.day())) {
+                        render();
+                        Toast.makeText(this,R.string.new_day,Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    String text = checks.handover(scope,tasks,t("pending"),t("all"),notes,memo.getText().toString());
+                    sendHandover(text);
+                }).create();
+        dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+        dialog.show();
+    }
+
+    private void sendHandover(String text) {
+        Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,text);
         try {
             startActivity(Intent.createChooser(send,t("share")));
-        } catch (ActivityNotFoundException error) {
+        } catch (ActivityNotFoundException | SecurityException error) {
             Toast.makeText(this,t("noShare"),Toast.LENGTH_LONG).show();
         }
     }
 
+    private void sources() {
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout body = dialogBody(scroll);
+        label(body,getString(R.string.source_note),15,false);
+        LinearLayout links = box(body,false,12);
+        source(links,R.string.source_pax,"15095066");
+        source(links,R.string.source_flights,"15140153");
+        source(links,R.string.source_t1,"15148225");
+        source(links,R.string.source_t2,"15161098");
+        new AlertDialog.Builder(this).setTitle(R.string.source_title).setView(scroll)
+                .setNegativeButton(t("back"),null).show();
+    }
+
+    private void source(LinearLayout links, int name, String id) {
+        Uri uri = Uri.parse("https://www.data.go.kr/data/"+id+"/openapi.do");
+        button(links,getString(name),false,v -> openLink(uri));
+    }
+
     private void open(String path) {
-        CustomTabsIntent tab = new CustomTabsIntent.Builder().build();
-        String provider = CustomTabsClient.getPackageName(this,null);
-        if (provider != null) tab.intent.setPackage(provider);
+        Uri location = Uri.parse("https://koretaildata.com"+path);
+        if (!path.equals("/support") && !path.equals("/privacy")) {
+            location = location.buildUpon().appendQueryParameter("source","staff-app").build();
+        }
+        openLink(location);
+    }
+
+    private void openLink(Uri location) {
         try {
-            Uri location = Uri.parse("https://koretaildata.com"+path);
-            if (!path.equals("/support") && !path.equals("/privacy")) {
-                location = location.buildUpon().appendQueryParameter("source","staff-app").build();
+            String provider = CustomTabsClient.getPackageName(this,null);
+            if (provider != null) {
+                CustomTabsIntent tab = new CustomTabsIntent.Builder().build();
+                tab.intent.setPackage(provider);
+                tab.launchUrl(this,location);
+                return;
             }
-            tab.launchUrl(this,location);
-        } catch (ActivityNotFoundException error) {
-            Toast.makeText(this,t("browser"),Toast.LENGTH_LONG).show();
+        } catch (ActivityNotFoundException | SecurityException error) {
+            // The browser may be disabled between lookup and launch. Try another handler.
+        }
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW,location).addCategory(Intent.CATEGORY_BROWSABLE));
+        } catch (ActivityNotFoundException | SecurityException error) {
+            ScrollView scroll = new ScrollView(this);
+            TextView url = label(dialogBody(scroll),location.toString(),15,false);
+            url.setTextIsSelectable(true);
+            new AlertDialog.Builder(this).setTitle(t("browser")).setView(scroll)
+                    .setNegativeButton(t("back"),null).show();
         }
     }
 }

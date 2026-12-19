@@ -20,7 +20,7 @@ try{
   await page.clock.setFixedTime(new Date('2026-08-31T05:12:00Z'));
   await page.route('**/*',route=>{
    const url=route.request().url();
-   if(url===origin+'/api/live/summary')return route.fulfill({json:{...SUMMARY_FIXTURE,readStatus:{status:'COMPLETE'}}});
+   if(url===origin+'/api/live/summary'||url===origin+'/api/live/summary?_day=2026-08-31')return route.fulfill({json:{...SUMMARY_FIXTURE,readStatus:{status:'COMPLETE'}}});
    if(url===origin+'/record')return route.fulfill({contentType:'text/html',body:'<!doctype html><title>test</title>'});
    if(url===origin+'/ko')return route.fulfill({contentType:'text/html; charset=utf-8',body:pageHtml});
    return route.abort();
@@ -41,8 +41,15 @@ try{
   assert.equal(before.report.entries['2026-08-31/T2/all'].request,'다음 조 확인');
   await page.evaluate(()=>localStorage.removeItem('koretail-report-v1-team'));
   if(width!==320){
-   await page.evaluate(()=>fetch('/api/live/summary').then(res=>res.text()));
-   await page.waitForFunction(()=>localStorage.getItem('koretail-device-forecast-v2'));
+   await page.evaluate(({width,fixture})=>{
+    const poisoned=width===375?'{invalid':JSON.stringify({...fixture,readStatus:{status:'COMPLETE'},generatedAt:'2026-08-31T05:13:00Z'});
+    localStorage.setItem('koretail-device-forecast-v2',poisoned);
+    return fetch('/api/live/summary'+(width===393?'?_day=2026-08-31':'')).then(res=>res.text());
+   },{width,fixture:SUMMARY_FIXTURE});
+   await page.waitForFunction(expected=>{
+    try{return JSON.parse(localStorage.getItem('koretail-device-forecast-v2')).generatedAt===expected;}catch{return false;}
+   },SUMMARY_FIXTURE.generatedAt,{timeout:4000});
+   assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('koretail-device-forecast-v2')).airport.congestion),[]);
   }
   if(width===430)await page.clock.setFixedTime(new Date('2026-09-01T05:12:00Z'));
   await page.goto(origin+'/ko');
@@ -64,8 +71,25 @@ try{
    await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
    await page.locator('#root>[role=status]').filter({hasText:'저장된 예보가 없습니다'}).waitFor({timeout:3000});
   }
+  if(width>=393)assert.equal(await page.evaluate(()=>localStorage.getItem('koretail-device-forecast-v2')),null);
+  assert.equal(await page.evaluate(()=>fetch('/api/live/summary?_day=2026-08-30').then(res=>res.status)),503);
   assert.deepEqual(errors,[]);
   console.log('Five mobile tabs, local settings, draft isolation and daily cache passed at',width);
   await page.close();
  }
+ for(const [lang,button] of [['ko','다시 연결'],['en','Reconnect'],['ja','再接続'],['zh','重新连接']]){
+  const page=await browser.newPage({viewport:{width:320,height:640},locale:lang});
+  await page.route('**/*',route=>route.request().url()===origin+'/'+lang?
+   route.fulfill({contentType:'text/html; charset=utf-8',body:pageHtml}):route.abort());
+  await page.goto(origin+'/'+lang);
+  const link=page.locator('#root>[role=status] a');
+  await link.waitFor({timeout:7000});
+  assert.equal((await page.locator('html').getAttribute('lang')).split('-')[0],lang);
+  assert.equal(await link.innerText(),button);
+  assert.equal(await link.getAttribute('href'),'/'+lang);
+  assert((await link.boundingBox()).height>=44);
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await page.close();
+ }
+ console.log('All four localized reconnect actions fit at 320 points.');
 }finally{await browser.close();}

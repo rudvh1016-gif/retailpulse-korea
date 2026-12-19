@@ -27,7 +27,12 @@ def tap(node):
     adb("shell","input","tap",str((x+end)//2),str((y+bottom)//2))
 
 def snapshot(name):
-    Path(name+".png").write_bytes(adb("exec-out","screencap","-p"))
+    capture = adb("exec-out","screencap","-p")
+    if name == "android-failure":
+        Path(name+".png").write_bytes(capture)
+        return
+    subprocess.run(["java", "-Djava.awt.headless=true", str(Path(__file__).with_name("PlayScreenshot.java")), name+".png"],
+                   input=capture, check=True, timeout=45)
 
 properties = (Path(__file__).resolve().parents[1] / 'gradle.properties').read_text().splitlines()
 package = next(line.split('=',1)[1] for line in properties if line.startswith("koretailApplicationId="))
@@ -38,7 +43,9 @@ def start():
 
 adb("install","-r","native/worker/android/app/build/outputs/apk/debug/app-debug.apk")
 adb("shell","wm","dismiss-keyguard")
-adb("shell","wm","density","360")
+# Capture at 9:16 in the emulator, never crop or scale the UI.
+adb("shell","wm","size","1080x1920")
+adb("shell","wm","density","340")
 adb("shell","svc","wifi","disable")
 adb("shell","svc","data","disable")
 try:
@@ -61,6 +68,11 @@ try:
     assert first().get("checked") == "true"
     find(text="근무 체크")
     snapshot("android-ko")
+    tap(find(text="인계 내용 공유"))
+    find(text="인계 미리보기")
+    find(text="공유창 열기")
+    tap(find(text="취소"))
+    assert first().get("checked") == "true"
     tap(find(text="선택한 조 초기화"))
     tap(find(text="취소"))
     assert first().get("checked") == "true"
@@ -69,13 +81,20 @@ try:
     assert first().get("checked") == "false"
     tap(find(text="마감"))
     tap(find(text="T2"))
+    find(text="T2 · 마감 · 확인 완료 0/4")
     snapshot("android-ko-closing")
-    print("Offline launch, check, area isolation, app restart, locale and reset passed")
+    adb("shell","input","swipe","520","1500","520","430","400")
+    time.sleep(1)
+    tap(find(text="공항 자료 출처"))
+    find(text="항공편 운항 정보")
+    tap(find(text="닫기"))
+    print("Offline launch, check, area isolation, app restart, locale, handover, reset and sources passed")
 except Exception:
     snapshot("android-failure")
     print(adb("logcat","-d","-b","crash","-t","70").decode())
     raise
 finally:
+    adb("shell","wm","size","reset")
     adb("shell","wm","density","reset")
     adb("shell","svc","wifi","enable")
     adb("shell","svc","data","enable")

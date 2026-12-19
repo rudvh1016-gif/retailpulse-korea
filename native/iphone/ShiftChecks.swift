@@ -11,8 +11,20 @@ struct ShiftChecks {
         self.day = date
         self.area = (0..<3).contains(area) ? area : 0
         self.period = (0..<3).contains(period) ? period : 0
-        let parts = record.split(separator:"|")
-        mask = parts.count == 2 && parts[0] == date ? (Int(parts[1]) ?? 0) : 0
+        let parts = record.split(separator:"|",omittingEmptySubsequences:false)
+        // Never present a malformed or out-of-range persisted mask as completed work.
+        if parts.count == 2, parts[0] == date, let raw = Int(parts[1]), raw >= 0, raw < (1 << 36) {
+            mask = raw
+        } else { mask = 0 }
+    }
+    static func clearSettings(in defaults: UserDefaults) {
+        for key in ["shift.area","shift.period","shift.checks"] { defaults.removeObject(forKey:key) }
+    }
+
+    static func untilMidnight(_ date: Date = Date()) -> TimeInterval {
+        var calendar = Calendar(identifier:.gregorian)
+        calendar.timeZone = TimeZone(identifier:"Asia/Seoul")!
+        return calendar.dateInterval(of:.day,for:date)?.end.timeIntervalSince(date) ?? 10
     }
     static func today(_ date: Date = Date()) -> String {
         var calendar = Calendar(identifier:.gregorian)

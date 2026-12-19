@@ -1,1 +1,16 @@
-<resources><string name="app_name">KORETAIL</string></resources>
+<resources>
+    <string name="app_name">KORETAIL</string>
+    <string name="independent">KORETAIL is independent of the government and Incheon International Airport Corporation.</string>
+    <string name="source_title">Airport data sources</string>
+    <string name="source_note">The airport information uses Incheon International Airport Corporation data from Korea’s Public Data Portal. Forecasts may differ from actual conditions. Check flights with the airline or airport.</string>
+    <string name="source_pax">Passenger forecast</string>
+    <string name="source_flights">Flight information</string>
+    <string name="source_t1">T1 departure hall congestion</string>
+    <string name="source_t2">T2 departure hall congestion</string>
+    <string name="preview">Review handover</string>
+    <string name="notes">Notes</string>
+    <string name="memo_hint">Additional tasks (optional)</string>
+    <string name="memo_privacy">The app does not save this note. Leave out names, contact details, passport and ticket information.</string>
+    <string name="send">Open share sheet</string>
+    <string name="new_day">A new day has started in Korea. Review the new checklist.</string>
+</resources>

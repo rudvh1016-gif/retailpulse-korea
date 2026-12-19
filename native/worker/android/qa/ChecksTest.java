@@ -24,6 +24,20 @@ public final class ChecksTest {
         }
         assert checks.refresh(midnight) && checks.day().equals("2026/12/18");
         assert checks.checks() == 0 && !checks.refresh(midnight.plusSeconds(1));
-        System.out.println("Area, shift, restart, reset and midnight passed");
+        String[] items = {"A","B","C","D"};
+        checks.select(2,2);
+        checks.toggle(1);
+        long before = checks.checks();
+        String preview = checks.handover("T2 close",items,"Remaining","Ready","Notes","");
+        assert preview.equals("[KORETAIL] 2026/12/18 KST\nT2 close\n\nRemaining\n• A\n• C\n• D");
+        String text = checks.handover("T2 close",items,"Remaining","Ready","Notes"," Shelf check \n");
+        assert text.equals(preview+"\n\nNotes\nShelf check");
+        assert checks.checks() == before;
+        checks.toggle(0);
+        checks.toggle(2);
+        checks.toggle(3);
+        assert checks.handover("T2 close",items,"Remaining","Ready","Notes","  ")
+                .equals("[KORETAIL] 2026/12/18 KST\nT2 close\n\nReady");
+        System.out.println("Area, shift, restart, reset, handover and midnight passed");
     }
 }

@@ -3,12 +3,36 @@ import WebKit
 
 @main
 struct KoretailApp: App {
+    init() { BridgePolicy.removeAbandonedExports() }
+
     var body: some Scene {
         WindowGroup {
-            VStack(spacing: 0) {
-                ShiftBoard()
+            StaffRoot().tint(Color(red:0.02,green:0.35,blue:0.80))
+                .background(Color.white.ignoresSafeArea()).preferredColorScheme(.light)
+        }
+    }
+}
+
+private struct StaffRoot: View {
+    // If the OS closes the process mid-reset, finish before starting another website session.
+    @AppStorage("shift.erasePending") private var erasing = false
+
+    var body: some View {
+        if erasing {
+            ProgressView(AppText.erasing).onAppear {
+                ShiftChecks.clearSettings(in:.standard)
+                BridgePolicy.removeAbandonedExports()
+                WKWebsiteDataStore.default().removeData(
+                    ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast
+                ) {
+                    erasing = false
+                }
+            }
+        } else {
+            VStack(spacing:0) {
+                ShiftBoard(clearAppData:{ erasing = true })
                 MobileWeb()
-            }.tint(Color(red:0.02,green:0.35,blue:0.80)).background(Color.white.ignoresSafeArea()).preferredColorScheme(.light)
+            }
         }
     }
 }
@@ -16,6 +40,7 @@ struct KoretailApp: App {
 private struct MobileWeb: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> SiteController { SiteController() }
     func updateUIViewController(_ controller: SiteController, context: Context) {}
+    static func dismantleUIViewController(_ controller: SiteController, coordinator: ()) { controller.dispose() }
 }
 
 @MainActor
@@ -23,6 +48,24 @@ final class SiteController: UIViewController, WKNavigationDelegate, WKUIDelegate
     private var page: WKWebView!
     private var reader: WKWebView?
     private var exports: [ObjectIdentifier:URL] = [:]
+    private var disposed = false
+
+    func dispose() {
+        disposed = true
+        for webView in [page,reader].compactMap({ $0 }) {
+            webView.navigationDelegate = nil
+            webView.uiDelegate = nil
+            webView.stopLoading()
+            webView.configuration.userContentController.removeAllUserScripts()
+            webView.removeFromSuperview()
+        }
+        page = nil
+        reader = nil
+        loader = nil
+        for file in exports.values { try? FileManager.default.removeItem(at:file) }
+        exports.removeAll()
+    }
+
     private var showingSaved = false
     private var onlineDocument = false
     private let progress = UIActivityIndicatorView(style: .medium)
@@ -40,10 +83,10 @@ final class SiteController: UIViewController, WKNavigationDelegate, WKUIDelegate
             #if DEBUG
             if let error { print("WebKit privacy controls", error.localizedDescription) }
             #endif
-            guard let self else { return }
+            guard let self, !self.disposed else { return }
             guard let rules, let script = BridgePolicy.localResource("device.js") else {
                 self.progress.stopAnimating()
-                self.message("앱을 준비할 수 없습니다. 앱을 다시 열어 주세요.")
+                self.message(AppText.setupError)
                 return
             }
             let configuration = WKWebViewConfiguration()
@@ -65,10 +108,16 @@ final class SiteController: UIViewController, WKNavigationDelegate, WKUIDelegate
                 page.leadingAnchor.constraint(equalTo: safe.leadingAnchor), page.trailingAnchor.constraint(equalTo: safe.trailingAnchor)
             ])
             self.readTrial { [weak self] payload in
-                guard let self else { return }
+                guard let self, !self.disposed else { return }
                 let source = "((trial)=>{" + script + "})(" + payload + ")"
                 page.configuration.userContentController.addUserScript(WKUserScript(
                     source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+                #if targetEnvironment(simulator) && DEBUG
+                if ProcessInfo.processInfo.arguments.contains("-CheckColdOffline") {
+                    self.offline(URLError(.notConnectedToInternet))
+                    return
+                }
+                #endif
                 self.start()
             }
         }
@@ -105,11 +154,20 @@ final class SiteController: UIViewController, WKNavigationDelegate, WKUIDelegate
         guard (error as NSError).code != NSURLErrorCancelled else { return }
         progress.stopAnimating()
         if onlineDocument {
-            message("이 페이지를 열 수 없습니다. 연결을 확인한 뒤 다시 시도해 주세요.")
+            // Do not discard a live form when a second navigation fails.
+            guard !disposed, presentedViewController == nil else { return }
+            let prompt = UIAlertController(title:"KORETAIL",message:AppText.unavailable,preferredStyle:.alert)
+            prompt.addAction(UIAlertAction(title:AppText.cancel,style:.cancel))
+            prompt.addAction(UIAlertAction(title:AppText.openOffline,style:.default) { [weak self] _ in
+                guard let self, !self.disposed else { return }
+                self.onlineDocument = false
+                self.offline(error)
+            })
+            present(prompt,animated:true)
             return
         }
         guard !showingSaved, let html = BridgePolicy.localResource("offline.html") else {
-            message("저장된 화면을 열 수 없습니다. 인터넷에 연결하고 다시 시도해 주세요.")
+            message(AppText.offlineError)
             return
         }
         showingSaved = true
@@ -120,12 +178,26 @@ final class SiteController: UIViewController, WKNavigationDelegate, WKUIDelegate
         progress.stopAnimating()
         onlineDocument = !showingSaved
         #if targetEnvironment(simulator) && DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-CheckColdOffline") && showingSaved {
+            DispatchQueue.main.asyncAfter(deadline:.now()+3) { [weak webView] in
+                let query = """
+                Boolean(document.querySelector('#root > [role=status] a')) &&
+                  document.querySelectorAll('.app[data-hydrated=true] .bottom-nav a').length === 5
+                """
+                webView?.evaluateJavaScript(query) { value, _ in
+                    guard value as? Bool == true else { return }
+                    let marker = FileManager.default.temporaryDirectory.appendingPathComponent("offline-ready")
+                    try? Data("ready".utf8).write(to:marker)
+                }
+            }
+        }
         if ProcessInfo.processInfo.arguments.contains("-CheckMobileLayout") {
             webView.evaluateJavaScript("document.querySelector('.update-notice-close')?.click()")
             webView.evaluateJavaScript("setTimeout(()=>document.querySelector('.update-notice-close')?.click(),1000)")
         }
         if ProcessInfo.processInfo.arguments.contains("-CheckOfflineCopy") && onlineDocument {
             DispatchQueue.main.asyncAfter(deadline: .now()+5) { [weak self] in
+                guard self?.disposed == false else { return }
                 self?.onlineDocument = false
                 self?.offline(URLError(.notConnectedToInternet))
             }
@@ -147,7 +219,9 @@ final class SiteController: UIViewController, WKNavigationDelegate, WKUIDelegate
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = action.request.url else { decisionHandler(.cancel); return }
         if action.targetFrame?.isMainFrame == false {
-            decisionHandler(BridgePolicy.comparisonFrame(url) ? .allow : .cancel)
+            let permitted = BridgePolicy.frameAllowed(url, source: action.sourceFrame.request.url,
+                                                      mainSource: action.sourceFrame.isMainFrame)
+            decisionHandler(permitted ? .allow : .cancel)
             return
         }
         if !action.sourceFrame.isMainFrame {
@@ -162,7 +236,10 @@ final class SiteController: UIViewController, WKNavigationDelegate, WKUIDelegate
         if BridgePolicy.site(url) {
             if action.targetFrame == nil {
                 decisionHandler(.cancel)
-                if action.navigationType == .linkActivated { webView.load(action.request) }
+                if action.navigationType == .linkActivated {
+                    showingSaved = false
+                    webView.load(action.request)
+                }
             } else {
                 if action.navigationType == .linkActivated && showingSaved { showingSaved = false }
                 decisionHandler(.allow)
@@ -172,35 +249,44 @@ final class SiteController: UIViewController, WKNavigationDelegate, WKUIDelegate
         if showingSaved && url.absoluteString == "about:blank" { decisionHandler(.allow); return }
         decisionHandler(.cancel)
         if action.navigationType == .linkActivated && BridgePolicy.canOpenOutside(url, from: action.sourceFrame.request.url) {
-            UIApplication.shared.open(url)
+            UIApplication.shared.open(url,options:[:]) { [weak self] opened in
+                if !opened { self?.message(AppText.openError) }
+            }
         }
     }
     func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse,
                  decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
-        if let http = response.response as? HTTPURLResponse, response.isForMainFrame,
-           !(200...299).contains(http.statusCode) && http.statusCode != 304 {
+        // A response may have followed a redirect. Recheck the final URL before showing it.
+        let finalURL = response.response.url
+        let local = showingSaved && (finalURL == nil || finalURL?.absoluteString == "about:blank")
+        let allowed = response.isForMainFrame
+            ? finalURL.map(BridgePolicy.site) == true || local
+            : finalURL.map(BridgePolicy.comparisonFrame) == true
+        let status = (response.response as? HTTPURLResponse)?.statusCode ?? 200
+        guard allowed, response.canShowMIMEType, (200...299).contains(status) || status == 304 else {
             decisionHandler(.cancel)
-            offline(URLError(.badServerResponse))
-        } else {
-            decisionHandler(response.canShowMIMEType ? .allow : .cancel)
+            if response.isForMainFrame { offline(URLError(.badServerResponse)) }
+            return
         }
+        decisionHandler(.allow)
     }
     private func message(_ text: String, then: @escaping () -> Void = {}) {
-        guard presentedViewController == nil else { then(); return }
-        let alert = UIAlertController(title:"코리테일",message:text,preferredStyle:.alert)
-        alert.addAction(UIAlertAction(title:"확인",style:.default) { _ in then() })
+        guard !disposed, presentedViewController == nil else { then(); return }
+        let alert = UIAlertController(title:"KORETAIL",message:text,preferredStyle:.alert)
+        alert.addAction(UIAlertAction(title:AppText.okay,style:.default) { _ in then() })
         present(alert,animated:true)
     }
     func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
                  initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
+        guard frame.isMainFrame else { completionHandler(); return }
         self.message(message,then:completionHandler)
     }
     func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
                  initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
-        guard presentedViewController == nil else { completionHandler(false); return }
-        let alert = UIAlertController(title:"코리테일",message:message,preferredStyle:.alert)
-        alert.addAction(UIAlertAction(title:"취소",style:.cancel) { _ in completionHandler(false) })
-        alert.addAction(UIAlertAction(title:"확인",style:.default) { _ in completionHandler(true) })
+        guard frame.isMainFrame, presentedViewController == nil else { completionHandler(false); return }
+        let alert = UIAlertController(title:"KORETAIL",message:message,preferredStyle:.alert)
+        alert.addAction(UIAlertAction(title:AppText.cancel,style:.cancel) { _ in completionHandler(false) })
+        alert.addAction(UIAlertAction(title:AppText.okay,style:.default) { _ in completionHandler(true) })
         present(alert,animated:true)
     }
 }
@@ -213,7 +299,7 @@ extension SiteController: WKDownloadDelegate {
     }
     func download(_ download: WKDownload, decideDestinationUsing response: URLResponse,
                   suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
-        guard let ext = BridgePolicy.exportType(response.mimeType, bytes: response.expectedContentLength),
+        guard !disposed, let ext = BridgePolicy.exportType(response.mimeType, bytes: response.expectedContentLength),
               response.url?.absoluteString.hasPrefix("blob:https://koretaildata.com/") == true else {
             completionHandler(nil)
             return
@@ -232,7 +318,7 @@ extension SiteController: WKDownloadDelegate {
     }
     func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
         if let file = exports.removeValue(forKey:ObjectIdentifier(download)) { try? FileManager.default.removeItem(at:file) }
-        message("파일을 저장하지 못했습니다. 다시 시도해 주세요.")
+        message(AppText.exportError)
     }
 }
 
