@@ -1,6 +1,6 @@
 import { formatChangeRate, formatCountChange } from './change-rate';
 import { kstDayOf, kstNowIsoOf, shiftKstDay } from './kst';
-import { integrationDay } from './t2-integration';
+import { integrationDay, launchDay } from './t2-integration';
 
 export const scopes = ['all', 'T1', 'T2'] as const;
 export type CloseScope = (typeof scopes)[number];
@@ -120,119 +120,110 @@ export type CloseArtwork = 'routes' | 'gates' | 'passengers';
 export type Phrase = { text: string; tone?: ReturnType<typeof change>['tone']; art?: CloseArtwork };
 type Sentence = Phrase[];
 const plain = (text: string, art?: CloseArtwork): Phrase => (art ? { text, art } : { text });
-function comparison(row: Line, base: 'prior' | 'week', suffix: string, unit = '편', rate = true): Phrase {
+function comparison(row: Line, base: 'prior' | 'week', unit = '편', rate = true, omitVerb = false): Phrase {
   const { value, verb, tone, pct } = change(row.now, row[base]);
-  if (value === null) return { text: '집계 중', tone };
-  if (!value) return { text: '동일' + suffix, tone };
+  if (!value) return { text: verb, tone };
   return {
-    text: count(Math.abs(value)) + unit + (rate && pct ? '(' + pct + ')' : '') + ' ' + verb + suffix,
+    text: count(Math.abs(value)) + unit + (rate && pct ? '(' + pct + ')' : '') + (omitVerb ? '' : ' ' + verb),
     tone,
   };
 }
 function compareBoth(row: Line, unit = '편'): Sentence {
-  const a = change(row.now, row.week),
-    b = change(row.now, row.prior);
-  if (a.value === 0 && b.value === 0) return [plain('전주 동요일 및 전일과 동일했습니다.')];
-  if (a.tone === b.tone && a.value && b.value) {
-    const first = { tone: a.tone, text: count(Math.abs(a.value)) + unit + (a.pct ? '(' + a.pct + ')' : '') };
-    return [plain('전주 동요일 대비 '), first, plain(', 전일 대비 '), comparison(row, 'prior', '했습니다.', unit)];
-  }
+  const week = change(row.now, row.week);
+  const prior = change(row.now, row.prior);
+  if (week.value === 0 && prior.value === 0) return [{ text: '전주 동요일 및 전일과 동일', tone: 'flat' }];
   return [
-    plain(a.value === 0 ? '전주 동요일과 ' : '전주 동요일 대비 '),
-    comparison(row, 'week', '했으며', unit),
-    plain(b.value === 0 ? ', 전일과 ' : ', 전일 대비 '),
-    comparison(row, 'prior', '했습니다.', unit),
+    ...(week.value === 0
+      ? [plain('전주 동요일과 '), { text: '동일', tone: week.tone }]
+      : [plain('전주 동요일 대비 '), comparison(row, 'week', unit, true, week.tone === prior.tone)]),
+    ...(prior.value === 0
+      ? [plain(', 전일과 '), { text: '동일', tone: prior.tone }]
+      : [plain(', 전일 대비 '), comparison(row, 'prior', unit)]),
   ];
 }
+
+// This window applies to the closed day, independently of the short check-in notice.
+const t2ReviewEnd = '2027-12-17';
+function gateReport(
+  day: string,
+  scope: CloseScope,
+  { key, rows: [east, west] }: ReturnType<typeof flightLines>['areas'][number],
+  first: boolean,
+): Sentence {
+  const track = key === 'T2' && day >= launchDay && day < t2ReviewEnd;
+  const prefix = track ? '대한항공과 아시아나항공 통합 후 T2 ' : scope === 'all' ? key + ' ' : '';
+  const gate: Sentence = [plain(prefix + '탑승구 배정\n', first ? 'gates' : undefined)];
+  const a = change(east.now, east.prior);
+  const b = change(west.now, west.prior);
+  // The two zones share the centre. Compare their signed changes; never add the counts.
+  const together = a.tone === b.tone && (a.tone === 'up' || a.tone === 'down');
+  if (a.value === 0 && b.value === 0) {
+    gate.push(plain('동편과 중앙, 서편과 중앙 모두 전일과 '), { text: '동일', tone: 'flat' });
+  } else {
+    gate.push(
+      plain('전일 대비 동편과 중앙 '),
+      comparison(east, 'prior', '편', true, together),
+      plain(', 서편과 중앙 '),
+      comparison(west, 'prior'),
+    );
+    if (together && (track || (key === 'T1' && a.tone === 'up')) && a.value !== b.value) {
+      const eastChange = Math.abs(a.value!);
+      const westChange = Math.abs(b.value!);
+      gate.push(
+        plain(eastChange > westChange ? '\n동편이 서편보다 ' : '\n서편이 동편보다 '),
+        { text: count(Math.abs(eastChange - westChange)) + '편 더 ' + a.verb, tone: a.tone },
+      );
+    }
+  }
+  if (east.now === east.week && west.now === west.week) {
+    gate.push(plain('\n동편과 중앙, 서편과 중앙 모두 전주 동요일과 '), { text: '동일', tone: 'flat' });
+  } else {
+    gate.push(
+      plain('\n전주 동요일 대비 동편과 중앙 '),
+      comparison(east, 'week', '편', false),
+      plain(', 서편과 중앙 '),
+      comparison(west, 'week', '편', false),
+    );
+  }
+  return gate;
+}
+
 export function reportFor(brief: Brief, scope: CloseScope, forecast?: Forecast | null): Sentence[] {
   const { result, totals, areas, routes, plus, minus, complete } = flightLines(brief, scope);
   if (!complete || !result.now) return [];
   const place = scope === 'all' ? '인천공항 전체' : '인천공항 ' + scope;
   const text: Sentence[] = [
     [plain(longDate(brief.day) + ' ' + place + ' 출발편 동향 보고')],
-    [plain('하루 출발편은 총 ' + count(result.now) + '편으로 ', 'routes'), ...compareBoth(result)],
+    [plain('하루 출발편 ' + count(result.now) + '편, ', 'routes'), ...compareBoth(result)],
   ];
   if (scope === 'all')
     text.push(
       totals.flatMap((r, i) => [
-        plain(
-          (i ? ', ' : '') +
-            r.label +
-            (i ? '는 ' : '은 ') +
-            r.now +
-            '편으로 ' +
-            (r.now === r.prior ? '전일과 ' : '전일보다 '),
-        ),
-        comparison(r, 'prior', i ? '했습니다.' : '했고', '편', false),
+        plain((i ? '\n' : '') + r.label + ' ' + count(r.now!) + '편, 전일 대비 '),
+        comparison(r, 'prior', '편', false),
       ]),
     );
-  if (plus || minus) {
-    const key = plus ?? minus!;
-    const route = [plain(key.label + '행은 총 ' + key.now + '편으로 '), ...compareBoth(key)];
-    if (plus && minus)
-      route.push(plain(' ' + minus.label + '행은 총 ' + minus.now + '편으로 '), ...compareBoth(minus));
-    text.push(route);
-  }
   const us = routes.find((x) => x.label === '미국');
-  if (us && us !== plus && us !== minus) text.push([plain('미국행은 ' + us.now + '편으로 '), ...compareBoth(us)]);
-  for (const {
-    key,
-    rows: [east, west],
-  } of areas) {
-    const diff = east.now! - east.prior! - (west.now! - west.prior!);
-    const gate: Sentence = [
-      plain(
-        (scope === 'all' ? key + ' ' : '') + '탑승구 배정은 전일 대비 동편과 중앙이 ',
-        key === areas[0].key ? 'gates' : undefined,
-      ),
-    ];
-    if (diff !== 0 && east.now! > east.prior! && west.now! > west.prior!) {
-      const amount = (row: Line): Phrase => {
-        const c = change(row.now, row.prior);
-        return { tone: c.tone, text: count(c.value!) + '편' + (c.pct ? '(' + c.pct + ')' : '') };
-      };
-      gate.push(
-        amount(east),
-        plain(', 서편과 중앙이 '),
-        amount(west),
-        plain(' 늘어 ' + (diff > 0 ? '동편' : '서편') + '의 증가분이 '),
-        { text: Math.abs(diff) + '편', tone: 'up' },
-        plain(' 더 많았습니다.'),
-      );
-    } else
-      gate.push(
-        comparison(east, 'prior', '했고'),
-        plain(', 서편과 중앙은 '),
-        comparison(west, 'prior', '했습니다.'),
-      );
-    gate.push(
-      plain(' 전주 동요일과 비교하면 동편과 중앙은 '),
-      comparison(east, 'week', '했고', '편', false),
-      plain(', 서편과 중앙은 '),
-      comparison(west, 'week', '했습니다.', '편', false),
-    );
-    text.push(gate);
+  for (const route of new Set([plus, minus, us])) {
+    if (route) text.push([plain(route.label + '행 ' + count(route.now!) + '편, '), ...compareBoth(route)]);
   }
+  areas.forEach((area, index) => text.push(gateReport(brief.day, scope, area, index === 0)));
   if (forecast?.day === brief.day) {
     const pax = forecastLines(forecast, scope)[0];
     if (pax.now !== null && pax.prior !== null && pax.week !== null)
       text.push([
-        plain('환승을 제외한 출국 예상 여객은 ' + count(pax.now) + '명으로 ', 'passengers'),
+        plain('출국 예상 여객 ' + count(pax.now) + '명(환승 제외), ', 'passengers'),
         ...compareBoth(pax, '명'),
       ]);
   }
   const notice = integrationDay(brief.day, Date.parse(brief.day + 'T12:00:00+09:00'), scope);
   if (notice && !notice.preview)
-    text.push([
-      plain(
-        '대한항공과 아시아나항공 통합으로 T2 탑승수속 위치가 바뀌었습니다. 실제 여객 동선 변화는 추가 확인이 필요합니다.',
-      ),
-    ]);
+    text.push([plain('T2 탑승수속 위치 변경, 실제 여객 동선 변화는 추가 확인 필요')]);
   text.push([
     plain(
-      '출발 예정시각 기준으로 결항은 제외하고 공동운항은 한 편으로 집계했습니다. ' +
-        (scope === 'T2' ? '' : 'T1은 탑승동을 포함하며 탑승구 비교는 본관 기준입니다. ') +
-        '중앙 탑승구는 양쪽에 포함됩니다.',
+      '출발 예정시각 기준, 결항 제외, 공동운항은 1편으로 집계\n' +
+        (scope === 'T2' ? '' : 'T1 출발편은 탑승동 포함, 탑승구 비교는 본관 기준\n') +
+        '중앙 탑승구는 동서 양쪽에 포함',
     ),
   ]);
   return text;
