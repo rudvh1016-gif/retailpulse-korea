@@ -48,6 +48,8 @@ test('a full-day airport close leads with terminal movement and loads passengers
   const reportBody = dialog.locator('.ac-report p').nth(1);
   await expect(reportBody).toHaveCSS('font-size', '14px');
   await expect(reportBody).toHaveCSS('font-family', /KORETAIL Report/);
+  await expect(reportBody.locator('[data-tone]').first()).toHaveCSS('font-family', /KORETAIL Report/);
+  await expect(dialog.locator('.ac-primary')).not.toHaveCSS('font-family', /KORETAIL Report/);
   expect(await page.evaluate(async () =>
     (await document.fonts.load('14px "KORETAIL Report"', '전일 대비 7편 증가')).length,
   )).toBeGreaterThan(0);
