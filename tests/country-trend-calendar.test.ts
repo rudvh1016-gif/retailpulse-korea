@@ -165,7 +165,7 @@ test('Chuseok grouping preserves input evidence and rejects mismatched reviews',
 for(const [lang,label] of Object.entries({ko:"일정 근거",en:"Comparison-period calendar · official sources",zh:"比较期间日程 · 官方依据",ja:"比較期間の日程・公式根拠"}))test(`${lang}: optional calendar control is localized`,()=>{assert.ok(html({lang:lang as "ko"|"en"|"zh"|"ja"}).includes(`>${label}</summary>`));});
 
 test("production and preview pass the selected language to the calendar control",()=>{
- for(const file of ["app/airport-focus-production.tsx","app/airport-focus-preview.tsx"]){const source=readFileSync(file,"utf8");for(const call of source.match(/<CountryTrends\b[^>]*>/g)??[])assert.match(call,/lang=\{lang\}/,file);}
+ for(const file of ["app/airport-country-passenger-panel.tsx","app/airport-focus-preview.tsx"]){const source=readFileSync(file,"utf8");for(const call of source.match(/<CountryTrends\b[^>]*>/g)??[])assert.match(call,/lang=\{lang\}/,file);}
 });
 
 test('compact rows expose every matched event and keep sources in one closed list',()=>{

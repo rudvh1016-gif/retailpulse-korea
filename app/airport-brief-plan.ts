@@ -1,4 +1,5 @@
 'use client';
+import {useMemo} from 'react';
 import {useAirportFocusData} from './airport-focus-data';
 import {useAirportPassengerStats} from './airport-passenger-stats-client';
 import {mergeBriefHolidays,planningHolidays} from '../lib/holiday-flight-brief';
@@ -6,7 +7,7 @@ import holidays from '../data/airport-focus-preview/holidays-summary.json';
 
 export function useBriefHolidays(){
  const {calendarEvents,calendarReplacementScopes}=useAirportFocusData();
- return mergeBriefHolidays(holidays.events,calendarEvents,calendarReplacementScopes);
+ return useMemo(()=>mergeBriefHolidays(holidays.events,calendarEvents,calendarReplacementScopes),[calendarEvents,calendarReplacementScopes]);
 }
 
 // Use the same event IDs in both places. Only the home preview skips dates

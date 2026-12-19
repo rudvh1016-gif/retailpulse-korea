@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { preload } from "react-dom";
 import { notFound,permanentRedirect } from "next/navigation";
 import RetailPulseApp from "../../retailpulse-app";
-import { AirportFocusStatus as AirportView } from "../../airport-focus-production";
+import { AirportFocusStatus as AirportView } from "../../airport-focus-status";
 import {AirportFocusGlance as AirportGlancePreview} from "../../airport-focus-production";
 import {AirportPreparation} from "../../airport-preparation-production";
 import { IndustryGuide } from "../../industry-guide";

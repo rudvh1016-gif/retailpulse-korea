@@ -92,7 +92,7 @@ export default function MonthlyLineChart({row,lang='ko'}:{row:FocusTrend;lang?:L
      return <g key={point.month} data-month={point.month}>
       <text x={x(index)} y="158" textAnchor="middle" className="focus-chart-tick" data-selected={selected}>{chineseText(lang,monthLabel(point.month))}</text>
       {point.departures!==null&&<>
-       {previous?.departures!==null&&previous?.departures!==undefined&&<line className="focus-month-line" x1={x(index-1)} y1={y(previous.departures)} x2={x(index)} y2={y(point.departures)} stroke="#28445f" strokeWidth="1.25" vectorEffect="non-scaling-stroke" strokeLinecap="round"/>}
+       {previous?.departures!==null&&previous?.departures!==undefined&&<line pathLength={1} className="focus-month-line" x1={x(index-1)} y1={y(previous.departures)} x2={x(index)} y2={y(point.departures)} stroke="#28445f" strokeWidth="1.25" vectorEffect="non-scaling-stroke" strokeLinecap="round"/>}
        <circle className="focus-month-point" cx={x(index)} cy={y(point.departures)} r="2.5" fill="white" stroke="#28445f" strokeWidth="1.25" vectorEffect="non-scaling-stroke" data-selected={selected}/>
        <circle className="focus-month-halo" cx={x(index)} cy={y(point.departures)} r="6" fill="none" stroke="#28445f" strokeWidth="0.75" vectorEffect="non-scaling-stroke" data-selected={selected}/>
       </>}

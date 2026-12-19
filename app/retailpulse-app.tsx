@@ -18,7 +18,7 @@ import dynamic from 'next/dynamic';
 // Reaching for the airport glance tab starts its load the same way (see prepareAirportView).
 // The glance routes pass the glance in from their server pages (see RetailPulseProps).
 const loadAirportGlance=()=>import('./airport-focus-production').then(module=>({default:module.AirportFocusGlance}));
-const AirportCountryFlow=dynamic(()=>import('./airport-focus-production').then(module=>module.AirportCountryFlow));
+const AirportCountryFlow=dynamic(()=>import('./airport-period-insights').then(module=>module.AirportCountryFlow));
 const LazyAirportPreparation=dynamic(()=>import('./airport-preparation-production').then(module=>module.AirportPreparation));
 const LazyAirportGlance=dynamic(loadAirportGlance);
 const prepareAirportGlance=()=>{loadAirportGlance().catch(()=>{});};
@@ -67,9 +67,8 @@ function OnDemandConsumptionView(props: ComponentProps<typeof ConsumptionViewCom
   return Loaded ? <Loaded {...props} /> : <LazyConsumptionView {...props} />;
 }
 // The business screen's briefing and industry guide load with that screen, as do
-// its date navigator and area brief (./live-signals). The More screen, the way
-// to it on a phone, starts that load once it is idle, and reaching for the
-// desktop link does the same (see prepareBusinessView).
+// its date navigator and area brief (./live-signals). Warm these modules on
+// pointer or keyboard intent, including touch on the More screen.
 let businessPrepModule: typeof import('./business-prep') | undefined;
 let industryGuideModule: typeof import('./industry-guide') | undefined;
 const loadBusinessPrep=()=>import('./business-prep').then(module=>(businessPrepModule=module));
@@ -92,7 +91,7 @@ function OnDemandIndustryGuide(props: ComponentProps<typeof LazyIndustryGuide>) 
 // The airport routes pass AirportView in from their server pages (see RetailPulseProps);
 // on a Seoul route the airport code loads only when the airport is reached for.
 let airportViewModule: {AirportView:typeof AirportViewComponent} | undefined;
-const loadAirportView=()=>Promise.all([import('./airport-focus-production'),import('./airport-view')]).then(([module])=>(airportViewModule={AirportView:module.AirportFocusStatus}));
+const loadAirportView=()=>import('./airport-focus-status').then(module=>(airportViewModule={AirportView:module.AirportFocusStatus}));
 const LazyAirportView=dynamic(()=>loadAirportView().then(module=>module.AirportView));
 // Pointing at, touching or focusing a way to the airport starts that same load,
 // so the tap does not wait for it. Visitors who never reach for it load nothing.
@@ -1011,17 +1010,6 @@ function MoreView({
 }) {
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const airportSources = activeSourceCatalog.filter(row => !isSeoulOnlySourceId(row.id));
-  // More is the mobile entry to the retained airport briefing. Prepare only
-  // its two shared components after fonts settle, keeping the home lean.
-  useEffect(() => {
-    let live = true, idle = 0, timer: ReturnType<typeof setTimeout> | undefined;
-    void document.fonts.ready.then(() => {
-      if (!live) return;
-      if ("requestIdleCallback" in window) idle = requestIdleCallback(prepareBusinessView, { timeout: 1000 });
-      else timer = setTimeout(prepareBusinessView, 200);
-    });
-    return () => { live = false; if (idle) cancelIdleCallback(idle); clearTimeout(timer); };
-  }, []);
   return (
     <section className="view-section more-view">
       <InstallAppButton lang={lang} prompt={installPrompt} more />
@@ -1042,7 +1030,7 @@ function MoreView({
       <nav className="more-section-links" aria-label={localText(lang,{ko:'서비스 메뉴',en:'Service sections',zh:'服务菜单',ja:'サービスメニュー'})}>
         <button type="button" className="update-notice-trigger" aria-haspopup="dialog" onClick={()=>window.dispatchEvent(new Event(UPDATE_NOTICE_OPEN_EVENT))}>{lang==='ko'&&<NavigationIcon name="notice"/>}{localText(lang,{ko:'공지사항 보기',en:'View update notice',zh:'查看更新公告',ja:'更新のお知らせ'})}</button>
         {(lang === "ko" || lang === "zh") && <button type="button" className="update-notice-trigger" onClick={() => { const guide = document.getElementById("airport-usage-guide"); if (guide instanceof HTMLDetailsElement) { guide.open = true; guide.scrollIntoView({ behavior: "smooth", block: "start" }); } }}>{lang==='ko'&&<NavigationIcon name="about"/>}{lang==='zh'?'仁川机场使用指南':'인천공항 이용 방법'}</button>}
-        {(['airport-glance','airport','airport-countries','airport-prepare','business','about'] as const).map(item=><a key={item} href={item === 'business' ? businessHref : routeFor(lang,item,selected)} onPointerEnter={item==='business'?prepareBusinessView:undefined} onFocus={item==='business'?prepareBusinessView:undefined} onClick={event=>{if(event.button===0&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey){event.preventDefault();onNavigate(item);}}}>{lang==='ko'&&<NavigationIcon name={item==='airport-countries'?'where-to':item==='airport-prepare'?'today':item}/>}{copy[lang][item]}</a>)}
+        {(['airport-glance','airport','airport-countries','airport-prepare','business','about'] as const).map(item=><a key={item} href={item === 'business' ? businessHref : routeFor(lang,item,selected)} onPointerEnter={item==='business'?prepareBusinessView:undefined} onPointerDown={item==='business'?prepareBusinessView:undefined} onFocus={item==='business'?prepareBusinessView:undefined} onClick={event=>{if(event.button===0&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey){event.preventDefault();onNavigate(item);}}}>{lang==='ko'&&<NavigationIcon name={item==='airport-countries'?'where-to':item==='airport-prepare'?'today':item}/>}{copy[lang][item]}</a>)}
       </nav>
       <div className="service-guide-layout">
       <SiteUsageGuide lang={lang} />
