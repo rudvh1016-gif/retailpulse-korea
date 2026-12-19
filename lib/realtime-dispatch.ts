@@ -15,6 +15,8 @@
  * D1 reads and D1 writes. Anything heavier belongs in Actions.
  */
 
+import { transferAlarm } from "./transfer-window";
+
 /** The only workflows this trigger may ever dispatch. */
 export const REALTIME_WORKFLOW_FILE = "collect-realtime.yml";
 export const FORECAST_WORKFLOW_FILE = "collect-forecast.yml";
@@ -194,8 +196,11 @@ async function dispatchAllowedWorkflow(
   // Tag one existing dispatch, never add a timer or a second request. Use
   // the platform's event time, so delay/retry cannot shift the billing day.
   const alarm = new Date(scheduledTime ?? NaN);
-  const inputs = workflow === REALTIME_WORKFLOW_FILE && alarm.getUTCHours() === 0 && alarm.getUTCMinutes() === 37
-    ? { maintenance_utc: alarm.toISOString().slice(0, 16) + 'Z' } : undefined;
+  const realtime = workflow === REALTIME_WORKFLOW_FILE;
+  const transfer = realtime && transferAlarm(alarm);
+  const inputs = realtime && alarm.getUTCHours() === 0 && alarm.getUTCMinutes() === 37
+    ? { maintenance_utc: alarm.toISOString().slice(0, 16) + 'Z' }
+    : transfer ? { transfer_utc: transfer } : undefined;
   const body = JSON.stringify({ ref: DISPATCH_REF, inputs });
   let attempts = 0;
   let last: DispatchClassification = { outcome: "dispatch_network_error", retryable: true };

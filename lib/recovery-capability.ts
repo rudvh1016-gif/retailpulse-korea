@@ -327,9 +327,9 @@ const ALL_SOURCE_RECOVERY_CAPABILITIES: readonly SourceRecoveryCapability[] = [
     adapter: null,
     publicVerification: "VERIFIABLE_ON_PUBLIC_SUMMARY",
     providerBudgetPolicy: "COVERED_BY_NEXT_SCHEDULED_RUN",
-    nextScheduledSlotBehavior: "four windows every morning KST (collect-transfer.yml crons 10,30 8 and 0 9,10 UTC)",
+    nextScheduledSlotBehavior: "daily group for D+1 at 17:22, 17:37, 19:07 and 23:07 KST via collect-realtime.yml → collect-transfer.yml",
     controlledRecoveryEligible: false,
-    reason: "no recovery adapter exists, and the workflow already retries the same day's forecast in four separate morning windows; a central call would duplicate a repair the schedule performs by itself",
+    reason: "no recovery adapter exists, and the workflow already retries the D+1 arrival transfer forecast in four evening windows; a central call would duplicate a repair the schedule performs by itself",
   },
   {
     sourceId: "KASI_PUBLIC_HOLIDAYS",
