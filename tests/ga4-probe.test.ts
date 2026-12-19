@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  analyzeTagContainer, compactUtc, cspFindings, evaluateStep, eventKey, isGa4Transport, isGoogleMeasurementHost, measurementIdsIn,
+  analyzeTagContainer, featureTransportProblems, compactUtc, cspFindings, evaluateStep, eventKey, isGa4Transport, isGoogleMeasurementHost, measurementIdsIn,
   parseCollect, requestKind, summarizeEvent, trafficSummary, withMarker, type StepEvidence,
 } from '../scripts/ga4-probe-lib';
 
@@ -144,4 +144,21 @@ test('the analytics check workflow stays manual, secret-free and delivers nothin
   assert.match(workflow, /deliver_test_hit:\s*\n(?:\s+[a-z_]+:.*\n)*?\s+default:\s*false/);
   assert.match(workflow, /DELIVER_TEST_HIT:\s*\$\{\{\s*inputs\.deliver_test_hit\s*\}\}/);
   assert.match(workflow, /permissions:\s*\n\s+contents:\s*read/);
+});
+
+test('feature transport requires a visible open and positive numeric seconds without URL, user or input fields',()=>{
+  const open=summarizeEvent({en:'kt_open_now',dl:'https://koretaildata.com/',dt:'KORETAIL'});
+  const time=summarizeEvent({en:'kt_time_now','epn.value':'3.123'});
+  assert.deepEqual(featureTransportProblems([open,time]),[]);
+  assert.ok(featureTransportProblems([open]).length);
+  assert.ok(featureTransportProblems([time]).length);
+  for(const bad of ['0','-1','61','Infinity','other']) {
+    assert.ok(featureTransportProblems([open,summarizeEvent({en:'kt_time_now','epn.value':bad})]).length);
+  }
+  const extras:Record<string,string>[]=[{uid:'id'},{dr:'ref'},{dl:'https://koretaildata.com/ko?q=private'},{dl:'https://koretaildata.com/#private'},{'ep.query':'private'}];
+  for(const extra of extras){
+    const issues=featureTransportProblems([open,time,summarizeEvent({en:'kt_open_now',...extra})]);
+    assert.ok(issues.length);
+    assert.ok(!JSON.stringify(issues).includes('private'));
+  }
 });

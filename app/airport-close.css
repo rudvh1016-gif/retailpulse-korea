@@ -1,3 +1,11 @@
+@font-face {
+  font-family: 'KORETAIL Report';
+  src: url('/fonts/koretail-report-v1.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 .ac-notice,
 .ac-dialog {
   --ac-ink: var(--k-ink, #121e35);
@@ -485,19 +493,30 @@
   font-weight: 660;
 }
 .ac-report {
+  /* The shared Korean type layer reads this variable on every paragraph and span. */
+  --kr-type: 'KORETAIL Report', var(--font-ui, system-ui);
   margin-top: 18px;
   border-top: 1px solid var(--ac-line);
+  font-family: var(--kr-type);
+}
+@layer airportType {
+  .ac-dialog .ac-report p {
+    font-weight: 450 !important;
+    letter-spacing: -0.015em !important;
+  }
+  .ac-dialog .ac-report p:first-child {
+    font-weight: 690 !important;
+  }
 }
 .ac-dialog .ac-report p {
   white-space: pre-line;
   display: flow-root;
-  font-size: 15px;
-  line-height: 1.75;
+  font-size: 14px;
+  line-height: 1.7;
   margin: 15px 0;
   color: var(--ac-ink);
 }
 .ac-dialog .ac-report p:first-child {
-  font-weight: 690;
   margin-bottom: 0;
 }
 .ac-dialog .ac-report p:has(.ac-scene) {

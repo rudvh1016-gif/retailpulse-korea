@@ -18,6 +18,18 @@ if (navigator.userAgent.includes("KORETAILStaff/") || new URLSearchParams(locati
 try {
   sessionStorage.setItem("koretail:service-guide:session", "1");
 } catch {}
+// A service link (including a briefing, guide or installation link) is an
+// explicit choice to enter. Scrolling or closing the tour does not count.
+document.addEventListener("click", (event) => {
+  const link = event.target.closest("a[href]");
+  if (!link || link.origin !== location.origin || !/^\/ko(?:\/|$)/.test(link.pathname)) return;
+  for (const store of ["localStorage", "sessionStorage"]) {
+    try {
+      window[store].setItem("koretail:service-guide:entered", "1");
+      if (window[store].getItem("koretail:service-guide:entered") === "1") break;
+    } catch {}
+  }
+});
 const phoneViewport = matchMedia("(max-width:780px) and (min-height:540px)");
 const motionKey = "koretail:service-guide:motion";
 let handheld = false, vivid = false, preferVivid = true;

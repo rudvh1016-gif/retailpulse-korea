@@ -1,5 +1,5 @@
 import {isExactDate} from './calendar-context.mjs';
-import {monthlyMetric,type AirportFlightMonth} from './airport-monthly-flights';
+import {monthlyMetric,type AirportFlightMonth} from './airport-monthly-metrics';
 import type {GlanceScope} from './airport-glance';
 
 /** Already scoped/deduplicated by glanceFlights; never passenger or airline-nationality rows. */

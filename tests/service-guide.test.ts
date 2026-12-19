@@ -30,8 +30,12 @@ test('the public introduction connects the dated example to KORETAIL and its sou
   assert.deepEqual(Array.from(head.matchAll(/<link rel="canonical" href="([^"]+)"/g),m=>m[1]),[canonical]);
   assert.deepEqual(meta('og:url'),[canonical]);
   assert.deepEqual(meta('og:site_name'),['코리테일 KORETAIL']);
-  assert.deepEqual(meta('og:image:type'),['image/jpeg']);
-  assert.deepEqual(meta('twitter:card'),['summary_large_image']);
+  assert.deepEqual(meta('og:image:type'),['image/png']);
+  assert.deepEqual(meta('og:image'), ['https://koretaildata.com/icon-512-20261216.png']);
+  assert.deepEqual(meta('og:image:width'), ['512']);
+  assert.deepEqual(meta('og:image:height'), ['512']);
+  assert.ok(head.includes('rel="icon" href="/icon-192-20261216.png"'));
+  assert.deepEqual(meta('twitter:card'),['summary']);
   assert.deepEqual(meta('twitter:image'),meta('og:image'));
   const [description]=meta('description');
   assert.match(description??'',/코리테일.*예시/);
@@ -43,6 +47,7 @@ test('the public introduction connects the dated example to KORETAIL and its sou
   assert.equal(page['@type'],'WebPage');
   assert.equal(page.url,canonical);
   assert.equal(page.name,title);
+  assert.equal(page.image,meta('og:image')[0]);
   assert.equal(page.description,description);
   assert.equal(page.isPartOf['@id'],'https://koretaildata.com/#website');
   assert.equal(page.isPartOf.name,'KORETAIL');

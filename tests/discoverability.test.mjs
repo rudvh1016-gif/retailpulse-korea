@@ -12,7 +12,7 @@ import { airportOnlyDestination } from "../app/airport-only-routes.ts";
  */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 
 process.env.NEXT_PUBLIC_SITE_ORIGIN ??= "https://koretaildata.com";
 // CI builds as staging (`RPK_DEPLOYMENT_STAGE: staging` in ci.yml), where
@@ -30,6 +30,8 @@ const { airportTravelGuidePaths, seoLocales, seoPath, standaloneSeoSlugs, pageTi
 // builds against its isolated localhost verification origin, so hardcoding the production host
 // here would make the fixture disagree with the sitemap it is checking.
 const ORIGIN = siteOrigin;
+const logoPath = "/icon-512-20261216.png";
+const logoBytes = readFileSync(new URL("../public" + logoPath, import.meta.url));
 
 const { DOCUMENT_LANGUAGE, HREFLANG_TAG, decodeHtmlText, robotsAllows } = await import("../lib/discoverability.ts");
 const { crawlableContentApis, CONTENT_API_ROBOTS_TAG } = await import("../lib/crawl-policy.ts");
@@ -70,6 +72,18 @@ function indexablePaths() {
   ])];
 }
 
+function previewTags(overrides = {}) {
+  return [
+    `<meta property="og:image" content="${overrides.image ?? ORIGIN + logoPath}"/>`,
+    '<meta property="og:image:type" content="image/png"/>',
+    `<meta property="og:image:width" content="${overrides.width ?? 512}"/>`,
+    '<meta property="og:image:height" content="512"/>',
+    `<meta name="twitter:image" content="${overrides.twitterImage ?? ORIGIN + logoPath}"/>`,
+    `<meta name="twitter:card" content="${overrides.card ?? "summary"}"/>`,
+    overrides.extra ?? "",
+  ].join("");
+}
+
 function pageHtml(locale, slug, overrides = {}) {
   const path = seoPath(locale, slug);
   const title = overrides.title ?? pageTitle(locale, slug);
@@ -89,7 +103,7 @@ function pageHtml(locale, slug, overrides = {}) {
     `<link rel="canonical" href="${ORIGIN}${path}"/>`,
     alternates,
     `<link rel="alternate" hreflang="x-default" href="${ORIGIN}${seoPath("en", slug)}"/>`,
-    `<meta property="og:image" content="/og-image.png"/>`,
+    previewTags(overrides),
     `<script type="application/ld+json">${jsonLd}</script>`,
     `</head><body>KORETAIL</body></html>`,
   ].join("");
@@ -122,8 +136,11 @@ function healthySite(faults = {}) {
     if (pathname === "/sitemap.xml") {
       return reply(faults.sitemap ?? sitemapXml(paths, faults.sitemapOptions), 200, { "content-type": "application/xml" });
     }
-    if (pathname === "/og-image.png") return reply("PNGDATA", 200, { "content-type": "image/png" });
-    if (pathname === "/shopping-report/") return reply("KORETAIL report");
+    if (pathname === logoPath) return reply(faults.bytes ?? logoBytes, faults.logoStatus ?? 200,
+      { "content-type": faults.logoType ?? "image/png" });
+    if (pathname === "/shopping-report/" || airportTravelGuidePaths.includes(pathname)) {
+      return reply(`<html><head>${previewTags(faults.pageOverrides?.(pathname))}</head></html>`, 200, { "content-type": "text/html" });
+    }
     if (pathname === "/service-guide") {
       const guide = faults.guide ?? {};
       return reply(`<html lang="ko"><head>
@@ -131,7 +148,7 @@ function healthySite(faults = {}) {
         <link rel="canonical" href="${guide.canonical ?? url}"/>
         <meta property="og:url" content="${guide.ogUrl ?? url}"/>
         <meta property="og:title" content="${guide.ogTitle ?? "코리테일 KORETAIL 서비스 소개"}"/>
-        <meta property="og:image" content="${guide.image ?? ORIGIN + "/og-image.png"}"/>
+        ${previewTags(guide)}
         <meta name="robots" content="${guide.robots ?? "index,follow"}"/>
         </head></html>`, guide.status ?? 200, { "content-type": "text/html", "x-robots-tag": guide.robotsHeader ?? "index" });
     }
@@ -148,7 +165,6 @@ function healthySite(faults = {}) {
     const segments = pathname.split("/").filter(Boolean);
     const locale = segments[0];
     if (!seoLocales.includes(locale)) return reply("not found", 404);
-    if(airportTravelGuidePaths.includes(pathname))return reply("KORETAIL guide",200,{"content-type":"text/html"});
     const slug = segments[1] === "tourism-desk" ? "tourism-desk" : segments[1];
     if (faults.missingPaths?.includes(pathname)) return reply("not found", 404);
     const destination = airportOnlyDestination(locale, slug);
@@ -170,8 +186,9 @@ function failing(report) {
   return report.failed.map((item) => item.name);
 }
 
-test("a findable site passes every check", async () => {
+test("a findable site passes every check", async (t) => {
   const report = await run({});
+  t.diagnostic(`${report.checks.length} checks for ${indexablePaths().length} sitemap URLs`);
   assert.equal(report.ok, true, `unexpected failures: ${failing(report).join(", ")}`);
   assert.ok(report.checks.length >= 50, `expected a substantial check set, got ${report.checks.length}`);
 });
@@ -195,10 +212,42 @@ test("search and preview agents can fetch public pages even when training is res
   }
 });
 
-test("Meta needs access to the image as well as the shared document", async () => {
-  const robots = robotsTxt() + "\nUser-agent: facebookexternalhit\nDisallow: /og-image.png\n";
-  const report = await run({ robots });
-  assert.ok(report.failed.some(item => item.detail.includes("facebookexternalhit /og-image.png")));
+test("search and social crawlers need access to the official logo", async () => {
+  for (const agent of ["Yeti", "Googlebot-Image"]) {
+    const robots = robotsTxt() + `\nUser-agent: ${agent}\nDisallow: /icon-192-20261216.png\n`;
+    assert.ok((await run({ robots })).failed.some(item => item.detail.includes(agent + " /icon-192-20261216.png")));
+  }
+  for (const agent of ["facebookexternalhit", "meta-externalfetcher", "Twitterbot", "Googlebot-Image", "Yeti", "OAI-SearchBot"]) {
+    const robots = robotsTxt() + `\nUser-agent: ${agent}\nDisallow: ${logoPath}\n`;
+    const report = await run({ robots });
+    assert.ok(report.failed.some(item => item.detail.includes(agent + " " + logoPath)), agent);
+  }
+});
+
+test("each sitemap page shares just the approved square logo, including static and deep links", async () => {
+  for (const [target, overrides] of [
+    ["/ko", { image: logoPath }], ["/ja", { twitterImage: "https://example.org" + logoPath }],
+    ["/shopping-report/", { card: "summary_large_image" }],
+    [airportTravelGuidePaths[0], { width: 1200 }],
+    ["/zh/about", { extra: '<meta property="og:image" content="/legacy.jpg"/>' }],
+    ["/en/airport", { extra: "<meta property='og:image:secure_url' content='/legacy.jpg'/>" }],
+  ]) {
+    const report = await run({ pageOverrides: path => path === target ? overrides : {} });
+    assert.ok(report.failed.some(item => item.name.startsWith(target + " ")), target);
+  }
+});
+
+test("the logo must be a direct 200 PNG with a 512 by 512 pixel header", async () => {
+  const wrongWidth = Buffer.from(logoBytes), wrongHeight = Buffer.from(logoBytes), wrongSignature = Buffer.from(logoBytes);
+  wrongWidth.writeUInt32BE(1200, 16);
+  wrongHeight.writeUInt32BE(630, 20);
+  wrongSignature[0] = 0;
+  for (const fault of [
+    { logoStatus: 302 }, { logoType: "image/jpeg" }, { bytes: "PNGDATA" },
+    { bytes: logoBytes.subarray(0, 24) }, { bytes: wrongSignature }, { bytes: wrongWidth }, { bytes: wrongHeight },
+  ]) {
+    assert.ok(failing(await run(fault)).some(name => name.includes("512")));
+  }
 });
 
 test("the robots.txt that turned every page into a Soft 404 is caught", async () => {
@@ -285,7 +334,8 @@ test("both static Korean pages must appear at their final URLs", async () => {
 test("a 200 service guide still needs the correct search and share identity", async () => {
   for (const guide of [
     { canonical: ORIGIN + "/ko" }, { ogUrl: ORIGIN + "/service-guide.html" },
-    { title: "KORETAIL" }, { ogTitle: "코리테일" }, { image: "/og-image.png" },
+    { title: "KORETAIL" }, { ogTitle: "코리테일" }, { image: logoPath },
+    { card: "summary_large_image" }, { twitterImage: ORIGIN + "/legacy.jpg" },
     { image: ORIGIN + "/wrong.png" }, { robots: "noindex" }, { robotsHeader: "noindex" },
   ]) {
     const report = await run({ guide });
@@ -406,7 +456,9 @@ test("the check issues only GET requests and never carries a credential", async 
   });
   assert.ok(seen.length > 0);
   assert.equal(seen.filter(({url}) => url === ORIGIN + "/service-guide").length, 1);
-  assert.equal(seen.filter(({url}) => url === ORIGIN + "/og-image.png").length, 1);
+  const logoRequests = seen.filter(({url}) => url === ORIGIN + logoPath);
+  assert.equal(logoRequests.length, 1);
+  assert.equal(logoRequests[0].init.redirect, "manual");
   for (const { init } of seen) {
     assert.ok(!init?.method || init.method === "GET", `unexpected method ${init?.method}`);
     assert.equal(init?.body, undefined, "a discoverability check must never send a body");
