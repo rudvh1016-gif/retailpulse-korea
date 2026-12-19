@@ -26,7 +26,8 @@ for(const lang of ['ko','en','zh','ja'])for(const width of [320,390,430,768,1440
   return;
  }
  await expect(report.locator('.focus-today-title')).toHaveCount(0);
- await expect(report.locator('.focus-report-date')).toContainText('2026-10-19');
+ await expect(report.locator('.focus-report-date')).toContainText('2026/10/19');
+ if(lang==='ja')await expect(report.locator('.focus-report-date')).toHaveText('2026/10/19 時点');
  await expect(report.locator('.focus-report-date .heading-marker')).toHaveCount(0);
  const left=report.locator('.focus-figures-title'),right=report.locator('.focus-flight-metric > .focus-metric-label');
  await expect(left).toBeVisible();await expect(right).toBeVisible();

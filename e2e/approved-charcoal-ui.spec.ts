@@ -24,7 +24,7 @@ for(const lang of ['ko','en','zh','ja'] as const)for(const width of [320,1440])t
  await expect(page.locator('.focus-today-title')).toHaveCount(0);if(lang==='ko'){
   await expect(page.locator('.focus-report-date')).toHaveCount(0);
   await expect(page.locator('.kt-hero-comparison > table')).toContainText('지난주 같은 요일');
- }else await expect(page.locator('.focus-report-date')).toContainText(date);
+ }else await expect(page.locator('.focus-report-date')).toContainText('2026/10/19');
  await expect(page.locator('.focus-preparation-brief [data-line-icon="month"]')).toHaveCount(0);
  for(const band of await bands.all()){
   await expect(band).toHaveCSS('background-color','rgba(0, 0, 0, 0)');await expect(band).toHaveCSS('border-top-width','0px');await expect(band).toHaveCSS('padding-left','0px');await expect(band).toHaveCSS('font-size',lang==='ko'?(width<=600?'17px':'18px'):'16px');await expect(band).toHaveCSS('font-weight',lang==='ko'?'590':'600');

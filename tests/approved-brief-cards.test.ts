@@ -12,7 +12,7 @@ const context:GlanceOverviewContext={day:'2026-10-21',scope:'T2',flights:264,pas
 const render=(values=context,lang:'ko'|'en'|'zh'|'ja'='ko')=>renderToStaticMarkup(h(AirportFocusData.Provider,{value:{asOf:'2026-10-21',trends:[],checkedAt:null,preview:false,failed:false}},h(OverviewHeadline,{context:values,lang,onCountries:()=>{},onPrepare:()=>{}})));
 test('approved briefing moves component counts before both comparisons without duplicating them',()=>{
  const html=render();
- assert.match(html,/data-brief-cards="approved"/);assert.match(html,/2026-10-21 기준 · T2/);
+ assert.match(html,/data-brief-cards="approved"/);assert.match(html,/2026\/10\/21 기준 · T2/);
  assert.equal((html.match(/class="focus-brief-parts focus-passenger-parts"/g)??[]).length,1);
  assert.ok(html.indexOf('focus-passenger-total')<html.indexOf('focus-brief-parts'));
  assert.ok(html.indexOf('focus-brief-parts')<html.indexOf('focus-week-comparison'));
