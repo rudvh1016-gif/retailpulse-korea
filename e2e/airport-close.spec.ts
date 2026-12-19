@@ -1,0 +1,48 @@
+import { expect, test } from '@playwright/test';
+import { SUMMARY_FIXTURE } from './summary-fixture';
+
+test('a full-day airport close leads with terminal movement and loads passengers only on open', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.setFixedTime(new Date(SUMMARY_FIXTURE.generatedAt));
+  const dates = ['2026-08-30', '2026-08-29', '2026-08-23'];
+  const airport = (total: number) => ({
+    total,
+    east: total - 5,
+    west: 6,
+    countries: { US: 5, JP: total - 5, CN: 0, VN: 0, TW: 0, TH: 0, HK: 0, SG: 0, AU: 0, CA: 0, PH: 0, MY: 0 },
+  });
+  const days = dates.map((day, i) => ({
+    day,
+    flights: { T1: airport([18, 21, 18][i]), T2: airport([25, 19, 22][i]) },
+  }));
+  let hourReads = 0;
+  await page.route('**/api/**', (route) => route.fulfill({ json: { status: 'UNAVAILABLE', data: null } }));
+  await page.route('**/api/live/summary*', (route) => route.fulfill({ json: SUMMARY_FIXTURE }));
+  await page.route('**/api/live/airport-close*', (route) => {
+    if (new URL(route.request().url()).searchParams.get('view') === 'hours') {
+      hourReads++;
+      const hours = dates.map(() => ({ T1: [1, 2, 3, 4, 5, 6], T2: [6, 5, 4, 3, 2, 1] }));
+      return route.fulfill({ json: { day: dates[0], days: hours } });
+    }
+    return route.fulfill({ json: { day: dates[0], waiting: false, days } });
+  });
+  await page.goto('/ko?terminal=T2&date=2026-08-31');
+  await expect(page.locator('.app')).toHaveAttribute('data-hydrated', 'true');
+  await page.locator('.k-home .k-tabs').getByRole('button', { name: 'T2', exact: true }).click();
+  const notice = page.locator('.k-home .ac-notice');
+  await expect(notice).toContainText('전일 대비 출발편 6편 증가');
+  await expect(notice).toContainText('동편과 중앙 6편 증가');
+  await expect(notice).not.toContainText('일본행');
+  expect(hourReads).toBe(0);
+  await notice.click();
+  const dialog = page.locator('dialog.ac-dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('.ac-topic .ac-art')).toHaveCount(3);
+  await expect(dialog.getByText('하루 합계', { exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: '전체', exact: true }).click();
+  await expect(dialog.locator('.ac-total')).toContainText('43편');
+  await dialog.getByRole('button', { name: '보고 문구 보기' }).click();
+  await expect(dialog.locator('.ac-report p').first()).toHaveText('8월 30일(일) 인천공항 전체 출발편 동향 보고');
+  await expect(dialog.locator('.ac-report')).toContainText('42명');
+  expect(hourReads).toBe(1);
+});

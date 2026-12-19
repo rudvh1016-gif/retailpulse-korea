@@ -150,7 +150,6 @@
 }
 .ac-dialog::backdrop {
   background: #0c22425c;
-  backdrop-filter: blur(4px);
 }
 .ac-body {
   display: flex;
