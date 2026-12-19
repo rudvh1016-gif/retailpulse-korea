@@ -10,8 +10,15 @@
     <string name="preview">인계 미리보기</string>
     <string name="notes">특이사항</string>
     <string name="memo_hint">추가로 전달할 일 (선택)</string>
-    <string name="memo_privacy">메모는 저장하지 않습니다. 고객 이름, 연락처, 여권·항공권 정보는 입력하지 마세요.</string>
+    <string name="memo_privacy">미리보기를 닫으면 메모가 지워집니다. 고객 이름, 연락처, 여권·항공권 정보는 입력하지 마세요.</string>
     <string name="send">공유창 열기</string>
     <string name="new_day">한국 시간으로 날짜가 바뀌었습니다. 오늘의 체크 목록을 다시 확인하세요.</string>
     <string name="shift_date" translatable="false">%1$s KST</string>
+    <string name="change_selection">%1$s · %2$s 변경</string>
+    <string name="earlier">%1$s 근무 미확인 항목 %2$d개 보기</string>
+    <string name="earlier_hint">오늘 이 기기에서 체크하지 않은 항목입니다. 실제 처리 여부는 앞 근무조에 확인하세요.</string>
+    <string name="note_count">%1$d / %2$d자</string>
+    <string name="note_too_long">%1$d자입니다. %2$d자 이내로 줄여 주세요.</string>
+    <string name="discard_message">작성 중인 특이사항을 지울까요?</string>
+    <string name="keep_editing">계속 작성</string>
 </resources>

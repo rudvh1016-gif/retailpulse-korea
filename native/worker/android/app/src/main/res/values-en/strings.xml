@@ -10,7 +10,14 @@
     <string name="preview">Review handover</string>
     <string name="notes">Notes</string>
     <string name="memo_hint">Additional tasks (optional)</string>
-    <string name="memo_privacy">The app does not save this note. Leave out names, contact details, passport and ticket information.</string>
+    <string name="memo_privacy">Closing this preview clears the note. Leave out names, contact details, passport and ticket information.</string>
     <string name="send">Open share sheet</string>
     <string name="new_day">A new day has started in Korea. Review the new checklist.</string>
+    <string name="change_selection">Change %1$s · %2$s</string>
+    <string name="earlier">%1$s · Review %2$d unchecked</string>
+    <string name="earlier_hint">These items were not checked on this device today. Confirm their status with the previous shift.</string>
+    <string name="note_count">%1$d / %2$d characters</string>
+    <string name="note_too_long">%1$d characters. Shorten the note to %2$d or fewer.</string>
+    <string name="discard_message">Discard your note?</string>
+    <string name="keep_editing">Keep editing</string>
 </resources>

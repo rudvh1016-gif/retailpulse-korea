@@ -497,3 +497,82 @@ for(const lang of ['ko','en','zh','ja'])test('quick handoff controls are localiz
  await page.reload();
  await expect(editor.locator('textarea')).toHaveValue('');
 });
+
+test('staff visit applies only the requested shift preset, removes the fragment and keeps the saved website settings',async({page})=>{
+ await fixtures(page);
+ await page.setViewportSize({width:360,height:800});
+ const saved={...shift,terminal:'T1'};
+ await page.addInitScript(({key,saved})=>{
+   if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(saved));
+   localStorage.setItem('koretail-shift-hours-v1-마감',JSON.stringify({open:'15:00',close:'21:00'}));
+ },{key:BUSINESS_KEY,saved});
+ await page.goto('/ko?insight=briefing&source=staff-app#staff=T2.close');
+ const staff=page.locator('[data-staff-visit]'),scope=page.getByTestId('shift-scope');
+ await expect(staff).toContainText('T2 · 마감');
+ await expect(scope).toContainText('15:00–21:00');
+ await expect(scope).toContainText('T2');
+ await expect(scope).not.toContainText('서편');
+ await expect(page).not.toHaveURL(/#staff=/);
+ await expect(page.locator('#airport-insight-tab-briefing small')).toBeHidden();
+ await expect(page.getByTestId('shift-briefing')).not.toContainText('저장한 근무 기준');
+ expect(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)!),BUSINESS_KEY)).toEqual(saved);
+ expect(await page.evaluate(key=>localStorage.getItem(key),checkKey)).toBeNull();
+ await page.reload();
+ await expect(staff).toHaveCount(0);
+ await expect(scope).toContainText('T1');
+ await expect(scope).toContainText('07:00–15:00');
+});
+
+for (const lang of ['ko','en','ja','zh']) test('staff visit never guesses missing shift hours or saves browser settings '+lang,async({page})=>{
+ await fixtures(page);
+ await page.setViewportSize({width:320,height:720});
+ await page.addInitScript(()=>Object.defineProperty(navigator,'userAgent',{value:'Mobile KORETAILStaff/1.0'}));
+ await page.goto('/'+lang+'?insight=briefing#staff=pier.mid');
+ const form=page.getByTestId('shift-settings');
+ await expect(page.locator('[data-staff-visit]')).toContainText('T1');
+ await expect(form.locator('select[id$="-terminal"]')).toBeDisabled();
+ await expect(form.locator('select[id$="-open"]')).toHaveValue('');
+ await form.locator('select[id$="-open"]').selectOption('07:00');
+ await form.locator('select[id$="-close"]').selectOption('15:00');
+ await form.locator('button[type="submit"]').click();
+ await expect(page.getByTestId('shift-scope')).toContainText('07:00–15:00');
+ await expect(page.locator('[data-staff-visit]')).toContainText('T1');
+ expect(await page.evaluate(key=>localStorage.getItem(key),BUSINESS_KEY)).toBeNull();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+test('staff visit shows previous unscoped notes only after explicit import, never on another shift',async({page})=>{
+ await fixtures(page);
+ await page.addInitScript(({key,saved,day})=>{
+   if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(saved));
+   localStorage.setItem('koretail-report-v1-team',JSON.stringify({version:1,title:'인계',fixed:'일반 양식',topics:[],
+     entries:{[day+'/T2/WEST']:{situation:'이전 조의 메모'}}}));
+ },{key:BUSINESS_KEY,saved:shift,day});
+ await page.goto('/ko?insight=briefing&date='+day);
+ await page.getByTestId('shift-details').locator(':scope > summary').click();
+ await page.getByRole('button',{name:'교대 인계',exact:true}).click();
+ const report=page.getByTestId('report-preview');
+ await expect(report).toContainText('일반 양식');
+ await expect(report).not.toContainText('이전 조의 메모');
+ await page.getByRole('button',{name:'같은 날짜·구역의 이전 메모 가져오기'}).click();
+ await expect(report).toContainText('이전 조의 메모');
+ await page.getByRole('button',{name:'설정 변경',exact:true}).click();
+ const settings=page.getByTestId('shift-settings');
+ await settings.locator('select[id$="-open"]').selectOption('15:00');
+ await settings.locator('select[id$="-close"]').selectOption('21:00');
+ await settings.locator('button[type="submit"]').click();
+ await page.getByRole('button',{name:'교대 인계',exact:true}).click();
+ await expect(report).not.toContainText('이전 조의 메모');
+});
+
+for (const lang of ['ko','en','ja','zh']) test('staff visit ignores previous opt-in and displays the actual analytics policy '+lang,async({page})=>{
+ await fixtures(page);
+ await page.addInitScript(()=>{
+   Object.defineProperty(navigator,'userAgent',{value:'Mobile KORETAILStaff/1.0'});
+   localStorage.setItem('koretail-analytics-consent-v1','true');
+   localStorage.setItem('koretail-shift-analytics-choice-v1','true');
+ });
+ await page.goto('/'+lang+'/more');
+ await expect(page.getByTestId('staff-analytics-off')).toBeVisible();
+ await expect(page.locator('[name="usage-analytics"],[name="briefing-analytics"]')).toHaveCount(0);
+});

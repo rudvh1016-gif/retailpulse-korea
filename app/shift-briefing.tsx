@@ -13,7 +13,8 @@ import {industryLabels,type IndustryId} from '../lib/industry-ids';
 import {buildShiftStoreChecks} from '../lib/shift-store-checks';
 import {CountryFlag} from './airport-country-flag';
 import {PrepShare} from './prep-share';
-import type {ReportFacts} from '../lib/report-writer';
+import {reportScope,type ReportFacts} from '../lib/report-writer';
+import {staffBriefing,type StaffBriefing} from '../lib/staff-briefing';
 import {buildShiftWindow,type ShiftWindowResult} from '../lib/shift-window';
 import {briefingLink,sourceLines,kstMinute,type QuickFacts,resolveShiftView,shiftReportSections,windowLines} from '../lib/shift-handoff';
 import {shiftSlots,readSlot,writeSlot,type ShiftSlot} from '../lib/shift-presets';
@@ -31,6 +32,15 @@ import type {BusinessHours,PrepTerminal} from '../lib/business-hours';
 import './shift-briefing.css';
 
 const row=(ko:string,en:string,zh:string,ja:string):Record<Lang,string>=>({ko,en,zh,ja});
+const staffCopy={
+ open:row('오픈','Opening','早班','早番'),
+ mid:row('미들','Midday','中班','中番'),
+ close:row('마감','Closing','晚班','遅番'),
+ pier:row('탑승동 · T1 전체 기준','Concourse · T1 totals','登机楼 · 按 T1 总数','搭乗棟・T1 全体の集計'),
+ reset:row('웹 설정으로 돌아가기','Back to web settings','返回网页设置','ウェブの設定に戻る'),
+ use:row('이번 근무 보기','View this shift','查看本次班次','今回の勤務を見る'),
+ single:row('이번 브리핑에만 적용됩니다.','Applies only to this briefing.','仅适用于本次简报。','今回の勤務だけに適用します。'),
+};
 const copy={
  unspecified:row('위치 미지정','Location not set','未指定位置','位置未指定'),
  storeLocation:row('매장 위치','Store location','门店位置','店舗の位置'),
@@ -129,7 +139,7 @@ function reasonText(reason:ShiftReason|null|undefined,lang:Lang){
   :reason==='BASELINE_INVALID'?copy.baselineInvalid[lang]:reason==='PENDING'?copy.loading[lang]:copy.currentUnverified[lang];
 }
 
-function ShiftSettings({chooseTerminal,lang,preferences,industry,configured,onSave,onCancel,preview=false}:{chooseTerminal?:boolean;lang:Lang;preferences:BusinessPreferences;industry:IndustryId|null;configured:boolean;onSave:(preferences:BusinessPreferences,industry:IndustryId|null,slot?:ShiftSlot|null)=>void;onCancel:()=>void;preview?:boolean}){
+function ShiftSettings({staff,chooseTerminal,lang,preferences,industry,configured,onSave,onCancel,preview=false}:{staff?:StaffBriefing;chooseTerminal?:boolean;lang:Lang;preferences:BusinessPreferences;industry:IndustryId|null;configured:boolean;onSave:(preferences:BusinessPreferences,industry:IndustryId|null,slot?:ShiftSlot|null)=>void;onCancel:()=>void;preview?:boolean}){
  const id=useId();
  const [terminal,setTerminal]=useState<BusinessPreferences['terminal']|''>(chooseTerminal?'':preferences.terminal),[side,setSide]=useState(preferences.side??'');
  const [business,setBusiness]=useState<IndustryId|''>(industry??'');
@@ -148,12 +158,12 @@ function ShiftSettings({chooseTerminal,lang,preferences,industry,configured,onSa
  const wholeDay=<label className="shift-whole-day"><input type="checkbox" checked={whole} onChange={event=>{setWhole(event.target.checked);setSlot(null);setError(false);}}/>{copy.wholeDay[lang]}</label>;
  return <form className="shift-settings" data-testid="shift-settings" onSubmit={event=>{event.preventDefault();if(!terminal)return;if(!whole&&(!open||!close)){setError(true);return;}onSave({version:1,place:'airport',terminal,side:side==='EAST'||side==='WEST'?side:null,hours:whole?null:{open,close}},business||null,whole?null:slot);}}>
   <div className="shift-settings-place">
-   <label htmlFor={`${id}-terminal`}>{copy.terminal[lang]}<select id={`${id}-terminal`} value={terminal} required onChange={event=>setTerminal(event.target.value==='T2'?'T2':'T1')}>{chooseTerminal&&<option disabled value="">선택</option>}<option value="T1">T1</option><option value="T2">T2</option></select></label>
+   <label htmlFor={`${id}-terminal`}>{copy.terminal[lang]}<select id={`${id}-terminal`} disabled={!!staff} value={terminal} required onChange={event=>setTerminal(event.target.value==='T2'?'T2':'T1')}>{chooseTerminal&&<option disabled value="">선택</option>}<option value="T1">T1</option><option value="T2">T2</option></select></label>
    <label htmlFor={`${id}-side`}>{copy.zone[lang]}<select id={`${id}-side`} value={side} onChange={event=>setSide(event.target.value==='EAST'?'EAST':event.target.value==='WEST'?'WEST':'')}><option value="">{copy.unspecified[lang]}</option><option value="WEST">{copy.west[lang]}</option><option value="EAST">{copy.east[lang]}</option></select></label>
    <label className="shift-industry-field" htmlFor={`${id}-industry`}>{copy.industry[lang]}<select id={`${id}-industry`} value={business} onChange={event=>setBusiness(event.target.value as IndustryId|'')}><option value="">{copy.selectIndustry[lang]}</option>{Object.entries(industryLabels).map(([value,label])=><option key={value} value={value}>{label[lang]}</option>)}</select></label>
   </div>
   {lang==='ko'&&!preview&&<div className="shift-time-row"><strong>근무 시간</strong>{wholeDay}</div>}
-  {lang==='ko'&&!preview&&<>
+  {lang==='ko'&&!preview&&!staff&&<>
    <div className="shift-slot" role="group" aria-label="근무 시간대">
     {([null,...shiftSlots] as const).map(name=><button key={name??'manual'} type="button" aria-pressed={!whole&&slot===name}
        onClick={()=>chooseSlot(name)}>{name??'직접 지정'}</button>)}
@@ -171,7 +181,7 @@ function ShiftSettings({chooseTerminal,lang,preferences,industry,configured,onSa
    {(lang!=='ko'||preview)&&wholeDay}
   </div>
   {error&&<p className="shift-setting-error" role="alert">{copy.required[lang]}</p>}
-  <div className="shift-settings-footer"><p>{preview?copy.previewDevice[lang]:copy.device[lang]}</p><div><button className="shift-primary" type="submit">{copy.save[lang]}</button>{configured&&<button type="button" onClick={onCancel}>{copy.cancel[lang]}</button>}</div></div>
+  <div className="shift-settings-footer"><p>{staff?staffCopy.single[lang]:preview?copy.previewDevice[lang]:copy.device[lang]}</p><div><button className="shift-primary" type="submit">{staff?staffCopy.use[lang]:copy.save[lang]}</button>{configured&&<button type="button" onClick={onCancel}>{copy.cancel[lang]}</button>}</div></div>
  </form>;
 }
 
@@ -219,6 +229,7 @@ function UpcomingDepartures({data}:{data:ShiftWindowResult}){
 }
 
 export interface ShiftBriefingViewProps {
+ staff?:StaffBriefing;
  upcoming?:ShiftWindowResult|null;
  daily?:ShiftBriefingResult['current']['destinations'];
  today?:boolean;
@@ -235,7 +246,7 @@ export interface ShiftBriefingViewProps {
 }
 
 /** The production and review pages render the same compact briefing and share document. */
-export function ShiftBriefingView({chooseTerminal,lang,day,resources,tomorrowAction,daily,today=false,upcoming=null,switchTerminal,temporary,preferences,industry,configured,result,areaReference,onSave,storageFailed=false,previousCheck=null,preview=false,businessHref}:ShiftBriefingViewProps){
+export function ShiftBriefingView({staff,chooseTerminal,lang,day,resources,tomorrowAction,daily,today=false,upcoming=null,switchTerminal,temporary,preferences,industry,configured,result,areaReference,onSave,storageFailed=false,previousCheck=null,preview=false,businessHref}:ShiftBriefingViewProps){
  const [editing,setEditing]=useState(false),[saved,setSaved]=useState(false);
  const id=useId(),format=new Intl.NumberFormat(lang,{maximumFractionDigits:1}).format;
  const current=result?.current,peak=current?.peak,destinations=current?.destinations;
@@ -293,7 +304,7 @@ export function ShiftBriefingView({chooseTerminal,lang,day,resources,tomorrowAct
  };
  const sections=lang==='ko'&&handoff?shiftReportSections(day,preferences.terminal,current?.retrievedAt??null,upcoming):null;
  const facts:ReportFacts|undefined=sections?{
-  scope:[day,preferences.terminal,preferences.side??'all'].join('/'),
+  scope:reportScope(day,preferences,industry,staff&&staff.area+'.'+staff.period),
   date:sections.date,
   groups:{
    upcoming:sections.upcoming,
@@ -307,15 +318,15 @@ export function ShiftBriefingView({chooseTerminal,lang,day,resources,tomorrowAct
  }:undefined;
  return <section className="shift-briefing" lang={lang} aria-labelledby={`${id}-title`} data-testid="shift-briefing" data-configured={configured}>
   <div className="shift-heading"><h2 id={`${id}-title`} data-heading="section" className="shift-title"><span className="heading-marker" aria-hidden="true"/>{copy.title[lang]}</h2>{configured&&<button type="button" className="shift-edit" onClick={()=>{setEditing(value=>!value);setSaved(false);}} aria-expanded={editing}>{editing?copy.cancel[lang]:copy.edit[lang]}</button>}</div>
-  {!editing&&switchTerminal}
+  {(!editing||staff)&&switchTerminal}
   {lang==='ko'&&!editing&&upcoming&&<UpcomingDepartures data={upcoming}/>}
-  {!configured&&(lang!=='ko'||!upcoming)&&<p className="shift-intro">{copy.intro[lang]}</p>}
-  {(!configured||editing)&&<ShiftSettings chooseTerminal={chooseTerminal} key={`${configured}:${editing}:${condition}`} lang={lang} preferences={preferences} industry={industry} configured={configured} preview={preview} onSave={(next,nextIndustry,slot)=>{onSave(next,nextIndustry,slot);setEditing(false);setSaved(true);}} onCancel={()=>setEditing(false)}/>}
+  {!configured&&!staff&&(lang!=='ko'||!upcoming)&&<p className="shift-intro">{copy.intro[lang]}</p>}
+  {(!configured||editing)&&<ShiftSettings staff={staff} chooseTerminal={chooseTerminal} key={`${configured}:${editing}:${condition}`} lang={lang} preferences={preferences} industry={industry} configured={configured} preview={preview} onSave={(next,nextIndustry,slot)=>{onSave(next,nextIndustry,slot);setEditing(false);setSaved(!staff);}} onCancel={()=>setEditing(false)}/>}
   {saved&&<p className="shift-save-status" role="status">{storageFailed?copy.failed[lang]:copy.saved[lang]}</p>}
   {storageFailed&&!saved&&<p className="shift-save-status" role="status">{copy.failed[lang]}</p>}
   {!configured&&resources}
   {configured&&<>
-   <div className="shift-scope" data-testid="shift-scope"><p>{shortDay(day)} · {temporary?'이번에만 보는 터미널':storageFailed&&lang==='ko'?'이번 방문의 근무 기준':copy.savedBasis[lang]}</p><p><strong className={`shift-terminal shift-terminal-${preferences.terminal}`}>{preferences.terminal}</strong><span>{preferences.side==='WEST'?copy.west[lang]:preferences.side==='EAST'?copy.east[lang]:copy.unspecified[lang]}</span><b>{hoursText(preferences,lang)}</b><span>{industry?industryLabels[industry][lang]:copy.unselected[lang]}</span></p></div>
+   <div className="shift-scope" data-testid="shift-scope"><p>{shortDay(day)} · {staff?staffCopy.single[lang]:temporary?'이번에만 보는 터미널':storageFailed&&lang==='ko'?'이번 방문의 근무 기준':copy.savedBasis[lang]}</p><p><strong className={`shift-terminal shift-terminal-${preferences.terminal}`}>{preferences.terminal}</strong><span>{preferences.side==='WEST'?copy.west[lang]:preferences.side==='EAST'?copy.east[lang]:copy.unspecified[lang]}</span><b>{hoursText(preferences,lang)}</b><span>{industry?industryLabels[industry][lang]:copy.unselected[lang]}</span></p></div>
    {!editing&&tomorrowAction}
    {lastUnchanged?<p className="shift-unchanged" role="status"><strong>{copy.unchanged[lang]}</strong><small>{copy.checked[lang]} {time(previousCheck?.checkedAt)} KST</small></p>:result?.status==='NO_CHANGE'?<p className="shift-unchanged">{copy.comparisonSame[lang]}</p>:null}
    <div className="shift-data">
@@ -352,7 +363,7 @@ export function ShiftBriefingView({chooseTerminal,lang,day,resources,tomorrowAct
     <p>{copy.limits[lang]}</p>
    </div></details>
    <p className="shift-source-line">{lang==='ko'?'인천국제공항공사 · 운항 자료 수집':copy.source[lang]} {stamp(current?.retrievedAt)} KST{current?.checkedAt&&current.checkedAt!==current.retrievedAt?' · '+copy.checked[lang]+' '+stamp(current.checkedAt)+' KST':''}</p>
-   {(!preview||count!==null)&&<PrepShare key={day+condition} compact shift={!preview} lang={lang} doc={doc}
+   {(!preview||count!==null)&&<PrepShare key={facts?.scope??day+condition} compact shift={!preview} lang={lang} doc={doc}
      handoff={handoff} facts={facts} fileName={`koretail-shift-${day}-${preferences.terminal}.png`} analytics={{language:lang,location:'airport',terminal:preferences.terminal}}/>}
    {businessHref&&<a className="shift-detail-link" href={businessHref}>{copy.more[lang]} ↗</a>}
   </>}
@@ -390,12 +401,24 @@ function TomorrowShiftBriefing({lang,day,terminal,hours,nowIso,ownsSelectedDate,
 }
 
 export default function ShiftBriefing({lang,day,resources,onDateChange,industry,onIndustryChange,selectedSummary,preferredTerminal='all',flights,weekReference,nowIso}:{resources?:ReactNode;onDateChange?:(day:string)=>void;lang:Lang;day:string;industry:IndustryId|null;onIndustryChange:(id:IndustryId|null)=>void;preferredTerminal?:'T1'|'T2'|'all';selectedSummary?:LiveSummary|null;flights:FlightsPayload|null|undefined;weekReference?:GlanceWeekReference|null;nowIso:string}){
- const stored=useBusinessPreferences(),configured=stored.saved&&stored.preferences.place==='airport';
+ const stored=useBusinessPreferences();
+ const [staff,setStaff]=useState(()=>typeof window==='undefined'?null:staffBriefing(new URL(location.href)));
+ useEffect(()=>{
+  if(staff&&location.hash==='#staff='+staff.area+'.'+staff.period){
+   window.history.replaceState(window.history.state,'',location.pathname+location.search);
+  }
+ },[staff]);
+ const configured=staff?staff.configured:stored.saved&&stored.preferences.place==='airport';
  const [slotFailed,setSlotFailed]=useState(false);
  const [visit,setVisit]=useState<string|null>(null);
  const visitKey=stored.preferences.terminal+'-'+preferredTerminal;
- const {preferences,terminal,temporary,conflict}=resolveShiftView(stored.preferences,configured,preferredTerminal,visit===visitKey&&lang==='ko');
- const switchTerminal=lang==='ko'&&conflict?<div className="shift-visit">
+ const {preferences,terminal,temporary,conflict}=staff
+  ?{preferences:staff.preferences,terminal:staff.preferences.terminal,temporary:true,conflict:false}
+  :resolveShiftView(stored.preferences,configured,preferredTerminal,visit===visitKey&&lang==='ko');
+ const switchTerminal=staff?<div className="shift-visit" data-staff-visit>
+  <strong>{staff.area==='pier'?staffCopy.pier[lang]:staff.area} · {staffCopy[staff.period][lang]}</strong>
+  <button type="button" className="shift-edit" onClick={()=>setStaff(null)}>{staffCopy.reset[lang]}</button>
+ </div>:lang==='ko'&&conflict?<div className="shift-visit">
   <p>{temporary?'저장한 시간으로 '+terminal+' 전체를 보고 있어요.':'지금은 내 설정 '+stored.preferences.terminal+' 기준이에요.'}</p>
   <button type="button" className="shift-edit" onClick={()=>setVisit(temporary?null:visitKey)}>{temporary?'내 설정 '+stored.preferences.terminal+'로 돌아가기':preferredTerminal+'로만 보기'}</button>
  </div>:null;
@@ -414,7 +437,11 @@ export default function ShiftBriefing({lang,day,resources,onDateChange,industry,
  const tomorrow=nowIso.startsWith('1970-')?null:tomorrowKst(nowIso);
  const tomorrowAction=lang==='ko'&&configured&&!temporary&&onDateChange&&tomorrow&&day===kstDayOf(nowIso)
    ?<button type="button" className="shift-edit shift-repeat" onClick={()=>onDateChange(tomorrow)}>내일도 같은 시간으로 보기</button>:null;
- return <>{slotFailed&&<p role="status">시간대 이름은 이 탭에서만 기억합니다.</p>}<ShiftBriefingView chooseTerminal={lang==='ko'&&!configured&&terminal==='all'} tomorrowAction={tomorrowAction} resources={resources} daily={daily} today={kstMinute(nowIso).slice(0,10)===day} upcoming={upcoming} switchTerminal={switchTerminal} temporary={temporary} lang={lang} day={day} preferences={preferences} industry={configured?industry:null} configured={configured} result={result} areaReference={areaReference} previousCheck={previousCheck} storageFailed={stored.storageFailed} businessHref={shareLink(siteOrigin,lang,day,{kind:'airport',terminal:preferences.terminal,side:preferences.side})} onSave={(next,nextIndustry,slot)=>{
+ return <>{slotFailed&&<p role="status">시간대 이름은 이 탭에서만 기억합니다.</p>}<ShiftBriefingView key={staff?staff.area+staff.period:"web"} staff={staff??undefined} chooseTerminal={lang==='ko'&&!configured&&terminal==='all'} tomorrowAction={tomorrowAction} resources={resources} daily={daily} today={kstMinute(nowIso).slice(0,10)===day} upcoming={upcoming} switchTerminal={switchTerminal} temporary={temporary} lang={lang} day={day} preferences={preferences} industry={staff?staff.industry:configured?industry:null} configured={configured} result={result} areaReference={areaReference} previousCheck={previousCheck} storageFailed={!staff&&stored.storageFailed} businessHref={shareLink(siteOrigin,lang,day,{kind:'airport',terminal:preferences.terminal,side:preferences.side})} onSave={(next,nextIndustry,slot)=>{
+   if(staff){
+     setStaff({...staff,configured:true,preferences:next,industry:nextIndustry});
+     return;
+   }
    setVisit(null);
    const persisted=saveBusinessPreferences(next);
    const slotSaved=!slot||!next.hours||writeSlot(slot,next.hours);

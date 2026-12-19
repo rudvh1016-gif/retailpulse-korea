@@ -169,4 +169,13 @@ for (const os of ['iphone','android']) test('Staff app keeps a single share with
   await expect(more.getByTestId('site-share')).toHaveCount(1);
   await expect(more.locator('.install-app-button')).toHaveCount(0);
   await expect(page.locator('.install-modal')).toHaveCount(0);
+  await more.getByTestId('site-share').getByRole('button').first().click();
+  const shared = await page.evaluate(() => window.siteShareCapture.shares[0]?.url);
+  expect(new URL(shared!).search).toBe('');
+  await more.getByRole('link',{name:'서비스 소개 보기',exact:true}).click();
+  await expect(page).toHaveURL(/\/service-guide(\.html)?(\?source=staff-app)?$/);
+  await expect(page.locator('.guide-install')).toHaveCount(0);
+  await page.getByRole('link',{name:'한눈에 열기',exact:true}).first().click();
+  await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
+  await expect(page.locator('.install-app-button')).toHaveCount(0);
 });

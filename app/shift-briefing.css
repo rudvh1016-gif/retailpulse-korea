@@ -358,3 +358,5 @@
 @media(min-width:680px){
  #airport-insight-briefing .shift-handoff .quick-editor fieldset>div {grid-template-columns:repeat(auto-fit,minmax(134px,1fr))}
 }
+/* The tab's usual subtitle describes the saved web shift, not an app visit. */
+.airport-insight-shell:has([data-staff-visit]) #airport-insight-tab-briefing small {display:none}

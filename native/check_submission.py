@@ -8,6 +8,7 @@ import re
 import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
+import zipfile
 
 ROOT = Path(__file__).resolve().parent
 # Same local tool as staff-app-check.yml. Never run a JAR from the supplied bundle.
@@ -23,7 +24,7 @@ def require(ok, message):
 def check_id(platform, ids):
     segment = r"[A-Za-z][A-Za-z0-9_]*" if platform == "Android" else r"[A-Za-z0-9][A-Za-z0-9-]*"
     require(len(set(ids)) == 1 and re.fullmatch(segment + r"(?:\." + segment + r")+", ids[0])
-            and not TEMP_IDS.intersection(re.split(r"[._-]", ids[0].lower())),
+            and not TEMP_IDS.intersection(part.rstrip("0123456789") for part in re.split(r"[._-]", ids[0].lower())),
             "정식 식별자와 콘솔 등록 확인 필요")
     return ids[0]
 
@@ -94,10 +95,53 @@ def check_aab(aab, tool, pin, settings):
     require(app is not None and app.get(ns+"label") == "@string/app_name"
             and all(app.get(ns+flag, "false") == "false" for flag in ("debuggable", "testOnly")),
             "배포용 앱 이름과 빌드 설정 확인 필요")
+    # Recheck the actual signed file. The unsigned CI candidate may have a different manifest.
+    sdk = manifest.find("uses-sdk")
+    require(sdk is not None and sdk.get(ns+"minSdkVersion") == "26"
+            and int(sdk.get(ns+"targetSdkVersion", "0")) >= 36, "Android 최소 버전·대상 API 36 이상 확인 필요")
+    permissions = {e.get(ns+"name") for e in manifest if e.tag.startswith("uses-permission")}
+    allowed = {package + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+               "android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE"}
+    require(permissions <= allowed, "Android 권한 추가 시 개인정보 검토 필요")
+    require(all(app.get(ns+flag) == "false" for flag in ("allowBackup", "usesCleartextTraffic")),
+            "Android 백업과 평문 통신 비활성화 확인 필요")
+    exported = [(e.tag, e.get(ns+"name")) for e in app if e.get(ns+"exported") == "true"
+                and not e.get(ns+"permission")]
+    require(exported == [("activity", "com.koretaildata.worker.BriefingActivity")],
+            "Android 외부 공개 구성요소 확인 필요")
+    with zipfile.ZipFile(aab) as bundle_file:
+        require(not any(name.lower().endswith(".so") for name in bundle_file.namelist()),
+                "네이티브 라이브러리 추가 시 16 KB 정렬 확인 필요")
     names = run(*java, "dump", "resources", bundle, "--resource=string/app_name", "--values")
     labels = dict(re.findall(r'([^\n\t]+) - \[STR\] "([^"]*)"', names.decode()))
     expected = {f'locale: "{lang}"': "KORETAIL" for lang in ("en", "ja", "zh")}
     require(labels == {"(default)": "코리테일", **expected}, "앱 표시 이름 불일치")
+
+
+def check_ios_privacy(app, info):
+    require("NSMicrophoneUsageDescription" not in info, "마이크 사용 여부 재검토 필요")
+    purpose = "NSCameraUsageDescription"
+    require(isinstance(info.get(purpose), str) and info[purpose].strip(), "카메라 사용 목적 필요")
+    for language in ("ko", "en", "zh-Hans", "ja"):
+        path = app / (language + ".lproj") / "InfoPlist.strings"
+        require(path.is_file(), f"{language} 카메라 사용 목적 번역 파일 필요")
+        # Xcode can emit a binary plist or a text .strings resource.
+        try:
+            strings = plistlib.loads(path.read_bytes())
+        except plistlib.InvalidFileException:
+            strings = plistlib.loads(run("/usr/bin/plutil", "-convert", "xml1", "-o", "-", path))
+        require(isinstance(strings, dict) and isinstance(strings.get(purpose), str)
+                and strings[purpose].strip(), f"{language} 카메라 사용 목적 번역 필요")
+    path = app / "PrivacyInfo.xcprivacy"
+    require(path.is_file(), "iPhone 개인정보 매니페스트 누락")
+    privacy = plistlib.loads(path.read_bytes())
+    require(isinstance(privacy, dict) and privacy.get("NSPrivacyTracking") is False
+            and not privacy.get("NSPrivacyTrackingDomains")
+            and any(isinstance(item, dict)
+                    and item.get("NSPrivacyAccessedAPIType") == "NSPrivacyAccessedAPICategoryUserDefaults"
+                    and "CA92.1" in item.get("NSPrivacyAccessedAPITypeReasons", [])
+                    for item in privacy.get("NSPrivacyAccessedAPITypes", [])),
+            "iPhone 개인정보 매니페스트와 설정 저장 목적 재검토 필요")
 
 
 def check_archive(archive, pin, project):
@@ -111,6 +155,12 @@ def check_archive(archive, pin, project):
             and info.get("CFBundleDisplayName") == "코리테일", "앱 이름, 식별자 또는 버전 불일치")
     sdk = re.match(r"iphoneos([0-9]+)", info.get("DTSDKName", ""))
     require(sdk and int(sdk[1]) >= 26, "iOS 26 이상 실기기 SDK 필요")
+    xcode = info.get("DTXcode", "")
+    require(re.fullmatch(r"[0-9]{4}", xcode) and int(xcode) >= 2600, "Xcode 26 이상 필요")
+    minimum = info.get("MinimumOSVersion", "")
+    require(minimum == project["IPHONEOS_DEPLOYMENT_TARGET"] and int(minimum.split(".")[0]) >= 13,
+            "iOS 최소 지원 버전 확인 필요")
+    check_ios_privacy(app, info)
     codesign = "/usr/bin/codesign"
     run(codesign, "--verify", "--strict", "--deep", "--test-requirement=anchor apple generic", app)
     with tempfile.TemporaryDirectory() as folder:
@@ -158,7 +208,7 @@ def main(argv=None):
                 check_id(platform, ids)
                 if args.aab:
                     check_aab(args.aab, args.bundletool, args.upload_sha256, dict(fields))
-        except (OSError, ValueError, KeyError, TypeError, ET.ParseError, plistlib.InvalidFileException) as error:
+        except (OSError, ValueError, KeyError, TypeError, ET.ParseError, plistlib.InvalidFileException, zipfile.BadZipFile) as error:
             errors.append(platform+" · "+(str(error) if type(error) is ValueError else "빌드 또는 설정 파일 확인 필요"))
     if errors:
         print("\n".join("BLOCKED · "+s for s in errors))

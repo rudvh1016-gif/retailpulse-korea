@@ -30,18 +30,21 @@ const result=await build({
 const output=[result].flat().flatMap(x=>x.output);
 const entry=output.find(x=>x.type==='chunk' && x.isEntry);
 let styles=output.find(x=>x.fileName.endsWith('.css')).source;
-const pattern=/url\(["']?(\/(?:fonts\/[\w./-]+\.woff2|kori-[\w-]+\.webp))(?:\?v=[a-z0-9]+)?["']?\)/g;
+// The site's existing system-ui fallback handles ko/en/ja/zh on iPhone.
+// Discard only offline web-font declarations before inlining the artwork.
+styles=styles.replace(/@font-face\s*\{[^{}]*\}/gi,rule=>rule.includes('/fonts/')?'':rule);
+const pattern=/url\(["']?(\/kori-[\w-]+\.webp)(?:\?v=[a-z0-9]+)?["']?\)/g;
 const embedded=new Map();
 for(const [,path] of styles.matchAll(pattern)){
   if(embedded.has(path))continue;
   const encoded=(await readFile(resolve(repo,'public','.'+path))).toString('base64');
-  embedded.set(path,'url(data:'+(path.endsWith('woff2')?'font/woff2':'image/webp')+';base64,'+encoded+')');
+  embedded.set(path,'url(data:image/webp;base64,'+encoded+')');
 }
 styles=styles.replace(pattern,(_,path)=>embedded.get(path));
 for(const name of ['PRETENDARD-OFL-1.1.txt','NOTO-CJK-OFL-1.1.txt','NOTO-SANS-OFL-1.1.txt','famicons-MIT.txt','ionicons-MIT.txt']){
  await copyFile(resolve(repo,'docs/licenses',name),resolve(web,name));
 }
-if (!styles.includes('.bottom-nav')||!styles.includes('data:image/webp')||!entry) throw Error('Incomplete offline package');
-const html='<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; font-src data:; connect-src \'none\'"><style>'+styles+'</style><body><div id="root"></div><script>'+entry.code.replace(/<\/script/gi,'<\\/script')+'</script></body></html>';
+if (styles.includes('.woff2')||!styles.includes('.bottom-nav')||!styles.includes('data:image/webp')||!entry) throw Error('Incomplete offline package');
+const html='<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; font-src \'none\'; connect-src \'none\'"><style>'+styles+'</style><body><div id="root"></div><script>'+entry.code.replace(/<\/script/gi,'<\\/script')+'</script></body></html>';
 await writeFile(resolve(web,'offline.html'),html);
-console.log('Shared client, inline styles, fonts, icon and local offline page ready',html.length);
+console.log('Shared client, inline styles, system fonts, icon and local offline page ready',html.length);

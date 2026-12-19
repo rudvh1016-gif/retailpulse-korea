@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { inStaffApp, markStaffGuide } from "../lib/staff-app";
 import { trackPersonalEvent } from "../lib/personal-analytics";
 import {
   detectInstallPlatform,
@@ -74,14 +75,6 @@ function subscribeToNothing() {
   return () => {};
 }
 
-// Android Custom Tabs keep the document's initial navigation entry on SPA transitions.
-// Do not store this presentation hint in a user's normal browser preferences.
-function inStaffApp() {
-  if (navigator.userAgent.includes("KORETAILStaff/")) return true;
-  const url = performance.getEntriesByType("navigation")[0]?.name ?? location.href;
-  return new URL(url).searchParams.get("source") === "staff-app";
-}
-
 function CopyAddress({lang,ios}:{lang:InstallLang;ios:boolean}) {
   const [result,setResult]=useState<"copied"|"manual"|null>(null);
   const address="https://koretaildata.com/"+lang;
@@ -145,6 +138,13 @@ function InstallSteps({lang,platform,userAgent,onInstall}:{lang:InstallLang;plat
 // The toolbar moves between the header and the home page. Keep the one-shot
 // browser event in the app shell so changing views cannot lose it.
 export function useInstallPrompt() {
+  const native = useSyncExternalStore(subscribeToNothing, inStaffApp, () => false);
+  useEffect(() => {
+    if (!native || navigator.userAgent.includes("KORETAILStaff/")) return;
+    document.addEventListener("click", markStaffGuide, true);
+    return () => document.removeEventListener("click", markStaffGuide, true);
+  }, [native]);
+
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
   // Set when the install completes in THIS tab, which stays a browser tab —
   // its display mode does not change, so the event is the only evidence.
@@ -166,11 +166,11 @@ export function useInstallPrompt() {
     };
   }, []);
 
-  return { installed, deferred, setDeferred, setJustInstalled };
+  return { native, installed, deferred, setDeferred, setJustInstalled };
 }
 
 export function InstallAppButton({ lang, prompt, more = false }: { lang: InstallLang; prompt: ReturnType<typeof useInstallPrompt>; more?: boolean }) {
-  const native = useSyncExternalStore(subscribeToNothing, inStaffApp, () => false);
+  const { native } = prompt;
   const guide = installGuide(lang);
   const compactLabel = { ko: '앱 설치', en: 'Install', zh: '安装', ja: '追加' }[lang];
   const [open, setOpen] = useState(false);

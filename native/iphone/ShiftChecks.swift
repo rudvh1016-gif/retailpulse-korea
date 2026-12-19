@@ -17,6 +17,9 @@ struct ShiftChecks {
             mask = raw
         } else { mask = 0 }
     }
+    static let memoLimit = 300
+    static func memoRemaining(_ text: String) -> Int { memoLimit - text.count }
+
     static func clearSettings(in defaults: UserDefaults) {
         for key in ["shift.area","shift.period","shift.checks"] { defaults.removeObject(forKey:key) }
     }

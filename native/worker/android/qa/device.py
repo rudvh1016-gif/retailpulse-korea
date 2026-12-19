@@ -8,11 +8,13 @@ from pathlib import Path
 def adb(*args):
     return subprocess.check_output(["adb", *args], timeout=32)
 
-def find(**where):
+def find(contains=None, **where):
     for _ in range(7):
         adb("shell","uiautomator","dump","/sdcard/screen.xml")
         xml = ET.fromstring(adb("exec-out","cat","/sdcard/screen.xml"))
         for node in xml.iter("node"):
+            if contains and contains not in node.get("text", ""):
+                continue
             if all(node.get(key) == value for key,value in where.items()):
                 return node
         time.sleep(1)
@@ -71,8 +73,28 @@ try:
     tap(find(text="인계 내용 공유"))
     find(text="인계 미리보기")
     find(text="공유창 열기")
+    # Edit a synthetic note and check that preview and input agree. Never choose a recipient.
+    tap(find(**{"class":"android.widget.EditText"}))
+    adb("shell","input","text","4321")
+    find(text="4321", **{"class":"android.widget.EditText"})
+    # Density changes recreate the activity and must retain the in-memory editor.
+    adb("shell","wm","density","350")
+    time.sleep(2)
+    find(text="4321", **{"class":"android.widget.EditText"})
+    find(contains="4321", **{"class":"android.widget.TextView"})
     tap(find(text="취소"))
+    tap(find(text="계속 작성"))
+    find(contains="4321", **{"class":"android.widget.TextView"})
+    tap(find(text="취소"))
+    tap(find(text="지우기"))
+    adb("shell","wm","density","340")
+    time.sleep(2)
     assert first().get("checked") == "true"
+    tap(find(text="미들"))
+    tap(find(text="오픈 근무 미확인 항목 3개 보기"))
+    find(contains="이 기기에서 체크하지 않은 항목")
+    tap(find(text="닫기"))
+    tap(find(text="오픈"))
     tap(find(text="선택한 조 초기화"))
     tap(find(text="취소"))
     assert first().get("checked") == "true"
@@ -88,7 +110,14 @@ try:
     tap(find(text="공항 자료 출처"))
     find(text="항공편 운항 정보")
     tap(find(text="닫기"))
-    print("Offline launch, check, area isolation, app restart, locale, handover, reset and sources passed")
+    # 1080px at 540dpi gives 320dp. Verify the compact picker without scaling screenshots.
+    adb("shell","wm","density","540")
+    time.sleep(2)
+    tap(find(text="근무 구역 · T2 변경"))
+    tap(find(text="탑승동"))
+    find(text="근무 구역 · 탑승동 변경")
+    find(text="근무조 · 마감 변경")
+    print("Offline launch, check, area isolation, app restart, locale, handover, recreation, previous shift, reset, sources and small picker passed")
 except Exception:
     snapshot("android-failure")
     print(adb("logcat","-d","-b","crash","-t","70").decode())

@@ -245,7 +245,7 @@ test("install starts More, stays out of Glance and remains available in other he
   const signals = await read("../app/live-signals.tsx");
   const airportSignals = await read("../app/airport-live-signals.tsx");
   const css = await read("../app/globals.css");
-  assert.match(app, /const headerInstall = view !== "airport-glance" && view !== "more";/);
+  assert.match(app, /const headerInstall = !installPrompt\.native && view !== "airport-glance" && view !== "more";/);
   assert.match(app, /lang!=='ko'&&headerInstall&&<InstallAppButton[^>]+\/>}\s*<AirportDutyFreeExchange lang=\{lang\}/);
   assert.match(app, /<details[^>]*className="kt-preferences"[\s\S]*?\{headerInstall&&<InstallAppButton[^>]+\/>}\{languageMenu\}/);
   assert.match(app, /className="view-section more-view">\s*<InstallAppButton lang=\{lang\} prompt=\{installPrompt\} more \/>/);

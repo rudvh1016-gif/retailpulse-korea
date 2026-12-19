@@ -5,8 +5,17 @@ enum BridgePolicy {
     static let home: URL = {
         let language = Locale.preferredLanguages.first?.prefix(2).lowercased() ?? "ko"
         let path = ["ko","en","zh","ja"].contains(language) ? language : "ko"
-        return URL(string: "https://koretaildata.com/"+path)!
+        return URL(string: "https://koretaildata.com/"+path+"?entry=glance")!
     }()
+    // Only the area and shift enums go into the fragment. No dates, notes or identifiers.
+    static func briefing(_ shift: ShiftChecks) -> URL {
+        let area = ["T1","pier","T2"][shift.area]
+        let period = ["open","mid","close"][shift.period]
+        var url = URLComponents(url:home,resolvingAgainstBaseURL:false)!
+        url.query = "insight=briefing"
+        url.fragment = "staff=\(area).\(period)"
+        return url.url!
+    }
     static func https(_ url: URL) -> Bool {
         url.scheme == "https" && url.host != nil && url.user == nil && url.password == nil && url.port == nil
     }
@@ -79,6 +88,14 @@ enum AppText {
         "Your note is included when sharing. It clears when you close this sheet or at midnight in Korea. Leave out personal data.",
         "分享时会包含备注。关闭此页或到韩国时间午夜后备注将清除。请勿填写个人信息。",
         "メモは共有内容に含まれます。この画面を閉じるか韓国時間の午前0時に消去されます。個人情報は入力しないでください。")
+    static let discard = localized("메모 지우고 나가기","Discard notes and leave","放弃备注并退出","メモを削除して閉じる")
+    static let discardWarning = localized(
+        "모든 구역과 근무조의 인계 메모가 지워집니다. 체크한 항목은 그대로 남습니다.",
+        "This clears handover notes for every area and shift. Your checklist stays saved.",
+        "这将清除所有区域和班次的交接备注，已勾选的项目会保留。",
+        "全エリア・全シフトの引き継ぎメモが消えます。チェックした項目は残ります。")
+    static let keepEditing = localized("계속 작성","Keep editing","继续编辑","編集を続ける")
+    static let overLimit = localized("공유하려면 300자 이내로 줄여 주세요.","Shorten your note to 300 characters to share.","分享前请将备注缩短至300字以内。","共有するには300文字以内にしてください。")
     static let erase = localized("앱 데이터 모두 지우기", "Clear all app data", "清除所有应用数据", "アプリの全データを消去")
     static let scope = localized(
         "이 앱에 저장된 근무 설정, 체크 목록, 인계·보고 양식과 기록, 예보를 지웁니다. 복구할 수 없습니다. Safari와 이미 공유한 파일은 그대로 남습니다.",

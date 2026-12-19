@@ -10,7 +10,14 @@
     <string name="preview">交接预览</string>
     <string name="notes">注意事项</string>
     <string name="memo_hint">补充事项（选填）</string>
-    <string name="memo_privacy">应用不会保存备注。请勿输入姓名、联系方式、护照或机票信息。</string>
+    <string name="memo_privacy">关闭预览会清除备注。请勿输入姓名、联系方式、护照或机票信息。</string>
     <string name="send">打开分享菜单</string>
     <string name="new_day">韩国时间已进入新的一天，请重新确认当日清单。</string>
+    <string name="change_selection">更改%1$s · %2$s</string>
+    <string name="earlier">查看%1$s未确认的 %2$d 项</string>
+    <string name="earlier_hint">今天此设备上未勾选以下事项。请向上一班确认实际处理情况。</string>
+    <string name="note_count">%1$d / %2$d 字</string>
+    <string name="note_too_long">已输入 %1$d 字，请缩短至 %2$d 字以内。</string>
+    <string name="discard_message">要舍弃正在编辑的备注吗？</string>
+    <string name="keep_editing">继续编辑</string>
 </resources>

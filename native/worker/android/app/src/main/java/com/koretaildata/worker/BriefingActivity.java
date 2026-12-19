@@ -14,7 +14,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.text.InputFilter;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
@@ -49,7 +50,7 @@ public final class BriefingActivity extends Activity {
     private final Handler timer = new Handler(Looper.getMainLooper());
     private final Runnable tick = new Runnable() {
         @Override public void run() {
-            if (checks.refresh(Instant.now())) render();
+            refreshDay();
             timer.postDelayed(this, 10000);
         }
     };
@@ -63,7 +64,24 @@ public final class BriefingActivity extends Activity {
     private int area, period;
     private TextView status, date;
     private ProgressBar progress;
-    private Button reset;
+    private Button reset, earlier;
+    private final Button[] compact = new Button[2];
+    private int renderedArea = -1, renderedPeriod = -1;
+    private String renderedDay;
+    private Draft draft;
+    private AlertDialog previewDialog, discardDialog;
+
+    // Rotation only. Never put the draft in saved state, preferences, a URL or backup.
+    private static final class Draft {
+        final String day;
+        final int area, period;
+        String note = "";
+        Draft(String day, int area, int period) {
+            this.day = day;
+            this.area = area;
+            this.period = period;
+        }
+    }
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -85,6 +103,24 @@ public final class BriefingActivity extends Activity {
         shifts = new String[]{t("open"), t("mid"), t("close")};
         buildScreen();
         render();
+        Draft previous = (Draft)getLastNonConfigurationInstance();
+        if (previous != null && previous.day.equals(checks.day())
+                && previous.area == area && previous.period == period) {
+            editHandover(previous);
+        }
+    }
+
+    @Override public Object onRetainNonConfigurationInstance() { return draft; }
+
+    @Override protected void onDestroy() {
+        closePreview();
+        super.onDestroy();
+    }
+
+    private boolean refreshDay() {
+        if (!checks.refresh(Instant.now())) return false;
+        render();
+        return true;
     }
 
     private int selection(String key) {
@@ -120,9 +156,13 @@ public final class BriefingActivity extends Activity {
         return group;
     }
 
-    private LinearLayout buttonGroup(LinearLayout parent, int top) {
+    private boolean compactSelectors() {
         android.content.res.Configuration config = getResources().getConfiguration();
-        return box(parent,config.fontScale <= 1.25f && config.screenWidthDp >= 340,top);
+        return config.fontScale > 1.25f || config.screenWidthDp < 340;
+    }
+
+    private LinearLayout buttonGroup(LinearLayout parent, int top) {
+        return box(parent,!compactSelectors(),top);
     }
 
     private TextView label(LinearLayout parent, String text, int size, boolean bold) {
@@ -157,16 +197,27 @@ public final class BriefingActivity extends Activity {
         return view;
     }
 
+    private void choose(int group, int index) {
+        if (group == 0) area = index; else period = index;
+        render();
+    }
+
     private void selector(LinearLayout root, int group, String name, String[] items) {
-        label(box(root,false,14),name,14,true);
-        LinearLayout row = buttonGroup(root,6);
+        if (compactSelectors()) {
+            compact[group] = button(box(root,false,6),"",false,v ->
+                    new AlertDialog.Builder(this).setTitle(name)
+                            .setSingleChoiceItems(items,group == 0 ? area : period,(dialog,index) -> {
+                                choose(group,index);
+                                dialog.dismiss();
+                            }).setNegativeButton(t("cancel"),null).show());
+            return;
+        }
+        label(box(root,false,12),name,14,true);
+        LinearLayout row = box(root,true,4);
         style(row,PANEL,14);
         for (int i = 0; i < items.length; i++) {
             final int index = i;
-            Button option = button(row,items[i],false,v -> {
-                if (group == 0) area = index; else period = index;
-                render();
-            });
+            Button option = button(row,items[i],false,v -> choose(group,index));
             option.setContentDescription(name+" · "+items[i]);
             options[group][i] = option;
         }
@@ -194,7 +245,7 @@ public final class BriefingActivity extends Activity {
         label(head," KORETAIL",19,true);
         date = label(box(root,false,12),"",13,false);
         LinearLayout quick = buttonGroup(root,8);
-        button(quick,t("brief"),true,v -> open("/"+language+"?insight=briefing"));
+        button(quick,t("brief"),true,v -> open("/"+language+"?insight=briefing#"+checks.staffFragment()));
         button(quick,t("airport"),false,v -> open("/"+language+"/airport"));
         label(box(root,false,8),getString(R.string.independent),13,false);
         label(box(root,false,16),t("title"),23,true);
@@ -219,8 +270,7 @@ public final class BriefingActivity extends Activity {
             check.setPadding(dp(6),dp(6),0,dp(6));
             check.setButtonTintList(ColorStateList.valueOf(BLUE));
             check.setOnClickListener(v -> {
-                checks.refresh(Instant.now());
-                checks.toggle(task);
+                checks.toggleToday(task,Instant.now());
                 render();
             });
             card.addView(check,-1,-2);
@@ -229,10 +279,11 @@ public final class BriefingActivity extends Activity {
         LinearLayout actions = buttonGroup(root,10);
         button(actions,t("share"),true,v -> share());
         reset = button(actions,t("reset"),false,v -> confirmClear());
+        earlier = button(root,"",false,v -> earlierShift());
         label(box(root,false,8),t("note"),13,false);
         label(box(root,false,18),t("live"),17,true);
         LinearLayout links = buttonGroup(root,8);
-        button(links,t("home"),false,v -> open("/"+language));
+        button(links,t("home"),false,v -> open("/"+language+"?insight=overview"));
         button(links,t("countries"),false,v -> open("/"+language+"/airport-countries"));
         button(links,t("prep"),false,v -> open("/"+language+"/airport-prepare"));
         LinearLayout footer = buttonGroup(root,6);
@@ -245,7 +296,8 @@ public final class BriefingActivity extends Activity {
             scroll.post(() -> {
                 android.view.WindowInsetsController controller = scroll.getWindowInsetsController();
                 if (controller != null) {
-                    int light = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
+                    int light = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                            | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
                     controller.setSystemBarsAppearance(light, light);
                 }
             });
@@ -259,25 +311,58 @@ public final class BriefingActivity extends Activity {
         checks.select(area,period);
         prefs.edit().putInt("area",area).putInt("period",period)
                 .putString("day",checks.day()).putLong("checks",checks.checks()).apply();
-        for (int group = 0; group < 2; group++) {
-            for (int i = 0; i < 3; i++) {
-                boolean active = i == (group == 0 ? area : period);
-                Button option = options[group][i];
-                option.setSelected(active);
-                option.setTextColor(active ? BLUE : MUTED);
-                style(option,active ? PAPER : PANEL,12);
+        boolean newDay = renderedDay != null && !checks.day().equals(renderedDay);
+        if (newDay) {
+            closePreview();
+            Toast.makeText(this,R.string.new_day,Toast.LENGTH_LONG).show();
+        }
+        boolean changed = area != renderedArea || period != renderedPeriod || newDay;
+        if (changed) {
+            for (int group = 0; group < 2; group++) {
+                int selected = group == 0 ? area : period;
+                if (compact[group] != null) {
+                    String name = group == 0 ? t("place") : t("shift");
+                    String value = group == 0 ? places[area] : shifts[period];
+                    compact[group].setText(getString(R.string.change_selection,name,value));
+                    continue;
+                }
+                for (int i = 0; i < 3; i++) {
+                    boolean active = i == selected;
+                    Button option = options[group][i];
+                    option.setSelected(active);
+                    option.setTextColor(active ? BLUE : MUTED);
+                    style(option,active ? PAPER : PANEL,12);
+                }
             }
+            date.setText(getString(R.string.shift_date,checks.day()));
+            JSONArray tasks = strings.optJSONArray("tasks").optJSONArray(period);
+            for (int i = 0; i < rows.length; i++) rows[i].setText(tasks.optString(i));
+            renderedArea = area;
+            renderedPeriod = period;
+            renderedDay = checks.day();
+            int pending = checks.previousPending();
+            earlier.setVisibility(pending == 0 ? View.GONE : View.VISIBLE);
+            if (pending != 0) earlier.setText(getString(R.string.earlier,shifts[period-1],Integer.bitCount(pending)));
         }
-        date.setText(getString(R.string.shift_date,checks.day()));
-        JSONArray tasks = strings.optJSONArray("tasks").optJSONArray(period);
-        for (int i = 0; i < rows.length; i++) {
-            rows[i].setText(tasks.optString(i));
-            rows[i].setChecked(checks.done(i));
-        }
+        for (int i = 0; i < rows.length; i++) rows[i].setChecked(checks.done(i));
         status.setText(summary());
-        progress.setProgress(checks.count(),true);
+        progress.setProgress(checks.count(),!changed && android.animation.ValueAnimator.areAnimatorsEnabled());
         reset.setEnabled(checks.count() > 0);
         reset.setAlpha(reset.isEnabled() ? 1f : 0.55f);
+    }
+
+    private void earlierShift() {
+        if (refreshDay()) return;
+        int pending = checks.previousPending();
+        if (pending == 0) return;
+        JSONArray tasks = strings.optJSONArray("tasks").optJSONArray(period-1);
+        StringBuilder message = new StringBuilder(getString(R.string.earlier_hint));
+        for (int i = 0; i < rows.length; i++) {
+            if ((pending & (1 << i)) != 0) message.append("\n\n• ").append(tasks.optString(i));
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(places[area]+" · "+shifts[period-1]+" · "+checks.day())
+                .setMessage(message).setNegativeButton(t("back"),null).show();
     }
 
     private void confirmClear() {
@@ -299,15 +384,23 @@ public final class BriefingActivity extends Activity {
     }
 
     private void share() {
-        if (checks.refresh(Instant.now())) render();
-        String day = checks.day();
+        if (!refreshDay()) editHandover(new Draft(checks.day(),area,period));
+    }
+
+    private void editHandover(Draft current) {
+        draft = current;
         String[] tasks = new String[rows.length];
         for (int i = 0; i < rows.length; i++) tasks[i] = rows[i].getText().toString();
         String scope = summary();
         String notes = getString(R.string.notes);
         ScrollView scroll = new ScrollView(this);
         LinearLayout body = dialogBody(scroll);
-        TextView preview = label(body,checks.handover(scope,tasks,t("pending"),t("all"),notes,""),15,true);
+        TextView preview = label(body,"",15,true);
+        preview.setSaveEnabled(false);
+        preview.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            preview.setImportantForContentCapture(View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS);
+        }
         preview.setLineSpacing(dp(3),1);
         preview.setPadding(dp(12),dp(12),dp(12),dp(12));
         style(preview,PANEL,12);
@@ -322,7 +415,8 @@ public final class BriefingActivity extends Activity {
         memo.setMinLines(2);
         memo.setMaxLines(5);
         memo.setGravity(Gravity.TOP | Gravity.START);
-        memo.setFilters(new InputFilter[]{new InputFilter.LengthFilter(300)});
+        memo.setText(current.note);
+        memo.setSelection(memo.length());
         memo.setSaveEnabled(false);
         memo.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -330,22 +424,62 @@ public final class BriefingActivity extends Activity {
         }
         memo.setImeOptions(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
         body.addView(memo,-1,-2);
+        TextView count = label(body,"",13,false);
         label(body,getString(R.string.memo_privacy),13,false);
         AlertDialog dialog = new AlertDialog.Builder(this).setTitle(R.string.preview).setView(scroll)
-                .setNegativeButton(t("cancel"),null)
-                .setPositiveButton(R.string.send,(d,id) -> {
-                    checks.refresh(Instant.now());
-                    if (!day.equals(checks.day())) {
-                        render();
-                        Toast.makeText(this,R.string.new_day,Toast.LENGTH_LONG).show();
-                        return;
-                    }
-                    String text = checks.handover(scope,tasks,t("pending"),t("all"),notes,memo.getText().toString());
-                    sendHandover(text);
-                }).create();
+                .setNegativeButton(t("cancel"),null).setPositiveButton(R.string.send,null).create();
+        previewDialog = dialog;
         dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+        dialog.setCanceledOnTouchOutside(false);
+        dialog.setOnCancelListener(d -> { if (draft == current) requestClose(); });
         dialog.show();
+        Button send = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(v -> requestClose());
+        send.setOnClickListener(v -> {
+            if (!refreshDay() && draft == current) sendHandover(preview.getText().toString());
+        });
+        // Keep editing after the system share sheet closes or is cancelled.
+        Runnable update = () -> {
+            current.note = memo.getText().toString();
+            int length = ShiftChecks.noteLength(current.note);
+            boolean valid = length <= ShiftChecks.NOTE_LIMIT;
+            send.setEnabled(valid);
+            count.setText(getString(valid ? R.string.note_count : R.string.note_too_long,length,ShiftChecks.NOTE_LIMIT));
+            count.setTextColor(valid ? MUTED : 0xffa72138);
+            preview.setText(valid ? checks.handover(scope,tasks,t("pending"),t("all"),notes,current.note)
+                    : getString(R.string.note_too_long,length,ShiftChecks.NOTE_LIMIT));
+        };
+        memo.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s,int start,int count,int after) {}
+            @Override public void onTextChanged(CharSequence s,int start,int before,int count) {}
+            @Override public void afterTextChanged(Editable s) { update.run(); }
+        });
+        update.run();
+    }
+
+    private void requestClose() {
+        if (draft == null || draft.note.trim().isEmpty()) {
+            closePreview();
+            return;
+        }
+        discardDialog = new AlertDialog.Builder(this).setMessage(R.string.discard_message)
+                .setNegativeButton(R.string.keep_editing,(d,id) -> resumePreview())
+                .setPositiveButton(t("clear"),(d,id) -> closePreview())
+                .setOnCancelListener(d -> resumePreview()).show();
+    }
+
+    private void resumePreview() {
+        discardDialog = null;
+        if (draft != null && !refreshDay() && !previewDialog.isShowing()) previewDialog.show();
+    }
+
+    private void closePreview() {
+        draft = null;
+        if (discardDialog != null) discardDialog.dismiss();
+        if (previewDialog != null) previewDialog.dismiss();
+        discardDialog = null;
+        previewDialog = null;
     }
 
     private void sendHandover(String text) {
@@ -376,10 +510,8 @@ public final class BriefingActivity extends Activity {
     }
 
     private void open(String path) {
-        Uri location = Uri.parse("https://koretaildata.com"+path);
-        if (!path.equals("/support") && !path.equals("/privacy")) {
-            location = location.buildUpon().appendQueryParameter("source","staff-app").build();
-        }
+        Uri location = Uri.parse("https://koretaildata.com"+path).buildUpon()
+                .appendQueryParameter("source","staff-app").build();
         openLink(location);
     }
 

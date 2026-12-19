@@ -71,3 +71,17 @@ precondition(BridgePolicy.temporaryExport(URL(fileURLWithPath:name+".json")))
 precondition(BridgePolicy.temporaryExport(URL(fileURLWithPath:name+".png")))
 precondition(!BridgePolicy.temporaryExport(URL(fileURLWithPath:name+".txt")))
 precondition(!BridgePolicy.temporaryExport(URL(fileURLWithPath:"Koretail-test.json")))
+
+precondition(BridgePolicy.home.query == "entry=glance")
+for area in 0...2 {
+    for period in 0...2 {
+        let target = BridgePolicy.briefing(ShiftChecks(day, area, period, ""))
+        precondition(BridgePolicy.site(target) && target.path == BridgePolicy.home.path)
+        precondition(target.query == "insight=briefing")
+        precondition(target.fragment == "staff="+["T1","pier","T2"][area]+"."+["open","mid","close"][period])
+    }
+}
+precondition(ShiftChecks.memoRemaining(String(repeating:"가",count:300)) == 0)
+precondition(ShiftChecks.memoRemaining(String(repeating:"가",count:301)) == -1)
+precondition(ShiftChecks.memoRemaining("🇰🇷") == 299)
+print("Direct app launch, shift handoff and memo boundaries passed.")

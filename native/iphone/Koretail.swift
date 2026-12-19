@@ -16,6 +16,7 @@ struct KoretailApp: App {
 private struct StaffRoot: View {
     // If the OS closes the process mid-reset, finish before starting another website session.
     @AppStorage("shift.erasePending") private var erasing = false
+    @State private var briefing: URL?
 
     var body: some View {
         if erasing {
@@ -30,16 +31,28 @@ private struct StaffRoot: View {
             }
         } else {
             VStack(spacing:0) {
-                ShiftBoard(clearAppData:{ erasing = true })
-                MobileWeb()
+                ShiftBoard(openBriefing:{ briefing = $0 },clearAppData:{
+                    briefing = nil
+                    erasing = true
+                })
+                MobileWeb(briefing:$briefing)
             }
         }
     }
 }
 
 private struct MobileWeb: UIViewControllerRepresentable {
+    @Binding var briefing: URL?
     func makeUIViewController(context: Context) -> SiteController { SiteController() }
-    func updateUIViewController(_ controller: SiteController, context: Context) {}
+    func updateUIViewController(_ controller: SiteController, context: Context) {
+        guard let target = briefing else { return }
+        // Clear the one-use intent outside SwiftUI's update cycle, including for repeated selections.
+        DispatchQueue.main.async {
+            guard briefing == target else { return }
+            briefing = nil
+            controller.openBriefing(target)
+        }
+    }
     static func dismantleUIViewController(_ controller: SiteController, coordinator: ()) { controller.dispose() }
 }
 
@@ -49,9 +62,14 @@ final class SiteController: UIViewController, WKNavigationDelegate, WKUIDelegate
     private var reader: WKWebView?
     private var exports: [ObjectIdentifier:URL] = [:]
     private var disposed = false
+    private var loadingOffline: Task<Void,Never>?
+    private var readyForRequests = false
+    private var pendingBriefing: URL?
+    private var currentEntry = BridgePolicy.home
 
     func dispose() {
         disposed = true
+        loadingOffline?.cancel()
         for webView in [page,reader].compactMap({ $0 }) {
             webView.navigationDelegate = nil
             webView.uiDelegate = nil
@@ -112,7 +130,18 @@ final class SiteController: UIViewController, WKNavigationDelegate, WKUIDelegate
                 let source = "((trial)=>{" + script + "})(" + payload + ")"
                 page.configuration.userContentController.addUserScript(WKUserScript(
                     source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+                self.readyForRequests = true
                 #if targetEnvironment(simulator) && DEBUG
+                if ProcessInfo.processInfo.arguments.contains("-CheckSavedOffline") {
+                    // Only the simulator supplies this local fixture. Never load a remote document.
+                    let url = FileManager.default.temporaryDirectory.appendingPathComponent("qa-summary.json")
+                    guard let data = try? Data(contentsOf:url), data.count < 600000 else { return }
+                    let seed = "localStorage.setItem('koretail-device-forecast-v2',atob('\(data.base64EncodedString())'))"
+                    page.configuration.userContentController.addUserScript(WKUserScript(
+                        source:seed,injectionTime:.atDocumentStart,forMainFrameOnly:true))
+                    self.offline(URLError(.notConnectedToInternet))
+                    return
+                }
                 if ProcessInfo.processInfo.arguments.contains("-CheckColdOffline") {
                     self.offline(URLError(.notConnectedToInternet))
                     return
@@ -144,10 +173,19 @@ final class SiteController: UIViewController, WKNavigationDelegate, WKUIDelegate
     }
     private var loader: TrialReader?
 
+    func openBriefing(_ target: URL) {
+        guard !disposed, BridgePolicy.site(target) else { return }
+        pendingBriefing = target
+        if readyForRequests { start() }
+    }
     private func start() {
+        loadingOffline?.cancel()
         showingSaved = false
-        var request = URLRequest(url: BridgePolicy.home)
-        request.timeoutInterval = 16
+        currentEntry = pendingBriefing ?? BridgePolicy.home
+        pendingBriefing = nil
+        progress.startAnimating()
+        var request = URLRequest(url: currentEntry)
+        request.timeoutInterval = 10
         page.load(request)
     }
     private func offline(_ error: Error) {
@@ -166,27 +204,38 @@ final class SiteController: UIViewController, WKNavigationDelegate, WKUIDelegate
             present(prompt,animated:true)
             return
         }
-        guard !showingSaved, let html = BridgePolicy.localResource("offline.html") else {
-            message(AppText.offlineError)
-            return
-        }
+        guard !showingSaved else { message(AppText.offlineError); return }
         showingSaved = true
-        page.loadHTMLString(html, baseURL: BridgePolicy.home)
+        progress.startAnimating()
+        loadingOffline = Task { [weak self] in
+            let html = await Task.detached(priority:.userInitiated) {
+                BridgePolicy.localResource("offline.html")
+            }.value
+            guard let self, !Task.isCancelled, !self.disposed, self.showingSaved else { return }
+            guard let html else {
+                self.progress.stopAnimating()
+                self.message(AppText.offlineError)
+                return
+            }
+            self.page.loadHTMLString(html,baseURL:self.currentEntry)
+        }
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         progress.stopAnimating()
         onlineDocument = !showingSaved
         #if targetEnvironment(simulator) && DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-CheckColdOffline") && showingSaved {
+        let savedCheck = ProcessInfo.processInfo.arguments.contains("-CheckSavedOffline")
+        if (savedCheck || ProcessInfo.processInfo.arguments.contains("-CheckColdOffline")) && showingSaved {
             DispatchQueue.main.asyncAfter(deadline:.now()+3) { [weak webView] in
                 let query = """
-                Boolean(document.querySelector('#root > [role=status] a')) &&
-                  document.querySelectorAll('.app[data-hydrated=true] .bottom-nav a').length === 5
+                Boolean(document.querySelector('#root > [role=status] a[href="/ko?entry=glance"]')) &&
+                  document.querySelectorAll('.app[data-hydrated=true] .bottom-nav a').length === 5 &&
+                  /KST/.test(document.querySelector('#root > [role=status]').innerText) === \(savedCheck)
                 """
                 webView?.evaluateJavaScript(query) { value, _ in
                     guard value as? Bool == true else { return }
-                    let marker = FileManager.default.temporaryDirectory.appendingPathComponent("offline-ready")
+                    let marker = FileManager.default.temporaryDirectory.appendingPathComponent(savedCheck ? "saved-ready" : "offline-ready")
                     try? Data("ready".utf8).write(to:marker)
                 }
             }
@@ -269,6 +318,13 @@ final class SiteController: UIViewController, WKNavigationDelegate, WKUIDelegate
             return
         }
         decisionHandler(.allow)
+    }
+    // An explicitly selected still photo in Travel records uses the system file picker.
+    // Do not let any web document open a live camera or microphone stream.
+    func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+                 initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType,
+                 decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+        decisionHandler(.deny)
     }
     private func message(_ text: String, then: @escaping () -> Void = {}) {
         guard !disposed, presentedViewController == nil else { then(); return }

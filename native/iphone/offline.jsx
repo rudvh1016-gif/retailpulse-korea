@@ -28,7 +28,7 @@ function render(){
  root.render(<>
   <div role="status" style={{padding:'4px 14px',color:'#163357',background:'#eaf3ff',fontSize:'14px',display:'flex',alignItems:'center',justifyContent:'center',gap:'8px'}}>
    <span>{at?message+' '+at+' KST':empty}</span>
-   <Link style={{display:'inline-flex',alignItems:'center',minHeight:'44px',fontWeight:600,whiteSpace:'nowrap',color:'#0759c8'}} href={'/'+language}>{retry}</Link>
+   <Link style={{display:'inline-flex',alignItems:'center',minHeight:'44px',fontWeight:600,whiteSpace:'nowrap',color:'#0759c8'}} href={'/'+language+'?entry=glance'}>{retry}</Link>
   </div>
   <RetailPulseApp key={kstDay()} initialLang={language} initialRoute initialView="airport-glance" initialScope="airport-home" AirportGlance={AirportFocusGlance}/>
  </>);

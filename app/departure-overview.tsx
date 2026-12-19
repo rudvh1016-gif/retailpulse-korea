@@ -1,3 +1,4 @@
+import {inStaffApp} from '../lib/staff-app';
 import {AirportClose} from './airport-close';
 import {displayDate} from '../lib/display-date';
 import { T2Integration, T2Notice } from './t2-integration';
@@ -303,7 +304,7 @@ export function DepartureOverview(props:Props) {
           <button className="k-option" onClick={()=>setSheet('date')}>{titles.date}<b>{dayText}</b></button>
           <button className="k-option" onClick={brief}>{prepare}<Icon name="right"/></button>
           <button className="k-option" onClick={()=>setSheet('info')}>{titles.info}<Icon name="right"/></button>
-          <button className="k-option" onClick={languageAndInstall}>{t('언어 및 앱 설치','Language and install','语言及安装','言語とインストール')}<Icon name="right"/></button>
+          <button className="k-option" onClick={languageAndInstall}>{inStaffApp()?t('언어 설정','Language','语言设置','言語設定'):t('언어 및 앱 설치','Language and install','语言及安装','言語とインストール')}<Icon name="right"/></button>
         </>}
         {sheet==='info'&&<>
           <p className="k-note">{airport} · {day} · {scopeNames[scope]}</p>

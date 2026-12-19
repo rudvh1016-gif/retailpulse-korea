@@ -64,3 +64,21 @@ test('new events are never queued, scrubbed by allowlist, and respect separate c
   `],{encoding:'utf8',env:{...process.env,NEXT_PUBLIC_GA4_ENABLED:'true',NEXT_PUBLIC_GA4_MEASUREMENT_ID:'G-TEST1234'}});
   assert.equal(result.status,0,result.stderr);
 });
+
+test('native iPhone does not initialize a tracker even with a previously enabled browser setting',()=>{
+  const result=spawnSync(process.execPath,['--import','tsx','--input-type=module','-e',`
+    import assert from 'node:assert/strict';
+    globalThis.window={location:new URL('https://koretaildata.com/ko?insight=briefing#staff=T2.close'),navigator:{userAgent:'mobile KORETAILStaff/1.0'},sessionStorage:{getItem:()=>null}};
+    globalThis.document={createElement:()=>{throw Error('unexpected analytics tag')}};
+    const a=await import('./lib/personal-analytics.ts');
+    a.setAnalyticsConsent(true,true);
+    a.trackAction('terminal_t1');
+    a.trackFeature('briefing','open');
+    a.trackPersonalEvent('shift_saved',{language:'ko'});
+    a.trackPageView('/ko');
+    assert.equal(a.analyticsAvailable(),false);
+    assert.equal(a.shiftSignalsAllowed(),false);
+    assert.equal(window.dataLayer,undefined);
+  `],{encoding:'utf8',env:{...process.env,NEXT_PUBLIC_GA4_ENABLED:'true',NEXT_PUBLIC_GA4_MEASUREMENT_ID:'G-TEST1234'}});
+  assert.equal(result.status,0,result.stderr);
+});
