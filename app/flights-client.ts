@@ -5,6 +5,7 @@
  * A day opened before the first collection must refresh later in the same visit.
  */
 import { useEffect, useMemo, useState } from 'react';
+import {readStoredJson} from '../lib/read-stored-json';
 import {scopedFlightPayload,type TerminalFlightFallback} from '../lib/airport-flight-scope';
 import {kstDayOf,shiftKstDay} from '../lib/kst';
 import type { MapFlightRow } from '../lib/airport-departure-map';
@@ -19,8 +20,7 @@ export const FLIGHTS_TTL_MS = 120_000;
 async function readFlights(url:string,date:string):Promise<Loaded>{
   for(let attempt=0;attempt<2;attempt++){
     try{
-      const response=await fetch(url,{headers:{accept:'application/json'},cache:'no-cache',signal:AbortSignal.timeout(15_000)});
-      const payload=response.ok?await response.json() as FlightsPayload:null;
+      const payload=await readStoredJson<FlightsPayload>(url,{headers:{accept:'application/json'},cache:'no-cache'});
       return payload?.mode==='live-flights'&&(!payload.serviceDateKst||payload.serviceDateKst===date)&&Array.isArray(payload.flights)?{status:'OK',payload}:{status:'FAILED'};
     }catch(error){
       // A 200 header is not a completed body. Retry one interrupted transport

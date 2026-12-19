@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { readCloudflareConfig } from "./validate-cloudflare-environment.mjs";
-import { prepareIndexNow, submitRelease } from "./release-indexnow.mjs";
+import { IndexNowFailure, prepareIndexNow, submitRelease } from "./release-indexnow.mjs";
 
 const stage = process.env.RPK_DEPLOYMENT_STAGE?.trim();
 if (stage !== "staging" && stage !== "production") {
@@ -34,6 +34,7 @@ if (stage === "production" && config.env.production.d1_databases.some(entry => e
 let notification;
 try {
   notification = prepareIndexNow(process.env);
+  if (notification) console.log("IndexNow proof prepared in the static asset directory.");
 } catch {
   console.warn("::warning::IndexNow preparation failed. No notification will be sent.");
 }
@@ -42,11 +43,14 @@ run("npx", ["--no-install", "wrangler", "deploy", "--config", "wrangler.producti
 });
 if (notification) {
   try {
-    const status = await submitRelease(notification);
+    const status = await submitRelease(notification, fetch, {
+      report: message => console.log(`IndexNow ${message}`),
+    });
     const prefix = [200, 202].includes(status) ? "" : "::warning::";
-    console.log(`${prefix}IndexNow HTTP ${status} for ${notification.paths.join(" ")}. Indexing unverified.`);
-  } catch {
+    console.log(`${prefix}IndexNow HTTP ${status} for ${notification.paths.length} URLs. Indexing unverified.`);
+  } catch (error) {
     // Avoid logging request URLs or response bodies that may carry the key.
-    console.warn("::warning::IndexNow verification or submission failed. Receipt unconfirmed.");
+    const detail = error instanceof IndexNowFailure ? error.message : "Unexpected error. Receipt unconfirmed.";
+    console.warn(`::warning::IndexNow ${detail}`);
   }
 }

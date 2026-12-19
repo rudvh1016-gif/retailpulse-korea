@@ -1,4 +1,4 @@
-import {monthlyCategoryKeys,monthlyMetric,type AirportFlightMonth,type MonthScope} from './airport-monthly-flights';
+import {monthlyCategoryKeys,monthlyMetric,type AirportFlightMonth,type MonthScope} from './airport-monthly-metrics';
 
 /** Aircraft departures per actually included date; a missing month stays unavailable. */
 export function destinationDailyChanges(current:AirportFlightMonth|undefined,previous:AirportFlightMonth|undefined,scope:MonthScope){

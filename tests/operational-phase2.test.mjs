@@ -365,6 +365,10 @@ for(const [file,edits] of Object.entries(installPatches)) (approvedCanonicalPatc
 const siteMotionPatches=JSON.parse(readFileSync("tests/fixtures/site-motion-data-patches.json","utf8"));
 assert.deepEqual(Object.keys(siteMotionPatches),["app/[locale]/[slug]/page.tsx","app/live-summary.tsx","app/retailpulse-app.tsx"]);
 for(const [file,edits] of Object.entries(siteMotionPatches)) (approvedCanonicalPatches[file]??=[]).unshift(...edits);
+// Restore the exact previous facility and flight reads before checking the original UI hash.
+approvedCanonicalPatches["app/airport-live-signals.tsx"].unshift(
+ ...JSON.parse(readFileSync("tests/fixtures/airport-stored-read-patches.json","utf8")),
+);
 // Reverse only the canonical Korean guide entry, shared WebSite identifier and Korean site name.
 approvedCanonicalPatches['app/sitemap.ts'].unshift([
  '    // Cloudflare redirects /service-guide.html to the extensionless Korean page.\n    { url: `${siteOrigin}/service-guide` },\n', ''

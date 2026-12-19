@@ -813,7 +813,7 @@ test("keeps developer readiness history out of the public product", async () => 
   assert.doesNotMatch(shell, /LIVE RUNTIME DATA API/);
   assert.doesNotMatch(shell, /현재 직접 호출 0개/);
   assert.match(page, /fetch\("\/api\/beta-signups"/);
-  assert.match(airportSignals, /fetch\(url, \{ headers: \{ accept: "application\/json" \}, signal: AbortSignal\.timeout\(15_000\) \}\)/);
+  assert.match(airportSignals, /readStoredJson<[^\n]+>\(\s*url, \{ headers: \{ accept: "application\/json" \}, signal: controller\.signal \}\)/);
   assert.doesNotMatch(shell, /fetch\(\s*["']https?:/i);
   assert.match(matrix, /방문 시 직접 호출하는 외부 관광·공항·서울 데이터 API \| \*\*0개\*\*/);
 });
@@ -891,8 +891,9 @@ test("the flight board renders stored official flight rows from its own endpoint
   const flightsRoute = await read("../app/api/live/flights/route.ts");
   const summaryRoute = await read("../app/api/live/summary/route.ts");
   assert.match(airportSignals, /export function FlightBoard/);
-  assert.match(airportSignals, /fetch\(url, \{ headers: \{ accept: "application\/json" \}, signal: AbortSignal\.timeout\(15_000\) \}\)/);
+  assert.match(airportSignals, /readStoredJson<[^\n]+>\(\s*url, \{ headers: \{ accept: "application\/json" \}, signal: controller\.signal \}\)/);
   assert.match(airportSignals, /\/api\/live\/flights/);
+  assert.match(await read("../lib/read-stored-json.ts"), /timeoutMs = 15_000/);
   assert.match(flightsRoute, /FROM airport_flights/);
   assert.match(flightsRoute, /flight_number AS flightNumber/);
   assert.match(flightsRoute, /checkin_counter AS checkinCounter/);
@@ -1153,6 +1154,23 @@ test("only the glance routes put the glance assets in the head", async () => {
     assert.ok(links.some((link) => /rel="modulepreload"/.test(link) && /\.js"/.test(link)), `${path} preloads the glance script`);
   }
   for (const path of ["/ko/more", "/ko/about"]) assert.deepEqual(await glanceAssets(path), [], path);
+});
+
+test("the glance reads prepared monthly totals without preloading the airline registry", async () => {
+  for (const path of ["/ko", "/ko/airport-glance"]) {
+    const response = await renderPath(path);
+    assert.equal(response.status, 200, path);
+    const head = (await response.text()).split("</head>")[0];
+    const scripts = [...head.matchAll(/<link\b[^>]*>/g)]
+      .filter(([tag]) => tag.includes('rel="modulepreload"'))
+      .map(([tag]) => tag.match(/\bhref="(\/assets\/[^"]+\.js)"/)?.[1])
+      .filter(Boolean);
+    assert.ok(scripts.length > 0, path);
+    for (const src of new Set(scripts)) {
+      const script = await read('../dist/client' + src);
+      assert.ok(!script.includes("OpenFlights airline database"), path + " preloads the airline registry in " + src);
+    }
+  }
 });
 
 // Every script and stylesheet the head asks for must exist in the build. A CSS-only module

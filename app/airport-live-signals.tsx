@@ -9,6 +9,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import type { Lang } from "./retailpulse-data";
 import { type TerminalFlightFallback } from "../lib/airport-flight-scope";
+import { readStoredJson } from "../lib/read-stored-json";
 import { RateText } from "./change-rate";
 import { formatChangeRate, formatCountChange } from "../lib/change-rate";
 import { airportCompositionCopy } from "../lib/airport-composition-copy";
@@ -915,9 +916,9 @@ export function FacilityDirectory({ lang, terminal }: { lang: Lang; terminal: "a
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
-    fetch(`/api/airport/facilities?${requestKey}`, { headers: { accept: "application/json" }, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]) })
-      .then(async (response) => {
-        const json = response.ok ? await response.json() as { mode?: string; facilities?: FacilityRow[]; hasMore?: boolean } : null;
+    readStoredJson<{ mode?: string; facilities?: FacilityRow[]; hasMore?: boolean }>(
+      `/api/airport/facilities?${requestKey}`, { headers: { accept: "application/json" }, signal: controller.signal })
+      .then((json) => {
         return json && json.mode === "airport-facilities" ? { facilities: json.facilities, hasMore: json.hasMore, failed: false } : { facilities: [] as FacilityRow[], hasMore: false, failed: true };
       })
       .catch(() => ({ facilities: [] as FacilityRow[], hasMore: false, failed: true }))
@@ -1179,9 +1180,9 @@ export function MyStoreBriefing({ lang }: { lang: Lang }) {
     const idle = facilityId || trimmed.length < 2;
     const timer = window.setTimeout(() => {
       if (idle) { if (active) setResults(null); return; }
-      fetch(`/api/airport/facilities?q=${encodeURIComponent(trimmed)}&limit=20`, { headers: { accept: "application/json" }, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]) })
-        .then(async (response) => {
-          const json = response.ok ? await response.json() as { mode?: string; facilities?: FacilityRow[] } : null;
+      readStoredJson<{ mode?: string; facilities?: FacilityRow[] }>(
+        `/api/airport/facilities?q=${encodeURIComponent(trimmed)}&limit=20`, { headers: { accept: "application/json" }, signal: controller.signal })
+        .then((json) => {
           return json && json.mode === "airport-facilities" ? (json.facilities ?? []) : "failed" as const;
         })
         .catch(() => "failed" as const)
@@ -1197,10 +1198,11 @@ export function MyStoreBriefing({ lang }: { lang: Lang }) {
       if (!active) return;
       setOperations(null);
       if (!facilityId) return;
-      fetch(`/api/airport/facility-operations?facilityId=${encodeURIComponent(facilityId)}`, { headers: { accept: "application/json" }, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]) })
-        .then(async (response) => {
+      readStoredJson<OperationsResponse>(`/api/airport/facility-operations?facilityId=${encodeURIComponent(facilityId)}`, {
+        headers: { accept: "application/json" }, signal: controller.signal, acceptNotFound: true,
+      })
+        .then((json) => {
           // 404 with mode "facility-not-found" is a real answer (the store does not exist); anything else that is not the brief is a failed read.
-          const json = await response.json().catch(() => null) as OperationsResponse | null;
           return json && (json.mode === "facility-operations" || json.mode === "facility-not-found") ? json : "failed" as const;
         })
         .catch(() => "failed" as const)
@@ -1365,19 +1367,19 @@ export function FlightBoard({ lang, terminal, date = null }: { lang: Lang; termi
   // than the rest of the product, so it is fetched only once this tab opens.
   useEffect(() => {
     if (!requestDate) return;
-    let active = true;
+    const controller = new AbortController();
     const url = `/api/live/flights?date=${encodeURIComponent(requestDate)}`;
-    fetch(url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(15_000) })
-      .then(async (response) => (response.ok ? await response.json() as { mode?: string; serviceDateKst?: string; flights?: LiveFlightRow[]; truncated?: boolean; basis?: string; retrievedAt?: string | null; terminalFallbacks?:Record<string,TerminalFlightFallback<LiveFlightRow>> } : null))
+    readStoredJson<{ mode?: string; serviceDateKst?: string; flights?: LiveFlightRow[]; truncated?: boolean; basis?: string; retrievedAt?: string | null; terminalFallbacks?:Record<string,TerminalFlightFallback<LiveFlightRow>> }>(
+      url, { headers: { accept: "application/json" }, signal: controller.signal })
       .catch(() => null)
       .then((payload) => {
-        if (!active) return;
+        if (controller.signal.aborted) return;
         const failed = !payload || payload.mode !== 'live-flights' || (payload.serviceDateKst && payload.serviceDateKst !== requestDate);
         setLoaded(previous => failed && previous?.date === requestDate && !previous.failed
           ? previous
           : { date: requestDate, rows: failed ? [] : payload?.flights ?? [], failed: Boolean(failed), truncated: payload?.truncated ?? false, basis: payload?.basis, retrievedAt: payload?.retrievedAt, terminalFallbacks:payload?.terminalFallbacks });
       });
-    return () => { active = false; };
+    return () => controller.abort();
   }, [requestDate, summary?.generatedAt]);
   const scoped = useMemo(() => {
     const needle = query.trim().toUpperCase();

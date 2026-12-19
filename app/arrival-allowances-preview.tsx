@@ -2,6 +2,7 @@
 import {chineseText} from '../lib/chinese-ui';
 import type {Lang} from './retailpulse-data';
 import {useEffect,useState} from 'react';
+import {readStoredJson} from '../lib/read-stored-json';
 import {ArrivalReviewedOverview} from './arrival-reviewed-overview';
 import {arrivalManualReviewLabel,arrivalReviewSentence} from '../lib/arrival-review-date';
 import {evaluateArrival,updateArrivalAnswer,arrivalCheckSummary,arrivalCheckExplanation,type ArrivalCountry,type ArrivalCheck} from '../lib/arrival-allowance-guidance';
@@ -28,7 +29,12 @@ export default function ArrivalAllowancesPreview({scrollOnMount=false,lang='ko'}
   return()=>{active=false;stop();window.removeEventListener('hashchange',arm);window.removeEventListener('popstate',arm);window.removeEventListener('pageshow',arm);for(const event of ['wheel','touchstart','pointerdown','keydown'])window.removeEventListener(event,stop);};
  },[scrollOnMount]);
  const [checks,setChecks]=useState<CheckStatus|null>(null);
- useEffect(()=>{const controller=new AbortController();fetch('/api/airport/allowance-status',{signal:AbortSignal.any([controller.signal,AbortSignal.timeout(15000)])}).then(response=>response.ok?response.json():null).then(value=>{if(!controller.signal.aborted&&value&&Array.isArray(value.countries))setChecks(value);}).catch(()=>{});return()=>controller.abort();},[]);
+ useEffect(()=>{
+  const controller=new AbortController();
+  readStoredJson<CheckStatus>('/api/airport/allowance-status',{signal:controller.signal})
+   .then(value=>{if(!controller.signal.aborted&&Array.isArray(value?.countries))setChecks(value);}).catch(()=>{});
+  return()=>controller.abort();
+ },[]);
  const [countryId,setCountryId]=useState(''),[answers,setAnswers]=useState<Record<string,string>>({});
  const original=data.countries.find(item=>item.id===countryId);
  const country=original?.id==='JP'&&checks?.japan?applyJapanValues(original,checks.japan):original;

@@ -95,6 +95,7 @@ test('the first look says so, and a later look shows only real value changes', a
 test('blocked storage hides the last-look block without breaking the briefing', async ({ page }) => {
   await page.addInitScript(() => {
     const deny = () => { throw new DOMException('blocked', 'SecurityError'); };
+    sessionStorage.setItem('koretail:service-guide:entered','1');
     Object.defineProperty(window, 'localStorage', { configurable: true, get: () => ({ getItem: deny, setItem: deny, removeItem: deny, key: deny, clear: deny, length: 0 }) });
   });
   const prep = await open(page, usual('myeongdong'));

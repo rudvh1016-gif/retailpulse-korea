@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { readStoredJson } from '../lib/read-stored-json';
 import type { Lang } from './retailpulse-data';
 import type { PrepArea, PrepPlace } from '../lib/business-prep';
 import type { UsualComparison } from '../lib/usual-comparison';
@@ -19,8 +20,7 @@ function loadUsual(area: PrepArea): Promise<UsualComparison | null> {
   if (cached && cached.until > Date.now()) return Promise.resolve(cached.value);
   let pending = usualPending.get(area);
   if (!pending) {
-    pending = fetch(`/api/live/usual?area=${area}`, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(10_000) })
-      .then(async (response) => (response.ok ? await response.json() as UsualComparison : null))
+    pending = readStoredJson<UsualComparison>(`/api/live/usual?area=${area}`, { headers: { accept: 'application/json' } }, 10_000)
       .then((value) => (value && value.area === area && typeof value.basis === 'string' ? value : null))
       .catch(() => null)
       .then((value) => {

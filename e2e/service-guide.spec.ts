@@ -54,10 +54,86 @@ test('the home link works even before the deferred guide script runs', async({pa
   await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
 });
 
-test('fresh briefing link bypasses introduction', async ({page})=>{
-  await page.goto('/ko?insight=briefing');
-  await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
+for(const [path,label] of [
+  ['/ko?insight=briefing','인천공항 한눈에'],
+  ['/ko/airport?terminal=T2#airport-checkpoints-title','인천공항 한눈에'],
+  ['/ko/airport-guides/departure-wait','인천공항 한눈에'],
+  ['/ko/airport-prepare#arrival-allowances','인천공항 한눈에'],
+  ['/shopping-report/index.html','인천공항 한눈에'],
+  ['/en','Incheon Airport at a glance'],
+  ['/zh/airport','仁川机场一览'],
+  ['/ja/airport','仁川空港をひと目で'],
+])test('new readers get a localized intro before continuing in place at '+path,async({page})=>{
+  await page.setViewportSize({width:320,height:568});
+  const errors:string[]=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  await page.goto(path);
+  const intro=page.getByRole('dialog',{name:label,exact:true});
+  await expect(intro).toBeVisible();
+  await expect(intro.getByRole('button')).toBeInViewport({ratio:1});
+  await expect(page.locator('dialog.update-notice')).not.toBeVisible();
+  expect(await intro.evaluate(node=>node.scrollWidth<=node.clientWidth+1)).toBe(true);
+  await intro.getByRole('button').click();
+  await expect(intro).not.toBeVisible();
+  await expect.poll(()=>page.evaluate(()=>localStorage.getItem('koretail:service-guide:entered'))).toBe('1');
+  expect(new URL(page.url()).pathname+new URL(page.url()).search+new URL(page.url()).hash).toBe(path);
+  await page.reload();
+  await expect(intro).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('the home alias leads to the tour and a direct tour link does not ask a second time',async({page})=>{
+  await page.goto('/ko/airport-glance');
+  await expect(page).toHaveURL(/\/service-guide(?:\.html)?$/);
+  await expect(page.locator('.hero-label')).toHaveText('코리테일 서비스 소개');
+  await expect(page.locator('.hero .actions a').first()).toHaveText('공항 한눈에');
+  await page.locator('.hero a[href="/ko?insight=briefing"]').click();
   await expect(page).toHaveURL(/\/ko\?insight=briefing$/);
+  await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
+  await expect(page.getByRole('dialog')).not.toBeVisible();
+});
+
+test('with storage blocked an introduction on a deep link still closes without leaving the page',async({page})=>{
+  await page.addInitScript(()=>{for(const name of ['localStorage','sessionStorage'])Object.defineProperty(window,name,{get(){throw new DOMException('blocked','SecurityError');}});});
+  await page.goto('/ko/about');
+  const intro=page.getByRole('dialog',{name:'인천공항 한눈에'});
+  await expect(intro).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).not.toBeVisible();
+  await expect(page).toHaveURL(/\/ko\/about$/);
+});
+
+test('a shared entry shortcut cannot bypass a new visitor’s introduction', async ({ page }) => {
+  await page.goto('/ko?entry=glance');
+  await expect(page).toHaveURL(/\/service-guide(?:\.html)?$/);
+  await page.locator('.hero .actions a').first().click();
+  await expect(page).toHaveURL(/\/ko$/);
+  await expect(page.locator('.app')).toHaveAttribute('data-hydrated', 'true');
+});
+
+test('a failed introduction download releases the destination and preserves the URL',async({page})=>{
+  await page.route('**/guide/welcome.js',route=>route.abort());
+  await page.goto('/ko/airport?terminal=T2');
+  await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
+  await expect(page.locator('html')).not.toHaveAttribute('data-koretail-intro','pending');
+  await expect(page).toHaveURL(/\/ko\/airport\?terminal=T2$/);
+});
+
+test('a delayed introduction covers the initial page, then returns to the exact requested view',async({page})=>{
+  let resume!:()=>void;
+  const gate=new Promise<void>(resolve=>{resume=resolve;});
+  await page.route('**/guide/welcome.js',async route=>{await gate;await route.continue();});
+  try {
+    await page.goto('/ko/airport?terminal=T2#airport-checkpoints-title',{waitUntil:'domcontentloaded'});
+    await expect(page.locator('html')).toHaveAttribute('data-koretail-intro','pending');
+    expect(await page.locator('#koretail-arrival').evaluate(node=>getComputedStyle(node,'::before').position)).toBe('fixed');
+  } finally {resume();}
+  const intro=page.getByRole('dialog',{name:'인천공항 한눈에'});
+  await intro.getByRole('link',{name:'공항 한눈에',exact:true}).click();
+  await expect(page).toHaveURL(/\/ko$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/airport\?terminal=T2#airport-checkpoints-title$/);
+  await expect(intro).not.toBeVisible();
 });
 
 for (const scenario of ['standalone','same site','tracking link']) {
