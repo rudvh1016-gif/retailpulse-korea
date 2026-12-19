@@ -14,7 +14,7 @@ function fixture(t: TestContext) {
   const calls: Terminal[] = [];
   const db = sqlite as unknown as D1Database;
   const health = () => sqlite.raw.prepare('SELECT status,detail FROM source_health WHERE source_id=?').get(TRANSFER_SOURCE);
-  const writes = () => sqlite.raw.prepare('SELECT total_changes() AS n').get()?.n;
+  const writes = () => Number(sqlite.raw.prepare('SELECT total_changes() AS n').get()?.n);
   const run = (errors: Partial<Record<Terminal, string>> = {}, at = now) =>
     runTransferCollection(db, at, async (date, terminal) => {
       calls.push(terminal);
@@ -99,4 +99,85 @@ test('non-contract errors omit arbitrary text and stay retryable', async t => {
   assert.doesNotMatch(String(health()?.detail), /secret|example/);
   await run();
   assert.deepEqual(calls, ['T1','T2','T1','T2']);
+});
+
+test('a runner interrupted after the second save repairs only health, keeping actual retrieval times', async t => {
+  const { run, calls, sqlite, health, writes } = fixture(t);
+  sqlite.raw.exec("CREATE TRIGGER simulate_stop BEFORE INSERT ON source_health BEGIN SELECT RAISE(ABORT, 'interrupted'); END");
+  await assert.rejects(run(), /interrupted/);
+  assert.equal(health(),undefined);
+  sqlite.raw.exec('DROP TRIGGER simulate_stop');
+  const before = writes();
+  await run({},new Date('2026-12-19T14:07:00Z'));
+  assert.equal(health()?.status,'LIVE');
+  assert.equal(sqlite.raw.prepare('SELECT last_retrieved_at FROM source_health WHERE source_id=?').get(TRANSFER_SOURCE)?.last_retrieved_at,now.toISOString());
+  assert.equal(writes(),before+1);
+  await run({},new Date('2026-12-19T14:40:00Z'));
+  assert.deepEqual(calls,['T1','T2']);
+  assert.equal(writes(),before+1);
+});
+
+test('a silently dropped terminal insert cannot produce LIVE, and the late slot repairs only that terminal', async t => {
+  const { run, calls, sqlite, health } = fixture(t);
+  sqlite.raw.exec("CREATE TRIGGER drop_t2 BEFORE INSERT ON airport_transfer_forecast WHEN NEW.terminal='T2' BEGIN SELECT RAISE(IGNORE); END");
+  await assert.rejects(run(),/T2=STORAGE_INCOMPLETE/);
+  assert.equal(health()?.status,'ERROR');
+  sqlite.raw.exec('DROP TRIGGER drop_t2');
+  await run({},new Date('2026-12-19T14:07:00Z'));
+  assert.deepEqual(calls,['T1','T2','T2']);
+  assert.equal(health()?.status,'LIVE');
+});
+
+test('unpublished files wait for a later slot, without redownloading a good terminal', async t => {
+  const { sqlite, health, run, calls } = fixture(t);
+  await assert.rejects(run({T2:'NETWORK_DOWNLOAD_FAILURE'}), /T2=NETWORK_DOWNLOAD_FAILURE/);
+  const requests: string[] = [];
+  t.mock.method(globalThis,'fetch',async (url:string) => {
+    requests.push(new URL(url).searchParams.get('selTm') ?? '');
+    return new Response(null,{status: requests.length===1 ? 202 : 204});
+  });
+  for (const time of ['08:37','10:07']) {
+    await assert.rejects(runTransferCollection(sqlite as unknown as D1Database,new Date('2026-12-19T'+time+':00Z')),/T2=PUBLICATION_PENDING/);
+    assert.equal(health()?.status,'ERROR');
+  }
+  await run({},new Date('2026-12-19T14:07:00Z'));
+  assert.deepEqual(requests,['T2','T2']);
+  assert.deepEqual(calls,['T1','T2','T2']);
+  assert.equal(health()?.status,'LIVE');
+});
+
+test('HTTP throttling spends no retry and the terminal remains locked through the late slot', async t => {
+  const { sqlite, run, calls, writes } = fixture(t);
+  await assert.rejects(run({T1:'NETWORK_DOWNLOAD_FAILURE'}),/T1=NETWORK_DOWNLOAD_FAILURE/);
+  const requests: string[]=[];
+  t.mock.method(globalThis,'fetch',async (url:string) => {
+    requests.push(new URL(url).searchParams.get('selTm') ?? '');
+    return new Response(null,{status:429});
+  });
+  await assert.rejects(runTransferCollection(sqlite as unknown as D1Database, now),/T1=PERMANENT_DOWNLOAD_HTTP/);
+  const before = writes();
+  await assert.rejects(run({},new Date('2026-12-19T14:07:00Z')),/PERMANENT_FAILURE_REQUIRES_SCHEMA_REVIEW/);
+  assert.deepEqual(requests,['T1']);
+  assert.deepEqual(calls,['T1','T2']);
+  assert.equal(writes(),before);
+});
+
+test('older invocations may not overwrite newer-day health or lift its permanent lock', async t => {
+  const { run, calls, writes } = fixture(t);
+  await assert.rejects(run({T2:'SCHEMA_WORKBOOK_REJECTED'},new Date('2026-12-20T08:22:00Z')), /SCHEMA_WORKBOOK_REJECTED/);
+  const before = writes();
+  await assert.rejects(run(), /TRANSFER_NEWER_SERVICE_DATE/);
+  assert.deepEqual(calls,['T1','T2']);
+  assert.equal(writes(),before);
+});
+
+test('health reconciliation never silently clears a permanent review lock', async t => {
+  const { run, sqlite, calls, writes } = fixture(t);
+  await run();
+  sqlite.raw.prepare("UPDATE source_health SET status='ERROR',detail=? WHERE source_id=?")
+    .run('T1=SCHEMA_WORKBOOK_REJECTED; service_date='+serviceDate,TRANSFER_SOURCE);
+  const before = writes();
+  await assert.rejects(run(), /PERMANENT_FAILURE_REQUIRES_SCHEMA_REVIEW/);
+  assert.deepEqual(calls,['T1','T2']);
+  assert.equal(writes(),before);
 });

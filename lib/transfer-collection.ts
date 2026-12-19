@@ -11,7 +11,7 @@ export function missingTransferTerminals(rows: readonly {terminal: string}[]) {
 // Only bounded cause codes may reach source_health, never response bodies, paths or credentials.
 export function transferFailureCode(error: unknown) {
   const message = error instanceof Error ? error.message : '';
-  if (/^(?:SCHEMA_[A-Z_]{1,60}|PERMANENT_DOWNLOAD_HTTP|NETWORK_DOWNLOAD_FAILURE)$/.test(message)) return message;
+  if (/^(?:SCHEMA_[A-Z_]{1,60}|PERMANENT_DOWNLOAD_HTTP|NETWORK_DOWNLOAD_FAILURE|PUBLICATION_PENDING)$/.test(message)) return message;
   if (message === 'transfer_schema_rejected') return 'SCHEMA_WORKBOOK_REJECTED';
   return message.match(/^d1_(?:http_\d{3}|query_failed_\d+|batch_statement_failed|retry_exhausted)/)?.[0] ?? 'COLLECTION_FAILURE';
 }

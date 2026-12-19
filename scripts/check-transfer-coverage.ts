@@ -13,17 +13,20 @@ export function transferCoverage(date: string, now: Date, summary: unknown) {
 
   // An empty or stale public response is never proof either of coverage or of a provider gap.
   const data = summary as {serviceDateKst?: string, readStatus?: {status?: string}, airport?: {
-    transferForecast?: {terminal: string, serviceDate: string, expectedTransferPassengers: number}[]
+    transferForecast?: {terminal: string, serviceDate: string, expectedTransferPassengers: number, retrievedAt: string}[]
   }} | null;
   const rows = data?.airport?.transferForecast;
+  const publishedFrom = Date.parse(date + 'T00:00:00+09:00') - 7 * 3600000; // D-1 17:00 KST
   if (!data || data.serviceDateKst !== date || data.readStatus?.status !== 'COMPLETE' ||
       !Array.isArray(rows) || rows.some(r => r?.serviceDate !== date || !['T1','T2'].includes(r.terminal) ||
-        !Number.isSafeInteger(r.expectedTransferPassengers) || r.expectedTransferPassengers < 0) ||
+        !Number.isSafeInteger(r.expectedTransferPassengers) || r.expectedTransferPassengers < 0 ||
+        r.expectedTransferPassengers > 1000000 || typeof r.retrievedAt !== 'string' ||
+        !(Date.parse(r.retrievedAt) >= publishedFrom && Date.parse(r.retrievedAt) <= +now)) ||
       new Set(rows.map(r => r.terminal)).size !== rows.length) return result('UNVERIFIED');
   const missing = missingTransferTerminals(rows);
   if (!missing.length) return result('COMPLETE', []);
-  // The last tagged window closes at 19:22 KST on D-1. Allow cache propagation.
-  const graceEnd = Date.parse(date + 'T00:00:00+09:00') - 4.5 * 3600000;
+  // The final ticket expires at KST midnight. Allow the running job and cached public data to settle.
+  const graceEnd = Date.parse(date + 'T00:10:00+09:00');
   return result(+now < graceEnd ? 'AWAITING_COLLECTION' : 'REVIEW_IN_ACTIONS', missing);
 }
 

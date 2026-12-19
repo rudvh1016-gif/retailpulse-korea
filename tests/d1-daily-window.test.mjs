@@ -34,8 +34,8 @@ test('168 alarms, one maintenance and four disjoint transfer tickets without new
     [0,37,realtime,{maintenance_utc:at}],
     [8,22,realtime,{transfer_utc:'2026-12-15T08:22Z'}],
     [8,37,realtime,{transfer_utc:'2026-12-15T08:37Z'}],
-    [9,7,realtime,{transfer_utc:'2026-12-15T09:07Z'}],
     [10,7,realtime,{transfer_utc:'2026-12-15T10:07Z'}],
+    [14,7,realtime,{transfer_utc:'2026-12-15T14:07Z'}],
   ]);
 });
 
