@@ -18,8 +18,9 @@ const firstVisit = String.raw`(() => {
   try { from = new URL(document.referrer); } catch {}
   // A new link from another site is a new arrival, even after a prior visit.
   // A reload or a history traversal may retain the original external referrer.
+  // Redirects alone cannot distinguish a new visit from a saved or retired URL.
   const arrival = (!navigation || navigation.type === "navigate") &&
-    (from ? from.origin !== location.origin : params.some(isTracking) || (home && navigation?.redirectCount > 0));
+    (from ? from.origin !== location.origin : params.some(isTracking));
   if (path === "/ko" && query.get("entry") === "glance") {
     query.delete("entry");
     history.replaceState(history.state, "", location.pathname + (query.toString() ? "?" + query : "") + location.hash);

@@ -91,7 +91,6 @@ for (const [path,referer] of [
   ['/ko','https://search.naver.com/'],
   ['/ko?entry=glance','https://www.google.com/'],
   ['/ko?utm_source=threads',''],
-  ['/',''],
 ]) test('a new external home visit reopens the guide after a previous visit '+path, async({page})=>{
   await page.addInitScript(()=>localStorage.setItem('koretail:service-guide:entered','1'));
   await page.goto(path,referer ? {referer} : {});
@@ -100,6 +99,24 @@ for (const [path,referer] of [
   await page.locator('.hero .actions .go').click();
   await expect(page).toHaveURL(/\/ko$/);
   await page.reload();
+  await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
+});
+
+test('clicking an external link to the bare domain reopens the introduction', async({page,baseURL})=>{
+  const target = new URL('/',baseURL);
+  // Use the same scheme as the server. An HTTPS-to-HTTP downgrade loses
+  // its referrer at the redirect, unlike the real HTTPS-to-HTTPS journey.
+  const source = target.protocol+'//results.example/';
+  await page.addInitScript(()=>localStorage.setItem('koretail:service-guide:entered','1'));
+  await page.route(source,route=>route.fulfill({
+    contentType:'text/html; charset=utf-8',
+    body:'<a href="'+target.href+'">코리테일</a>',
+  }));
+  await page.goto(source);
+  await page.getByRole('link',{name:'코리테일'}).click();
+  await expect(page).toHaveURL(/\/service-guide(?:\.html)?$/);
+  await page.locator('.hero .actions .go').click();
+  await expect(page).toHaveURL(/\/ko$/);
   await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
 });
 
@@ -116,6 +133,16 @@ for (const path of ['/ko/airport?terminal=T2#airport-checkpoints-title','/shoppi
     await expect(intro).not.toBeVisible();
   });
 }
+
+test('a redirect alone does not reopen the guide for a returning reader', async({page})=>{
+  await page.addInitScript(()=>localStorage.setItem('koretail:service-guide:entered','1'));
+  for(const path of ['/?date=2026-10-01','/ko/hongdae','/ko/tourism-desk/myeongdong']){
+    await page.goto(path);
+    await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
+    await expect(page.locator('#koretail-arrival dialog')).toHaveCount(0);
+    expect(new URL(page.url()).pathname).toBe('/ko');
+  }
+});
 
 test('the home alias leads to the tour and a direct tour link does not ask a second time',async({page})=>{
   await page.goto('/ko/airport-glance');
