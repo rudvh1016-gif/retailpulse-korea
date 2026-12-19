@@ -8,6 +8,8 @@ import { kstDayOf, isValidKstDay } from './kst';
 import { A1_SOURCE, A1_RECOVERY_WORKFLOW, airportMidnightRecoveryActivation,
   planAirportMidnightRecovery, type AirportRunSnapshot } from './airport-midnight-recovery';
 
+import { claimHandoff, deferConnection, handoffWindow, readHandoff, SETTLE, WAITING } from './airport-midnight-handoff';
+
 type Coverage = ReturnType<typeof airportTodayCoverage>;
 export const A1_DIRECT_CALLER = 'airport_midnight_recovery';
 export interface AirportMidnightCandidateDependencies {
@@ -16,7 +18,7 @@ export interface AirportMidnightCandidateDependencies {
   readCoverage: (nowIso: string) => Promise<Coverage>;
   readSnapshot: (nowIso: string) => Promise<AirportRunSnapshot>;
   sourceBlocked: () => Promise<boolean>;
-  budgetAvailable: (nowIso: string) => Promise<boolean>;
+  budgetAvailable: (nowIso: string, maximum?: number) => Promise<boolean>;
 }
 type TestOptions = { activation?: CentralRecoveryActivation };
 /** Longer than the 20-minute collector job, so a live child is never mistaken for an abandoned one. */
@@ -60,18 +62,29 @@ export async function airportMidnightCandidate(deps: AirportMidnightCandidateDep
     const abandoned = await abandonedWithoutCollection(deps.memory, nowIso);
     const today = (await deps.memory.attempts(A1_SOURCE, day)).filter(attempt =>
       attempt.mode === 'CONTROLLED' && attempt.logicalJob === A1_RECOVERY_WORKFLOW && attempt.targetDate === day);
-    if (today.some(attempt => attempt.outcome !== ABORTED_BEFORE_COLLECTION && !abandoned.includes(attempt.attemptId)))
-      return closed('DAILY_ATTEMPT_ALREADY_SPENT');
+    const spent = today.filter(attempt => attempt.outcome !== ABORTED_BEFORE_COLLECTION && !abandoned.includes(attempt.attemptId));
+    if (spent.some(attempt => attempt.completedAt)) return closed('DAILY_ATTEMPT_ALREADY_SPENT');
+    const open = (await deps.memory.inFlightControlled()).filter(attempt =>
+      attempt.sourceId === A1_SOURCE && attempt.logicalJob === A1_RECOVERY_WORKFLOW);
+    const handoff = open.length === 1 ? await readHandoff(deps.memory) : null;
+    if (spent.some(attempt => attempt.attemptId !== handoff?.attemptId)) return closed('DAILY_ATTEMPT_ALREADY_SPENT');
+    if (handoff) {
+      const window = handoffWindow(handoff,nowIso);
+      if (window === 'WAIT') return closed('AWAITING_FRESH_CONNECTION');
+      // Only the direct child may close this proven, unclaimed failure. The witness remains read-only.
+      if (window === SETTLE) return { eligible: true, targetDate: day, reason: SETTLE };
+      if (spent.length !== 1) return closed('INFLIGHT_LOCK');
+    }
     if (today.filter(attempt => attempt.outcome === ABORTED_BEFORE_COLLECTION || abandoned.includes(attempt.attemptId)).length
       >= MAX_ABORTED_BEFORE_COLLECTION_PER_DAY) return closed('DAILY_RETRY_LIMIT_REACHED');
-    if ((await deps.memory.inFlightControlled()).filter(attempt =>
-      attempt.sourceId === A1_SOURCE && attempt.logicalJob === A1_RECOVERY_WORKFLOW).length > abandoned.length) return closed('INFLIGHT_LOCK');
+    if (!handoff && open.length > abandoned.length) return closed('INFLIGHT_LOCK');
     const coverage = await deps.readCoverage(nowIso);
+    if (handoff && coverage.state !== 'MISSING_TODAY') return closed('NO_EMPTY_DAY_TO_RESUME');
     if (coverage.state === 'CURRENT') return closed('ALREADY_CURRENT');
     const plan = planAirportMidnightRecovery(nowIso, coverage, await deps.readSnapshot(nowIso), await deps.sourceBlocked());
     if (!plan.eligible || !plan.targetDate) return closed(plan.reason);
-    if (!await deps.budgetAvailable(nowIso)) return closed('REQUEST_BUDGET_UNAVAILABLE');
-    return { eligible: true, targetDate: plan.targetDate, reason: plan.reason };
+    if (!await deps.budgetAvailable(nowIso, handoff ? 124 : 125)) return closed('REQUEST_BUDGET_UNAVAILABLE');
+    return { eligible: true, targetDate: plan.targetDate, reason: handoff ? WAITING : plan.reason };
   } catch (error) { return { ...closed('READ_UNAVAILABLE'), error: failureText(error) }; }
 }
 
@@ -100,7 +113,7 @@ function measuredRequests(result: ProductionSourceResult): number | null {
 export interface AirportMidnightDirectDependencies extends AirportMidnightCandidateDependencies {
   env: Record<string, string | undefined>;
   now: () => string;
-  collectA1: () => Promise<ProductionSourceResult>;
+  collectA1: (firstPage?: 'initial' | 'continuation') => Promise<ProductionSourceResult>;
   verifyToday: (targetDate: string, nowIso: string) => Promise<RecoveryVerification>;
 }
 
@@ -113,6 +126,7 @@ export async function executeAirportMidnightDirect(deps: AirportMidnightDirectDe
   const context = airportDirectContext(deps.env, startedAt);
   if (!context) return { state: 'DIRECT_CONTEXT_UNVERIFIED', providerRequests: 0, writes: 0 };
   // Which step failed, and whether this process ever handed control to the collector.
+  let resumed = false;
   let stage = 'candidate', admittedId: string | null = null, collectorInvoked = false;
   try {
     const candidate = await airportMidnightCandidate(deps, startedAt, options);
@@ -127,19 +141,29 @@ export async function executeAirportMidnightDirect(deps: AirportMidnightDirectDe
     const request: AttemptRequest = { parts: { sourceId: A1_SOURCE, failureClass: 'MISSED_RUN',
       contractVersion: 'airport-v1', logicalJob: A1_RECOVERY_WORKFLOW }, targetDate: context.targetDate,
       scheduledSlot: '00:07', operation: 'REDISPATCH_SAME_WORKFLOW', runId: context.runId, at: startedAt };
-    const admission = await deps.memory.admit(request, { maxAttempts: 1 });
+    const continuation = candidate.reason === WAITING || candidate.reason === SETTLE;
+    const handoff = continuation ? await readHandoff(deps.memory) : null;
+    if (continuation && (!handoff || handoffWindow(handoff,startedAt) !== candidate.reason ||
+        deps.env.GITHUB_RUN_ATTEMPT !== '1' || handoff.runId.startsWith('a1-direct-'+deps.env.GITHUB_RUN_ID+'-')))
+      return { state: 'NO_FRESH_RUNNER', providerRequests: 0 };
+    const admission = handoff ? { admitted: await claimHandoff(deps.memory, handoff), attemptId: handoff.attemptId }
+      : await deps.memory.admit(request, { maxAttempts: 1 });
     if (!admission.admitted) return { state: 'DAILY_OR_INFLIGHT_LOCK', providerRequests: 0 };
     admittedId = admission.attemptId;
+    resumed = !!handoff;
+    if (candidate.reason === SETTLE) return await finishUnspentRetry(deps.memory,admittedId,startedAt);
     stage = 'recheck_before_collection';
     const readAt = deps.now();
     const coverageBefore = await deps.readCoverage(readAt), snapshotBefore = await deps.readSnapshot(readAt);
-    const blocked = await deps.sourceBlocked(), budget = await deps.budgetAvailable(readAt);
+    const blocked = await deps.sourceBlocked(), budget = await deps.budgetAvailable(readAt, resumed ? 124 : 125);
     const checkedAt = deps.now();
     const checkedGate = options.activation ?? airportMidnightRecoveryActivation(checkedAt, deps.env);
     const checkedContext = airportDirectContext(deps.env, checkedAt);
     const plan = planAirportMidnightRecovery(checkedAt, coverageBefore, snapshotBefore, blocked);
     if (!checkedGate.allowed || checkedContext?.runId !== context.runId ||
-        checkedContext.targetDate !== context.targetDate || !plan.eligible || !budget) {
+        checkedContext.targetDate !== context.targetDate || !plan.eligible || !budget ||
+        (handoff && (handoffWindow(handoff,checkedAt) !== WAITING || coverageBefore.state !== 'MISSING_TODAY'))) {
+      if (resumed) return await finishUnspentRetry(deps.memory,admittedId,checkedAt);
       // Proven no collector/provider was invoked, so this does not spend today's attempt.
       stage = 'abort_before_collection';
       await deps.memory.abortBeforeCollection(admission.attemptId, checkedAt, 'recheck no longer eligible');
@@ -152,11 +176,14 @@ export async function executeAirportMidnightDirect(deps: AirportMidnightDirectDe
     let result: ProductionSourceResult;
     stage = 'collector';
     collectorInvoked = true;
-    try { result = await deps.collectA1(); }
+    const split = !resumed && deps.env.GITHUB_RUN_ATTEMPT === '1' && coverageBefore.state === 'MISSING_TODAY'
+      && Date.parse(checkedAt) < Date.parse(context.targetDate+'T05:30:00+09:00');
+    try { result = await deps.collectA1(resumed ? 'continuation' : split ? 'initial' : undefined); }
     catch { return { state: 'HUMAN_REVIEW_UNCERTAIN_CHILD', child: context.runId }; }
     // This in-process result belongs to this exact A1 child, never the parent badge.
     if (result.source !== 'airport_recent') return { state: 'HUMAN_REVIEW_CHILD_MISMATCH', child: context.runId };
-    const providerRequests = measuredRequests(result);
+    const measured = measuredRequests(result);
+    const providerRequests = measured === null || (resumed && measured > 124) ? null : measured + Number(resumed);
     if (result.executionUncertain) return { state: 'HUMAN_REVIEW_UNCERTAIN_CHILD', child: context.runId, providerRequests };
     if (providerRequests === null)
       return { state: 'HUMAN_REVIEW_UNMEASURED_CHILD', child: context.runId };
@@ -168,6 +195,8 @@ export async function executeAirportMidnightDirect(deps: AirportMidnightDirectDe
     const completedContext = airportDirectContext(deps.env, completedAt);
     if (completedContext?.runId !== context.runId || completedContext.targetDate !== context.targetDate)
       return { state: 'HUMAN_REVIEW_CONTEXT_CHANGED', child: context.runId };
+    if (split && await deferConnection(deps.memory,admittedId,result))
+      return { state: 'WAITING_FOR_FRESH_CONNECTION', child: context.runId, providerRequests };
     if (knownFailure) {
       // The bounded child returned a measured, definite result. Complete this
       // failed attempt without requiring unrelated public reads. Today remains
@@ -189,9 +218,10 @@ export async function executeAirportMidnightDirect(deps: AirportMidnightDirectDe
   } catch (error) {
     const failure = { stage, error: failureText(error) };
     if (admittedId && !collectorInvoked) {
-      // This process never called the collector, so no provider call happened:
-      // release the admission instead of spending today's only attempt on a read.
+      // This process never called the collector. A resumed admission already
+      // spent one request in the original runner and must remain spent.
       try {
+        if (resumed) return await finishUnspentRetry(deps.memory,admittedId,deps.now());
         await deps.memory.abortBeforeCollection(admittedId, deps.now(), `${failure.stage}: ${failure.error}`);
         return { state: 'RETRYABLE_BEFORE_COLLECTION', ...failure, providerRequests: 0 };
       } catch (abortError) {
@@ -201,4 +231,11 @@ export async function executeAirportMidnightDirect(deps: AirportMidnightDirectDe
     // After the collector was invoked, uncertainty never releases an admission by time.
     return { state: 'HUMAN_REVIEW_READ_OR_WRITE_UNAVAILABLE', ...failure };
   }
+}
+
+// The first provider request was already spent. Never mark this attempt as
+// aborted-before-collection, even if the continuation is no longer eligible.
+async function finishUnspentRetry(memory: OperationalMemory, attemptId: string, at: string) {
+  await memory.finish(attemptId, at, { dataValid: false, storageValid: null, publicValid: null }, { providerRequests: 1 });
+  return { state: 'CONNECTION_RETRY_NOT_USED', providerRequests: 1 };
 }

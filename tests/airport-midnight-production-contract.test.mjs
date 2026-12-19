@@ -5,7 +5,7 @@ import { measureSource } from '../lib/operational-evidence.ts';
 import { verifyAirportRecoveryToday } from '../lib/airport-recovery-verification.ts';
 import { OperationalMemory } from '../lib/operational-memory.ts';
 import { runSelectedProductionSources } from '../lib/production-runner.ts';
-import { executeAirportMidnightDirect } from '../lib/airport-midnight-direct-recovery.ts';
+import { airportMidnightCandidate, executeAirportMidnightDirect } from '../lib/airport-midnight-direct-recovery.ts';
 import { readAirportTodayCoverage } from '../lib/airport-today-coverage.ts';
 import { airportMidnightSourceBlocked } from '../lib/airport-recovery-protection.ts';
 import { airportRequestBudgetAvailable } from '../lib/airport-request-budget.ts';
@@ -42,12 +42,12 @@ function scenario(t, options = {}) {
   const deps = { memory, env: { ...ENV }, now: () => new Date().toISOString(),
     readCoverage: now => readAirportTodayCoverage(db, now),
     readSnapshot: async () => ({ complete: true, early: [], active: [] }),
-    sourceBlocked: () => airportMidnightSourceBlocked(db), budgetAvailable: now => airportRequestBudgetAvailable(db, now),
-    collectA1: async () => {
+    sourceBlocked: () => airportMidnightSourceBlocked(db), budgetAvailable: (now,max) => airportRequestBudgetAvailable(db, now,max),
+    collectA1: async firstPage => {
       calls.child++;
       await options.beforeCollect?.(db);
       // Default production runner and real collector; only the HTTP transport is mocked.
-      const [result] = await runSelectedProductionSources(productionEnv, ['airport_recent'], new Date());
+      const [result] = await runSelectedProductionSources({...productionEnv, A1_DIRECT_FIRST_PAGE: firstPage}, ['airport_recent'], new Date());
       results.push(result);
       return result;
     },
@@ -216,4 +216,133 @@ test('ordinary A1 measurement remains a bounded presence probe, not a 2000-row h
   await measureSource(db,SOURCE,NOW);
   assert.ok(db.calls.some(sql=>sql.includes('physical_flight_id')&&sql.includes('LIMIT 1')));
   assert.ok(!db.calls.some(sql=>sql.includes('LIMIT 2000')));
+});
+
+const connectTimeout = () => { throw Object.assign(new Error('offline'), {code:'UND_ERR_CONNECT_TIMEOUT'}); };
+async function deferred(t, response) {
+  const context = scenario(t,{response: () => context.calls.provider === 1 ? connectTimeout() : response?.()});
+  const {deps,calls,memory} = context;
+  const first = await executeAirportMidnightDirect(deps);
+  assert.equal(first.state,'WAITING_FOR_FRESH_CONNECTION');
+  assert.equal(calls.provider,1);
+  assert.equal((await memory.inFlightControlled()).length,1);
+  assert.equal((await airportMidnightCandidate(deps,deps.now())).eligible,false);
+  t.mock.timers.tick(15*60_000);
+  deps.env.GITHUB_RUN_ID = '124';
+  return context;
+}
+
+test('a proven first-page connect timeout transfers the one remaining retry to a fresh runner under the same admission', async t => {
+  const {db,deps,calls,memory} = await deferred(t);
+  const before = db.calls.length;
+  assert.equal((await airportMidnightCandidate(deps,deps.now())).eligible,true);
+  assert.ok(db.calls.slice(before).every(s=>s.trim().startsWith('SELECT')));
+  const results = await Promise.all([executeAirportMidnightDirect(deps),
+    executeAirportMidnightDirect({...deps,env:{...deps.env,GITHUB_RUN_ID:'125'}})]);
+  assert.equal(results.filter(r=>r.state==='RECOVERED').length,1);
+  assert.equal(calls.provider,2);
+  const attempts = await memory.attempts(SOURCE,DAY);
+  assert.equal(attempts.length,1);
+  assert.equal(attempts[0].providerRequests,2);
+  assert.equal(attempts[0].verified,true);
+  assert.equal(db.raw.prepare("SELECT SUM(records_read) AS n FROM collector_runs WHERE source_id='INCHEON_FLIGHT_REQUEST_BUDGET'").get().n,2);
+});
+
+test('a second connection timeout spends the attempt without a third page-one request', async t => {
+  const {deps,calls,memory} = await deferred(t, connectTimeout);
+  assert.equal((await executeAirportMidnightDirect(deps)).state,'HUMAN_REVIEW_RECOVERY_UNVERIFIED');
+  t.mock.timers.tick(15*60_000);
+  assert.equal((await executeAirportMidnightDirect(deps)).state,'DAILY_ATTEMPT_ALREADY_SPENT');
+  assert.equal(calls.provider,2);
+  const [attempt] = await memory.attempts(SOURCE,DAY);
+  assert.equal(attempt.outcome,'RECOVERY_FAILED');
+  assert.equal(attempt.providerRequests,2);
+});
+
+test('only the unspent 124 of 125 requests can be reserved after the handoff',async t=>{
+  const {db,deps,calls} = await deferred(t);
+  db.raw.prepare("INSERT INTO collector_runs(run_id,source_id,status,started_at,finished_at,records_read,records_written,detail) VALUES('other','INCHEON_FLIGHT_REQUEST_BUDGET','SETTLED',?,?,376,0,'fixture')").run('2026-10-10T15:04:00Z',NOW);
+  assert.equal((await executeAirportMidnightDirect(deps)).state,'REQUEST_BUDGET_UNAVAILABLE');
+  assert.equal(calls.provider,1);
+  db.raw.prepare("UPDATE collector_runs SET records_read=375 WHERE run_id='other'").run();
+  assert.equal((await executeAirportMidnightDirect(deps)).state,'RECOVERED');
+  assert.equal(calls.provider,2);
+});
+
+test('a newer native job, protected status, changed date or insufficient budget blocks a continuation', async t => {
+  const {db,deps,calls,memory}=await deferred(t);
+  for (const overrides of [
+    {budgetAvailable:async()=>false},
+    {readSnapshot:async()=>({complete:true,active:[{status:'queued'}],early:[]})},
+    {readSnapshot:async()=>({complete:true,active:[],early:[{created_at:NOW}]})},
+    {readSnapshot:async()=>({complete:false,active:[],early:[]})},
+    {env:{...deps.env,RPK_CENTRAL_RECOVERY_RUNTIME_ENABLED:'false'}},
+    {env:{...deps.env,GITHUB_RUN_ID:'123',GITHUB_RUN_ATTEMPT:'2'}},
+    {env:{...deps.env,RPK_A1_EXPECTED_TARGET_DATE:'2026-10-12'}},
+  ]) await executeAirportMidnightDirect({...deps,...overrides});
+  db.raw.prepare("UPDATE source_health SET detail='failureClass=AUTH httpStatus=403' WHERE source_id=?").run(SOURCE);
+  await executeAirportMidnightDirect(deps);
+  assert.equal(calls.provider,1);
+  t.mock.timers.tick(60*60_000);
+  await executeAirportMidnightDirect(deps);
+  assert.equal((await memory.inFlightControlled()).length,0);
+  assert.equal((await memory.attempts(SOURCE,DAY))[0].providerRequests,1);
+  assert.equal(calls.provider,1);
+});
+
+test('only the exact pre-storage connection timeout unblocks an independently authorized scan', async t => {
+  const {db} = scenario(t);
+  const legacy = 'failureStage=FETCH failureClass=NETWORK causeCode=UND_ERR_CONNECT_TIMEOUT attempts=1 elapsedMs=10495 retryExhausted=true';
+  const deferredDetail = legacy.replace('true','false responsePhase=BEFORE_HEADERS timeoutMs=30000');
+  for (const detail of [legacy, deferredDetail, 'NETWORK', legacy.replace('FETCH','STORE'),
+    legacy.replace('NETWORK','AUTH'), legacy.replace('NETWORK','SCHEMA'), legacy.replace('NETWORK','QUOTA'),
+    legacy.replace('UND_ERR_CONNECT_TIMEOUT','ECONNRESET'), legacy.replace('attempts=1','attempts=2'),
+    deferredDetail.replace('BEFORE_HEADERS','BODY'), legacy+' httpStatus=429', legacy+' retryDeferred=true']) {
+    db.raw.prepare("UPDATE source_health SET status='ERROR',detail=? WHERE source_id=?").run(detail,SOURCE);
+    assert.equal(await airportMidnightSourceBlocked(db),detail!==legacy && detail!==deferredDetail,detail);
+  }
+});
+
+test('uncertain request settlement never grants a fresh request or reopens completed failure',async t=>{
+  const {db,deps,calls,memory}=scenario(t,{response:connectTimeout});
+  db.raw.exec(`CREATE TRIGGER reject_settlement BEFORE UPDATE ON collector_runs WHEN NEW.status='SETTLED'
+    BEGIN SELECT RAISE(ABORT, 'ledger not available'); END;`);
+  assert.equal((await executeAirportMidnightDirect(deps)).state,'HUMAN_REVIEW_RECOVERY_UNVERIFIED');
+  t.mock.timers.tick(15*60_000);
+  deps.env.GITHUB_RUN_ID='124';
+  assert.equal((await executeAirportMidnightDirect(deps)).state,'DAILY_ATTEMPT_ALREADY_SPENT');
+  assert.equal(calls.provider,1);
+  assert.equal((await memory.attempts(SOURCE,DAY))[0].outcome,'RECOVERY_FAILED');
+  assert.equal(db.raw.prepare("SELECT records_read FROM collector_runs WHERE source_id='INCHEON_FLIGHT_REQUEST_BUDGET'").get().records_read,125);
+});
+
+test('the resumed child rechecks source protection after its claim and never grants a third attempt',async t=>{
+  const {deps,calls,memory}=await deferred(t);
+  let checks=0;
+  deps.sourceBlocked=async()=>++checks===2;
+  assert.equal((await executeAirportMidnightDirect(deps)).state,'CONNECTION_RETRY_NOT_USED');
+  assert.equal(calls.provider,1);
+  assert.equal((await memory.attempts(SOURCE,DAY))[0].providerRequests,1);
+  assert.equal((await executeAirportMidnightDirect(deps)).state,'DAILY_ATTEMPT_ALREADY_SPENT');
+});
+
+test('a receipt lost after deferral never reclassifies a spent first request as unused',async t=>{
+  const {deps,db,calls,memory}=await deferred(t);
+  db.raw.prepare("UPDATE operational_incident_events SET run_id='mismatched' WHERE run_id LIKE '%-receipt'").run();
+  t.mock.timers.tick(60*60_000);
+  assert.equal((await executeAirportMidnightDirect(deps)).state,'DAILY_ATTEMPT_ALREADY_SPENT');
+  assert.equal((await memory.inFlightControlled()).length,1);
+  assert.equal(calls.provider,1);
+});
+
+test('ambiguous fresh child holds the same durable lock beyond the clock and cross-day',async t=>{
+  const {deps,calls,memory}=await deferred(t);
+  deps.collectA1=async()=>{ throw Error('runner lost'); };
+  assert.equal((await executeAirportMidnightDirect(deps)).state,'HUMAN_REVIEW_UNCERTAIN_CHILD');
+  t.mock.timers.tick(86_400_000);
+  deps.env.GITHUB_RUN_ID='125';
+  deps.env.RPK_A1_EXPECTED_TARGET_DATE='2026-10-12';
+  assert.equal((await executeAirportMidnightDirect(deps)).state,'INFLIGHT_LOCK');
+  assert.equal((await memory.inFlightControlled()).length,1);
+  assert.equal(calls.provider,1);
 });
