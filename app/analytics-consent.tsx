@@ -61,9 +61,9 @@ function save(enabled: boolean, briefing = false) {
 }
 const copy = {
   ko: ['선택적 이용 통계', 'Google Analytics로 방문 수와 페이지·기능 이용 기록을 집계합니다.', '기기 저장이 차단되어 이번 탭에서만 적용됩니다'],
-  en: ['Optional usage analytics', 'Google Analytics records visits, page views and feature use to improve the service It is on by default; in Europe it starts only when you turn it on No search terms, personal input or advertising tracking You can turn this off at any time', 'Storage is blocked This choice applies only in this tab'],
-  zh: ['可选使用统计', 'Google Analytics 记录访问、页面浏览和功能使用以改进服务 默认开启，欧洲需手动开启 不包含搜索词、个人输入或广告跟踪 可随时关闭', '存储被阻止 此选择仅适用于当前标签页'],
-  ja: ['任意の利用統計', 'Google Analytics で訪問・ページ閲覧と機能の利用を記録しサービス改善に使用します 初期設定はオンで、欧州では自分でオンにした場合のみ記録します 検索語・個人入力・広告追跡は含まずいつでも無効にできます', '保存がブロックされています このタブのみ有効です'],
+  en: ['Optional usage analytics', 'Google Analytics records visits, page views and feature use including time on screen to improve the service It is on by default; in Europe it starts only when you turn it on No search terms, personal input or advertising tracking You can turn this off at any time', 'Storage is blocked This choice applies only in this tab'],
+  zh: ['可选使用统计', 'Google Analytics 记录访问、页面浏览和功能使用（包括显示时长）以改进服务 默认开启，欧洲需手动开启 不包含搜索词、个人输入或广告跟踪 可随时关闭', '存储被阻止 此选择仅适用于当前标签页'],
+  ja: ['任意の利用統計', 'Google Analytics で訪問・ページ閲覧と機能の利用や表示時間を記録しサービス改善に使用します 初期設定はオンで、欧州では自分でオンにした場合のみ記録します 検索語・個人入力・広告追跡は含まずいつでも無効にできます', '保存がブロックされています このタブのみ有効です'],
 } as const;
 export default function AnalyticsConsent({ lang }: { lang: keyof typeof copy }) {
   const { ready, enabled, briefing, permitted, storageFailed: failed } = useAnalyticsConsent();
@@ -73,7 +73,7 @@ export default function AnalyticsConsent({ lang }: { lang: keyof typeof copy }) 
     <p id="analytics-consent-description" className="truth-note">{text[1]}</p>
     {lang==='ko'&&<details className="analytics-scope">
       <summary>수집 범위와 설정 방법</summary>
-      <p>이용 통계는 서비스 개선에만 사용합니다. 검색어와 개인 입력 내용은 수집하지 않으며 광고 추적은 하지 않습니다.</p>
+      <p>이용 통계는 서비스 개선에만 사용합니다. 화면별 열기와 표시 시간, 터미널 변경·검색 시작 등 조작 횟수를 집계합니다. 검색어와 개인 입력 내용은 수집하지 않으며 광고 추적은 하지 않습니다.</p>
       <p>기본 설정은 사용입니다. 유럽에서는 동의 후에만 집계합니다. 언제든지 위 항목을 해제할 수 있습니다.</p>
     </details>}
     {lang==='ko'&&<div>
@@ -82,7 +82,7 @@ export default function AnalyticsConsent({ lang }: { lang: keyof typeof copy }) 
           aria-describedby="briefing-analytics-description" onChange={e=>save(true,e.target.checked)}/>
         유입 경로와 근무 브리핑 통계에 참여하기 (선택)
       </label>
-      <p id="briefing-analytics-description">직접 선택하면 Google Analytics에 링크 종류와 검색 출처, 브리핑 열기·결과 노출·저장·공유 동작을 보냅니다. 근무시간과 검색어, 공유 내용은 보내지 않습니다. 판매사원 응답은 따로 선택합니다. 참여하지 않아도 모든 기능을 쓸 수 있습니다.</p>
+      <p id="briefing-analytics-description">직접 선택하면 Google Analytics에 링크 종류와 검색 출처, 브리핑 열기·표시 시간·결과 노출·저장·공유 동작을 보냅니다. 근무시간과 검색어, 공유 내용은 보내지 않습니다. 판매사원 응답은 따로 선택합니다. 참여하지 않아도 모든 기능을 쓸 수 있습니다.</p>
       {ready&&!permitted&&<p>현재 브라우저의 추적 거부 또는 내부 방문 설정으로 추가 통계를 보내지 않습니다.</p>}
     </div>}
     {failed && <p role="status" className="truth-note">{text[2]}{lang==='ko'?'. 추가 통계는 전송하지 않습니다.':''}</p>}
