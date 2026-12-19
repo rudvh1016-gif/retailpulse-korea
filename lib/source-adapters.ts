@@ -1274,6 +1274,13 @@ function t2WaitingCount(record: Record<string, unknown>, keys: string[]): number
 
 function t2ObservationTime(record: Record<string, unknown>, keys: string[]): string {
   const value = requiredString(record, keys);
+  // Already normalized observations have an explicit offset. Respect it before
+  // trying the provider's compact, offset-free KST form.
+  if (/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/.test(value)) {
+    const time = Date.parse(value);
+    if (!Number.isFinite(time) || !isValidKstDay(value.slice(0, 10))) throw new SourceFetchError('SCHEMA');
+    return new Date(time).toISOString();
+  }
   // The documented compact times are KST. Date.parse accepts impossible
   // calendar days by rolling into the following month and 24:00 as tomorrow.
   if (!/^\d{8}(?:[01]\d|2[0-3])[0-5]\d(?:[0-5]\d)?$/.test(value)) throw new SourceFetchError('SCHEMA');

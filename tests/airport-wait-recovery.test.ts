@@ -69,6 +69,8 @@ test('T2 keeps the same exact observation for integer and digit-string fields wi
 test('T2 rejects invalid calendar rollovers and hours rather than borrowing another observation day', async () => {
   for (const occurtime of [
     '20260230121200',
+    '2026-02-30T12:00:00+09:00',
+    '2026-10-01T24:00:00Z',
     '202604310001',
     '20261218240000',
     '202612180860',
@@ -78,13 +80,21 @@ test('T2 rejects invalid calendar rollovers and hours rather than borrowing anot
     await assert.rejects(normalizeAirportCongestionT2({ ...gate, occurtime }, at));
   }
 });
-test('a failed collection still identifies when a gate was last seen, but never ranks it as live', () => {
+test('qualified T2 timestamps preserve their instant across UTC and Korean time', async () => {
+  for (const occurtime of ['2026-10-01T20:20:00+09:00', '2026-10-01T11:20:00Z', '2026-10-01T11:20:00.000Z']) {
+    const result = await normalizeAirportCongestionT2({ ...gate, occurtime }, at);
+    assert.equal(result.observedAt, '2026-10-01T11:20:00.000Z');
+  }
+});
+test('only a verified past observation can supply a clock, a failed refresh cannot', () => {
   const now = Date.parse(at);
   assert.deepEqual(activeCheckpointWaits([row], now, 'T2'), []);
-  assert.deepEqual(homeCheckpointFallback('T2', [row], now), { observedAt: row.observedAt });
+  assert.deepEqual(homeCheckpointFallback('T2', [row], now), { observedAt: null });
+  const stale = { ...row, collectionStatus: 'LIVE' as const };
+  assert.deepEqual(homeCheckpointFallback('T2', [stale], now), { observedAt: row.observedAt });
   assert.deepEqual(homeCheckpointFallback('T1', [row], now), { observedAt: null });
-  for (const observedAt of ['invalid', '2026-10-01T20:28:00+09:00', '2026-02-30T12:00:00Z']) {
-    assert.deepEqual(homeCheckpointFallback('T2', [{ ...row, observedAt }], now), { observedAt: null });
+  for (const observedAt of ['invalid', '2026-10-01T20:28:00+09:00', '2026-02-30T12:00:00Z', '2026-09-30T24:00:00Z']) {
+    assert.deepEqual(homeCheckpointFallback('T2', [{ ...stale, observedAt }], now), { observedAt: null });
   }
   assert.equal(
     homeCheckpointFallback('T2', [{ ...row, observedAt: at, freshness: 'LIVE', collectionStatus: 'LIVE' }], now),
