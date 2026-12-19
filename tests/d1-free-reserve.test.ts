@@ -158,3 +158,51 @@ test('opt-in catalog checks cannot assign a project-labelled database to a histo
   assert.deepEqual(report.map(r=>r.state),['NO_APP_TABLES','UNVERIFIED','NOT_PROBED','NOT_PROBED','NOT_PROBED']);
   assert.doesNotMatch(JSON.stringify(report), /private|sensitive|12345678-abcd|retailpulse-korea/);
 });
+
+test('account headroom never hides pressure on a single role or counts unrelated space as archive reserve', async () => {
+  const { storageSplit, inspectRoles } = await import('../lib/d1-maintenance-guard');
+  const { list, ops, run } = fixture();
+  await run(true);
+  list[0].file_size = 466_640_896;
+  list[1].file_size = 34_668_544;
+  list[7].file_size = 5_197_824;
+  list[8].file_size = 1_499_136;
+  list[9].file_size = 1_880_064;
+  const inventory = verifiedInventory(await ops.list(), uuid(0), uuid(1));
+  const report = storageSplit(inventory, uuid(0), uuid(1));
+  assert.equal(report.databaseCount, 10);
+  assert.equal(report.stores.length, 5);
+  assert.equal(report.unassignedCount, 5);
+  assert.equal(report.unassignedBytes, 50_000);
+  const { storageSummary } = await import('../scripts/d1-storage-summary');
+  const summary = storageSummary(report);
+  assert.match(summary, /주 저장소[^|]*\| 466.64 \| 93.33% \| 33.36 MB \| PROTECT/);
+  assert.match(summary, /운영 배정 제외 5개/);
+  assert.doesNotMatch(summary, /private-account-db|12345678-abcd/);
+  assert.equal(report.stores[0].level, 'PROTECT');
+  assert.equal(report.stores[0].remainingBytes, 33_359_104);
+  assert.equal(report.stores[0].fillPercent, 93.33);
+  assert.equal(report.largest?.role, 'primary');
+  assert.equal(report.largest?.accountSharePercent, 91.51);
+  assert.equal(report.archiveHeadroomBytes, 1_251_422_976);
+  assert.equal(report.belowArchiveReserve, false);
+  assert.doesNotMatch(JSON.stringify(report), /private-account-db|12345678-abcd/);
+  list[7].file_size = 418_000_000;
+  const busy = verifiedInventory(await ops.list(), uuid(0), uuid(1));
+  const next = storageSplit(busy, uuid(0), uuid(1));
+  assert.equal(next.stores.find(r => r.role === 'flights')?.archiveStop, true);
+  assert.equal(next.belowArchiveReserve, true);
+  const rows = await inspectRoles(busy, uuid(0), uuid(1), async () => ({ bytes: 10_000 }));
+  assert.equal(rows[0].level, 'PROTECT', 'a lower probe cannot erase a list warning');
+});
+
+test('missing archive roles and unassigned databases never grant extra reserve', async () => {
+  const { storageSplit } = await import('../lib/d1-maintenance-guard');
+  const { list, ops } = fixture();
+  list[2].file_size = 480_000_000;
+  const report = storageSplit(verifiedInventory(await ops.list(), uuid(0), uuid(1)), uuid(0), uuid(1));
+  assert.equal(report.archiveHeadroomBytes, 0);
+  assert.equal(report.belowArchiveReserve, true);
+  assert.equal(report.unassignedLevel, 'EMERGENCY');
+  assert.equal(report.stores.length, 2);
+});

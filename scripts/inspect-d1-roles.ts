@@ -2,7 +2,7 @@ import { placement, distributePartition, weatherPreview, type Partition } from '
 import { compareRange } from '../lib/history-reader';
 import { historyDate } from '../lib/d1-history';
 import { historyStores, verifiedInventory } from '../lib/d1-free-reserve';
-import { inspectIsolation, inspectRoles, maintenanceLimits } from '../lib/d1-maintenance-guard';
+import { inspectIsolation, inspectRoles, maintenanceLimits, storageSplit } from '../lib/d1-maintenance-guard';
 import { CloudflareD1RestDatabase } from '../lib/d1-rest';
 import { accountUsage, fetchOnce } from './d1-maintenance';
 import { resolveProductionDatabaseConfig } from './production-database';
@@ -30,11 +30,12 @@ export async function inspectD1Roles(rehearse = false) {
         !Number.isSafeInteger(n) || n < 0 || n > 1000 || (!history && n !== 1)) throw Error();
     return { bytes: result.meta.size_after!, days: history ? n : undefined };
   });
-  if (!rehearse) console.log(JSON.stringify({ event: 'D1_ROLE_INSPECTION', utcDay, limits,
-    stores: rows.map(({role,connection,binding,level}) => ({role,connection,binding,level})) }));
+  if (!rehearse) console.log(JSON.stringify({ event: 'D1_ROLE_INSPECTION', utcDay, limits, usage,
+    split: storageSplit(inventory, databaseId, overflow),
+    stores: rows.map(({role,connection,binding,level,measuredBytes}) => ({role,connection,binding,level,measuredBytes})) }));
   if (rows.some(row => row.connection === 'UNVERIFIED')) throw Error('D1_INSPECTION_UNVERIFIED');
   if (!rehearse) return;
-  if (usage && usage.rowsRead > 3_000_000) throw Error('HISTORY_BUDGET');
+  if (!usage || usage.rowsRead > 3_000_000) throw Error('HISTORY_BUDGET');
   const isolated = await inspectIsolation(inventory, async id => {
     const db = new CloudflareD1RestDatabase(accountId,id,apiToken,fetchOnce);
     const result = await db.prepare(`SELECT name FROM sqlite_master WHERE type='table'

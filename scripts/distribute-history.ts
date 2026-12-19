@@ -1,9 +1,10 @@
 import { appendFile } from 'node:fs/promises';
 import { historyStores, verifiedInventory, type HistoryRole } from '../lib/d1-free-reserve';
-import { maintenanceLimits } from '../lib/d1-maintenance-guard';
+import { archiveLimit, archiveMargin, maintenanceLimits, storageSplit } from '../lib/d1-maintenance-guard';
 import { coverageDates, checkHistoryStore, historyMode, distributePartition, placement, type Partition } from '../lib/history-distribution';
 import { scheduledWeatherDay, historyBudget, storeDay, readHistory, historyDate } from '../lib/d1-history';
 import { shiftKstDay } from '../lib/kst';
+import { storageSummary } from './d1-storage-summary';
 import { rehearseReaders } from './rehearse-history-readers';
 import { CloudflareD1RestDatabase } from '../lib/d1-rest';
 import { dailyMaintenance, accountUsage, fetchOnce, recoveryBookmark } from './d1-maintenance';
@@ -32,13 +33,18 @@ async function distribute() {
   if (!usage) throw Error('HISTORY_USAGE_UNAVAILABLE');
   const response = await fetchOnce('https://api.cloudflare.com/client/v4/accounts/' + accountId + '/d1/database?per_page=100',
     { headers: { authorization: 'Bearer ' + apiToken } });
-  const { list, used } = verifiedInventory(await response.json(), databaseId, overflow.databaseId);
-  // Only role totals. Do not access tables or publish identifiers of other projects.
-  await report({ event:'STORAGE_SPLIT', databaseCount:list.length, stores:list.flatMap(entry=>{
-    const role=entry.uuid===databaseId?'primary':entry.uuid===overflow.databaseId?'congestion':
-      (Object.keys(historyStores) as HistoryRole[]).find(k=>historyStores[k]===entry.name);
-    return role?[{role,listedBytes:entry.file_size}]:[];
-  }) });
+  const inventory = verifiedInventory(await response.json(), databaseId, overflow.databaseId);
+  const { list, used } = inventory;
+  const split = storageSplit(inventory, databaseId, overflow.databaseId);
+  console.log(JSON.stringify(split));
+  if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, storageSummary(split));
+  for (const store of split.stores) {
+    if (store.level !== 'NORMAL' || store.archiveStop) {
+      console.warn(`::warning title=D1 ${store.role}::${store.level}, ${store.remainingBytes} bytes left, archive stop: ${store.archiveStop}`);
+    }
+  }
+  if (split.belowArchiveReserve) console.warn('::warning title=D1 history::Less than 1 GB under archive limits');
+  if (split.unassignedLevel !== 'NORMAL') console.warn('::warning title=D1 unassigned::' + split.unassignedLevel);
   const limits = maintenanceLimits(usage, used);
   await report({ limits, used });
   for (const resource of ['reads','writes','storage'] as const) {
@@ -50,7 +56,7 @@ async function distribute() {
   const primary = database(databaseId);
   const archives = (Object.keys(historyStores) as HistoryRole[]).map(role => {
     const entry = list.find(e => e.name === historyStores[role]);
-    if (!entry || (apply && entry.file_size + 2_000_000 >= 420_000_000)) throw Error('HISTORY_STORE_UNAVAILABLE');
+    if (!entry || (apply && entry.file_size + archiveMargin >= archiveLimit)) throw Error('HISTORY_STORE_UNAVAILABLE');
     return { role, db: database(entry.uuid) };
   });
   const before = await reportProductionD1StorageHeadroom();

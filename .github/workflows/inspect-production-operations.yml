@@ -32,3 +32,6 @@ jobs:
           RPK_DIAGNOSTIC_SINCE: ${{ inputs.since }}
           RPK_DIAGNOSTIC_SOURCES: ${{ inputs.sources }}
           CLOUDFLARE_D1_WRITE_TOKEN: ${{ secrets.CLOUDFLARE_D1_WRITE_TOKEN }}
+          # D1-only credentials cannot read the account-wide Analytics total.
+          # Match the maintenance runner for these two fixed production checks.
+          CLOUDFLARE_API_TOKEN: ${{ github.ref == 'refs/heads/main' && (inputs.sources == 'd1_inventory' || inputs.sources == 'd1_rehearsal') && secrets.CLOUDFLARE_API_TOKEN || '' }}
