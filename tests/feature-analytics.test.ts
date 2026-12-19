@@ -82,3 +82,43 @@ test('native iPhone does not initialize a tracker even with a previously enabled
   `],{encoding:'utf8',env:{...process.env,NEXT_PUBLIC_GA4_ENABLED:'true',NEXT_PUBLIC_GA4_MEASUREMENT_ID:'G-TEST1234'}});
   assert.equal(result.status,0,result.stderr);
 });
+
+test('the introductory overlay hides the selected feature until dismissed or its script fails',()=>{
+  const saved = Object.getOwnPropertyDescriptor(globalThis,'MutationObserver');
+  const intro={dataset:{} as {koretailIntro?:string}};
+  const doc=new EventTarget();
+  Object.assign(globalThis,{window:new EventTarget(),document:doc});
+  Object.assign(doc,{documentElement:intro,visibilityState:'visible',hasFocus:()=>true,querySelector:()=>null,querySelectorAll:()=>[]});
+  let check=()=>{};
+  let observed=false,disconnected=false,now=0;
+  class Observer {
+    constructor(callback:()=>void) {check=callback;}
+    observe(node:unknown,options:MutationObserverInit){
+      if(node===intro&&options.attributes&&options.attributeFilter?.includes('data-koretail-intro'))observed=true;
+    }
+    disconnect(){disconnected=true;}
+  }
+  Object.defineProperty(globalThis,'MutationObserver',{configurable:true,value:Observer});
+  try {
+    for(const state of ['complete',undefined]) {
+      observed=disconnected=false;
+      const events:unknown[]=[];
+      intro.dataset.koretailIntro='pending';
+      const stop=watchFeature('overview',(...args)=>events.push(args),()=>now);
+      try {
+        now+=500;
+        intro.dataset.koretailIntro='open';check();
+        now+=16000;doc.dispatchEvent(new Event('pointerdown'));
+        assert.deepEqual(events,[]);
+        assert.ok(observed);
+        intro.dataset.koretailIntro=state;check();
+        now+=4500;
+      } finally {stop();}
+      assert.ok(disconnected);
+      assert.deepEqual(events,[['overview','open'],['overview','time',4.5]]);
+    }
+  } finally {
+    if(saved)Object.defineProperty(globalThis,'MutationObserver',saved);
+    else Reflect.deleteProperty(globalThis,'MutationObserver');
+  }
+});

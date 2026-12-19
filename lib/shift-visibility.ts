@@ -1,6 +1,9 @@
 // IntersectionObserver alone also sees numbers behind a modal.
 export function shiftUncovered() {
-  return document.visibilityState === 'visible' && !document.querySelector('dialog[open],[role="dialog"][aria-modal="true"]:not([hidden])');
+  // The arrival guide is in a shadow root. Its host page exposes both
+  // the loading cover and the actual dialog via this attribute.
+  const intro = document.documentElement?.dataset?.koretailIntro;
+  return intro !== 'pending' && intro !== 'open' && document.visibilityState === 'visible' && !document.querySelector('dialog[open],[role="dialog"][aria-modal="true"]:not([hidden])');
 }
 export function onShiftVisibility(check: () => void) {
   const toggle = (event:Event) => {
@@ -10,7 +13,10 @@ export function onShiftVisibility(check: () => void) {
   document.addEventListener('toggle',toggle,true);
   // Older engines do not fire toggle on a native dialog. Watch just these nodes.
   const observer = typeof MutationObserver === 'undefined' ? null : new MutationObserver(check);
-  if (observer) document.querySelectorAll('dialog').forEach(dialog=>observer.observe(dialog,{attributes:true,attributeFilter:['open']}));
+  if (observer) {
+    if (document.documentElement) observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-koretail-intro']});
+    document.querySelectorAll('dialog').forEach(dialog=>observer.observe(dialog,{attributes:true,attributeFilter:['open']}));
+  }
   return ()=>{
     document.removeEventListener('visibilitychange',check);
     document.removeEventListener('toggle',toggle,true);
