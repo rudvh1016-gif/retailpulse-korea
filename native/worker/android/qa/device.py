@@ -19,6 +19,11 @@ def find(contains=None, **where):
                 return node
         time.sleep(1)
     print("Foreground packages", {n.get("package") for n in xml.iter("node")})
+    # Do not log a handover, an accessibility dump, or a secure dialog screenshot.
+    for n in xml.iter("node"):
+        if n.get("class") == "android.widget.EditText":
+            print("Editor", {key:n.get(key) for key in ("focused","enabled","bounds")},
+                  "length", len(n.get("text","")))
     raise AssertionError(where)
 
 def first():
@@ -27,6 +32,24 @@ def first():
 def tap(node):
     x,y,end,bottom = map(int,re.findall(r"\d+",node.get("bounds")))
     adb("shell","input","tap",str((x+end)//2),str((y+bottom)//2))
+
+def verify_note():
+    find(text="4321", **{"class":"android.widget.EditText"})
+    preview = find(contains="4321", **{"class":"android.widget.TextView"})
+    assert preview.get("text", "").rstrip().endswith("4321"), "The preview must end with the typed note"
+    find(text="4 / 300자")
+
+def type_note():
+    editor = {"class":"android.widget.EditText", "enabled":"true"}
+    tap(find(**editor))
+    # Wait for the dialog to own input focus and for the IME transition to settle
+    # before sending device key events. Never type again on a failed assertion.
+    find(focused="true", **editor)
+    adb("shell","input","keyevent","KEYCODE_4","KEYCODE_3","KEYCODE_2","KEYCODE_1")
+    find(text="4321", **editor)
+    if re.search(rb"\bmInputShown=true\b", adb("shell","dumpsys","input_method")):
+        adb("shell","input","keyevent","KEYCODE_BACK")
+    verify_note()
 
 def snapshot(name):
     capture = adb("exec-out","screencap","-p")
@@ -74,17 +97,14 @@ try:
     find(text="인계 미리보기")
     find(text="공유창 열기")
     # Edit a synthetic note and check that preview and input agree. Never choose a recipient.
-    tap(find(**{"class":"android.widget.EditText"}))
-    adb("shell","input","text","4321")
-    find(text="4321", **{"class":"android.widget.EditText"})
+    type_note()
     # Density changes recreate the activity and must retain the in-memory editor.
     adb("shell","wm","density","350")
     time.sleep(2)
-    find(text="4321", **{"class":"android.widget.EditText"})
-    find(contains="4321", **{"class":"android.widget.TextView"})
+    verify_note()
     tap(find(text="취소"))
     tap(find(text="계속 작성"))
-    find(contains="4321", **{"class":"android.widget.TextView"})
+    verify_note()
     tap(find(text="취소"))
     tap(find(text="지우기"))
     adb("shell","wm","density","340")
