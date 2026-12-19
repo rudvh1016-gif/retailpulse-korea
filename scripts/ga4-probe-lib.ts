@@ -317,3 +317,21 @@ export function trafficSummary(events: EventSummary[]) {
     users: new Set(events.map((event) => event.clientHash).filter(Boolean)).size,
   };
 }
+
+
+// Google may batch feature events into the next step. Inspect a visit as
+// a whole and report fixed labels only, never the offending parameter value.
+export function featureTransportProblems(events: EventSummary[]): string[] {
+  const usage = events.filter(e=>e.en?.startsWith('kt_'));
+  const problems: string[] = [];
+  if (!usage.some(e=>e.en==='kt_open_now')) problems.push('missing departure view');
+  if (!usage.some(e=>e.en==='kt_time_now')) problems.push('missing departure time');
+  if (usage.some(e=>e.en?.startsWith('kt_time_') && !(Number(e.eventParams['epn.value'])>0 && Number(e.eventParams['epn.value'])<=60))) {
+    problems.push('duration must be a positive numeric increment of at most 60 seconds');
+  }
+  if (usage.some(e=>e.userIdPresent || e.referrer==='present' || e.pageHasFragment || e.pageQueryKeys.length ||
+      Object.keys(e.eventParams).some(key=>key!=='epn.value' || !e.en?.startsWith('kt_time_')))) {
+    problems.push('unexpected user, referrer, URL or feature parameter');
+  }
+  return problems;
+}
