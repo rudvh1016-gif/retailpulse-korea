@@ -1,4 +1,5 @@
 "use client";
+import {trackAction} from '../lib/personal-analytics';
 import {createPortal} from 'react-dom';
 import {GlanceIcon} from './glance-icons';
 import {ServiceDirectory} from './service-directory';
@@ -540,6 +541,7 @@ export default function Home({ initialLang = "ko", initialView = "airport-glance
   }
 
   function changeLanguage(next: Lang) {
+    if (next!==lang) trackAction('language_change');
     setLang(next);
     if (/^\/(?:ko|en|zh|ja)(?:\/|$)/.test(window.location.pathname)) {
       const path=window.location.pathname.replace(/^\/(?:ko|en|zh|ja)(?=\/|$)/,`/${next}`);

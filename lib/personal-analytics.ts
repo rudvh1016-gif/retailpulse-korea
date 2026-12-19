@@ -1,3 +1,4 @@
+import {actions, features, type Feature, type FeatureMetric, type FeatureAction} from "./feature-catalog";
 import { interests, locations, roles, terminals } from './personal-choices';
 import { campaignFields, classifyEntry, entryEvents, shiftEvents, type EntrySource } from './shift-traffic';
 const names = [...Object.values(entryEvents),...shiftEvents,'onboarding_started','role_selected','location_selected','interests_selected','briefing_preference_selected','onboarding_completed','briefing_viewed','briefing_helpful_yes','briefing_helpful_no','briefing_used_for_work_yes','briefing_used_for_work_no','pwa_install_prompt_seen','pwa_installed',
@@ -114,6 +115,7 @@ export function trackPersonalEvent(name: EventName, params: Params = {}) {
 const publicPage = /^\/(?:ko|en|zh|ja)(?:\/(?:myeongdong|hongdae|seongsu|itaewon|airport-glance|airport|airport-countries|airport-prepare|forecast|where-to|consumption|business|about|more|airport-news|travel-records|tourism-desk(?:\/(?:myeongdong|hongdae|seongsu|itaewon))?))?\/?$/;
 export function safeAnalyticsPath(pathname: string): string | null {
   if (pathname === '/') return '/';
+  if (/^\/ko\/airport-guides\/(?:departure-wait|monthly-passengers)\/?$/.test(pathname)) return pathname.replace(/\/$/, '');
   return publicPage.test(pathname) ? pathname.replace(/\/$/, '') : null;
 }
 /** Called only for a rendered route, after preferences have been read */
@@ -131,4 +133,26 @@ export function trackPageView(pathname: string) {
   const source = entry;
   entry = null;
   if (source && source !== 'internal') trackPersonalEvent(entryEvents[source]);
+}
+
+// No replay queue or arbitrary parameters for usage events. Only the duration
+// event has a numeric value, in seconds (GA4's standard eventValue metric).
+function sendUsage(name: string, seconds?: number) {
+  if (!consent || !analyticsAvailable() || !shiftSignalsAllowed() ||
+      !safeAnalyticsPath(window.location.pathname)) return;
+  (window as unknown as AnalyticsWindow).gtag?.('event',name,{
+    send_to:measurementId,page_location:window.location.origin,page_referrer:'',page_title:'KORETAIL',
+    ...(seconds === undefined ? {} : {value:seconds}),
+  });
+}
+
+export function trackFeature(feature: Feature, metric: FeatureMetric, seconds?: number) {
+  if (!features.includes(feature) || !['open','time','ten'].includes(metric)) return;
+  if (feature === 'briefing' && !allowShift) return;
+  if (metric === 'time' && !(typeof seconds === 'number' && seconds > 0 && seconds <= 60)) return;
+  sendUsage(`kt_${metric}_${feature}`, metric === 'time' ? seconds : undefined);
+}
+
+export function trackAction(action: FeatureAction) {
+  if (actions.includes(action)) sendUsage(`kt_use_${action}`);
 }

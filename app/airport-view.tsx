@@ -1,4 +1,6 @@
 "use client";
+import {useFeatureTime} from './use-feature-time';
+import {trackAction} from '../lib/personal-analytics';
 /**
  * The airport screen, split out of the shell so that the Seoul, 서울 한눈에,
  * 소비 흐름 and 매장 routes no longer download airport-only code. The server
@@ -37,6 +39,7 @@ export function AirportView({
   date: string | null; setDate: (value: string | null) => void;
 }) {
   useAirportHashReveal();
+  useFeatureTime(concourse ? 'concourse' : section);
   const [direction, setDirection] = useState<AirportDirection>("departure");
   const [showTotals,setShowTotals]=useState(false);
   const [historyPeriod, setHistoryPeriod] = useState<"6m" | "12m" | "all" | "custom">("6m");
@@ -77,9 +80,13 @@ export function AirportView({
 
   const terminalSelector = <AirportTerminalSelector lang={lang} terminal={terminal} concourse={concourse} setTerminal={setTerminal} setConcourse={setConcourse}/>;
   const scope = section === "arrivals" ? "arrivals" : "departures";
+  function selectDate(next: string | null) {
+    if (next !== date) trackAction('date_change');
+    setDate(next);
+  }
   const dates = (concourse || (section !== "history" && section !== "stores")) && (
     <div className={`airport-date-reserved${concourse ? " airport-date-concourse" : ""}`}>
-      <DateNavigator lang={lang} date={date} onChange={setDate} airportDates={!concourse} compactDatePicker
+      <DateNavigator lang={lang} date={date} onChange={selectDate} airportDates={!concourse} compactDatePicker
         airportPanel={lang === "ko" ? (concourse ? "concourse" : scope) : undefined}/>
       {lang !== "ko" && !concourse && <DateScopeNote lang={lang} date={date} scope={scope}/>}
     </div>
