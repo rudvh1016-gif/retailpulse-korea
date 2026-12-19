@@ -232,3 +232,47 @@ test('tomorrow verified zero and positive transfers stay numeric by terminal',as
   await expect(page.locator('.focus-passenger-total')).not.toHaveText('확인 중');
  }
 });
+
+for(const fixed of [false,true])test('KST midnight hands advance totals to the verified scan without a reload '+(fixed?'pinned':'today'),async({page})=>{
+ const previous='2026-10-18';
+ const priorAt='2026-10-18T02:28:59.000Z', liveAt='2026-10-18T15:00:03.000Z';
+ await page.clock.install({time:new Date('2026-10-18T14:59:45Z')});
+ await page.setViewportSize({width:390,height:844});
+ await fixtures(page);
+ let current=false,done=false;
+ const schedule={serviceDateKst:day,basis:'OFFICIAL_DEPARTURE_SCHEDULE',capped:false,
+   ranking:{all:{totalFlights:578,retrievedAt:priorAt}},scheduled:[
+     {terminal:'T2',flights:267,retrievedAt:priorAt},{terminal:'CONCOURSE',flights:223,retrievedAt:priorAt},
+     {terminal:'T1',flights:88,retrievedAt:priorAt}]};
+ await page.route('**/api/live/summary*',route=>{
+   const selected=current||fixed?day:previous;
+   return route.fulfill({json:{...summary,serviceDateKst:selected,todayKst:current?day:previous,
+     generatedAt:current?(done?liveAt:'2026-10-18T15:00:00.000Z'):'2026-10-18T14:59:45.000Z',
+     dayRelation:!current&&fixed?'FUTURE':'TODAY',airport:{...summary.airport,serviceDateKst:selected,scheduledBriefing:schedule},
+     sources:[{sourceId:'INCHEON_FLIGHT_DETAIL',status:'LIVE',retrievedAt:done?liveAt:priorAt}]}});
+ });
+ await page.route('**/api/live/flights*',route=>route.fulfill({json:{...flights,serviceDateKst:current||fixed?day:previous,
+   basis:done?'COLLECTED_FLIGHT_RECORDS':'OFFICIAL_DEPARTURE_SCHEDULE',
+   retrievedAt:done?liveAt:priorAt,generatedAt:done?liveAt:priorAt}}));
+ await page.route('**/api/live/glance-week-reference*',route=>route.fulfill({json:{
+   status:'READY',month:'2026-10',data:{...reference,selectedFlights:null,flights:{...reference.flights,T2:261},
+     ...(done?{selectedCardSnapshot:{day,retrievedAt:liveAt,totals:{all:579,T1:88,CONCOURSE:223,T2:268},provisional:true}}:{})}}}));
+ await page.goto('/ko'+(fixed?'?date='+day:''),{waitUntil:'domcontentloaded'});
+ await page.getByRole('button',{name:'T2',exact:true}).first().click();
+ const counter=page.locator('.k-metrics button').first();
+ current=true;
+ await page.clock.fastForward(17000);
+ await expect(counter).toHaveAttribute('data-flight-basis','schedule');
+ await expect(counter).toContainText('출발 예정267편');
+ const weekly=page.locator('.kt-hero-comparison > table tbody td').nth(1);
+ await expect(weekly).toHaveText('261편');
+ await expect(page.locator('.kt-hero-comparison > table tbody td').nth(3)).toHaveText(/[0-9]편/);
+ await expect(page.locator('.kt-departure-basis')).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ done=true;
+ await page.clock.fastForward(310000);
+ await expect(counter).toHaveAttribute('data-flight-basis','verified');
+ await expect(counter).toContainText('268편');
+ await expect(weekly).toHaveText('+7편');
+ await expect(page.locator('.kt-departure-basis')).toHaveCount(0);
+});
