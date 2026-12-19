@@ -159,7 +159,7 @@ export function buildMetadata(locale: SeoLocale, requestedSlug?: SeoSlug, touris
     description,
     alternates: { canonical: path, languages: { ...equivalents, "x-default": seoPath("en", slug, tourismArea) } },
     openGraph: {
-      title: "KORETAIL", description: localizedShareDescription, url: path, siteName: "KORETAIL", type: "website",
+      title: "KORETAIL", description: localizedShareDescription, url: path, siteName: locale === "ko" ? "코리테일 KORETAIL" : "KORETAIL", type: "website",
       locale: locale === "ko" ? "ko_KR" : locale === "zh" ? "zh_CN" : locale === "ja" ? "ja_JP" : "en_US",
       images: [socialImage],
     },
@@ -188,7 +188,7 @@ export function pageStructuredData(locale: SeoLocale, requestedSlug?: SeoSlug, t
     name: pageTitle(locale, slug, tourismArea),
     description: pageDescription(locale, slug, tourismArea),
     inLanguage,
-    isPartOf: { "@type": "WebSite", name: "KORETAIL", url: siteOrigin },
+    isPartOf: { "@type": "WebSite", "@id": `${siteOrigin}/#website`, name: "KORETAIL", url: siteOrigin },
   };
   const items: Array<{ "@type": "ListItem"; position: number; name: string; item: string }> = [
     { "@type": "ListItem", position: 1, name: breadcrumbHome[locale], item: `${siteOrigin}/${locale}` },

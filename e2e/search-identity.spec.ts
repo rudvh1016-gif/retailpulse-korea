@@ -13,6 +13,7 @@ test('legacy introduction redirects to its localized canonical without changing 
   const html = await homeResponse.text();
   expect(html).toContain('코리테일 KORETAIL | 인천공항 항공편·여객 흐름·여행 준비 정보');
   expect(html).toContain(shareDescription);
+  expect(html).toContain('property="og:site_name" content="코리테일 KORETAIL"');
   const footer = html.match(/<footer\b[^>]*class="site-footer"[^>]*>([\s\S]*?)<\/footer>/)?.[1];
   expect(footer).toContain('코리테일 KORETAIL');
   const structuredData = [...html.matchAll(/<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)]
@@ -20,6 +21,8 @@ test('legacy introduction redirects to its localized canonical without changing 
   const websites = structuredData.filter(item => item['@type'] === 'WebSite');
   expect(websites).toHaveLength(1);
   expect(websites[0].name).toBe('KORETAIL');
+  expect(websites[0]['@id']).toBe(new URL('/#website', homeResponse.url()).href);
+  expect(structuredData.find(item => item['@type'] === 'WebPage').isPartOf['@id']).toBe(websites[0]['@id']);
   expect(websites[0].alternateName).toContain('코리테일');
   expect(new URL(websites[0].url).origin).toBe(new URL(homeResponse.url()).origin);
   expect(new URL(websites[0].url).pathname).toBe('/');

@@ -42,6 +42,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     })),
 
   ]),
+    // Cloudflare redirects /service-guide.html to the extensionless Korean page.
+    { url: `${siteOrigin}/service-guide` },
     // This static report exists only in Korean. Do not invent translations or lastmod.
     { url: `${siteOrigin}/shopping-report/` },
     ...airportTravelGuidePaths.map(path=>({url:siteOrigin+path,changeFrequency:"weekly" as const})),
