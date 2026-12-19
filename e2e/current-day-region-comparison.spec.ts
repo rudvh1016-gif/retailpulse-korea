@@ -43,7 +43,7 @@ for(const lang of ['ko','en'])for(const width of [390,1440])test(`Nov 1 zones an
 });
 for(const lang of ['ko','zh'])for(const width of [390,1440])test(`country detail uses the same witnessed day and withholds unknown absences ${lang} ${width}`,async({page})=>{
  await page.setViewportSize({width,height:1000});await prepare(page);await page.goto(`/${lang}/airport-countries?mode=flights&period=monthly&date=${day}`);
- const panel=page.locator('.cfp-panel');await panel.scrollIntoViewIfNeeded();await expect(panel.locator('.cfp-total strong')).toHaveText('3 → 7');await expect(panel.locator('.cfp-coverage-note')).toContainText(day);
+ const panel=page.locator('.cfp-panel');await panel.scrollIntoViewIfNeeded();await expect(panel.locator('.cfp-total strong')).toHaveText('3 → 7');await expect(panel.locator('.cfp-coverage-note')).toContainText(day.replaceAll('-','/'));
  const jp=panel.locator('li[data-country=JP]');await expect(jp.locator('[data-period=current] strong')).toHaveText('3');await expect(jp.locator('[data-period=previous] strong')).toHaveText('1');
  await expect(panel.locator('li[data-country=US] [data-period=current] strong')).toHaveText('—');await expect(panel.locator('li[data-country=US] [data-period=previous] strong')).toHaveText('1');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  await panel.screenshot({path:`test-results/current-day-countries-${lang}-${width}.png`});

@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">코리테일</string>
+    <string name="shift_date" translatable="false">%1$s KST</string>
+</resources>

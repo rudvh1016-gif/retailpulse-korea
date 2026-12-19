@@ -247,7 +247,7 @@ public final class BriefingActivity extends Activity {
                 style(option,active ? PAPER : PANEL,12);
             }
         }
-        date.setText(checks.day()+" KST");
+        date.setText(getString(R.string.shift_date,checks.day()));
         JSONArray tasks = strings.optJSONArray("tasks").optJSONArray(period);
         for (int i = 0; i < rows.length; i++) {
             rows[i].setText(tasks.optString(i));

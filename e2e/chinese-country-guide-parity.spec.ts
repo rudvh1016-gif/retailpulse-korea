@@ -76,6 +76,8 @@ for(const lang of ['ko','en','zh'])test('monthly destination cards and filters f
  await page.goto('/'+lang+'/airport-countries?mode=flights&period=monthly&date=2026-10-19');
  const panel=page.locator('.cfp-panel'),first=panel.locator('.cfp-list>li').first();
  await expect(first).toBeVisible();
+ await expect(panel.locator('.cfp-periods')).toContainText('10/19mtd');
+ await expect(panel.locator('.cfp-controls')).not.toContainText('2026-10');
  if(lang==="en")await expect(panel).not.toContainText(/[가-힣]/);
  await page.evaluate(()=>document.fonts.ready);
  await panel.evaluate(el=>window.scrollBy({top:el.getBoundingClientRect().top-115,behavior:'instant'}));

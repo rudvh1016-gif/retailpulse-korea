@@ -26,7 +26,7 @@ iPhone 등록 문안의 주소는 `https://koretaildata.com/privacy`와 `https:/
 
 | 설정 키 | 내용 |
 | --- | --- |
-| `publish`, `scope` | 게시 결정 후 JSON 불리언 `true` 및 문자열 `web-iphone` |
+| `publish`, `scope` | 게시 결정 후 JSON 불리언 `true`와 검토 범위. 웹·iPhone만 검토한 경우 `web-iphone`, Android까지 함께 검토한 경우에만 `web-iphone-android` |
 | `version`, `effectiveDate` | 공개 버전(영문·숫자·점·하이픈·밑줄), 한국 시각 기준 이미 시행된 날짜(YYYY-MM-DD) |
 | `operator`, `email` | 웹과 앱 모두에 승인된 공개 명칭과 수신 가능한 개인정보·지원 업무용 주소 |
 | `processing`, `rights` | 항목·목적, 정보주체와 법정대리인의 권리 행사 절차 |
