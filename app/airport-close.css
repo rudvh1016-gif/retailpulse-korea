@@ -369,6 +369,48 @@
   letter-spacing: -0.04em;
   margin: 1px 0 5px;
 }
+.ac-dialog .ac-body h3.ac-topic {
+  align-items: center;
+  min-height: 50px;
+  margin-bottom: 0;
+  border-radius: 0 14px 0 0;
+  background: linear-gradient(103deg, transparent 32%, #eff8ff 67%, #d6ecff);
+}
+.ac-topic small {
+  margin-left: 5px;
+}
+.ac-scene {
+  display: block;
+  flex: 0 0 auto;
+  width: 96px;
+  height: 54px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ac-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: center / contain no-repeat;
+}
+.ac-art[data-art='routes'] {
+  background-size: auto 89%;
+  background-image: url('/visuals/route-passengers/aircraft-320.webp');
+}
+.ac-art[data-art='gates'] {
+  background-image: url('/visuals/gates/gate-center-192.webp');
+}
+.ac-art[data-art='passengers'] {
+  background-image: url('/visuals/prep-symbols/v2/crowd-320.webp');
+}
+.ac-report .ac-scene {
+  float: right;
+  width: 70px;
+  height: 53px;
+  margin: 0 0 3px 10px;
+  border-radius: 15px;
+  background: linear-gradient(135deg, #f4faff, #deefff);
+}
 .ac-dialog .ac-table {
   width: 100%;
   table-layout: fixed;
@@ -412,6 +454,7 @@
   border-top: 1px solid var(--ac-line);
 }
 .ac-dialog .ac-report p {
+  display: flow-root;
   font-size: 15px;
   line-height: 1.75;
   margin: 15px 0;
@@ -500,6 +543,9 @@
   }
   .ac-notice .ac-summary {
     font-size: 15px;
+  }
+  .ac-topic .ac-scene {
+    width: 78px;
   }
   .ac-headline {
     font-size: 17px;

@@ -313,3 +313,21 @@ test('the home headline leads with daily departures and groups by terminal or ga
     db.close();
   }
 });
+
+test('report guides mark each topic just once and remain separate from copyable text', async () => {
+  const { db, client } = setup();
+  try {
+    const brief = await readBrief(client, keys);
+    const forecast = await readForecast(client, keys);
+    for (const scope of ['all', 'T1', 'T2'] as const) {
+      const report = reportFor(brief, scope, forecast);
+      assert.deepEqual(report.map((line) => line[0].art).filter(Boolean), ['routes', 'gates', 'passengers']);
+      assert.deepEqual(reportFor(brief, scope).map((line) => line[0].art).filter(Boolean), ['routes', 'gates']);
+      const copy = report.map((line) => line.map((item) => item.text).join('')).join('\n\n');
+      assert.doesNotMatch(copy, /routes|gates|passengers|\.webp/);
+      assert.match(copy, /동향 보고\n\n하루 출발편/);
+    }
+  } finally {
+    db.close();
+  }
+});

@@ -116,9 +116,10 @@ export function forecastLines(forecast: Forecast, scope: CloseScope) {
       .map((end, i) => line(hour(bands[i]) + '–' + hour(end) + '시', series, scope, (v) => v[i] ?? null)),
   ];
 }
-export type Phrase = { text: string; tone?: ReturnType<typeof change>['tone'] };
+export type CloseArtwork = 'routes' | 'gates' | 'passengers';
+export type Phrase = { text: string; tone?: ReturnType<typeof change>['tone']; art?: CloseArtwork };
 type Sentence = Phrase[];
-const plain = (text: string): Phrase => ({ text });
+const plain = (text: string, art?: CloseArtwork): Phrase => (art ? { text, art } : { text });
 function comparison(row: Line, base: 'prior' | 'week', suffix: string, unit = '편', rate = true): Phrase {
   const { value, verb, tone, pct } = change(row.now, row[base]);
   if (value === null) return { text: '집계 중', tone };
@@ -149,7 +150,7 @@ export function reportFor(brief: Brief, scope: CloseScope, forecast?: Forecast |
   const place = scope === 'all' ? '인천공항 전체' : '인천공항 ' + scope;
   const text: Sentence[] = [
     [plain(longDate(brief.day) + ' ' + place + ' 출발편 동향 보고')],
-    [plain('하루 출발편은 총 ' + count(result.now) + '편으로 '), ...compareBoth(result)],
+    [plain('하루 출발편은 총 ' + count(result.now) + '편으로 ', 'routes'), ...compareBoth(result)],
   ];
   if (scope === 'all')
     text.push(
@@ -179,7 +180,12 @@ export function reportFor(brief: Brief, scope: CloseScope, forecast?: Forecast |
     rows: [east, west],
   } of areas) {
     const diff = east.now! - east.prior! - (west.now! - west.prior!);
-    const gate: Sentence = [plain((scope === 'all' ? key + ' ' : '') + '탑승구 배정은 전일 대비 동편과 중앙이 ')];
+    const gate: Sentence = [
+      plain(
+        (scope === 'all' ? key + ' ' : '') + '탑승구 배정은 전일 대비 동편과 중앙이 ',
+        key === areas[0].key ? 'gates' : undefined,
+      ),
+    ];
     if (diff !== 0 && east.now! > east.prior! && west.now! > west.prior!) {
       const amount = (row: Line): Phrase => {
         const c = change(row.now, row.prior);
@@ -211,7 +217,7 @@ export function reportFor(brief: Brief, scope: CloseScope, forecast?: Forecast |
     const pax = forecastLines(forecast, scope)[0];
     if (pax.now !== null && pax.prior !== null && pax.week !== null)
       text.push([
-        plain('환승을 제외한 출국 예상 여객은 ' + count(pax.now) + '명으로 '),
+        plain('환승을 제외한 출국 예상 여객은 ' + count(pax.now) + '명으로 ', 'passengers'),
         ...compareBoth(pax, '명'),
       ]);
   }

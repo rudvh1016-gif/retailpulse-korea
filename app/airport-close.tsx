@@ -12,11 +12,14 @@ import {
   scopes,
   shortDate,
   type Brief,
+  type CloseArtwork,
   type Forecast,
   type CloseScope,
   type Line,
 } from '../lib/airport-close';
 import { shiftKstDay } from '../lib/kst';
+import { reducedMotion, REVEAL_MS } from '../lib/motion';
+import { animateChoice } from './use-choice-motion';
 
 const label = (scope: CloseScope) => (scope === 'all' ? '전체' : scope);
 const endpoint = '/api/live/airport-close';
@@ -248,6 +251,32 @@ function Lead({ home }: { home: ReturnType<typeof flightLines> }) {
     </>
   );
 }
+// Decorative only. Keep the data, scroll position and clipboard independent of motion.
+function CloseArt({ kind }: { kind: CloseArtwork }) {
+  const art = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const node = art.current;
+    if (!node || reducedMotion() || !window.IntersectionObserver) return;
+    let stop: (() => void) | undefined;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting || entry.intersectionRatio < 0.35 || stop) return;
+      observer.disconnect();
+      const start = kind === 'routes' ? 'translate(-14px, 7px)' : 'translateY(7px)';
+      stop = animateChoice(node, [{ opacity: 0.35, transform: start }, { opacity: 1, transform: 'none' }], REVEAL_MS);
+    }, { root: node.closest('.ac-content'), threshold: 0.35 });
+    observer.observe(node);
+    return () => {
+      observer.disconnect();
+      stop?.();
+    };
+  }, [kind]);
+  return (
+    <span className="ac-scene" aria-hidden="true">
+      <span className="ac-art" data-art={kind} ref={art} />
+    </span>
+  );
+}
+
 function ForecastBlock({
   forecast,
   scope,
@@ -265,8 +294,9 @@ function ForecastBlock({
   const missing = rows.some((x) => [x.now, x.prior, x.week].includes(null));
   return (
     <section>
-      <h3>
-        출국 예상 여객 <small>환승 제외</small>
+      <h3 className="ac-topic">
+        <span>출국 예상 여객 <small>환승 제외</small></span>
+        <CloseArt kind="passengers" />
       </h3>
       {forecast ? (
         <>
@@ -510,11 +540,16 @@ export function AirportClose({ scope, today }: { scope: CloseScope; today: strin
                       <div className="ac-report">
                         {report.map((line, i) => (
                           <p key={i}>
-                            {line.map(({ text, tone }, j) => (
-                              <span key={j} data-tone={tone}>
-                                {text}
-                              </span>
-                            ))}
+                            {line[0]?.art && <CloseArt kind={line[0].art} />}
+                            {line.map(({ text, tone }, j) => {
+                              const end = tone ? text.indexOf(')') + 1 : 0;
+                              return (
+                                <span key={j} data-tone={tone}>
+                                  {end > 0 && <span className="ac-move">{text.slice(0, end)}</span>}
+                                  {text.slice(end)}
+                                </span>
+                              );
+                            })}
                           </p>
                         ))}
                         {copied === 'manual' && (
@@ -573,8 +608,9 @@ export function AirportClose({ scope, today }: { scope: CloseScope; today: strin
                           </section>
                         )}
                         <section>
-                          <h3>
-                            주요 목적지 <small>출발편</small>
+                          <h3 className="ac-topic">
+                            <span>주요 목적지 <small>출발편</small></span>
+                            <CloseArt kind="routes" />
                           </h3>
                           {selection.routes.length ? (
                             <Grid rows={selection.routes} heading="국가" day={day} mode={mode} />
@@ -583,8 +619,9 @@ export function AirportClose({ scope, today }: { scope: CloseScope; today: strin
                           )}
                         </section>
                         <section>
-                          <h3>
-                            탑승구 배정 <small>출발편</small>
+                          <h3 className="ac-topic">
+                            <span>탑승구 배정 <small>출발편</small></span>
+                            <CloseArt kind="gates" />
                           </h3>
                           {selection.areas.map(({ key, rows }) => (
                             <Grid
