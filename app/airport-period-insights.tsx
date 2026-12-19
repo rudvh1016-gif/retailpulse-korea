@@ -1,4 +1,5 @@
 'use client';
+import {useFeatureTime} from './use-feature-time';
 import {useBusinessPreferences} from './business-preferences';
 import {AirportWeather} from './airport-weather';
 import {GlanceIcon} from './glance-icons';
@@ -87,6 +88,7 @@ function LocalizedGlance({children,briefing,date,lang}:{children:ReactNode;brief
  const {mountSettings}=useContext(GlanceSlots)??{};
  const [stage,setStage]=useState<HTMLDivElement|null>(null);
  const query=useQuery(),raw=query.get('insight'),view=(lang==='ja'?glanceTabs(lang):tabs).some(([key])=>key===raw)?raw!:'overview';
+ useFeatureTime(tabs.find(([id])=>id===view)?.[0]);
  const analysis=view!=='overview'&&view!=='briefing';
  const active=lang==='ko'&&analysis?'rhythm':view;
  return <section className="airport-insight-shell" data-insight={active} aria-label={t('인천공항 한눈에')}>
@@ -120,6 +122,7 @@ export function AirportCountryFlow({lang,date}:{lang:Lang;date:string|null}){
 function LocalizedCountries({children,date,lang}:{children:ReactNode;date?:string|null;lang:Lang}){
  const t=(value:string)=>airportAnalysisText(lang,value);
  const query=useQuery(),mode=query.get('mode')==='flights'?'flights':query.get('mode')==='passengers'?'passengers':'zones',monthly=query.get('period')==='monthly';
+ useFeatureTime(mode==='flights' ? (monthly ? 'country_month' : 'country_period') : mode);
  // Delay the monthly statistics and calendar until the passenger tab is used.
  // Keep the panel mounted afterwards to preserve comparisons across tab changes.
  const [visitedPassengers,setVisitedPassengers]=useState(false);
@@ -135,4 +138,6 @@ function LocalizedCountries({children,date,lang}:{children:ReactNode;date?:strin
   {mode==='zones'&&<div id="country-flow-zones" role="tabpanel" aria-labelledby="country-flow-tab-zones"><CountryZones lang={lang} date={date} initialScope={query.get('building')}/></div>}
  </section>;
 }
-export function AirportCountryInsights({lang,...props}:{lang:Lang;children:ReactNode;date?:string|null}){return lang==='ko'||lang==='zh'||lang==='en'?<LocalizedCountries {...props} lang={lang}/>:props.children;}
+export function AirportCountryInsights({lang,...props}:{lang:Lang;children:ReactNode;date?:string|null}){
+ useFeatureTime(lang==='ja'?'passengers':undefined);
+ return lang==='ko'||lang==='zh'||lang==='en'?<LocalizedCountries {...props} lang={lang}/>:props.children;}

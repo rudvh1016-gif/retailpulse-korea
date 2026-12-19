@@ -403,12 +403,48 @@
   background-image: url('/visuals/prep-symbols/v2/crowd-320.webp');
 }
 .ac-report .ac-scene {
-  float: right;
-  width: 70px;
-  height: 53px;
-  margin: 0 0 3px 10px;
-  border-radius: 15px;
-  background: linear-gradient(135deg, #f4faff, #deefff);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  height: 57px;
+  margin: 5px 0 9px;
+  overflow: visible;
+  background: radial-gradient(ellipse 80px 41px at center, #e2f2ff, transparent 92%);
+  user-select: none;
+}
+.ac-report .ac-scene::before,
+.ac-report .ac-scene::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(to right, transparent, #c4dcf6);
+  transform-origin: right;
+}
+.ac-report .ac-scene::after {
+  background: linear-gradient(to left, transparent, #c4dcf6);
+  transform-origin: left;
+}
+.ac-report .ac-art {
+  width: 88px;
+  height: 56px;
+  border-radius: 18px;
+  transform-origin: center bottom;
+}
+.ac-report .ac-art[data-art='routes'] {
+  transform-origin: center;
+  --ac-arrival: translate(-32px, 13px) rotate(24deg) scale(0.84);
+}
+.ac-report .ac-art[data-art='gates'] {
+  --ac-arrival: translateY(11px) scale(0.93);
+  --ac-delay: 100ms;
+}
+.ac-report .ac-art[data-art='passengers'] {
+  background-size: auto 112%;
+  background-position: 50% 80%;
+  --ac-arrival: translateY(4px) scale(0.7);
+  --ac-delay: 160ms;
 }
 .ac-dialog .ac-table {
   width: 100%;
@@ -453,6 +489,7 @@
   border-top: 1px solid var(--ac-line);
 }
 .ac-dialog .ac-report p {
+  white-space: pre-line;
   display: flow-root;
   font-size: 15px;
   line-height: 1.75;
@@ -461,6 +498,13 @@
 }
 .ac-dialog .ac-report p:first-child {
   font-weight: 690;
+  margin-bottom: 0;
+}
+.ac-dialog .ac-report p:has(.ac-scene) {
+  margin-top: 19px;
+}
+.ac-dialog .ac-report p:first-child + p {
+  margin-top: 7px;
 }
 .ac-dialog .ac-report p:last-of-type {
   font-size: 12px;
@@ -470,6 +514,9 @@
 }
 .ac-report [data-tone] {
   font-weight: 650;
+}
+.ac-report :is([data-tone='up'], [data-tone='down']) {
+  white-space: nowrap;
 }
 .ac-dialog .ac-report textarea {
   width: 100%;
@@ -579,6 +626,24 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
+  @keyframes ac-arrive {
+    from {
+      opacity: 0;
+      transform: var(--ac-arrival, scaleX(0));
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  .ac-report .ac-scene[data-reveal='waiting'] {
+    opacity: 0;
+  }
+  .ac-report .ac-scene[data-reveal='shown']::before,
+  .ac-report .ac-scene[data-reveal='shown']::after,
+  .ac-report .ac-scene[data-reveal='shown'] .ac-art {
+    animation: ac-arrive 560ms cubic-bezier(0.22, 0.68, 0.28, 1) var(--ac-delay, 0ms) backwards;
+  }
   .ac-dialog[open] {
     animation: ac-open 0.24s cubic-bezier(0.18, 0.8, 0.32, 1);
   }

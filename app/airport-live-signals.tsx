@@ -1,4 +1,5 @@
 "use client";
+import {trackAction} from '../lib/personal-analytics';
 /**
  * Airport screens that used to live in app/live-signals.tsx: the departure and
  * arrival summaries, the facility directory, the flight board and the store
@@ -992,7 +993,7 @@ export function FacilityDirectory({ lang, terminal }: { lang: Lang; terminal: "a
           type="search"
           value={query}
           placeholder={facilityText.search[lang]}
-          onChange={(event) => { setQuery(event.target.value); setLimit(60); }}
+          onChange={(event) => { if (!query.trim() && event.target.value.trim()) trackAction('store_search'); setQuery(event.target.value); setLimit(60); }}
         />
       </label>
     </div>
@@ -1432,7 +1433,7 @@ export function FlightBoard({ lang, terminal, date = null }: { lang: Lang; termi
     <div className="flight-board-controls">
       <label className="flight-search-field">
         <span>{flightBoardText.search[lang]}</span>
-        <input type="search" value={query} placeholder={flightBoardText.hint[lang]} onChange={(event) => { setQuery(event.target.value); setVisibleCount(10); }} />
+        <input type="search" value={query} placeholder={flightBoardText.hint[lang]} onChange={(event) => { if (!query.trim() && event.target.value.trim()) trackAction('flight_search'); setQuery(event.target.value); setVisibleCount(10); }} />
       </label>
     </div>
     {!flights.length ? <p className="airport-empty-line">{flightBoardText.empty[lang]}</p>
