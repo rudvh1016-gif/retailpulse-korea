@@ -1,4 +1,5 @@
 import {actions, features, type Feature, type FeatureMetric, type FeatureAction} from "./feature-catalog";
+import { inStaffApp } from './staff-app';
 import { interests, locations, roles, terminals } from './personal-choices';
 import { campaignFields, classifyEntry, entryEvents, shiftEvents, type EntrySource } from './shift-traffic';
 const names = [...Object.values(entryEvents),...shiftEvents,'onboarding_started','role_selected','location_selected','interests_selected','briefing_preference_selected','onboarding_completed','briefing_viewed','briefing_helpful_yes','briefing_helpful_no','briefing_used_for_work_yes','briefing_used_for_work_no','pwa_install_prompt_seen','pwa_installed',
@@ -27,7 +28,7 @@ const measurementId = process.env.NEXT_PUBLIC_GA4_ENABLED === 'true'
 // Build flags can also reach local/preview builds. Only the canonical HTTPS
 // origin may load or send to the production property; no subdomains or custom ports.
 function isProductionAnalyticsPage() {
-  return typeof window !== 'undefined' && window.location.origin === 'https://koretaildata.com';
+  return typeof window !== 'undefined' && window.location.origin === 'https://koretaildata.com' && !inStaffApp();
 }
 export function analyticsAvailable() {
   return Boolean(measurementId && isProductionAnalyticsPage());
@@ -39,7 +40,7 @@ const extendedEvents = new Set<string>([...Object.values(entryEvents), ...shiftE
 
 // The additional choice never overrides an opt-out signal or internal traffic.
 export function shiftSignalsAllowed() {
-  if (typeof window === 'undefined' || operatorTraffic()) return false;
+  if (typeof window === 'undefined' || inStaffApp() || operatorTraffic()) return false;
   const nav = window.navigator as (Navigator & {globalPrivacyControl?: boolean; msDoNotTrack?: string}) | undefined;
   const dnt = nav?.doNotTrack ?? (window as Window & {doNotTrack?: string}).doNotTrack ?? nav?.msDoNotTrack;
   return !nav?.globalPrivacyControl && dnt !== '1' && dnt !== 'yes';
@@ -82,6 +83,8 @@ function init() {
 }
 // Defaults and legacy one-argument callers never grant the additional choice.
 export function setAnalyticsConsent(enabled: boolean, briefing = false) {
+  // A stored opt-in and a manual toggle must never enable tracking inside the staff app.
+  if (inStaffApp()) enabled = false;
   const previous = allowShift;
   allowShift = enabled && briefing && shiftSignalsAllowed();
   if (!allowShift) entry = null;

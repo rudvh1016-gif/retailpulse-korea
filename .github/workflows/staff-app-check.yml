@@ -1,0 +1,102 @@
+name: KORETAIL mobile checks
+on:
+  pull_request:
+    paths:
+      - 'native/**'
+      - '.github/workflows/staff-app-check.yml'
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Test submission preflight offline
+        run: python3 -m unittest discover -s native -p test_check_submission.py
+      - run: '"$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0"'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - run: |
+          gradle -p native/worker/android :app:assembleDebug :app:lintRelease :app:bundleRelease
+          jar="$RUNNER_TEMP/bundletool.jar"
+          curl --fail --silent --show-error --location -o "$jar" https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
+          echo "a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  $jar" | sha256sum --check
+          aab=native/worker/android/app/build/outputs/bundle/release/app-release.aab
+          java -jar "$jar" validate --bundle="$aab"
+          java -jar "$jar" dump manifest --bundle="$aab" > android-manifest.xml
+          sha256sum "$aab" > android-sha256.txt
+          python3 native/worker/android/qa/inspect_bundle.py "$aab" android-manifest.xml
+          gradle -p native/worker/android :app:dependencies --configuration releaseRuntimeClasspath > android-dependencies.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-release-inspection
+          path: |
+            android-manifest.xml
+            android-sha256.txt
+            android-dependencies.txt
+            native/worker/android/app/build/reports/lint-results-release.xml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: koretail-unsigned-android
+          path: native/worker/android/app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
+      - name: Check local shift state and KST boundary
+        working-directory: native/worker/android
+        run: |
+          javac -d "$RUNNER_TEMP/checks" app/src/main/java/com/koretaildata/worker/ShiftChecks.java qa/ChecksTest.java
+          java -ea -cp "$RUNNER_TEMP/checks" com.koretaildata.worker.ChecksTest
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-test-apk
+          path: native/worker/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - name: Allow the current runner user to use KVM
+        run: sudo setfacl -m "u:$(whoami):rw" /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          profile: pixel_2
+          arch: x86_64
+          target: google_apis
+          script: python3 native/worker/android/qa/device.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-offline-check
+          path: android-*.png
+  iphone:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.13.1
+      - name: Select an installed Xcode 26 or newer
+        run: |
+          developer=$(ls -d /Applications/Xcode_26*.app/Contents/Developer | sort -V | tail -1)
+          test -d "$developer"
+          echo "DEVELOPER_DIR=$developer" >> "$GITHUB_ENV"
+      - name: Validate resources and native behavior
+        run: |
+          xcodebuild -version
+          test "$(xcrun --sdk iphoneos --show-sdk-version | cut -d. -f1)" -ge 26
+          python3 native/verify_labels.py
+          xcrun swiftc native/iphone/BridgePolicy.swift native/iphone/ShiftChecks.swift native/iphone/qa/main.swift -o "$RUNNER_TEMP/checks"
+          "$RUNNER_TEMP/checks"
+          npm ci --ignore-scripts
+          node native/iphone/build.mjs
+      - name: Build the unsigned iPhone target
+        run: xcodebuild -quiet -project native/iphone/Koretail.xcodeproj -scheme Koretail -configuration Release -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
+      - name: Launch on iPhone simulator
+        run: bash native/iphone/qa/simulator.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-simulator
+          path: iphone-*.png

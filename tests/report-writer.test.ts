@@ -57,3 +57,39 @@ test('blocked device storage keeps the draft in memory and does not claim a save
  const result=persistDraft('team',scope,draft);
  assert.equal(result.saved,false);assert.match(result.message,/저장하지 못/);assert.equal(result.fixed,'임시');
 });
+
+test('reports isolate shift hours, trade and native area even when the day and side match; legacy notes require an explicit import',async t=>{
+ const {reportScope}=await import('../lib/report-writer');
+ const values=new Map<string,string>();
+ Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+   getItem:(k:string)=>values.get(k)??null,setItem:(k:string,v:string)=>values.set(k,v)
+ }});
+ t.after(()=>Reflect.deleteProperty(globalThis,'localStorage'));
+ const morning={terminal:'T2',side:'WEST',hours:{open:'07:00',close:'15:00'}} as const;
+ const day='2026-12-16';
+ const current=reportScope(day,morning,'fashion');
+ for(const audience of ['team','office'] as const) {
+   const before=newDraft(audience);
+   before.entry.action='이전 조 작업';
+   before.fixed='공통 안내';
+   persistDraft(audience,scope,before);
+   const draft=loadDraft(audience,current);
+   assert.equal(draft.entry.action,'');
+   assert.equal(draft.legacy?.action,'이전 조 작업');
+   assert.doesNotMatch(shareText(buildReport(audience,draft,facts)),/이전 조 작업/);
+   draft.entry.situation='오전 근무';
+   persistDraft(audience,current,draft);
+   assert.equal(loadDraft(audience,current).entry.situation,'오전 근무');
+   assert.equal(loadDraft(audience,scope).entry.action,'이전 조 작업');
+   for(const other of [
+     reportScope(day,{...morning,hours:{open:'15:00',close:'21:00'}},'fashion'),
+     reportScope(day,{...morning,hours:null},'fashion'),
+     reportScope(day,morning,'beauty'),reportScope(day,morning,null),
+     reportScope(day,morning,'fashion','T2.close'),
+   ]){
+     const next=loadDraft(audience,other);
+     assert.equal(next.fixed,'공통 안내');
+     assert.deepEqual(next.entry,{situation:'',action:'',request:''});
+   }
+ }
+});

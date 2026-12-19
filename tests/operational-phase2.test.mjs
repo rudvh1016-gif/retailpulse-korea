@@ -365,6 +365,18 @@ for(const [file,edits] of Object.entries(installPatches)) (approvedCanonicalPatc
 const siteMotionPatches=JSON.parse(readFileSync("tests/fixtures/site-motion-data-patches.json","utf8"));
 assert.deepEqual(Object.keys(siteMotionPatches),["app/[locale]/[slug]/page.tsx","app/live-summary.tsx","app/retailpulse-app.tsx"]);
 for(const [file,edits] of Object.entries(siteMotionPatches)) (approvedCanonicalPatches[file]??=[]).unshift(...edits);
+// Reverse only the two native entry hints and their install UI guard.
+approvedCanonicalPatches["app/install-app.tsx"].unshift(
+ ["  useEffect(() => {\n    if (!native || navigator.userAgent.includes(\"KORETAILStaff/\")) return;\n    document.addEventListener(\"click\", markStaffGuide, true);\n    return () => document.removeEventListener(\"click\", markStaffGuide, true);\n  }, [native]);\n\n", ""],
+ ["import { inStaffApp, markStaffGuide } from \"../lib/staff-app\";\n", ""],
+ ["  const { native } = prompt;\n", ""],
+ ["  return { native, installed, deferred, setDeferred, setJustInstalled };", "  return { installed, deferred, setDeferred, setJustInstalled };"],
+ ["  const native = useSyncExternalStore(subscribeToNothing, inStaffApp, () => false);\n", ""],
+ ["    if(native || !more || url.searchParams.get(\"install\")!==\"1\") return;\n", "    if(!more || url.searchParams.get(\"install\")!==\"1\") return;\n"],
+ ["  },[more,native]);\n", "  },[more]);\n"],
+ ["  if (native || (installed && !more)) return null;\n", "  if (installed && !more) return null;\n"],
+);
+approvedCanonicalPatches["app/retailpulse-app.tsx"].unshift(["  const headerInstall = !installPrompt.native && view !== \"airport-glance\" && view !== \"more\";", "  const headerInstall = view !== \"airport-glance\" && view !== \"more\";"]);
 // Restore the exact previous facility and flight reads before checking the original UI hash.
 approvedCanonicalPatches["app/airport-live-signals.tsx"].unshift(
  ...JSON.parse(readFileSync("tests/fixtures/airport-stored-read-patches.json","utf8")),

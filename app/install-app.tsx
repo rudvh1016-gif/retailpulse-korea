@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { inStaffApp, markStaffGuide } from "../lib/staff-app";
 import { trackPersonalEvent } from "../lib/personal-analytics";
 import {
   detectInstallPlatform,
@@ -137,6 +138,13 @@ function InstallSteps({lang,platform,userAgent,onInstall}:{lang:InstallLang;plat
 // The toolbar moves between the header and the home page. Keep the one-shot
 // browser event in the app shell so changing views cannot lose it.
 export function useInstallPrompt() {
+  const native = useSyncExternalStore(subscribeToNothing, inStaffApp, () => false);
+  useEffect(() => {
+    if (!native || navigator.userAgent.includes("KORETAILStaff/")) return;
+    document.addEventListener("click", markStaffGuide, true);
+    return () => document.removeEventListener("click", markStaffGuide, true);
+  }, [native]);
+
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
   // Set when the install completes in THIS tab, which stays a browser tab —
   // its display mode does not change, so the event is the only evidence.
@@ -158,10 +166,11 @@ export function useInstallPrompt() {
     };
   }, []);
 
-  return { installed, deferred, setDeferred, setJustInstalled };
+  return { native, installed, deferred, setDeferred, setJustInstalled };
 }
 
 export function InstallAppButton({ lang, prompt, more = false }: { lang: InstallLang; prompt: ReturnType<typeof useInstallPrompt>; more?: boolean }) {
+  const { native } = prompt;
   const guide = installGuide(lang);
   const compactLabel = { ko: '앱 설치', en: 'Install', zh: '安装', ja: '追加' }[lang];
   const [open, setOpen] = useState(false);
@@ -184,7 +193,7 @@ export function InstallAppButton({ lang, prompt, more = false }: { lang: Install
   // The introduction menu links directly to the installation guide in More.
   useEffect(() => {
     const url=new URL(window.location.href);
-    if(!more || url.searchParams.get("install")!=="1") return;
+    if(native || !more || url.searchParams.get("install")!=="1") return;
     const id=requestAnimationFrame(()=>{
       url.searchParams.delete("install");
       window.history.replaceState(window.history.state,"",url);
@@ -192,7 +201,7 @@ export function InstallAppButton({ lang, prompt, more = false }: { lang: Install
       setOpen(true);
     });
     return ()=>cancelAnimationFrame(id);
-  },[more]);
+  },[more,native]);
 
   useEffect(() => {
     if (!open) return;
@@ -258,7 +267,7 @@ export function InstallAppButton({ lang, prompt, more = false }: { lang: Install
     setOpen(true);
   }
 
-  if (installed && !more) return null;
+  if (native || (installed && !more)) return null;
   return <>
     <button
       ref={triggerRef}

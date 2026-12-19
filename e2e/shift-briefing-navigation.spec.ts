@@ -319,6 +319,9 @@ test('a temporary building change preserves the saved store and sharing starts w
  await expect(scope).toContainText('서편 근무');
  const message=card.getByTestId('handoff-preview');
  await expect(message).toContainText('13:00–14:00  0편 (서편·중앙 0편)');
+ await expect(message).toContainText('오늘 주요 목적지');
+ await expect(message).toContainText('일본행 2편');
+ await card.getByRole('button',{name:'탑승구 변경',exact:true}).click();
  await expect(message).toContainText('교대 전 탑승구 변경 여부 확인');
  await expect(message).not.toContainText(/https?:|브리핑 열기/);
  await expect(message).not.toContainText(/07:00|15:00–|terminal=|side=|매장명/);
@@ -347,7 +350,7 @@ test('custom slots save only the hours on request, keep handoff private and repe
  const preview=page.getByTestId('handoff-preview');
  await expect(preview).toBeAttached();
  await expect(preview).not.toContainText('07:00–15:00');
- await page.locator('[name=handoff-task]').selectOption('1');
+ await page.locator('.quick-editor').getByRole('button',{name:'포장재 수량'}).click();
  await expect(preview).toContainText('포장');
  await page.reload();
  await page.getByTestId('shift-briefing').getByRole('button',{name:'설정 변경',exact:true}).click();
@@ -445,7 +448,21 @@ test('reports share exactly the preview, save on request, keep the two formats s
  await area.getByRole('button',{name:'간단 전달',exact:true}).click();
  const short=area.getByTestId('handoff-preview');
  await expect(short).not.toContainText(/인계 전용|via=team/);
- await area.locator('[name=handoff-task]').selectOption('2');
+ const quick=area.locator('.quick-editor');
+ await quick.getByRole('button',{name:'진열대 빈자리'}).click();
+ await quick.getByRole('button',{name:'포장재 수량'}).click();
+ await quick.getByRole('button',{name:'근무 중 출발편'}).click();
+ await quick.locator('textarea').fill('재입고 시 진열 부탁드려요');
+ await expect(short).toContainText('재입고 시 진열 부탁드려요');
+ await expect(short).toContainText('교대 전 포장재·쇼핑백 수량 확인');
+ await area.getByRole('button',{name:'교대 인계',exact:true}).click();
+ await expect(preview).not.toContainText('재입고 시 진열 부탁드려요');
+ await area.getByRole('button',{name:'간단 전달',exact:true}).click();
+ await expect(short).toContainText('재입고 시 진열 부탁드려요');
+ expect(await page.evaluate(()=>JSON.stringify(localStorage))).not.toContain('재입고 시 진열 부탁드려요');
+ await page.setViewportSize({width:390,height:1450});
+ await area.evaluate(el=>el.scrollIntoView({block:'center'}));
+ await area.screenshot({path:test.info().outputPath('quick.png')});
  await expect(short).toContainText('교대 전 진열대 빈자리 확인');
  await area.getByRole('button',{name:'공유하기'}).click();
  expect(await page.evaluate(()=>Reflect.get(window,'sharedValue'))).toEqual(await short.textContent());
@@ -456,4 +473,106 @@ test('reports share exactly the preview, save on request, keep the two formats s
   top:node.getBoundingClientRect().top,height:node.clientHeight,fits:node.scrollWidth<=node.clientWidth,
  })));
  expect(layout.every(row=>row.top===layout[0].top&&row.height>=44&&row.fits)).toBe(true);
+});
+
+for(const lang of ['ko','en','zh','ja'])test('quick handoff controls are localized and notes stay private '+lang,async({page})=>{
+ await page.setViewportSize({width:320,height:844});
+ await fixtures(page);
+ await page.addInitScript(({key,value})=>localStorage.setItem(key,JSON.stringify(value)),{key:BUSINESS_KEY,value:shift});
+ await page.goto('/'+lang+'?insight=briefing&terminal=T2&date='+day);
+ const area=page.getByTestId('prep-share'),editor=area.locator('.quick-editor'),preview=area.getByTestId('handoff-preview');
+ await expect(preview).toContainText('13:00–14:00');
+ await expect(editor.locator('fieldset')).toHaveCount(2);
+ if(lang!=='ko')await expect(editor).not.toContainText(/[가-힣]/);
+ await expect(preview).not.toContainText('07:00–15:00');
+ const fields=editor.locator('button[aria-pressed=true]');
+ while(await fields.count())await fields.first().click();
+ await expect(area.locator('.prep-share-actions button').first()).toBeDisabled();
+ await editor.locator('textarea').fill('A&B <check>\nFollow up');
+ await expect(preview).toContainText('A&B <check>');
+ await expect(preview).not.toContainText('KST');
+ await editor.locator('input').check();
+ await expect(preview.locator('a')).toHaveAttribute('href','https://koretaildata.com/'+lang+'?insight=briefing&via=team');
+ expect(await editor.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+ await page.reload();
+ await expect(editor.locator('textarea')).toHaveValue('');
+});
+
+test('staff visit applies only the requested shift preset, removes the fragment and keeps the saved website settings',async({page})=>{
+ await fixtures(page);
+ await page.setViewportSize({width:360,height:800});
+ const saved={...shift,terminal:'T1'};
+ await page.addInitScript(({key,saved})=>{
+   if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(saved));
+   localStorage.setItem('koretail-shift-hours-v1-마감',JSON.stringify({open:'15:00',close:'21:00'}));
+ },{key:BUSINESS_KEY,saved});
+ await page.goto('/ko?insight=briefing&source=staff-app#staff=T2.close');
+ const staff=page.locator('[data-staff-visit]'),scope=page.getByTestId('shift-scope');
+ await expect(staff).toContainText('T2 · 마감');
+ await expect(scope).toContainText('15:00–21:00');
+ await expect(scope).toContainText('T2');
+ await expect(scope).not.toContainText('서편');
+ await expect(page).not.toHaveURL(/#staff=/);
+ await expect(page.locator('#airport-insight-tab-briefing small')).toBeHidden();
+ await expect(page.getByTestId('shift-briefing')).not.toContainText('저장한 근무 기준');
+ expect(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)!),BUSINESS_KEY)).toEqual(saved);
+ expect(await page.evaluate(key=>localStorage.getItem(key),checkKey)).toBeNull();
+ await page.reload();
+ await expect(staff).toHaveCount(0);
+ await expect(scope).toContainText('T1');
+ await expect(scope).toContainText('07:00–15:00');
+});
+
+for (const lang of ['ko','en','ja','zh']) test('staff visit never guesses missing shift hours or saves browser settings '+lang,async({page})=>{
+ await fixtures(page);
+ await page.setViewportSize({width:320,height:720});
+ await page.addInitScript(()=>Object.defineProperty(navigator,'userAgent',{value:'Mobile KORETAILStaff/1.0'}));
+ await page.goto('/'+lang+'?insight=briefing#staff=pier.mid');
+ const form=page.getByTestId('shift-settings');
+ await expect(page.locator('[data-staff-visit]')).toContainText('T1');
+ await expect(form.locator('select[id$="-terminal"]')).toBeDisabled();
+ await expect(form.locator('select[id$="-open"]')).toHaveValue('');
+ await form.locator('select[id$="-open"]').selectOption('07:00');
+ await form.locator('select[id$="-close"]').selectOption('15:00');
+ await form.locator('button[type="submit"]').click();
+ await expect(page.getByTestId('shift-scope')).toContainText('07:00–15:00');
+ await expect(page.locator('[data-staff-visit]')).toContainText('T1');
+ expect(await page.evaluate(key=>localStorage.getItem(key),BUSINESS_KEY)).toBeNull();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+test('staff visit shows previous unscoped notes only after explicit import, never on another shift',async({page})=>{
+ await fixtures(page);
+ await page.addInitScript(({key,saved,day})=>{
+   if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(saved));
+   localStorage.setItem('koretail-report-v1-team',JSON.stringify({version:1,title:'인계',fixed:'일반 양식',topics:[],
+     entries:{[day+'/T2/WEST']:{situation:'이전 조의 메모'}}}));
+ },{key:BUSINESS_KEY,saved:shift,day});
+ await page.goto('/ko?insight=briefing&date='+day);
+ await page.getByTestId('shift-details').locator(':scope > summary').click();
+ await page.getByRole('button',{name:'교대 인계',exact:true}).click();
+ const report=page.getByTestId('report-preview');
+ await expect(report).toContainText('일반 양식');
+ await expect(report).not.toContainText('이전 조의 메모');
+ await page.getByRole('button',{name:'같은 날짜·구역의 이전 메모 가져오기'}).click();
+ await expect(report).toContainText('이전 조의 메모');
+ await page.getByRole('button',{name:'설정 변경',exact:true}).click();
+ const settings=page.getByTestId('shift-settings');
+ await settings.locator('select[id$="-open"]').selectOption('15:00');
+ await settings.locator('select[id$="-close"]').selectOption('21:00');
+ await settings.locator('button[type="submit"]').click();
+ await page.getByRole('button',{name:'교대 인계',exact:true}).click();
+ await expect(report).not.toContainText('이전 조의 메모');
+});
+
+for (const lang of ['ko','en','ja','zh']) test('staff visit ignores previous opt-in and displays the actual analytics policy '+lang,async({page})=>{
+ await fixtures(page);
+ await page.addInitScript(()=>{
+   Object.defineProperty(navigator,'userAgent',{value:'Mobile KORETAILStaff/1.0'});
+   localStorage.setItem('koretail-analytics-consent-v1','true');
+   localStorage.setItem('koretail-shift-analytics-choice-v1','true');
+ });
+ await page.goto('/'+lang+'/more');
+ await expect(page.getByTestId('staff-analytics-off')).toBeVisible();
+ await expect(page.locator('[name="usage-analytics"],[name="briefing-analytics"]')).toHaveCount(0);
 });

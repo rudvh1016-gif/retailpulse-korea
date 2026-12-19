@@ -1,0 +1,23 @@
+<resources>
+    <string name="app_name">KORETAIL</string>
+    <string name="independent">KORETAIL は政府・仁川国際空港公社とは別に運営される民間サービスです。</string>
+    <string name="source_title">空港データの出典</string>
+    <string name="source_note">韓国の公共データポータルで公開されている仁川国際空港公社のデータを使用しています。予報と実際の状況は異なることがあります。最終的な運航情報は航空会社や空港にご確認ください。</string>
+    <string name="source_pax">旅客数予報</string>
+    <string name="source_flights">運航情報</string>
+    <string name="source_t1">T1 出国場の混雑状況</string>
+    <string name="source_t2">T2 出国場の混雑状況</string>
+    <string name="preview">引き継ぎの確認</string>
+    <string name="notes">特記事項</string>
+    <string name="memo_hint">連絡事項（任意）</string>
+    <string name="memo_privacy">プレビューを閉じるとメモは消えます。氏名、連絡先、パスポートや航空券の情報は入力しないでください。</string>
+    <string name="send">共有先を選ぶ</string>
+    <string name="new_day">韓国時間で日付が変わりました。本日のチェック項目をご確認ください。</string>
+    <string name="change_selection">%1$s · %2$s を変更</string>
+    <string name="earlier">%1$sの未確認項目を表示（%2$d件）</string>
+    <string name="earlier_hint">本日この端末でチェックされていない項目です。対応状況は前のシフトに確認してください。</string>
+    <string name="note_count">%1$d / %2$d文字</string>
+    <string name="note_too_long">現在%1$d文字です。%2$d文字以内にしてください。</string>
+    <string name="discard_message">編集中のメモを削除しますか？</string>
+    <string name="keep_editing">編集を続ける</string>
+</resources>

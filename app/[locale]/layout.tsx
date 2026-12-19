@@ -10,6 +10,15 @@ const firstVisit = String.raw`(() => {
   const key = "koretail:service-guide:entered";
   const tour = location.hostname === "koretaildata.com" ? "/service-guide" : "/service-guide.html";
   const query = new URLSearchParams(location.search);
+  // Staff app launches point at a particular screen. Their Android source
+  // parameter isn't a campaign. Keep the public guide available on demand.
+  const staff = navigator.userAgent.includes("KORETAILStaff/") || query.get("source") === "staff-app";
+  const glanceEntry = path === "/ko" && query.get("entry") === "glance";
+  if (glanceEntry) {
+    query.delete("entry");
+    history.replaceState(history.state, "", location.pathname + (query.toString() ? "?" + query : "") + location.hash);
+  }
+  if (staff) return;
   const home = path === "/ko" || path === "/ko/airport-glance";
   const params = Array.from(query.keys());
   const isTracking = name => /^(utm_.*|fbclid|gclid|igsh|igshid|ref|source|_gl|n_(media|query|rank|ad.*))$/i.test(name);
@@ -21,9 +30,7 @@ const firstVisit = String.raw`(() => {
   // Redirects alone cannot distinguish a new visit from a saved or retired URL.
   const arrival = (!navigation || navigation.type === "navigate") &&
     (from ? from.origin !== location.origin : params.some(isTracking));
-  if (path === "/ko" && query.get("entry") === "glance") {
-    query.delete("entry");
-    history.replaceState(history.state, "", location.pathname + (query.toString() ? "?" + query : "") + location.hash);
+  if (glanceEntry) {
     // The entry URL alone should not skip the tour for a new recipient.
     // When both storage and the referrer are unavailable, avoid a loop.
     let returning = from?.origin === location.origin && /^\/service-guide(?:\.html)?$/.test(from.pathname);

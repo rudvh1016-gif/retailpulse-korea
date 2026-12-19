@@ -200,8 +200,6 @@
 #airport-insight-briefing .shift-slot button[aria-pressed=true] {color:#075bd6;border-bottom-color:currentColor;font-weight:700}
 #airport-insight-briefing .shift-slot-note {display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;color:#48607e;font-size:14px}
 #airport-insight-briefing :is(.shift-slot-note button,.shift-repeat) {font-size:14px;color:#075bd6;min-height:48px}
-#airport-insight-briefing .shift-task {flex-wrap:wrap;justify-content:space-between}
-#airport-insight-briefing .shift-task select {color:inherit;background:#fff;min-height:48px;padding-inline:8px;border:1px solid #dce5f0;border-radius:11px;font-size:14px}
 #airport-insight-briefing .shift-slot button:is(:focus-visible,:hover) {text-decoration:underline;text-underline-offset:4px}
 
 /* Keep the existing quick message and show the editor only on request. */
@@ -319,3 +317,46 @@
   & .preview-time {white-space:nowrap;font-size:clamp(12px,3.5vw,14px);color:#213956}
   & .preview-note a {font-weight:600;color:#075bd6;text-decoration:underline;text-underline-offset:3px}
 }
+#airport-insight-briefing .shift-handoff {
+ max-width:none;
+ & .quick-editor {display:grid;gap:15px;margin-top:14px}
+ & .quick-editor fieldset {min-width:0;padding:0;border:0;margin:0}
+ & .quick-editor legend,& .quick-editor label>span,& .quick-preview-title {
+  display:block;padding:0;margin:0 0 7px;color:#16263e;font-size:14px;font-weight:670
+ }
+ & .quick-editor fieldset>div {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ & .quick-editor button {
+  display:flex;align-items:center;gap:7px;text-align:left;min-height:44px;line-height:1.35;
+  padding:7px 9px;background:white;border:1px solid #dce4ef;border-radius:12px;
+  color:#34475f;font-size:13px;font-weight:540;word-break:keep-all;overflow-wrap:anywhere
+ }
+ & .quick-editor button::before {
+  content:"";flex:none;width:15px;height:15px;border:1px solid #a8b7ca;border-radius:5px
+ }
+ & .quick-editor button[aria-pressed=true] {color:#0551b9;background:#edf5ff;border-color:#accfff;font-weight:650}
+ & .quick-editor button[aria-pressed=true]::before {
+  background:#075de4 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8l3 3 7-7' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E") center/14px no-repeat;border-color:#075de4
+ }
+ & .quick-editor button:disabled {display:grid;gap:0;color:#67768a;background:#f7f9fc}
+ & .quick-editor button:disabled::before {display:none}
+ & .quick-editor small {font-size:11px;color:#52647e;font-weight:450}
+ & .quick-editor label:not(.quick-link) {display:block}
+ & .quick-editor .quick-link {margin-top:-9px;min-height:42px}
+ & .quick-editor+label {min-height:42px}
+ & .quick-editor+label input {flex:none}
+ & .quick-editor label>span {display:flex;align-items:center;justify-content:space-between}
+ & .quick-editor textarea {
+  display:block;box-sizing:border-box;width:100%;resize:vertical;min-height:76px;padding:10px 12px;border-radius:12px;
+  color:#14273e;background:white;border:1px solid #cfdaea;font:inherit;font-size:16px;line-height:1.5
+ }
+ & .quick-editor textarea::placeholder {font-size:13px;color:#63758c}
+ & .quick-editor :is(button,textarea):focus-visible {outline:2px solid #075de4;outline-offset:2px}
+ & .quick-preview-title {margin-top:8px}
+ & .prep-share-preview {max-width:none}
+}
+#airport-insight-briefing .prep-share-actions button:disabled {opacity:.5}
+@media(min-width:680px){
+ #airport-insight-briefing .shift-handoff .quick-editor fieldset>div {grid-template-columns:repeat(auto-fit,minmax(134px,1fr))}
+}
+/* The tab's usual subtitle describes the saved web shift, not an app visit. */
+.airport-insight-shell:has([data-staff-visit]) #airport-insight-tab-briefing small {display:none}

@@ -593,7 +593,7 @@ export default function Home({ initialLang = "ko", initialView = "airport-glance
           </label>
   );
   const installPrompt = useInstallPrompt();
-  const headerInstall = view !== "airport-glance" && view !== "more";
+  const headerInstall = !installPrompt.native && view !== "airport-glance" && view !== "more";
   const headerTools=(
         <div className="header-meta">
           <KstTodayChip lang={lang} date={view==='where-to'||view==='consumption'?null:serviceDate} />

@@ -38,7 +38,11 @@ export function useShiftWriter(facts?:ReportFacts) {
       </label>)}
     </fieldset>
     <label>매번 사용할 문구<textarea rows={2} maxLength={240} autoComplete="off" value={draft.fixed} onChange={e=>edit({fixed:e.target.value})} placeholder="예) 아래 내용은 교대 전 확인 기준입니다."/></label>
-    <p className="writer-help">아래 내용은 {facts.date}의 선택 구역에만 남습니다. 고객 정보나 회사 기밀은 입력하지 마세요.</p>
+    <p className="writer-help">{facts.date} · 구역, 근무시간, 업종별로 메모를 구분합니다. 고객 정보나 회사 기밀은 입력하지 마세요.</p>
+    {draft.legacy&&!Object.values(draft.entry).some(Boolean)&&<div className="writer-save">
+      <button type="button" onClick={()=>edit({entry:draft.legacy,legacy:undefined})}>같은 날짜·구역의 이전 메모 가져오기</button>
+      <p className="writer-help">근무시간과 업종을 구분하기 전의 메모입니다. 공유 전에 내용을 확인해 주세요.</p>
+    </div>}
     {(Object.keys(labels) as (keyof Entry)[]).map(key=><label key={key}>
       {labels[key]}<textarea rows={2} autoComplete="off" maxLength={360} value={draft.entry[key]} onChange={e=>fill(key,e.target.value)}
         placeholder={key==='situation'?'예) 오후 포장 요청이 늘었습니다.':key==='action'?'예) 쇼핑백을 추가로 비치했습니다.':'직접 입력하거나 아래에서 문구를 골라 보세요.'}/>

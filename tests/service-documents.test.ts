@@ -100,3 +100,25 @@ test('invalid mailbox values do not render as links or HTML', async () => {
     assert.doesNotMatch(html, /mailto:|<script>/);
   }
 });
+
+test('mobile guidance does not extend a previously approved iPhone-only policy to Android', async () => {
+  for (const page of ['support','privacy'] as const) {
+    const old = await (await serviceDocument(page, JSON.stringify(approved))).text();
+    assert.match(old, /data-scope="web-iphone"/);
+    assert.doesNotMatch(old, /Android/);
+    const mobile = await (await serviceDocument(page, JSON.stringify({...approved,scope:'web-iphone-android'}))).text();
+    assert.match(mobile, /data-scope="web-iphone-android"/);
+    for (const text of ['Android', 'iPhone', '선택한 조 초기화','인계 내용 공유','앱 데이터 모두 지우기','특이사항']) assert.ok(mobile.includes(text));
+    assert.doesNotMatch(mobile, /‘기기 데이터 초기화’를 누르세요/);
+  }
+});
+
+test('temporary shift memos and retained browser data have distinct explanations', async () => {
+  const info = await (await privacy()).text();
+  const help = await (await support()).text();
+  for (const text of ['메모는 기기에 따로 저장하지 않습니다','공유한 메시지는 그대로','인계 미리보기를 닫으면','Safari','브라우저의 사이트 설정']) {
+    assert.ok(info.includes(text), text);
+  }
+  assert.match(help,/인계 내용 공유.*미리보기.*공유창 열기/);
+  assert.match(help,/iPhone에서 연결이 끊기면 당일/);
+});

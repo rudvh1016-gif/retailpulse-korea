@@ -2,6 +2,19 @@
 document.querySelectorAll('a[href="/ko"]').forEach((link) => {
   link.href = "/ko?entry=glance";
 });
+// An installed staff app has its own entry point and cannot install this web page.
+if (navigator.userAgent.includes("KORETAILStaff/") || new URLSearchParams(location.search).get("source") === "staff-app") {
+  document.querySelector(".guide-install")?.remove();
+  if (!navigator.userAgent.includes("KORETAILStaff/")) {
+    document.addEventListener("click", (event) => {
+      const link = event.target.closest?.('a[href^="/ko"]');
+      if (!link) return;
+      const url = new URL(link.href);
+      url.searchParams.set("source", "staff-app");
+      link.href = url.href;
+    }, true);
+  }
+}
 try {
   sessionStorage.setItem("koretail:service-guide:session", "1");
 } catch {}

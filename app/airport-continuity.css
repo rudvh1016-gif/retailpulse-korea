@@ -866,9 +866,8 @@ html:has(#kt-directory[open]) {overflow:hidden}
 .app.lang-ko .analytics-scope summary::-webkit-details-marker {display:none}
 .app.lang-ko .analytics-scope summary::after {content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin-bottom:3px}
 .app.lang-ko .analytics-scope[open] summary::after {transform:rotate(225deg)}
-.app.lang-ko .service-settings .collection-result {display:flex;align-items:center;gap:9px}
-.app.lang-ko .service-settings .collection-result::before {content:"";width:9px;height:9px;border-radius:50%;background:#07805e;flex:none}
-.app.lang-ko .service-settings .collection-result[data-delayed]::before {background:#c46700}
+.app.lang-ko .service-settings .collection-result[data-delayed] {display:flex;align-items:center;gap:9px}
+.app.lang-ko .service-settings .collection-result[data-delayed]::before {content:"";width:9px;height:9px;border-radius:50%;background:#c46700;flex:none}
 .app.lang-ko .more-view .site-usage-guide .site-usage-limit {margin:14px 0}
 @media(max-width:890px){
  .app.lang-ko .more-view .service-guide-layout {grid-template-columns:1fr;gap:0}

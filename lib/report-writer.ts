@@ -1,3 +1,5 @@
+import type {BusinessPreferences} from './business-preferences';
+import type {IndustryId} from './industry-ids';
 import type {ShareDocument} from './prep-share';
 
 export type Audience='team'|'office';
@@ -11,7 +13,7 @@ type Lines=ShareDocument['lines'];
 export type ReportFacts={scope:string;date:string; basis:Lines; warning:Lines; groups:Record<Topic,Lines>};
 export type Entry={situation:string;action:string;request:string};
 export type Template={title:string;fixed:string;topics:Topic[]};
-export type Draft=Template&{entry:Entry;saved:boolean;message:string;original:string|null};
+export type Draft=Template&{entry:Entry;legacy?:Entry;saved:boolean;message:string;original:string|null};
 export const titles={team:'다음 조 인계',office:'공항 매장 근무 보고'};
 export const phrases={
   team:['교대 전 변경된 탑승구를 확인해 주세요.','진열대 빈자리를 확인해 주세요.','포장재와 쇼핑백 수량을 확인해 주세요.','품절 품목의 대체 상품을 안내해 주세요.'],
@@ -26,6 +28,15 @@ export const reportKey=(kind:Audience)=>'koretail-report-v1-'+kind;
 const trim=(text:unknown,limit:number)=>typeof text==='string'?text.slice(0,limit):'';
 const unavailable='기기에 저장하지 못했습니다. 지금 작성한 내용은 이 화면에서만 유지됩니다.';
 
+// Keep templates common. The original date/terminal/side key cannot tell
+// two shifts apart, so its entries are available only on explicit import.
+export function reportScope(day:string,preferences:Pick<BusinessPreferences,'terminal'|'side'|'hours'>,industry:IndustryId|null,staff?:string) {
+  const {terminal,side,hours}=preferences;
+  return [day,terminal,side??'all',hours?hours.open+'-'+hours.close:'day',industry??'none',staff??'web'].join('/');
+}
+function readEntry(record?:Partial<Entry>):Entry {
+  return {situation:trim(record?.situation,360),action:trim(record?.action,360),request:trim(record?.request,360)};
+}
 export function loadDraft(kind:Audience,scope:string):Draft {
   const initial=newDraft(kind);
   try{
@@ -33,10 +44,12 @@ export function loadDraft(kind:Audience,scope:string):Draft {
     if(!original)return initial;
     const value=JSON.parse(original);
     if(value?.version!==1||!Array.isArray(value.topics)||!value.entries||typeof value.entries!=='object'||Array.isArray(value.entries))throw new Error();
-    const record=value.entries[scope];
+    const entry=readEntry(value.entries[scope]);
+    const oldKey=scope.split('/').slice(0,3).join('/');
+    const legacy=scope!==oldKey?readEntry(value.entries[oldKey]):undefined;
     const topicsChosen=(Object.keys(topics) as Topic[]).filter(key=>value.topics.includes(key));
     return {original,title:trim(value.title,48),fixed:trim(value.fixed,240),topics:topicsChosen,saved:true,
-      entry:{situation:trim(record?.situation,360),action:trim(record?.action,360),request:trim(record?.request,360)},
+      entry,legacy:legacy&&Object.values(legacy).some(v=>v.trim())?legacy:undefined,
       message:'저장한 양식을 열었습니다. 변경하면 이 기기에 자동 저장됩니다.'};
   }catch{return {...initial,message:'저장 내용을 읽지 못했습니다. 현재 화면에서만 작성할 수 있습니다.'};}
 }

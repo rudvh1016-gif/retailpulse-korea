@@ -1,5 +1,6 @@
 "use client";
 import { useSyncExternalStore } from 'react';
+import { inStaffApp } from '../lib/staff-app';
 import { usePersonalPreferences } from './personal-preferences';
 import { setAnalyticsConsent, shiftSignalsAllowed } from '../lib/personal-analytics';
 import { browserAnalyticsDefault } from '../lib/analytics-default';
@@ -36,9 +37,12 @@ export function useAnalyticsConsent() {
   const raw = useSyncExternalStore(subscribe, snapshot, () => undefined);
   const fallback = typeof preferences?.analytics === 'boolean' ? preferences.analytics : browserAnalyticsDefault();
   const optedIn = useSyncExternalStore(subscribe, shiftSnapshot, () => false);
+  if (raw !== undefined && inStaffApp()) {
+    return { staff:true, briefing:false, permitted:false, ready, enabled:false, storageFailed:false };
+  }
   const permitted = raw !== undefined && shiftSignalsAllowed();
   const briefing = permitted && raw === 'true' && optedIn;
-  return { briefing, permitted, ready: ready && raw !== undefined, enabled: raw === 'true' || (raw === null && fallback), storageFailed };
+  return { staff:false, briefing, permitted, ready: ready && raw !== undefined, enabled: raw === 'true' || (raw === null && fallback), storageFailed };
 }
 function save(enabled: boolean, briefing = false) {
   // Remove the extended permission before changing the basic preference.
@@ -66,8 +70,20 @@ const copy = {
   ja: ['任意の利用統計', 'Google Analytics で訪問・ページ閲覧と機能の利用や表示時間を記録しサービス改善に使用します 初期設定はオンで、欧州では自分でオンにした場合のみ記録します 検索語・個人入力・広告追跡は含まずいつでも無効にできます', '保存がブロックされています このタブのみ有効です'],
 } as const;
 export default function AnalyticsConsent({ lang }: { lang: keyof typeof copy }) {
-  const { ready, enabled, briefing, permitted, storageFailed: failed } = useAnalyticsConsent();
+  const { staff, ready, enabled, briefing, permitted, storageFailed: failed } = useAnalyticsConsent();
+  if (!ready) return null;
   const text = copy[lang];
+  const links = lang === 'ko' && <p><a href="/privacy" target="_blank" rel="noopener noreferrer" aria-label="개인정보 처리 안내 (새 창)">개인정보 처리 안내 ↗</a> · <a href="/support" target="_blank" rel="noopener noreferrer" aria-label="도움말 및 문의 (새 창)">도움말 및 문의 ↗</a></p>;
+  if (staff) return <section className="preference-block" aria-labelledby="analytics-consent-title">
+    <strong id="analytics-consent-title">{text[0]}</strong>
+    <p className="truth-note" data-testid="staff-analytics-off">{{
+      ko:'앱에서는 Google Analytics로 이용 통계를 보내지 않습니다.',
+      en:'The app does not send usage statistics to Google Analytics.',
+      zh:'应用不会向 Google Analytics 发送使用统计数据。',
+      ja:'アプリでは Google Analytics に利用統計を送信しません。',
+    }[lang]}</p>
+    {links}
+  </section>;
   return <section className="preference-block" aria-labelledby="analytics-consent-title">
     <label id="analytics-consent-title"><input name="usage-analytics" aria-describedby="analytics-consent-description" type="checkbox" checked={enabled} disabled={!ready} onChange={event => save(event.target.checked)} /> {text[0]}</label>
     <p id="analytics-consent-description" className="truth-note">{text[1]}</p>
@@ -86,6 +102,6 @@ export default function AnalyticsConsent({ lang }: { lang: keyof typeof copy }) 
       {ready&&!permitted&&<p>현재 브라우저의 추적 거부 또는 내부 방문 설정으로 추가 통계를 보내지 않습니다.</p>}
     </div>}
     {failed && <p role="status" className="truth-note">{text[2]}{lang==='ko'?'. 추가 통계는 전송하지 않습니다.':''}</p>}
-    {lang === 'ko' && <p><a href="/privacy" target="_blank" rel="noopener noreferrer" aria-label="개인정보 처리 안내 (새 창)">개인정보 처리 안내 ↗</a> · <a href="/support" target="_blank" rel="noopener noreferrer" aria-label="도움말 및 문의 (새 창)">도움말 및 문의 ↗</a></p>}
+    {links}
   </section>;
 }

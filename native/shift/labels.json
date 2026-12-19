@@ -1,0 +1,26 @@
+{
+  "ko": {
+    "title":"근무 체크", "place":"근무 구역", "shift":"근무조", "pier":"탑승동", "open":"오픈", "mid":"미들", "close":"마감",
+    "tasks":[["출국장 대기와 첫 혼잡 시간 확인","진열 상품과 인기 품목 재고 확인","결제 단말기와 면세환율 확인","쇼핑백과 포장재 보충"],["다음 한 시간 출발편과 탑승구 변경 확인","혼잡 시간대 휴게·계산대 인원 조정","판매된 상품 보충과 예약품 확인","다음 조에 넘길 요청 확인"],["마지막 출발편과 인도 마감 확인","미수령·보류 상품 처리 상태 확인","매장 규정에 따라 결제 마감 확인","다음 날 보충할 상품과 비품 확인"]],
+    "done":"확인 완료", "pending":"남은 일", "all":"모두 확인했습니다", "share":"인계 내용 공유", "reset":"선택한 조 초기화", "confirm":"이 구역과 근무조의 체크를 모두 지울까요?", "cancel":"취소", "clear":"지우기", "back":"닫기",
+    "note":"체크는 구역과 근무조별로 이 기기에 저장돼요. 한국 시간 자정부터 새 목록으로 시작합니다.", "live":"실시간 공항 정보", "brief":"내 근무 브리핑", "home":"한눈에", "airport":"공항현황", "countries":"국가별 흐름", "prep":"미리 준비", "more":"더보기", "privacy":"개인정보 처리 안내", "help":"도움말 및 문의", "browser":"링크를 열 수 없습니다. 브라우저를 확인해 주세요.", "noShare":"공유할 앱을 찾을 수 없습니다."
+  },
+  "en": {
+    "title":"Shift checklist", "place":"Work area", "shift":"Shift", "pier":"Concourse", "open":"Opening", "mid":"Midday", "close":"Closing",
+    "tasks":[["Check security waits and the first peak","Check displays and popular items","Check payment terminals and duty-free rates","Refill bags and wrapping supplies"],["Check departures and gate changes for the next hour","Plan breaks and checkout coverage","Replenish stock and check reservations","Review requests for the next shift"],["Check last departures and pickup cutoff","Review uncollected and held items","Close payments according to store policy","List stock and supplies for tomorrow"]],
+    "done":"Checked", "pending":"Remaining", "all":"All items checked", "share":"Share handover", "reset":"Reset this shift", "confirm":"Clear checks for this area and shift?", "cancel":"Cancel", "clear":"Clear", "back":"Close",
+    "note":"Checks are saved on this device for each area and shift. A new list starts at midnight in Korea.", "live":"Airport updates", "brief":"My shift briefing", "home":"Overview", "airport":"Airport status", "countries":"By country", "prep":"Plan ahead", "more":"More", "privacy":"Privacy", "help":"Help and contact", "browser":"Cannot open link. Check your browser.", "noShare":"No sharing app available."
+  },
+  "zh": {
+    "title":"当班清单", "place":"工作区域", "shift":"班次", "pier":"登机楼", "open":"早班", "mid":"中班", "close":"晚班",
+    "tasks":[["查看安检等待时间及首个高峰","检查陈列及热销品库存","核对收款设备及免税汇率","补充购物袋和包装材料"],["确认下一小时的出发航班和登机口变更","安排高峰时段的休息和收银人手","补货并核对预订商品","核对下班次待处理事项"],["确认末班航班和提货截止时间","核查未领取和暂存商品","按照店铺规定完成结算","确认明天需要补充的商品和用品"]],
+    "done":"已确认", "pending":"待处理", "all":"全部已确认", "share":"分享交接清单", "reset":"重置当前班次", "confirm":"清除此区域和班次的勾选记录？", "cancel":"取消", "clear":"清除", "back":"关闭",
+    "note":"按区域和班次保存在本机，韩国时间每天零点开始新清单。", "live":"机场动态", "brief":"我的当班简报", "home":"概览", "airport":"机场现况", "countries":"各国趋势", "prep":"提前准备", "more":"更多", "privacy":"隐私说明", "help":"帮助与联系", "browser":"无法打开链接，请检查浏览器。", "noShare":"没有可分享的应用。"
+  },
+  "ja": {
+    "title":"勤務チェック", "place":"勤務エリア", "shift":"シフト", "pier":"搭乗棟", "open":"早番", "mid":"中番", "close":"遅番",
+    "tasks":[["保安検査の待ち時間と最初のピークを確認","陳列と売れ筋の在庫を確認","決済端末と免税レートを確認","袋と包装資材を補充"],["次の1時間の出発便と搭乗口変更を確認","混雑時の休憩とレジの人員を調整","商品の補充と予約品を確認","次のシフトへの依頼を確認"],["最終出発便と引き渡し締め切りを確認","未受取品と取り置き品を確認","店舗の規定に沿って精算を確認","翌日補充する商品と備品を確認"]],
+    "done":"確認済み", "pending":"残りの作業", "all":"すべて確認済み", "share":"引き継ぎを共有", "reset":"このシフトをリセット", "confirm":"このエリアとシフトのチェックを消しますか？", "cancel":"キャンセル", "clear":"消去", "back":"閉じる",
+    "note":"エリアとシフトごとにこの端末に保存します。韓国時間の午前0時から新しい一覧に切り替わります。", "live":"空港情報", "brief":"勤務ブリーフィング", "home":"ひと目で", "airport":"空港状況", "countries":"国別の動き", "prep":"事前準備", "more":"その他", "privacy":"プライバシー", "help":"ヘルプとお問い合わせ", "browser":"リンクを開けません。ブラウザをご確認ください。", "noShare":"共有できるアプリがありません。"
+  }
+}

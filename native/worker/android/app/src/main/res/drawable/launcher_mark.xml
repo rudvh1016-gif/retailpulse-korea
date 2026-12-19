@@ -1,0 +1,9 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- A single-color K with a flight motif, for launchers that apply the device palette. -->
+    <path android:fillColor="#ff000000"
+        android:pathData="M32,33H42V53L58,33H70L52,54L70,75H57L42,57V75H32Z"/>
+    <path android:fillColor="#ff000000"
+        android:pathData="M66,49L70,49L75,42L78,42L76,49L81,49Q84,51 81,53H76L78,60H75L70,53H66L64,56H62L63,51L62,46H64Z"/>
+</vector>
