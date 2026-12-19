@@ -127,9 +127,12 @@ function InterruptedFlightReferences({context, lang}:{context:GlanceOverviewCont
  const mean=recovery.referenceMean;
  const unit={ko:'편',en:' flights',zh:'班',ja:'便'}[lang];
  const daily={ko:'수집분 일평균',en:'Collected-day mean',zh:'采集日均',ja:'収集日の日平均'}[lang];
+ const basis=lang==='ja'
+  ?recovery.referenceBasis?.replace(/^(\d{4})-(\d{2})月/,'$1年$2月')??daily
+  :<>{recovery.referenceBasis} · {daily}</>;
  return <>
   <GlanceWeekComparison total={null} day={context.day} scope={context.scope} reference={context.weekReference} kind="flights" lang={lang} referenceOnly/>
-  {mean!==null&&<div className="focus-flight-comparison"><span className="daily-comparison-change">② {new Intl.NumberFormat(lang,{maximumFractionDigits:1}).format(mean)}{unit}</span><small className="daily-comparison-basis">{recovery.referenceBasis} · {daily}</small></div>}
+  {mean!==null&&<div className="focus-flight-comparison"><span className="daily-comparison-change">② {new Intl.NumberFormat(lang,{maximumFractionDigits:1}).format(mean)}{unit}</span><small className="daily-comparison-basis">{basis}</small></div>}
  </>;
 }
 
