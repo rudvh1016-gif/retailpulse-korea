@@ -163,8 +163,10 @@ for(const locale of ['ko','en','zh','ja'])test('More keeps installation help abo
 for (const os of ['iphone','android']) test('Staff app keeps a single share without web installation '+os,async({page})=>{
   await prepare(page,'native');
   if(os==='iphone') await page.addInitScript(()=>Object.defineProperty(navigator,'userAgent',{value:'Mobile KORETAILStaff/1.0'}));
+  await page.addInitScript(()=>{for(const store of [sessionStorage,localStorage])store.removeItem('koretail:service-guide:entered');});
   await page.goto('/ko/more?install=1'+(os==='android'?'&source=staff-app':''));
   await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
+  await expect(page.locator('#koretail-arrival dialog')).toHaveCount(0);
   const more=page.locator('.more-view');
   await expect(more.getByTestId('site-share')).toHaveCount(1);
   await expect(more.locator('.install-app-button')).toHaveCount(0);
@@ -177,5 +179,7 @@ for (const os of ['iphone','android']) test('Staff app keeps a single share with
   await expect(page.locator('.guide-install')).toHaveCount(0);
   await page.getByRole('link',{name:'한눈에 열기',exact:true}).first().click();
   await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
+  expect(new URL(page.url()).searchParams.has('entry')).toBe(false);
+  await expect(page.locator('#koretail-arrival dialog')).toHaveCount(0);
   await expect(page.locator('.install-app-button')).toHaveCount(0);
 });
