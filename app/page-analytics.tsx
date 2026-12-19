@@ -1,4 +1,6 @@
 "use client";
+import {useFeatureTime} from './use-feature-time';
+import type {Feature} from '../lib/feature-catalog';
 import { useLayoutEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import { useChartFillRefresh } from './use-chart-fill-refresh';
@@ -9,6 +11,12 @@ import { setAnalyticsConsent, trackPageView } from '../lib/personal-analytics';
 export default function PageAnalytics() {
   useChartFillRefresh();
   const pathname = usePathname();
+  const standalone:Record<string,Feature> = {
+    'airport-prepare':'prepare','airport-news':'news','travel-records':'records',
+    'about':'about','more':'more','airport-guides/departure-wait':'wait_guide',
+    'airport-guides/monthly-passengers':'month_guide',
+  };
+  useFeatureTime(standalone[pathname?.replace(/\/$/,'').split('/').slice(2).join('/') ?? '']);
   const viewed = useRef<string | null>(null);
   const { ready, enabled, briefing } = useAnalyticsConsent();
   // Apply the current choice before children record their first visible panel

@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import {
   change,
   closeClock,
@@ -254,19 +254,27 @@ function Lead({ home }: { home: ReturnType<typeof flightLines> }) {
 // Decorative only. Keep the data, scroll position and clipboard independent of motion.
 function CloseArt({ kind }: { kind: CloseArtwork }) {
   const art = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const node = art.current;
     if (!node || reducedMotion() || !window.IntersectionObserver) return;
+    // Observe the stationary divider, never the moving artwork inside it.
+    const divider = node.closest<HTMLElement>('.ac-report .ac-scene');
+    if (divider) divider.dataset.reveal = 'waiting';
     let stop: (() => void) | undefined;
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting || entry.intersectionRatio < 0.35 || stop) return;
       observer.disconnect();
+      if (divider) {
+        divider.dataset.reveal = 'shown';
+        return;
+      }
       const start = kind === 'routes' ? 'translate(-14px, 7px)' : 'translateY(7px)';
       stop = animateChoice(node, [{ opacity: 0.35, transform: start }, { opacity: 1, transform: 'none' }], REVEAL_MS);
     }, { root: node.closest('.ac-content'), threshold: 0.35 });
-    observer.observe(node);
+    observer.observe(divider ?? node);
     return () => {
       observer.disconnect();
+      if (divider) delete divider.dataset.reveal;
       stop?.();
     };
   }, [kind]);

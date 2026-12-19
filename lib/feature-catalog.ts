@@ -1,0 +1,19 @@
+// Public vocabulary only. No labels read from input, URL, DOM or server data.
+export const features = [
+  'overview','briefing','rhythm','weekday','terminal','holiday',
+  'now','arrivals','flights','stores','history','concourse',
+  'zones','passengers','country_period','country_month',
+  'prepare','news','records','more','about','wait_guide','month_guide',
+] as const;
+export type Feature = typeof features[number];
+export const actions = [
+  'terminal_t1','terminal_t2','terminal_all','terminal_concourse',
+  'date_change','language_change','ahead_1','ahead_3','ahead_6',
+  'store_search','flight_list','flight_search','flight_detail','allowance_lookup',
+  'country_sort','country_month_change','country_quick_find','zone_window',
+] as const;
+export type FeatureAction = typeof actions[number];
+export type FeatureMetric = 'open' | 'time' | 'ten';
+export const terminalActions = {
+  all:'terminal_all',T1:'terminal_t1',T2:'terminal_t2',CONCOURSE:'terminal_concourse',
+} as const;
