@@ -177,7 +177,7 @@ test('account headroom never hides pressure on a single role or counts unrelated
   const { storageSummary } = await import('../scripts/d1-storage-summary');
   const summary = storageSummary(report);
   assert.match(summary, /주 저장소[^|]*\| 466.64 \| 93.33% \| 33.36 MB \| PROTECT/);
-  assert.match(summary, /운영 배정 제외 5개/);
+  assert.match(summary, /기본 경로 외 5개/);
   assert.doesNotMatch(summary, /private-account-db|12345678-abcd/);
   assert.equal(report.stores[0].level, 'PROTECT');
   assert.equal(report.stores[0].remainingBytes, 33_359_104);

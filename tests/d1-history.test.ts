@@ -369,7 +369,7 @@ test('manual weather processing has an independent, explicit operation and no co
   assert.deepEqual(historyMode('workflow_dispatch','retire-weather'),{copy:false,retireWeather:true});
   assert.throws(()=>historyMode('schedule','retire-weather'),/INVALID_OPERATION/);
   const workflow = readFileSync('.github/workflows/distribute-history.yml','utf8');
-  assert.match(workflow,/options: \[inspect, distribute, retire-weather\]/);
+  assert.match(workflow,/options: \[inspect, distribute, retire-weather, preview-extra, copy-extra\]/);
   assert.match(workflow,/default: inspect/);
   assert.match(workflow,/group: production-collector/);
   assert.doesNotMatch(workflow,/cron:/);

@@ -1,3 +1,5 @@
+import { extraRolePlan } from '../lib/d1-additional-policy';
+import { runAdditionalRoles } from '../lib/d1-additional-run';
 import { appendFile } from 'node:fs/promises';
 import { historyStores, verifiedInventory, type HistoryRole } from '../lib/d1-free-reserve';
 import { archiveLimit, archiveMargin, maintenanceLimits, storageSplit } from '../lib/d1-maintenance-guard';
@@ -22,14 +24,15 @@ async function distribute() {
   const day = new Date().toISOString().slice(0, 10);
   if (process.env.GITHUB_REF !== 'refs/heads/main') throw Error('HISTORY_MAIN_ONLY');
   const automatic = dailyMaintenance(process.env, startedAt);
-  const { copy, retireWeather } = historyMode(process.env.GITHUB_EVENT_NAME, process.env.HISTORY_OPERATION, automatic);
+  const extra = extraRolePlan(process.env,automatic);
+  const { copy, retireWeather } = extra?.manual ? {copy:false, retireWeather:false} : historyMode(process.env.GITHUB_EVENT_NAME, process.env.HISTORY_OPERATION, automatic);
   const apply = copy || retireWeather;
   const weatherOnly = retireWeather && !copy;
   const config = resolveProductionDatabaseConfig('production');
   const overflow = resolveProductionDatabaseConfig('production','A4_OVERFLOW_DB');
   const { accountId, databaseId, apiToken } = config;
   const usage = await accountUsage(day, config);
-  await report({ day, apply, copy, retireWeather, usage });
+  await report({ day, apply:apply||!!extra?.apply, extraApply:!!extra?.apply, copy, retireWeather, usage });
   if (!usage) throw Error('HISTORY_USAGE_UNAVAILABLE');
   const response = await fetchOnce('https://api.cloudflare.com/client/v4/accounts/' + accountId + '/d1/database?per_page=100',
     { headers: { authorization: 'Bearer ' + apiToken } });
@@ -50,9 +53,23 @@ async function distribute() {
   for (const resource of ['reads','writes','storage'] as const) {
     if (limits[resource] !== 'NORMAL') console.warn('::warning title=D1 ' + resource + '::' + limits[resource]);
   }
+  const database = (id: string) => new CloudflareD1RestDatabase(accountId,id,apiToken,fetchOnce);
+  async function applyExtra(priorReads=0,priorWrites=0) {
+    if (!extra || !usage) throw Error('HISTORY_INVALID_OPERATION');
+    const result=await runAdditionalRoles({inventory,primary:databaseId,overflow:overflow.databaseId,
+      utcDay:day,approvedPin:extra.approvedPin,database,automatic,apply:extra.apply,
+      rowsRead:usage.rowsRead+priorReads,rowsWritten:usage.rowsWritten+priorWrites});
+    await report({event:'ADDITIONAL_D1_ROLES',...result});
+    if (extra.apply && result.status!=='COMPLETE') {
+      if (extra.manual) throw Error('HISTORY_ADDITIONAL_INCOMPLETE');
+      console.warn('::warning title=D1 additional::'+result.status);
+    }
+    return result.usage;
+  }
+  // This route cannot fall through to ordinary archive or weather writes.
+  if (extra?.manual) { await applyExtra(); return; }
   if (!historyBudget(usage)) return report({ status: 'DEFERRED_ACCOUNT_RESERVE' });
   if (apply && !limits.allowCopies) return report({status:'DEFERRED_STORAGE_RESERVE'});
-  const database = (id: string) => new CloudflareD1RestDatabase(accountId,id,apiToken,fetchOnce);
   const primary = database(databaseId);
   const archives = (Object.keys(historyStores) as HistoryRole[]).map(role => {
     const entry = list.find(e => e.name === historyStores[role]);
@@ -98,6 +115,20 @@ async function distribute() {
   // Allow at most 6 MB (including page slack) in addition to the three
   // daily receipts. Stay inside the original 10 MB account reservation.
   const grant = apply ? { usage, accountBytes:used, archiveWrites, utcDay:day, remainingBytes:6_000_000 } : undefined;
+  let additionalWrites=0;
+  if (extra && grant) {
+    const primaryUsage=primary.usageSnapshot();
+    const reads=archives.reduce((n,a)=>n+a.db.usageSnapshot().rowsRead,primaryUsage.rowsRead);
+    if (Date.now()-startedAt>120000 || archiveWrites>340) {
+      await report({event:'ADDITIONAL_D1_ROLES',status:'DEFERRED_RUN_BUDGET'});
+    } else {
+      const extraUsage=await applyExtra(reads,archiveWrites+primaryUsage.rowsWritten);
+      grant.archiveWrites+=extraUsage.rowsWritten;
+      grant.remainingBytes-=extraUsage.reservedBytes;
+      additionalWrites=extraUsage.rowsWritten;
+      if (grant.archiveWrites>500 || grant.remainingBytes<0) throw Error('HISTORY_BUDGET');
+    }
+  }
   const copyRole = async (name: Partition, cursor: string) => {
     const target = archives.find(a => a.role === placement[name])!;
     const { status, key } = await distributePartition(primary,target.db,name,cursor,grant);
@@ -134,7 +165,7 @@ async function distribute() {
     }
   }
   const source = primary.usageSnapshot();
-  const writes = archives.reduce((n,a) => n + a.db.usageSnapshot().rowsWritten,0);
+  const writes = additionalWrites + archives.reduce((n,a) => n + a.db.usageSnapshot().rowsWritten,0);
   if (source.unmeasuredStatements || (!retireWeather && source.rowsWritten) ||
       archives.some(a => a.db.usageSnapshot().unmeasuredStatements) ||
       writes > 500 || (!apply && writes)) throw Error('HISTORY_BUDGET');
