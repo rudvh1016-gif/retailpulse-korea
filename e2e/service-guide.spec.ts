@@ -14,6 +14,10 @@ for (const width of [360, 390, 1440]) {
     await expect(go).toBeInViewport();
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
     await expect(page.locator('.hero .copy p')).toContainText('코리테일');
+    const luggage=page.locator('.hero .photo img');
+    await expect(luggage).toHaveAttribute('alt', /은색 여행 캐리어/);
+    await expect(luggage).toHaveAttribute('src','./guide/silver.webp');
+    await expect(luggage).not.toHaveAttribute('srcset',/.+/);
     await expect(page.locator('footer')).toContainText('코리테일 KORETAIL');
     await expect(page.locator('footer a[href="/ko/about"]')).toBeVisible();
     await expect(page.locator('.pass[data-nosnippet]')).toContainText('예시');
@@ -70,6 +74,7 @@ for(const [path,label] of [
   await page.goto(path);
   const intro=page.getByRole('dialog',{name:label,exact:true});
   await expect(intro).toBeVisible();
+  await expect(intro.locator('img')).toHaveAttribute('src','/kori-welcome-20261216.webp');
   await expect(intro.getByRole('button')).toBeInViewport({ratio:1});
   await expect(page.locator('dialog.update-notice')).not.toBeVisible();
   expect(await intro.evaluate(node=>node.scrollWidth<=node.clientWidth+1)).toBe(true);

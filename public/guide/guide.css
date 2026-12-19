@@ -2747,7 +2747,7 @@ html:has(#office dialog[open]) { overflow: hidden; }
   }
 }
 
-/* The same airport artwork and entry point as the live dashboard. */
+/* Keep the first two service links together on narrow screens. */
 .hero-label {
   color: var(--action);
   font-size: 16px;
@@ -2755,9 +2755,6 @@ html:has(#office dialog[open]) { overflow: hidden; }
   letter-spacing: -0.02em;
   margin-bottom: 14px;
 }
-.hero .photo { background: #edeae4; }
-.hero .photo picture { display: block; height: 100%; }
-.hero .photo img { object-position: 50% 12%; }
 @media (max-width: 780px) {
   .hero { padding-top: 28px; gap: 28px; }
   .hero-label { font-size: 14px; margin-bottom: 9px; }

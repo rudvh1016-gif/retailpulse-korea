@@ -41,18 +41,16 @@
       img{display:block}strong{color:#1452ac;font-size:14px;font-weight:650}
       h2{margin:5px 0 10px;font-size:27px;line-height:1.24;letter-spacing:-.04em}
       p{margin:0 0 22px;color:#46586e}
-      .airport{width:100%;height:clamp(78px,19vh,154px);object-fit:cover;object-position:50% 22%}
       button,a{display:block;box-sizing:border-box;font:inherit;font-size:15px;font-weight:630;text-align:center;cursor:pointer}
       button{width:100%;padding:13px 8px;border:none;color:white;background:#0b4ebc;border-radius:12px}
       nav{display:flex;justify-content:center;gap:19px;flex-wrap:wrap;margin-top:9px}
       a{color:#174e94;text-decoration:none;padding:10px 0}
       :focus-visible{outline:3px solid #317ad9;outline-offset:3px}
-      @media(max-height:520px){.airport{display:none}section{padding:14px 21px}header{margin-bottom:6px}}
+      @media(max-height:520px){section{padding:14px 21px}header{margin-bottom:6px}}
     </style>
     <dialog data-nosnippet aria-labelledby="welcome-heading" aria-describedby="welcome-about">
-      <img class="airport" src="/images/airport-glance/approval-v2-480.webp" alt="">
       <section>
-        <header><img width="44" height="44" src="/kori-mark-20261216.webp" alt="">KORETAIL</header>
+        <header><img width="44" height="44" src="/kori-welcome-20261216.webp" alt="">KORETAIL</header>
         <strong>${label}</strong><h2 id="welcome-heading">${title}</h2><p id="welcome-about">${text}</p>
         <button type="button">${isHome ? glance : enter}</button>
         ${isHome ? "" : `<nav><a href="${home === "/ko" ? "/ko?entry=glance" : home}">${glance}</a>${more ? '<a href="' + (location.hostname === "koretaildata.com" ? "/service-guide" : "/service-guide.html") + '">'+more+'</a>' : ""}</nav>`}
