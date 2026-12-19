@@ -3,6 +3,7 @@ import { SUMMARY_FIXTURE } from './summary-fixture';
 
 test('a full-day airport close leads with terminal movement and loads passengers only on open', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.clock.setFixedTime(new Date(SUMMARY_FIXTURE.generatedAt));
   const dates = ['2026-08-30', '2026-08-29', '2026-08-23'];
   const airport = (total: number) => ({
@@ -44,5 +45,27 @@ test('a full-day airport close leads with terminal movement and loads passengers
   await dialog.getByRole('button', { name: '보고 문구 보기' }).click();
   await expect(dialog.locator('.ac-report p').first()).toHaveText('8월 30일(일) 인천공항 전체 출발편 동향 보고');
   await expect(dialog.locator('.ac-report')).toContainText('42명');
+  const dividers = dialog.locator('.ac-report .ac-scene[aria-hidden="true"]');
+  await expect(dividers).toHaveCount(3);
+  for (const [index, topic] of ['routes', 'gates', 'passengers'].entries()) {
+    const divider = dividers.nth(index);
+    await divider.scrollIntoViewIfNeeded();
+    await expect(divider).toHaveCSS('float', 'none');
+    await expect(divider).toHaveAttribute('data-reveal', 'shown');
+    await expect(divider.locator('.ac-art')).toHaveAttribute('data-art', topic);
+    await expect(divider.locator('.ac-art')).toHaveCSS('transform', 'none');
+    await expect(divider.locator('.ac-art')).toHaveCSS('opacity', '1');
+    expect(await divider.evaluate((el) => {
+      const paragraph = el.parentElement!.getBoundingClientRect();
+      const image = el.querySelector('.ac-art')!.getBoundingClientRect();
+      const text = el.nextElementSibling!.getBoundingClientRect();
+      return Math.abs(image.left + image.right - paragraph.left - paragraph.right) < 2 && image.bottom <= text.top;
+    })).toBe(true);
+  }
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await dialog.getByRole('button', { name: 'T2', exact: true }).click();
+  await expect(dividers).toHaveCount(3);
+  await expect(dividers.first().locator('.ac-art')).toHaveCSS('animation-name', 'none');
+  await expect(dividers.first()).toHaveCSS('opacity', '1');
   expect(hourReads).toBe(1);
 });
