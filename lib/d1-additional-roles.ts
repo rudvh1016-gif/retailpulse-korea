@@ -1,7 +1,10 @@
+import { AIRPORT_STATS_SCHEMA_VERSION } from './airport-monthly-stats';
+import { decodeAirportStatsMonth, type AirportStatsOperationId } from './airport-monthly-stats-read';
+import { sha256 } from './hash';
 import { profileOf } from './airport-day-profile';
 import type { CloudflareD1RestDatabase } from './d1-rest';
 import type { Row } from './history-reader';
-import { isValidKstDay, shiftKstDay } from './kst';
+import { isValidKstDay, kstDayOf, shiftKstDay } from './kst';
 import { DIAGNOSTIC_SOURCE_IDS } from './production-diagnostics';
 
 export const additionalRoles = ['routes','official','forecast','operations','transfer'] as const;
@@ -73,7 +76,31 @@ export async function loadAdditionalRole(db:Db, role:AdditionalRole, utcDay:stri
     if (rows[0].id!=='ROUTE_COUNTRY_PASSENGERS' || rows[1]?.id!=='TIME_BAND_PASSENGERS' ||
         rows[1].month!==month || !isValidKstDay(month+'-01') || month<earliest || month>=cutoff) invalid();
     const next = shiftKstDay(month+'-01',31).slice(0,7)+'-01';
-    return {sourceDay:shiftKstDay(next,-1),rows};
+    let complete=true;
+    for (const record of rows) {
+      const operationId=record.id as AirportStatsOperationId;
+      const {payload,retrieved_at:retrievedAt}=record;
+      if (typeof payload!=='string' || typeof retrievedAt!=='string' || !Number.isFinite(Date.parse(retrievedAt)) ||
+          new Date(retrievedAt).toISOString()!==retrievedAt || kstDayOf(retrievedAt)<next || retrievedAt>=shiftKstDay(utcDay,1)) invalid();
+      const decoded=decodeAirportStatsMonth({operationId,month,payload,retrievedAt});
+      if (!decoded) invalid();
+      const {schemaVersion,completeness}=JSON.parse(payload);
+      if (schemaVersion!==AIRPORT_STATS_SCHEMA_VERSION ||
+          !['COMPLETE','TOTAL_NOT_PROVIDED'].includes(completeness) ||
+          await sha256({operationId,month,rows:decoded.rows,completeness})!==record.source_hash) invalid();
+      for (const r of decoded.rows) {
+        const counts=[r.arrivals,r.departures,r.total];
+        if (!r.label.trim() || typeof r.aggregate!=='boolean' || (r.region!==null && typeof r.region!=='string') ||
+            counts.every(n=>n===null) || counts.some(n=>n!==null && !Number.isSafeInteger(n)) ||
+            (r.arrivals!==null && r.departures!==null && r.total!==null && r.arrivals+r.departures!==r.total) ||
+            ((r.startHour!==null || r.endHour!==null) &&
+             (operationId!=='TIME_BAND_PASSENGERS' || r.startHour===null || r.endHour===null ||
+              !Number.isInteger(r.startHour) || !Number.isInteger(r.endHour) ||
+              r.startHour<0 || r.startHour>=r.endHour || r.endHour>24))) invalid();
+      }
+      if (!decoded.rows.length || decoded.completeness!=='COMPLETE') complete=false;
+    }
+    return {sourceDay:shiftKstDay(next,-1),rows:complete?rows:[]};
   }
   if (role==='transfer') {
     const rows = await read<Row>(`SELECT terminal AS id,* FROM airport_transfer_forecast

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { test, type TestContext } from 'node:test';
+import { AIRPORT_STATS_SCHEMA_VERSION } from '../lib/airport-monthly-stats';
+import { sha256 } from '../lib/hash';
 import { additionalRoles } from '../lib/d1-additional-roles';
 import { runAdditionalRoles } from '../lib/d1-additional-run';
 import { historyStores, verifiedInventory } from '../lib/d1-free-reserve';
@@ -18,7 +20,7 @@ const utcDay='2026-12-19';
 
 // Exercise the production adapter, migrations, probes, approval, source selection,
 // transactional DDL + insert and read-back against ten isolated local databases.
-function fixture(t:TestContext) {
+async function fixture(t:TestContext) {
   t.mock.timers.enable({apis:['Date'],now:Date.parse(utcDay+'T00:37Z')});
   const dbs=names.map((_,i)=>i===0?new SqliteD1().raw:new DatabaseSync(':memory:'));
   t.after(()=>dbs.forEach(db=>db.close()));
@@ -32,15 +34,19 @@ function fixture(t:TestContext) {
       "CONCOURSE":{"total":0,"destinations":{}},"T2":{"total":0,"destinations":{}}}}','hash','now');
     INSERT INTO airport_forecast_versions VALUES
       ('v1','one','a','T1','departure','2026-12-14T13:00:00+09:00',34,'a','b');
-    INSERT INTO airport_monthly_stats VALUES
-      ('ROUTE_COUNTRY_PASSENGERS','2026-10','{"rows":[]}', 'h','now'),
-      ('TIME_BAND_PASSENGERS','2026-10','{"rows":[]}', 'i','now');
     INSERT INTO airport_transfer_forecast VALUES
       ('transfer','2026-12-14','T2',10,'ARRIVAL_TRANSFER_SECURITY',NULL,'now','h','OFFICIAL_FORECAST','1'),
       ('transfer','2026-12-14','T1',0,'ARRIVAL_TRANSFER_SECURITY',NULL,'now','h','OFFICIAL_FORECAST','1');
     INSERT INTO collector_runs VALUES
       ('excluded','INCHEON_FLIGHT_DETAIL','2026-12-14T04:00:00Z',NULL,'SUCCESS',3,2,NULL,'excluded');
   `);
+  const month='2026-10',completeness='COMPLETE';
+  const rows=[{label:'합계',region:null,arrivals:3,departures:4,total:7,aggregate:true,startHour:null,endHour:null}];
+  for(const operationId of ['ROUTE_COUNTRY_PASSENGERS','TIME_BAND_PASSENGERS']) {
+    dbs[0].prepare('INSERT INTO airport_monthly_stats VALUES(?,?,?,?,?)').run(operationId,month,
+      JSON.stringify({schemaVersion:AIRPORT_STATS_SCHEMA_VERSION,rows,completeness}),
+      await sha256({operationId,month,rows,completeness}),'2026-11-20T01:00:00.000Z');
+  }
   const list=names.map((name,n)=>({name,uuid:id(n),file_size:4096}));
   const state={writes:[] as number[],queries:[] as number[],lost:-1,failed:-1,unknown:-1,full:-1,http:0};
   t.mock.method(globalThis,'fetch',async (input:RequestInfo|URL,init?:RequestInit)=>{
@@ -85,7 +91,7 @@ function fixture(t:TestContext) {
 }
 
 test('all ten identities require separate approval and initial manual creation, then auto verifies without writing',async t=>{
-  const {state,opts,dbs}=fixture(t);
+  const {state,opts,dbs}=await fixture(t);
   const review=await runAdditionalRoles(opts);
   assert.equal(review.status,'REVIEW_REQUIRED');
   assert.ok(review.pin);
@@ -126,7 +132,7 @@ test('all ten identities require separate approval and initial manual creation, 
 });
 
 test('defer before any probe for invalid counters, insufficient daily headroom or storage reserve',async t=>{
-  const {opts,state}=fixture(t);
+  const {opts,state}=await fixture(t);
   const result=opts.inventory.list.map(row=>({...row,file_size:410_000_000}));
   for(const values of [{rowsRead:NaN},{rowsWritten:-1},{rowsRead:2_900_001},{rowsWritten:39_341},
     {inventory:verifiedInventory({success:true,result},opts.primary,opts.overflow)}]) {
@@ -138,7 +144,7 @@ test('defer before any probe for invalid counters, insufficient daily headroom o
 });
 
 test('reject tampered input, UTC day drift and impending daily rollover before querying',async t=>{
-  const {opts,state}=fixture(t);
+  const {opts,state}=await fixture(t);
   for(const values of [{utcDay:'2026-02-30'},{apply:'false' as unknown as boolean},
     {automatic:0 as unknown as boolean},{inventory:{...opts.inventory,used:0}}]) {
     await assert.rejects(runAdditionalRoles({...opts,...values}),/HISTORY_INVALID_TARGET/);
@@ -150,7 +156,7 @@ test('reject tampered input, UTC day drift and impending daily rollover before q
 });
 
 test('unmetered probe, measured capacity or unsafe final target blocks every write',async t=>{
-  const {opts,state,dbs}=fixture(t);
+  const {opts,state,dbs}=await fixture(t);
   const approved={...opts,approvedPin:(await runAdditionalRoles(opts)).pin};
   state.unknown=5;
   await assert.rejects(runAdditionalRoles(approved),/HISTORY_BUDGET/);
@@ -165,7 +171,7 @@ test('unmetered probe, measured capacity or unsafe final target blocks every wri
 });
 
 test('an incomplete T1/T2 pair never creates a placeholder or changes the preexisting catalog',async t=>{
-  const {opts,state,dbs}=fixture(t);
+  const {opts,state,dbs}=await fixture(t);
   const approvedPin=(await runAdditionalRoles(opts)).pin;
   dbs[0].exec("DELETE FROM airport_transfer_forecast WHERE terminal='T2'");
   const report=await runAdditionalRoles({...opts,approvedPin});
@@ -177,9 +183,28 @@ test('an incomplete T1/T2 pair never creates a placeholder or changes the preexi
   assert.equal(dbs[9].prepare('SELECT id FROM private_catalog').get()?.id,7);
 });
 
+test('a damaged official hash stops all writes, a legitimately incomplete publication only skips its role',async t=>{
+  const {opts,state,dbs}=await fixture(t);
+  const approvedPin=(await runAdditionalRoles(opts)).pin;
+  const operationId='ROUTE_COUNTRY_PASSENGERS',month='2026-10',completeness='TOTAL_NOT_PROVIDED';
+  const row=dbs[0].prepare('SELECT payload FROM airport_monthly_stats WHERE operation_id=?').get(operationId);
+  const {rows}=JSON.parse(String(row?.payload));
+  dbs[0].prepare('UPDATE airport_monthly_stats SET payload=? WHERE operation_id=?')
+    .run(JSON.stringify({schemaVersion:AIRPORT_STATS_SCHEMA_VERSION,rows,completeness}),operationId);
+  await assert.rejects(runAdditionalRoles({...opts,approvedPin}),/SOURCE_UNVERIFIED/);
+  assert.equal(state.writes.length,0);
+  dbs[0].prepare('UPDATE airport_monthly_stats SET source_hash=? WHERE operation_id=?')
+    .run(await sha256({operationId,month,rows,completeness}),operationId);
+  const report=await runAdditionalRoles({...opts,approvedPin});
+  assert.equal(report.status,'PARTIAL');
+  assert.equal(report.counts.copied,4);
+  assert.equal(report.roles.find(r=>r.role==='official')?.status,'EMPTY');
+  assert.ok(!state.writes.includes(6));
+});
+
 for(const failure of ['failed','lost'] as const) {
   test('stop on '+failure+' insert acknowledgement, resume manually without duplicates',async t=>{
-    const {opts,state,dbs}=fixture(t);
+    const {opts,state,dbs}=await fixture(t);
     const approved={...opts,approvedPin:(await runAdditionalRoles(opts)).pin};
     state[failure]=5;
     await assert.rejects(runAdditionalRoles(approved),{message:'HISTORY_ADDITIONAL_UNVERIFIED'});
@@ -197,7 +222,7 @@ for(const failure of ['failed','lost'] as const) {
 
 for(const status of [429,503]) {
   test('maintenance fetchOnce prevents replay on HTTP '+status+' after a commit',async t=>{
-    const {opts,state}=fixture(t);
+    const {opts,state}=await fixture(t);
     const approvedPin=(await runAdditionalRoles(opts)).pin;
     state.lost=5;
     state.http=status;
@@ -207,7 +232,7 @@ for(const status of [429,503]) {
 }
 
 test('after approval auto appends a fresh transfer pair, but never overwrites a changed day',async t=>{
-  const {opts,dbs,state}=fixture(t);
+  const {opts,dbs,state}=await fixture(t);
   const approvedPin=(await runAdditionalRoles(opts)).pin;
   assert.equal((await runAdditionalRoles({...opts,approvedPin})).status,'COMPLETE');
   const auto={...opts,approvedPin,automatic:true};
