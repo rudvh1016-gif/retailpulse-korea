@@ -1,14 +1,12 @@
 #!/bin/bash
 set -euxo pipefail
 project=native/iphone/Koretail.xcodeproj
-device=$(xcrun simctl list devices available -j | python3 -c '
-import json,sys
-phones=[d for runtime,rows in json.load(sys.stdin)["devices"].items() if "iOS-" in runtime for d in rows if d["name"].startswith("iPhone")]
-print(max(phones,key=lambda d:("Pro Max" in d["name"],d["name"]))["udid"])')
-xcrun simctl boot "$device"
-trap 'xcrun simctl shutdown "$device"' EXIT
 xcodebuild -quiet -project "$project" -scheme Koretail -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/Derived" CODE_SIGNING_ALLOWED=NO build
-xcrun simctl bootstatus "$device" -b
+# Boot after the compiler finishes. A stalled CoreSimulator must not consume
+# the entire job before the app is even installed.
+boot_phone() { python3 native/iphone/qa/boot_phone.py "$1"; }
+device=$(boot_phone large)
+trap 'if [[ -n "$device" ]]; then xcrun simctl shutdown "$device"; fi' EXIT
 app="$RUNNER_TEMP/Derived/Build/Products/Debug-iphonesimulator/Koretail.app"
 id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
 test -s "$app/Web/labels.json"
@@ -52,17 +50,11 @@ done
 test -s "$data/tmp/saved-ready"
 
 # Verify a separate medium Dynamic Island iPhone, without simulator fixture data.
-medium=$(xcrun simctl list devices available -j | python3 -c '
-import json,sys
-phones=[d for runtime,rows in json.load(sys.stdin)["devices"].items() if "iOS-" in runtime for d in rows]
-models=["iPhone 17","iPhone 17 Pro","iPhone 16 Pro","iPhone 16","iPhone 15 Pro","iPhone 15","iPhone 14 Pro"]
-print(next((d["udid"] for name in models for d in phones if d["name"]==name),""))')
-if [[ -z "$medium" || "$medium" == "$device" ]]; then
+xcrun simctl shutdown "$device"
+device=$(boot_phone medium)
+if [[ -z "$device" ]]; then
   echo '::warning::No separate medium Dynamic Island simulator available. Medium screenshot still required.'
 else
-  xcrun simctl shutdown "$device"
-  device="$medium"
-  xcrun simctl bootstatus "$device" -b
   xcrun simctl install "$device" "$app"
   launch=$(xcrun simctl launch "$device" "$id" -AppleLanguages '(ko)' -AppleLocale ko_KR -CheckShiftBoard)
   sleep 12
