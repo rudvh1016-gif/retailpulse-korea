@@ -100,3 +100,15 @@ test('invalid mailbox values do not render as links or HTML', async () => {
     assert.doesNotMatch(html, /mailto:|<script>/);
   }
 });
+
+test('mobile guidance does not extend a previously approved iPhone-only policy to Android', async () => {
+  for (const page of ['support','privacy'] as const) {
+    const old = await (await serviceDocument(page, JSON.stringify(approved))).text();
+    assert.match(old, /data-scope="web-iphone"/);
+    assert.doesNotMatch(old, /Android/);
+    const mobile = await (await serviceDocument(page, JSON.stringify({...approved,scope:'web-iphone-android'}))).text();
+    assert.match(mobile, /data-scope="web-iphone-android"/);
+    for (const text of ['Android', 'iPhone', '선택한 조 초기화','인계 내용 공유']) assert.ok(mobile.includes(text));
+    assert.doesNotMatch(mobile, /‘기기 데이터 초기화’를 누르세요/);
+  }
+});

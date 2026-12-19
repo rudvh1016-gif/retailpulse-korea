@@ -1,0 +1,19 @@
+plugins { id 'com.android.application' version '8.10.1' }
+
+android {
+    namespace 'com.koretaildata.worker'
+    compileSdk 36
+    sourceSets.main.assets.srcDir "../../../shift"
+    defaultConfig {
+        applicationId providers.gradleProperty('koretailApplicationId').getOrElse('com.koretaildata.worker.candidate')
+        minSdk 26
+        targetSdk 36
+        versionCode providers.gradleProperty('koretailVersionCode').getOrElse('1').toInteger()
+        versionName providers.gradleProperty('koretailVersionName').getOrElse('1.0')
+    }
+}
+
+dependencies {
+    implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')
+    implementation 'androidx.browser:browser:1.9.0'
+}

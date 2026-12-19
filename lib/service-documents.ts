@@ -1,8 +1,8 @@
-/** Anonymous documents for the website and iPhone app. No client runtime, GA or D1. */
+/** Anonymous documents for the website and mobile apps. No client runtime, GA or D1. */
 type Page = 'privacy' | 'support';
 const fields = ['version', 'effectiveDate', 'operator', 'email', 'processing', 'rights',
   'retention', 'providers', 'overseas', 'logs'] as const;
-type Policy = Record<(typeof fields)[number], string>;
+type Policy = Record<(typeof fields)[number], string> & { scope: "web-iphone" | "web-iphone-android" };
 
 // Both publication paths accept a single plain mailbox. Reject query strings,
 // multiple recipients and line breaks rather than normalizing them.
@@ -21,14 +21,14 @@ function approvedPolicy(raw: unknown): Policy | null {
   if (typeof raw !== 'string' || raw.length > 20_000) return null;
   try {
     const data = JSON.parse(raw);
-    if (data?.publish !== true || data?.scope !== 'web-iphone') return null;
+    if (data?.publish !== true || (data.scope !== 'web-iphone' && data.scope !== 'web-iphone-android')) return null;
     if (fields.some(key => typeof data[key] !== 'string' || !data[key].trim())) return null;
     if (data.operator.length > 100 || !/^[A-Za-z0-9._-]{1,80}$/.test(data.version)
       || !isMailbox(data.email)
       || !/^\d{4}-\d{2}-\d{2}$/.test(data.effectiveDate)
       || new Date(data.effectiveDate + 'T00:00:00Z').toISOString().slice(0, 10) !== data.effectiveDate
       || Date.parse(data.effectiveDate + 'T00:00:00+09:00') > Date.now()) return null;
-    return Object.fromEntries(fields.map(key => [key, escapeText(data[key])])) as Policy;
+    return { ...Object.fromEntries(fields.map(key => [key, escapeText(data[key])])), scope: data.scope } as Policy;
   } catch {
     return null;
   }
@@ -70,7 +70,7 @@ function privacy(policy: Policy | null, email: string | null) {
 <h2>국외 이전</h2><p>${policy.overseas}</p>
 <h2>접속 기록과 통계</h2><p>${policy.logs}</p>
 <h2>이용자의 권리와 행사 방법</h2><p>${policy.rights}</p>`
-    : '<p>웹과 iPhone에서 정보가 처리되는 방식과 설정 방법을 안내합니다. 보관 기간, 처리 위탁과 국외 이전을 포함한 최종 방침은 아직 이 페이지에 게시되지 않았습니다.</p>'}
+    : '<p>웹과 모바일 앱에서 정보가 처리되는 방식과 설정 방법을 안내합니다. 보관 기간, 처리 위탁과 국외 이전을 포함한 최종 방침은 아직 이 페이지에 게시되지 않았습니다.</p>'}
 <h2>웹에서 저장하는 정보</h2>
 <p>근무지와 근무시간, 업종, 언어, 최근 확인 내역과 통계 선택은 사용 중인 브라우저에 저장됩니다. 여행 기록을 사용하면 메모와 사진도 이 브라우저에 저장됩니다. 브라우저나 기기를 바꾸면 이전 기록이 보이지 않을 수 있습니다.</p>
 <p><a href="/ko/travel-records">여행 기록</a>에서 개별 기록과 사진을 삭제할 수 있습니다. 모든 설정을 지우려면 먼저 필요한 기록을 백업한 뒤 브라우저에서 이 사이트의 쿠키와 저장 데이터를 삭제하세요. 내려받은 백업 파일은 따로 삭제해야 합니다.</p>
@@ -84,8 +84,11 @@ function privacy(policy: Policy | null, email: string | null) {
 <p>통계는 기본으로 사용합니다. 유럽 등 일부 시간대를 사용하거나 시간대를 확인할 수 없을 때, 브라우저에서 GPC 또는 DNT 신호가 확인될 때는 직접 선택해야 사용합니다. 직접 선택한 설정이 우선합니다.</p>
 <p><a href="/ko/more#analytics-consent-title">더보기에서 선택적 이용 통계 변경</a></p>
 <p>끄면 새로운 Google Analytics 이용 통계 전송을 중단합니다. 브라우저 저장이 차단되면 이 선택은 현재 탭에서만 적용됩니다. 끄기 전에 보낸 자료는 이 설정으로 삭제되지 않습니다. 사이트 저장 데이터를 삭제하면 통계 선택도 초기화됩니다.</p>
-<h2>iPhone 근무 앱</h2>
-<p>근무 설정과 준비 항목, 저장한 예보는 iPhone에 보관합니다. 근무지는 직접 선택합니다. 근무 설정에서 ‘기기 데이터 초기화’를 누르면 이 자료를 지울 수 있습니다. 웹의 Google Analytics 설정은 앱과 별개입니다.</p>
+<h2>근무 체크와 인계</h2>
+<p>직접 선택한 구역과 근무조, 확인한 항목은 앱 안에 저장합니다. 한국 시간 자정 이후 앱을 다시 사용하면 체크가 초기화되고 구역과 근무조는 유지됩니다. 인계 내용 공유를 누르면 날짜·구역·근무조·완료 개수와 남은 일이 공유창에 표시됩니다. 받는 사람과 공유할 앱은 직접 선택합니다.</p>
+<h2>기기 데이터 초기화</h2>
+<p>‘선택한 조 초기화’로 해당 구역과 근무조의 체크만 지울 수 있습니다. iPhone 앱에 저장한 설정, 문구와 예보까지 지우려면 필요한 기록을 백업한 뒤 ‘앱 정리하기’ 대신 ‘앱 삭제’를 선택하세요. Safari의 웹 저장 공간은 별개입니다.</p>
+${policy?.scope === 'web-iphone' ? '' : '<p>Android 앱의 체크와 선택한 구역·근무조는 설정의 앱 정보에서 저장공간의 데이터를 삭제하면 지워집니다. 온라인 공항 정보는 브라우저에서 열리며 통계 선택과 저장 내용은 해당 브라우저의 사이트 설정에서 따로 관리합니다.</p>'}
 <h2>자료 요청과 외부 서비스</h2>
 <p>자료를 읽을 때 조회 날짜와 같은 요청 조건, IP 주소 등 통신 정보가 처리될 수 있습니다. 서비스 제공과 오류 확인에 Cloudflare를 이용합니다. 웹에서는 Cloudflare의 방문 통계가 별도로 처리될 수 있습니다.</p>
 <p>웹의 브리핑 공유 문구에는 근무시간과 구역 등이 들어갈 수 있습니다. 보내기 전에 내용을 확인하세요. 공유한 자료는 받는 사람과 선택한 서비스에 남을 수 있습니다. 외부 링크를 열면 해당 사이트의 방침이 적용됩니다.</p>
@@ -95,7 +98,11 @@ ${contact(policy, email)}`;
 function support(policy: Policy | null, email: string | null) {
   return `<h2>근무시간으로 조회하기</h2>
 <p>웹의 <a href="/ko?insight=briefing">내 근무 브리핑</a>에서 터미널과 근무시간을 선택하세요. iPhone 앱에서는 근무 설정을 저장한 뒤 ‘근무 브리핑’을 확인하세요.</p>
-<p>시간대만 지우려면 ‘설정 변경’에서 저장한 시간대를 선택하고 시간 삭제를 누르세요. 현재 근무 조건은 유지됩니다. 웹의 전체 초기화는 필요한 여행 기록을 백업한 뒤 브라우저에서 이 사이트의 저장 데이터를 지우세요. iPhone 앱은 근무 설정에서 ‘기기 데이터 초기화’를 누르세요.</p>
+<p>시간대만 지우려면 ‘설정 변경’에서 저장한 시간대를 선택하고 시간 삭제를 누르세요. 현재 근무 조건은 유지됩니다. 웹의 전체 초기화는 필요한 여행 기록을 백업한 뒤 브라우저에서 이 사이트의 저장 데이터를 지우세요.</p>
+<h2>인터넷 없이 근무 체크하기</h2>
+<p>‘근무 체크’에서 구역과 근무조를 고르세요. 체크를 누르면 기기에 저장됩니다. ‘인계 내용 공유’로 남은 일만 전달할 수 있습니다. 실제 전송에는 선택한 서비스의 연결이 필요할 수 있습니다. ‘선택한 조 초기화’는 다른 조의 체크에 영향을 주지 않습니다.</p>
+<p>iPhone은 앱 위쪽의 ‘근무 체크’를 누르세요. 앱에 저장한 내용을 모두 지우려면 필요한 기록을 백업하고 앱을 삭제하세요.</p>
+${policy?.scope === 'web-iphone' ? '' : '<p>Android에서는 앱을 열면 근무 체크가 먼저 나옵니다. 온라인 화면에서 뒤로 가면 체크로 돌아옵니다. 앱 데이터는 설정의 앱 정보에서 지울 수 있습니다.</p>'}
 <h2>예보와 자료 시각 확인하기</h2>
 <p>‘공항현황’에서 출국장 관측 시각과 단위를 확인하세요. 시간대별 예상 출국객은 실제 출국 인원 및 출국장 대기시간과 다를 수 있습니다. 탑승동은 T1과 같은 출국장 예보를 사용합니다.</p>
 <p>‘국가별 흐름’의 목적지는 승객의 국적과 다릅니다. 출발 예정편 수는 매장 방문객 수나 매출을 뜻하지 않습니다. 면세환율은 실제 결제 전에 해당 면세점의 적용 기준을 확인하세요.</p>
@@ -137,7 +144,7 @@ a:focus-visible{outline:2px solid #334d78;outline-offset:2px}
 h1{font-size:1.75rem;line-height:1.3}h2{font-size:1.15rem;margin:1.6rem 0 .35rem}
 p{margin:.4rem 0;white-space:pre-line}ul{padding-left:1.2rem}
 </style></head>
-<body data-policy="${policy ? 'published' : 'information'}" data-contact="${email ? 'available' : 'unavailable'}">
+<body data-policy="${policy ? 'published' : 'information'}" data-contact="${email ? 'available' : 'unavailable'}" data-scope="${policy?.scope ?? 'information'}">
 <header><a href="/ko"><strong>KORETAIL</strong></a><a href="#content">본문으로</a></header>
 <main id="content"><h1>${title}</h1>${page === 'privacy' ? privacy(policy, email) : support(policy, email)}</main>
 <footer><a href="/ko">한눈에</a>${page === 'privacy' ? '<a href="/support">도움말 및 문의</a>' : `<a href="/privacy">${privacyTitle}</a>`}</footer>
