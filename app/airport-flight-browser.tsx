@@ -1,4 +1,5 @@
 'use client';
+import {trackAction} from '../lib/personal-analytics';
 import {displayDate} from '../lib/display-date';
 import {useMemo, useState} from 'react';
 import type {MapFlight} from '../lib/airport-departure-map';
@@ -20,7 +21,7 @@ function HourFlights({flights, lang, testId}: {flights: readonly MapFlight[]; la
   return <>
     <ul className="airport-flight-rows" data-testid={testId}>
       {flights.slice(0, visible).map(flight => {const domestic=domesticFlightKind(flight);return <li key={`${flight.day}:${flight.id}`} data-group={flight.group}>
-        <details className="airport-flight-row">
+        <details className="airport-flight-row" onToggle={e=>{if(e.currentTarget.open)trackAction('flight_detail');}}>
           <summary data-disclosure-mixed>
             <span className="airport-flight-time">{flight.scheduledAt.slice(11,16)} KST</span>
             <span data-disclosure-title>{flight.flightNumber}</span>
@@ -63,10 +64,16 @@ export function AirportFlightBrowser({flights, lang, testId}: {flights: readonly
     return [...hours.entries()].sort(([a],[b]) => a.localeCompare(b));
   }, [flights, query, lang]);
   const found = groups.reduce((sum, [, rows]) => sum + rows.length, 0);
-  return <details className="airport-flight-browser" data-testid={testId} open={open} onToggle={event => setOpen(event.currentTarget.open)}>
+  return <details className="airport-flight-browser" data-testid={testId} open={open} onToggle={event => {
+    if (event.currentTarget.open && !open) trackAction('flight_list');
+    setOpen(event.currentTarget.open);
+  }}>
     <summary>{c.open} <span data-disclosure-meta>({flights.length})</span></summary>
     {open && <>
-      <label className="airport-flight-search">{c.search}<input type="search" value={query} onChange={event => setQuery(event.target.value)} /></label>
+      <label className="airport-flight-search">{c.search}<input type="search" value={query} onChange={event => {
+        if (!query.trim() && event.target.value.trim()) trackAction('flight_search');
+        setQuery(event.target.value);
+      }} /></label>
       <p className="prep-note" role="status">{found} / {flights.length}</p>
       {!found && <p role="status">{c.empty}</p>}
       {groups.map(([hour, rows]) => <FlightHour key={`${hour}:${query}`} hour={hour} flights={rows} lang={lang} testId={testId} />)}

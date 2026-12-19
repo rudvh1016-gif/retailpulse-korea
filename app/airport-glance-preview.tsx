@@ -1,4 +1,6 @@
 'use client';
+import {trackAction} from '../lib/personal-analytics';
+import {terminalActions} from '../lib/feature-catalog';
 import {HolidayFlights} from './airport-focus-data';
 import {isLongWait} from '../lib/airport-queue-representatives';
 import {CountryFlag} from './airport-country-flag';
@@ -116,12 +118,15 @@ export default function AirportGlancePreview({lang,artworkSrc=null,published=fal
   restore();window.addEventListener('popstate',restore);
   return ()=>window.removeEventListener('popstate',restore);
  },[]);
- const chooseScope=(next:GlanceScope)=>{setScope(next);saveAirportScope(next);onScopeChange?.(next);};
+ const chooseScope=(next:GlanceScope)=>{if(next!==scope)trackAction(terminalActions[next]);setScope(next);saveAirportScope(next);onScopeChange?.(next);};
  const motionRoot=useRef<HTMLElement>(null);
  useChoiceMotion(motionRoot,scope,'.glance-controls button[aria-pressed=true] .glance-selection-rule, .glance-building[data-selected=true] .glance-building-label',180);
  useChoiceMotion(motionRoot,String(futureHours),'.glance-zone-leaders, .glance-destination-growth',220);
  const date=published?selectedDate:previewDate;
- const setDate=(next:string|null)=>published&&onDateChange?onDateChange(next):setPreviewDate(next);
+ const setDate=(next:string|null)=>{
+  if (next!==date) trackAction('date_change');
+  if (published&&onDateChange) onDateChange(next); else setPreviewDate(next);
+ };
  const summary=useLiveSummary(date),day=date??summary?.serviceDateKst??'';
  const loaded=useFlights(day||null),clock=usePresentationClock(summary?.generatedAt??'1970-01-01T00:00:00Z');
  const isToday=Number.isFinite(clock)&&kstDayOf(new Date(clock).toISOString())===day&&summary?.dayRelation==='TODAY';
@@ -322,7 +327,7 @@ export default function AirportGlancePreview({lang,artworkSrc=null,published=fal
   {terminalFigure}
   {!compactHome&&briefData}
   <section className="glance-future" data-testid="glance-future">
-   <div className="glance-future-heading">{compactHome&&<h2 data-heading="section"><span className="heading-marker" aria-hidden="true"/>시간대별 출발편</h2>}<div role="group" aria-label={fc.title}>{([1,3,6] as const).map(hours=><button key={hours} aria-pressed={futureHours===hours} onClick={()=>setFutureHours(hours)}>{fc.ahead} {hours} {fc.hours}</button>)}</div></div>
+   <div className="glance-future-heading">{compactHome&&<h2 data-heading="section"><span className="heading-marker" aria-hidden="true"/>시간대별 출발편</h2>}<div role="group" aria-label={fc.title}>{([1,3,6] as const).map(hours=><button key={hours} aria-pressed={futureHours===hours} onClick={()=>{if(hours!==futureHours)trackAction(`ahead_${hours}`);setFutureHours(hours);}}>{fc.ahead} {hours} {fc.hours}</button>)}</div></div>
    {published&&lang==='ko'&&<GateDisclosure initialOpen key={day+scope} scope={scope} flights={data?.departures} period={day+' · 하루 전체'}/>}
    <div className="glance-future-cards">
     <article data-testid="glance-future-zones"><h2 data-heading="section"><span className="heading-marker" aria-hidden="true"/>{compactHome?'출발편이 가장 많은 구역':fc.zones}</h2>{future&&<p className="glance-window-time" data-testid="glance-zone-period"><span>{compactHome?'선택 시간':windowLabel} <b>{windowTime(future.start,future.end)}</b> <small>{compactHome?'KST':'(KST)'}</small></span></p>}{!future?<p>{pendingText??ic.unavailable}</p>:future.total===0?<p>{fc.none}</p>:<>
