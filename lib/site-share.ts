@@ -8,7 +8,9 @@ type ShareBrowser = {
 
 /** Share the public service introduction, never this device's filters or personal settings. */
 export function siteShareUrl(origin: string, lang: Lang): string {
-  return new URL(lang === "ko" ? "/service-guide.html" : `/${lang}/about`, origin).href;
+  // Cloudflare serves the clean URL. The local vinext server only serves the file.
+  const guide = new URL(origin).protocol === "https:" ? "/service-guide" : "/service-guide.html";
+  return new URL(lang === "ko" ? guide : `/${lang}/about`, origin).href;
 }
 
 export async function copySiteLink(url: string, browser: ShareBrowser): Promise<SiteShareResult> {

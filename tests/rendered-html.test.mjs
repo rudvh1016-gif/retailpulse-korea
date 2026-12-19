@@ -1196,8 +1196,24 @@ test('Korean travel guides include canonical metadata, one H1 and FAQ answers wi
   const html=(await response.text()).replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,'');
   assert.equal((html.match(/<h1\b/g)??[]).length,1);
   assert.ok(html.includes(title)&&html.includes(body)&&html.includes('자주 하는 질문'));
-  assert.match(html,/<meta name="description"/);
-  assert.ok(html.match(/<link[^>]+rel="canonical"[^>]*>/)?.[0].includes('/ko/airport-guides/'+slug));
+  const head=html.split('</head>')[0];
+  const meta=key=>[...head.matchAll(/<meta\b[^>]*>/g)]
+    .filter(([tag])=>tag.includes('property="'+key+'"')||tag.includes('name="'+key+'"'))
+    .map(([tag])=>tag.match(/content="([^"]*)"/)?.[1]);
+  const origin=process.env.NEXT_PUBLIC_SITE_ORIGIN??'http://localhost:3000';
+  const canonical=origin+'/ko/airport-guides/'+slug;
+  assert.deepEqual([...head.matchAll(/<link[^>]+rel="canonical"[^>]*>/g)].map(([tag])=>tag.match(/href="([^"]+)"/)?.[1]),[canonical]);
+  assert.doesNotMatch(head,/hreflang=/i,'these guides only exist in Korean');
+  assert.deepEqual(meta('og:url'),[canonical]);
+  assert.deepEqual(meta('og:locale'),['ko_KR']);
+  assert.deepEqual(meta('og:site_name'),['코리테일 KORETAIL']);
+  assert.deepEqual(meta('twitter:card'),['summary_large_image']);
+  assert.ok(meta('description')[0]);
+  for(const network of ['og','twitter']){
+   assert.deepEqual(meta(network+':title'),[title+' | KORETAIL']);
+   assert.deepEqual(meta(network+':description'),meta('description'));
+   assert.deepEqual(meta(network+':image'),[origin+'/og-kori-20261216.jpg']);
+  }
  }
  assert.equal((await renderPath('/en/airport-guides/departure-wait','en')).status,404);
 });

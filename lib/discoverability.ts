@@ -146,11 +146,11 @@ export function robotsAllows(robotsTxt: string, path: string, agent = "googlebot
     }
   }
   const token = agent.toLowerCase();
-  const group = groups.find((entry) => entry.agents.includes(token)) ?? groups.find((entry) => entry.agents.includes("*"));
-  if (!group) return true;
+  const specific = groups.filter((entry) => entry.agents.includes(token));
+  const applicable = specific.length ? specific : groups.filter((entry) => entry.agents.includes("*"));
 
   let best: { allow: boolean; length: number } | null = null;
-  for (const rule of group.rules) {
+  for (const rule of applicable.flatMap(group => group.rules)) {
     const anchored = rule.pattern.endsWith("$");
     const body = anchored ? rule.pattern.slice(0, -1) : rule.pattern;
     const source = body.split("*").map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*");
@@ -216,9 +216,9 @@ async function get(context: Context, url: string, redirect: RequestRedirect = "f
   return { response, body: await response.text() };
 }
 
-/** Every indexable path this build claims to publish, derived from seo-config. */
+/** Static Korean documents plus the application routes derived from seo-config. */
 function expectedPaths(): string[] {
-  return [...airportTravelGuidePaths, ...seoLocales.flatMap((locale) => [
+  return ["/service-guide", "/shopping-report/", ...airportTravelGuidePaths, ...seoLocales.flatMap((locale) => [
     seoPath(locale),
     ...standaloneSeoSlugs.filter((slug) => canonicalSlug(slug as SeoSlug) === slug && !airportOnlyDestination(locale, slug)).map((slug) => seoPath(locale, slug as SeoSlug)),
   ])];
@@ -235,24 +235,28 @@ function attribute(html: string, pattern: RegExp): string | null {
  * it on the production origin is the one failure in this file that costs
  * months, so it is checked first and stated plainly.
  */
-async function checkRobots(context: Context): Promise<void> {
+async function checkRobots(context: Context, shareImage?: string): Promise<void> {
   const { origin } = context;
   const { response, body } = await get(context, `${origin}/robots.txt`);
   if (!check(context, "robots.txt is served", response.status === 200, `status ${response.status}`)) return;
   note(context, { robotsTxt: body.trim().slice(0, 400) });
 
   const lines = body.split(/\r?\n/).map((line) => line.trim());
-  const blanketDisallow = lines.some((line) => /^disallow:\s*\/\s*$/i.test(line));
+  // A training-only opt-out must not be misreported as a search outage.
+  const rootAllowed = robotsAllows(body, "/", "*");
   check(context,
     "crawling is allowed (no blanket Disallow: /)",
-    !blanketDisallow,
-    blanketDisallow ? "PRODUCTION IS SERVING THE STAGING robots.txt — the site is being de-indexed" : "no site-wide disallow",
+    rootAllowed,
+    rootAllowed ? "the wildcard group permits the root" : "the wildcard group blocks the root",
   );
-  check(context,
-    "robots.txt allows the site root",
-    lines.some((line) => /^allow:\s*\//i.test(line)),
-    "expected an Allow: / rule",
-  );
+  const agents = ["Googlebot", "Yeti", "bingbot", "OAI-SearchBot", "PerplexityBot", "Claude-SearchBot", "facebookexternalhit"];
+  const paths = ["/", ...expectedPaths()];
+  if (shareImage?.startsWith(origin + "/")) paths.push(shareImage.slice(origin.length));
+  for (const agent of agents) {
+    const blocked = paths.filter(path => !robotsAllows(body, path, agent));
+    check(context, `robots.txt allows ${agent} to fetch public pages`, blocked.length === 0,
+      blocked.length ? blocked.map(path => `${agent} ${path}`).join(", ") : `${paths.length} paths allowed`);
+  }
   const declaredSitemap = lines.find((line) => /^sitemap:/i.test(line))?.slice("sitemap:".length).trim() ?? "";
   check(context,
     "robots.txt points at this origin's sitemap",
@@ -367,16 +371,45 @@ async function checkSitemap(context: Context): Promise<string[]> {
   return urls;
 }
 
+function checkIndexability(context: Context, label: string, response: Response, html: string): void {
+  const meta = attribute(html, /<meta[^>]+name="robots"[^>]+content="([^"]+)"/i);
+  const header = response.headers.get("x-robots-tag");
+  check(context, `${label} is indexable`, !/\b(noindex|none)\b/i.test([meta, header].join(",")),
+    `robots meta: ${meta ?? "absent"}, X-Robots-Tag: ${header ?? "absent"}`);
+}
+
+/** The first Korean visit and the native share action both lead to this static page. */
+async function checkServiceGuide(context: Context, response: Response, shareImage?: string): Promise<void> {
+  const head = (await response.text()).split(/<\/head>/i, 1)[0];
+  checkIndexability(context, "/service-guide", response, head);
+  const canonical = attribute(head, /<link[^>]+rel="canonical"[^>]+href="([^"]+)"/i);
+  const ogUrl = attribute(head, /<meta[^>]+property="og:url"[^>]+content="([^"]+)"/i);
+  const url = context.origin + "/service-guide";
+  check(context, "/service-guide declares its final URL for search and sharing",
+    canonical === url && ogUrl === url, `canonical ${canonical}, og:url ${ogUrl}`);
+
+  const title = attribute(head, /<title>([^<]+)<\/title>/i);
+  const ogTitle = attribute(head, /<meta[^>]+property="og:title"[^>]+content="([^"]+)"/i);
+  check(context, "/service-guide uses the Korean and English brand names in search and share titles",
+    [title, ogTitle].every(text => text?.includes("코리테일") && text.includes("KORETAIL")),
+    `title ${title}, og:title ${ogTitle}`);
+
+  const image = attribute(head, /<meta[^>]+property="og:image"[^>]+content="([^"]+)"/i);
+  check(context, "/service-guide uses the home page's absolute share image URL",
+    image === shareImage && image.startsWith(context.origin + "/"), image ?? "og:image absent");
+}
+
 /**
  * A page in the sitemap that does not answer 200 is a page a crawler is
  * invited to and then turned away from, which costs crawl budget and trust.
  */
-async function checkSitemapUrlsResolve(context: Context, urls: string[]): Promise<void> {
+async function checkSitemapUrlsResolve(context: Context, urls: string[], shareImage?: string): Promise<void> {
   const failures: string[] = [];
   for (const url of urls) {
     try {
       const response = await context.fetch(url, { redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MS) });
       if (response.status !== 200) failures.push(`${url} -> ${response.status}`);
+      else if (url === context.origin + "/service-guide") await checkServiceGuide(context, response, shareImage);
     } catch (error) {
       failures.push(`${url} -> ${(error as Error).message}`);
     }
@@ -406,9 +439,7 @@ async function checkPageIdentity(context: Context, locale: SeoLocale, slug?: Seo
     attribute(body, /<html[^>]*\slang="([^"]+)"/) ?? "no lang attribute",
   );
 
-  // noindex anywhere on a page meant to rank silently removes it from search.
-  const robotsMeta = attribute(body, /<meta[^>]+name="robots"[^>]+content="([^"]+)"/i);
-  check(context, `${label} is indexable`, !/noindex/i.test(robotsMeta ?? ""), `robots meta: ${robotsMeta ?? "absent"}`);
+  checkIndexability(context, label, response, body);
 
   const canonical = attribute(body, /<link[^>]+rel="canonical"[^>]+href="([^"]+)"/i);
   check(context,
@@ -467,7 +498,7 @@ async function checkPageIdentity(context: Context, locale: SeoLocale, slug?: Seo
 }
 
 /** A share with a broken preview image converts worse than one with none. */
-async function checkSocialPreview(context: Context): Promise<void> {
+async function checkSocialPreview(context: Context): Promise<string | undefined> {
   const { origin } = context;
   const { body } = await get(context, `${origin}/ko`);
   const image = attribute(body, /<meta[^>]+property="og:image"[^>]+content="([^"]+)"/i);
@@ -477,6 +508,7 @@ async function checkSocialPreview(context: Context): Promise<void> {
   const type = response.headers.get("content-type") ?? "";
   const bytes = (await response.arrayBuffer()).byteLength;
   check(context, "the share image actually loads", response.status === 200 && type.startsWith("image/") && bytes > 0, `${response.status}; ${type}; ${bytes}B`);
+  return url;
 }
 
 /** One address per page. Two addresses for one page split its ranking. */
@@ -524,17 +556,17 @@ export async function runDiscoverabilityChecks(options: { origin: string; fetch?
     notes: [],
   };
 
-  await checkRobots(context);
+  const shareImage = await checkSocialPreview(context);
+  await checkRobots(context, shareImage);
   await checkContentApisStayUnlisted(context);
   const urls = await checkSitemap(context);
-  if (urls.length > 0) await checkSitemapUrlsResolve(context, urls);
+  if (urls.length > 0) await checkSitemapUrlsResolve(context, urls, shareImage);
   for (const locale of seoLocales) await checkPageIdentity(context, locale);
   for (const slug of ["airport", "business"] as const) await checkPageIdentity(context, "ko", slug);
   for (const slug of ["where-to", "forecast"] as const) await checkRetiredRedirect(context, "ko", slug);
   // An English title with a real "&", served as &amp;: once /en itself carried
   // one; since the home became the airport glance only sub-pages do.
   await checkPageIdentity(context, "en", "airport");
-  await checkSocialPreview(context);
   await checkEntryRedirect(context);
 
   const failed = context.checks.filter((item) => !item.ok);

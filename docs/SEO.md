@@ -124,3 +124,18 @@ CSP, consent and analytics unchanged. The report still sends no analytics and is
 not included in GA page-view totals. Better discovery and previews are intended;
 search indexing, rankings, click-through rate and traffic improvement require
 later evidence and are not guaranteed by this correction.
+
+### 2026-12-19 코리테일 검색과 공유
+
+- 한국어 홈은 `/ko`이며 기기에 진입 기록이 없는 첫 방문자는 기존 절차에 따라 소개 화면을 본다. 소개의 대표·공유 주소는 Cloudflare가 200으로 응답하는 `https://koretaildata.com/service-guide`다. 기존 `.html` 주소는 운영에서 307로 이동하며 로컬 vinext에서만 파일 주소로 공유한다.
+- 소개 페이지는 한글·영문 서비스명, 자료 기준일과 예시 구분, 출처 및 읽는 법 링크를 HTML로 제공한다. 기존 사이트와 같은 `/#website` 식별자를 쓴다. 날짜가 고정된 예시에는 Google의 `data-nosnippet`을 적용한다. 공항 가이드 두 곳은 각자의 제목과 URL로 공유한다. 단일 언어 페이지에는 번역이나 수정 시각을 추정해서 넣지 않는다.
+- 배포 후 `npm run check:discoverability -- --origin=https://koretaildata.com`으로 대표 주소, 공유 이미지, 사이트맵과 검색 및 미리보기 로봇 규칙을 점검한다. 로봇 규칙 검사는 방화벽 통과나 실제 수집을 입증하지 않는다. 기존 API 접근 제한과 학습용 로봇 정책을 바꾸지 않는다.
+- 네이버 서치어드바이저와 Google Search Console의 소유자 화면에서 `/sitemap.xml`의 마지막 수집 결과, `/ko`, `/ko/about`, `/service-guide`의 색인 및 대표 URL을 확인한다. ‘코리테일’과 ‘koretail’의 실제 노출수는 검색어 보고서에서 확인한다. 미리보기 표시는 플랫폼 캐시와 앱 지원에 따라 달라지며, 추천이나 AI 인용을 보장하지 않는다.
+
+### 변경된 주소만 알리는 IndexNow
+
+자동 운영 배포에서만, 검토한 최종 main 커밋 본문 끝에 빈 줄로 분리한 Git 트레일러 한 줄을 넣어 요청한다. 예를 들어 소개 페이지를 새로 공개할 때는 `IndexNow: /service-guide`로 적는다. 실제로 바뀐 한국어 대표 경로만 공백으로 구분해 최대 10개까지 명시한다. 기본값은 전송하지 않음이다. 수동 배포·재실행·스테이징에는 적용되지 않는다.
+
+배포 스크립트는 해당 빌드의 정적 자산에만 임의의 확인 파일을 생성한다. 확인 경로와 내용은 기록하거나 공유하지 않는다. 배포된 빌드, 확인 파일, 사이트맵이 일치할 때 [공식 공통 엔드포인트](https://www.indexnow.org/documentation)에 한 번만 전송한다. [참여 검색엔진](https://www.indexnow.org/faq)에는 네이버와 Bing이 포함된다. 별도 정기 작업, DB 접근, 자동 재전송은 없다.
+
+Deploy Cloudflare의 `IndexNow HTTP` 결과에서 200은 접수, 202는 검증 대기다. 그 외 응답이나 확인 실패는 로그 경고로 남기며 배포를 중단하지 않는다. 접수는 색인이나 노출을 보장하지 않는다. Google은 별도로 Search Console에서 확인한다.
