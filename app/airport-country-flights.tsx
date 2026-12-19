@@ -1,6 +1,8 @@
 'use client';
 import {displayDate} from '../lib/display-date';
 import {airportRankingPeriod} from '../lib/airport-month-labels';
+import {trackAction} from '../lib/personal-analytics';
+import {terminalActions} from '../lib/feature-catalog';
 import {chineseText} from '../lib/chinese-ui';
 import {useMemo,useState} from 'react';
 import type {Lang} from './retailpulse-data';
@@ -84,11 +86,11 @@ export default function CountryFlightPanel({lang='ko',date=null}:{lang?:Lang;dat
  const leader=orderCountryFlights(allRows.filter(r=>(r.delta??0)>0),'increase')[0],decliner=orderCountryFlights(allRows.filter(r=>(r.delta??0)<0),'decrease')[0];
  const maximum=Math.max(1,...allRows.flatMap(r=>[r.current??0,r.previous??0]));
  const unknown=monthlyMetric(current,previous,scope,c=>c.destinationCountries.UNKNOWN??0);
- const changeScope=(next:MonthScope)=>{setScope(next);setExpanded(false);};
- const changeSort=(next:Sort)=>{setSort(next);setExpanded(false);};
- const searchCountry=(country:string)=>{setQuery(countryName(country,names,lang));setExpanded(false);};
+ const changeScope=(next:MonthScope)=>{if(next!=='UNKNOWN'&&next!==scope)trackAction(terminalActions[next==='ALL'?'all':next]);setScope(next);setExpanded(false);};
+ const changeSort=(next:Sort)=>{trackAction('country_sort');setSort(next);setExpanded(false);};
+ const searchCountry=(country:string)=>{trackAction('country_quick_find');setQuery(countryName(country,names,lang));setExpanded(false);};
  return <section className="cfp-panel" data-current-day={provisional.active||undefined} aria-label={t("국가별 출발 항공편 비교","各国出发航班比较","Departures by destination")}>
-  <div className="cfp-controls"><div className="cfp-scopes" role="group" aria-label={t("항공편 터미널 선택","选择航班航站楼","Choose terminal")}>{scopes.map(([key])=><button type="button" key={key} aria-pressed={scope===key} onClick={()=>changeScope(key)}>{scopeLabel(key,lang)}</button>)}</div>{choices.length>1?<label className="cfp-month">{t("비교 월","比较月份","Month")} <select value={month} onChange={e=>{setMonth(e.target.value);setExpanded(false);}}>{choices.map(value=><option key={value} value={value}>{displayDate(value)}</option>)}</select></label>:<span className="cfp-month">{displayDate(month)} {t("수집분 · 전월과 비교","已采集记录 · 与上月比较","vs. previous month")}</span>}</div>
+  <div className="cfp-controls"><div className="cfp-scopes" role="group" aria-label={t("항공편 터미널 선택","选择航班航站楼","Choose terminal")}>{scopes.map(([key])=><button type="button" key={key} aria-pressed={scope===key} onClick={()=>changeScope(key)}>{scopeLabel(key,lang)}</button>)}</div>{choices.length>1?<label className="cfp-month">{t("비교 월","比较月份","Month")} <select value={month} onChange={e=>{trackAction('country_month_change');setMonth(e.target.value);setExpanded(false);}}>{choices.map(value=><option key={value} value={value}>{displayDate(value)}</option>)}</select></label>:<span className="cfp-month">{displayDate(month)} {t("수집분 · 전월과 비교","已采集记录 · 与上月比较","vs. previous month")}</span>}</div>
   {!ready?<p className="cfp-empty" role="status">{provisional.active?(provisional.pending||request.pending?comparisonCopy.loading:comparisonCopy.unavailable):!reply&&!failed?t('국가별 항공편 집계를 불러오는 중입니다','正在加载各国航班汇总…','Loading flights by destination…'):t('이 범위에서 비교할 수 있는 두 달의 저장 자료가 없습니다. 없는 날짜를 0편으로 계산하지 않습니다','此范围没有可比较的两个月已存资料。缺失日期不会按0班计算','Two months of data are required. Missing days do not count as zero flights.')}</p>:<>
    <div className="cfp-intro"><div><p className="cfp-kicker">{scopeLabel(scope,lang)} · {displayDate(previous?.month??'')} → {displayDate(current?.month??'')}</p><h2 data-heading="section"><span className="heading-marker" aria-hidden="true"/>{t("어느 나라행이 늘고 줄었나요?","飞往哪些国家的航班增加或减少了？","Which destinations gained or lost flights?")}</h2><p>{t("목적지별","按目的地","By destination ·")} <strong>{provisional.active?comparisonCopy.caption:t("하루 평균 출발편","日均出发航班","Daily departures")}</strong></p></div><div className="cfp-total"><span>{scope==='ALL'?t('공항 전체','全机场','Airport'):scopeLabel(scope,lang)+t(' 전체','全部',' total')} · {provisional.active?comparisonCopy.units:t('편/일','班/日','flights/day')}</span><strong>{fmt(total.previous)} <i aria-hidden="true">→</i> {fmt(total.current)}</strong><FlightChangeRate value={total.percent} lang={lang}/></div></div>
    <p className="cfp-periods"><span><i className="cfp-swatch cfp-before"/>{periodLabel(previous,lang)}</span><span><i className="cfp-swatch cfp-after"/>{provisional.active?comparisonCopy.currentLabel:periodLabel(current,lang)}</span></p>

@@ -70,7 +70,7 @@ test('native sharing opens once, cancellation does not copy, and a later retry w
   await expect(share.locator('[role="status"]')).toHaveAttribute('data-status', 'shared');
   await expect(primary).toBeEnabled();
   const data = await page.evaluate(() => window.siteShareCapture.shares[1]);
-  expect(data.title).toBe('KORETAIL'); expect(new URL(data.url!).pathname).toBe('/service-guide.html');
+  expect(data.title).toBe('KORETAIL'); expect(data.text).toContain('코리테일 KORETAIL'); expect(new URL(data.url!).pathname).toBe('/service-guide.html');
   await share.getByRole('button').last().click();
   expect(await page.evaluate(() => window.siteShareCapture.copies)).toEqual([data.url]);
 });

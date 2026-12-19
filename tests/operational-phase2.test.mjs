@@ -373,6 +373,31 @@ approvedCanonicalPatches["app/install-app.tsx"].unshift(
  ["  },[more,native]);\n", "  },[more]);\n"],
  ["  if (native || (installed && !more)) return null;\n", "  if (installed && !more) return null;\n"],
 );
+// Reverse only the canonical Korean guide entry, shared WebSite identifier and Korean site name.
+approvedCanonicalPatches['app/sitemap.ts'].unshift([
+ '    // Cloudflare redirects /service-guide.html to the extensionless Korean page.\n    { url: `${siteOrigin}/service-guide` },\n', ''
+]);
+approvedCanonicalPatches['app/layout.tsx'].unshift(['          "@id": `${siteOrigin}/#website`,\n','']);
+approvedCanonicalPatches['app/seo-config.ts'].unshift(['"@id": `${siteOrigin}/#website`, ','']);
+approvedCanonicalPatches['app/seo-config.ts'].unshift([
+ 'siteName: locale === "ko" ? "코리테일 KORETAIL" : "KORETAIL"', 'siteName: "KORETAIL"'
+]);
+// Reverse only the fixed analytics hooks. Preserve the locked surface hashes.
+approvedCanonicalPatches["app/retailpulse-app.tsx"].unshift(
+  ["import {trackAction} from '../lib/personal-analytics';\n", ""],
+  ["    if (next!==lang) trackAction('language_change');\n", ""],
+);
+approvedCanonicalPatches["app/airport-live-signals.tsx"].unshift(
+  ["import {trackAction} from '../lib/personal-analytics';\n", ""],
+  ["          onChange={(event) => { if (!query.trim() && event.target.value.trim()) trackAction('store_search'); setQuery(event.target.value); setLimit(60); }}\n", "          onChange={(event) => { setQuery(event.target.value); setLimit(60); }}\n"],
+  ["        <input type=\"search\" value={query} placeholder={flightBoardText.hint[lang]} onChange={(event) => { if (!query.trim() && event.target.value.trim()) trackAction('flight_search'); setQuery(event.target.value); setVisibleCount(10); }} />\n", "        <input type=\"search\" value={query} placeholder={flightBoardText.hint[lang]} onChange={(event) => { setQuery(event.target.value); setVisibleCount(10); }} />\n"],
+);
+approvedCanonicalPatches["app/airport-view.tsx"].unshift(
+  ["import {useFeatureTime} from './use-feature-time';\nimport {trackAction} from '../lib/personal-analytics';\n", ""],
+  ["  useFeatureTime(concourse ? 'concourse' : section);\n", ""],
+  ["  function selectDate(next: string | null) {\n    if (next !== date) trackAction('date_change');\n    setDate(next);\n  }\n", ""],
+  ["      <DateNavigator lang={lang} date={date} onChange={selectDate} airportDates={!concourse} compactDatePicker\n", "      <DateNavigator lang={lang} date={date} onChange={setDate} airportDates={!concourse} compactDatePicker\n"],
+);
 function protectedUiBytes(file){
  const bytes=readFileSync(file);if(!approvedCanonicalPatches[file])return bytes;
  let source=bytes.toString('utf8');

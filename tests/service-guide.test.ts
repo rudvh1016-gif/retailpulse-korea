@@ -18,3 +18,37 @@ test('the dated example uses the same signed airport growth as the live site',()
       [country,flights+'편',formatChangeRate(rate)].join(' '));
   }
 });
+
+test('the public introduction connects the dated example to KORETAIL and its sources without JavaScript',()=>{
+  const [head,body]=html.split('</head>');
+  const canonical='https://koretaildata.com/service-guide';
+  const title=head.match(/<title>([^<]+)<\/title>/)?.[1]??'';
+  const meta=(key:string)=>Array.from(head.matchAll(/<meta\s+[^>]+>/g),m=>m[0])
+    .filter(tag=>tag.includes('property="'+key+'"')||tag.includes('name="'+key+'"'))
+    .map(tag=>tag.match(/content="([^"]+)"/)?.[1]);
+  assert.match(title,/코리테일 KORETAIL.*인천공항/);
+  assert.deepEqual(Array.from(head.matchAll(/<link rel="canonical" href="([^"]+)"/g),m=>m[1]),[canonical]);
+  assert.deepEqual(meta('og:url'),[canonical]);
+  assert.deepEqual(meta('og:site_name'),['코리테일 KORETAIL']);
+  assert.deepEqual(meta('og:image:type'),['image/jpeg']);
+  assert.deepEqual(meta('twitter:card'),['summary_large_image']);
+  assert.deepEqual(meta('twitter:image'),meta('og:image'));
+  const [description]=meta('description');
+  assert.match(description??'',/코리테일.*예시/);
+  for(const key of ['og','twitter']){
+    assert.deepEqual(meta(key+':title'),[title]);
+    assert.deepEqual(meta(key+':description'),[description]);
+  }
+  const page=JSON.parse(head.match(/<script type="application\/ld\+json">([\s\S]+?)<\/script>/)?.[1]??'null');
+  assert.equal(page['@type'],'WebPage');
+  assert.equal(page.url,canonical);
+  assert.equal(page.name,title);
+  assert.equal(page.description,description);
+  assert.equal(page.isPartOf['@id'],'https://koretaildata.com/#website');
+  assert.equal(page.isPartOf.name,'KORETAIL');
+  assert.equal(page.isPartOf.alternateName,'코리테일');
+  assert.match(body,/코리테일 KORETAIL/);
+  assert.match(body,/href="\/ko\/about"/);
+  assert.match(body,/href="\/ko\/airport-guides\/departure-wait"/);
+  assert.match(body,/href="\/ko\?entry=glance"/);
+});

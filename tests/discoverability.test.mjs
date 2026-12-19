@@ -61,10 +61,12 @@ const BLINDING_ROBOTS = `User-Agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${
 const escapeHtml = (value) => value
   .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
+const koreanOnlyPaths = ["/service-guide", "/shopping-report/", ...airportTravelGuidePaths];
+
 function indexablePaths() {
-  return [...airportTravelGuidePaths, ...seoLocales.flatMap((locale) => [
+  return [...koreanOnlyPaths, ...seoLocales.flatMap((locale) => [
     seoPath(locale),
-    ...standaloneSeoSlugs.filter(slug => !airportOnlyDestination(locale, slug)).map((slug) => seoPath(locale, slug)),
+    ...standaloneSeoSlugs.filter(slug => canonicalSlug(slug) === slug && !airportOnlyDestination(locale, slug)).map((slug) => seoPath(locale, slug)),
   ])];
 }
 
@@ -101,7 +103,7 @@ function sitemapXml(paths, { lastmod = "2026-09-15T00:00:00.000Z", withAlternate
   const entries = paths.map((path) => [
     "<url>",
     `<loc>${ORIGIN}${path}</loc>`,
-    withAlternates ? `<xhtml:link rel="alternate" hreflang="ko-KR" href="${ORIGIN}${path}"/>` : "",
+    withAlternates && !koreanOnlyPaths.includes(path) ? `<xhtml:link rel="alternate" hreflang="ko-KR" href="${ORIGIN}${path}"/>` : "",
     lastmod ? `<lastmod>${typeof lastmod === "function" ? lastmod() : lastmod}</lastmod>` : "",
     "</url>",
   ].join("")).join("");
@@ -121,6 +123,18 @@ function healthySite(faults = {}) {
       return reply(faults.sitemap ?? sitemapXml(paths, faults.sitemapOptions), 200, { "content-type": "application/xml" });
     }
     if (pathname === "/og-image.png") return reply("PNGDATA", 200, { "content-type": "image/png" });
+    if (pathname === "/shopping-report/") return reply("KORETAIL report");
+    if (pathname === "/service-guide") {
+      const guide = faults.guide ?? {};
+      return reply(`<html lang="ko"><head>
+        <title>${guide.title ?? "코리테일 KORETAIL 서비스 소개"}</title>
+        <link rel="canonical" href="${guide.canonical ?? url}"/>
+        <meta property="og:url" content="${guide.ogUrl ?? url}"/>
+        <meta property="og:title" content="${guide.ogTitle ?? "코리테일 KORETAIL 서비스 소개"}"/>
+        <meta property="og:image" content="${guide.image ?? ORIGIN + "/og-image.png"}"/>
+        <meta name="robots" content="${guide.robots ?? "index,follow"}"/>
+        </head></html>`, guide.status ?? 200, { "content-type": "text/html", "x-robots-tag": guide.robotsHeader ?? "index" });
+    }
     if (crawlableContentApis.includes(pathname)) {
       const tag = "contentApiRobotsTag" in faults ? faults.contentApiRobotsTag : CONTENT_API_ROBOTS_TAG;
       return reply("{}", 200, { "content-type": "application/json", ...(tag ? { "x-robots-tag": tag } : {}) });
@@ -169,6 +183,22 @@ test("the staging robots.txt on production is caught — the silent de-indexing"
   assert.equal(report.ok, false);
   assert.ok(failing(report).includes("crawling is allowed (no blanket Disallow: /)"),
     "a production robots.txt that forbids every crawler must fail loudly");
+});
+
+test("search and preview agents can fetch public pages even when training is restricted", async () => {
+  const rules = robotsTxt() + "\nUser-agent: GPTBot\nDisallow: /\n";
+  assert.equal((await run({ robots: rules })).ok, true);
+  for (const agent of ["Yeti", "Googlebot", "bingbot", "OAI-SearchBot", "PerplexityBot", "Claude-SearchBot", "facebookexternalhit"]) {
+    const robots = rules + `\nUser-agent: ${agent}\nAllow: /\n\nUser-agent: ${agent}\nDisallow: /service-guide\n`;
+    const report = await run({ robots });
+    assert.ok(report.failed.some(item => item.detail.includes(agent + " /service-guide")), agent);
+  }
+});
+
+test("Meta needs access to the image as well as the shared document", async () => {
+  const robots = robotsTxt() + "\nUser-agent: facebookexternalhit\nDisallow: /og-image.png\n";
+  const report = await run({ robots });
+  assert.ok(report.failed.some(item => item.detail.includes("facebookexternalhit /og-image.png")));
 });
 
 test("the robots.txt that turned every page into a Soft 404 is caught", async () => {
@@ -241,6 +271,26 @@ test("a sitemap URL that 404s is caught", async () => {
   const report = await run({ missingPaths: ["/ja/airport"] });
   assert.equal(report.ok, false);
   assert.ok(failing(report).includes("every sitemap URL answers 200 without redirecting"));
+});
+
+test("both static Korean pages must appear at their final URLs", async () => {
+  for (const missing of ["/shopping-report/", "/service-guide"]) {
+    const report = await run({ sitemapPaths: indexablePaths().filter(path => path !== missing) });
+    assert.ok(failing(report).includes("every page this build publishes is in the sitemap"), missing);
+  }
+  const redirect = await run({ guide: { status: 307 } });
+  assert.ok(failing(redirect).includes("every sitemap URL answers 200 without redirecting"));
+});
+
+test("a 200 service guide still needs the correct search and share identity", async () => {
+  for (const guide of [
+    { canonical: ORIGIN + "/ko" }, { ogUrl: ORIGIN + "/service-guide.html" },
+    { title: "KORETAIL" }, { ogTitle: "코리테일" }, { image: "/og-image.png" },
+    { image: ORIGIN + "/wrong.png" }, { robots: "noindex" }, { robotsHeader: "noindex" },
+  ]) {
+    const report = await run({ guide });
+    assert.ok(failing(report).some(name => name.startsWith("/service-guide")), JSON.stringify(guide));
+  }
 });
 
 test("lastmod that changes on every read is caught", async () => {
@@ -355,6 +405,8 @@ test("the check issues only GET requests and never carries a credential", async 
     fetch: (url, init) => { seen.push({ url, init }); return site(url, init); },
   });
   assert.ok(seen.length > 0);
+  assert.equal(seen.filter(({url}) => url === ORIGIN + "/service-guide").length, 1);
+  assert.equal(seen.filter(({url}) => url === ORIGIN + "/og-image.png").length, 1);
   for (const { init } of seen) {
     assert.ok(!init?.method || init.method === "GET", `unexpected method ${init?.method}`);
     assert.equal(init?.body, undefined, "a discoverability check must never send a body");
@@ -429,11 +481,10 @@ test("the sitemap does not invent modification dates without content-change evid
 
 test("every localized sitemap entry declares all four locales plus x-default", () => {
   const allEntries = sitemapModule.default();
-  const singleLocaleGuides = allEntries.filter(entry=>airportTravelGuidePaths.some(path=>entry.url===ORIGIN+path));
-  assert.equal(singleLocaleGuides.length,airportTravelGuidePaths.length);
-  assert.ok(singleLocaleGuides.every(entry=>!entry.alternates));
-  const entries = allEntries.filter((entry) => !singleLocaleGuides.includes(entry) && entry.url !== `${ORIGIN}/shopping-report/`);
-  assert.equal(allEntries.length, entries.length + singleLocaleGuides.length + 1, "include the Korean-only static report once");
+  const singleLocale = allEntries.filter(entry => koreanOnlyPaths.some(path => entry.url === ORIGIN + path));
+  assert.deepEqual(singleLocale.map(entry => entry.url).sort(), koreanOnlyPaths.map(path => ORIGIN + path).sort());
+  assert.ok(singleLocale.every(entry => !entry.alternates));
+  const entries = allEntries.filter(entry => !singleLocale.includes(entry));
   // Without this, an empty sitemap would pass by iterating nothing — which is
   // exactly how this test first passed under the staging flag while the two
   // beside it failed.

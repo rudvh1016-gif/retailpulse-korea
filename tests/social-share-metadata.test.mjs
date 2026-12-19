@@ -25,6 +25,7 @@ test("all locale cards show the brand and owner-approved service description whi
       assert.equal(metadata.title, pageTitle(locale, slug));
       assert.equal(metadata.description, pageDescription(locale, slug));
       assert.equal(metadata.openGraph.title, "KORETAIL");
+      assert.equal(metadata.openGraph.siteName, locale === "ko" ? "코리테일 KORETAIL" : "KORETAIL");
       assert.equal(metadata.openGraph.description, locale === "en" ? pageDescription("en") : shareDescription);
       assert.equal(metadata.openGraph.images[0].url, socialImage.url);
       assert.equal(metadata.twitter.title, "KORETAIL");
