@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
-import { change, closeClock, flightLines, forecastLines, reportFor, type Brief } from '../lib/airport-close';
+import { change, closeClock, closeHeadline, flightLines, forecastLines, reportFor, type Brief } from '../lib/airport-close';
 import { createCloseReader, closeSQL, hoursSQL, readBrief, readForecast } from '../lib/airport-close-read';
 import { dailyFlightProfile } from '../lib/airport-day-profile';
 import { dedupePhysicalFlights } from '../lib/airport-flight-dedupe';
@@ -274,6 +274,41 @@ test('a US decline alongside another growing route retains both daily comparison
     const text = reportFor(data, 'T2').map((line) => line.map((part) => part.text).join('')).join('\n');
     assert.equal(text.match(/미국행/g)?.length, 1);
     assert.match(text, /미국행은 총 12편으로 전주 동요일 대비 2편\(\+20%\) 증가했으며, 전일 대비 3편\(△ 20%\) 감소했습니다/);
+  } finally {
+    db.close();
+  }
+});
+
+test('the home headline leads with daily departures and groups by terminal or gate area', async () => {
+  const { db, client } = setup();
+  try {
+    const brief = await readBrief(client, keys);
+    for (const [i, { flights }] of brief.days.entries()) {
+      Object.assign(flights!.T1!, { total: [80, 60, 70][i], east: [28, 25, 27][i], west: [15, 15, 14][i] });
+      Object.assign(flights!.T2!, { total: [70, 75, 78][i], east: [32, 28, 30][i], west: [42, 51, 49][i] });
+    }
+    const headline = (scope: 'all' | 'T1' | 'T2') => closeHeadline(flightLines(brief, scope));
+    assert.deepEqual(headline('all'), {
+      title: { text: '15편 증가', tone: 'up' },
+      details: [
+        { label: 'T1', text: '20편 증가', tone: 'up' },
+        { label: 'T2', text: '5편 감소', tone: 'down' },
+      ],
+    });
+    assert.deepEqual(headline('T2'), {
+      title: { text: '5편 감소', tone: 'down' },
+      details: [
+        { label: '동편과 중앙', text: '4편 증가', tone: 'up' },
+        { label: '서편과 중앙', text: '9편 감소', tone: 'down' },
+      ],
+    });
+    assert.deepEqual(headline('T1').details[1], { label: '서편과 중앙', text: '변동 없음', tone: 'flat' });
+    brief.days[1].flights!.T2!.west = null;
+    assert.deepEqual(headline('T2').details, []);
+    assert.equal(headline('all').details.length, 2);
+    brief.days[1].flights = null;
+    assert.equal(headline('T1').title, null);
+    assert.deepEqual(headline('all').details, []);
   } finally {
     db.close();
   }

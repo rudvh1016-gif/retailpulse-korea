@@ -90,6 +90,22 @@ export function flightLines(brief: Brief, scope: CloseScope) {
   );
   return { result, totals, routes: main, areas, plus, minus, complete };
 }
+// The home notice compares the whole day. Never sum the two overlapping gate zones.
+export function closeHeadline({ result, totals, areas }: ReturnType<typeof flightLines>) {
+  const movement = (row: Line) => {
+    const { value, tone, verb } = change(row.now, row.prior);
+    if (value === null) return null;
+    return { text: value === 0 ? verb : count(Math.abs(value)) + '편 ' + verb, tone };
+  };
+  const title = movement(result);
+  const rows = totals.length === 2 ? totals : areas[0].rows;
+  const details = rows.flatMap((row) => {
+    const detail = movement(row);
+    return detail ? [{ label: row.label, ...detail }] : [];
+  });
+  return { title, details: title && details.length === 2 ? details : [] };
+}
+
 export function forecastLines(forecast: Forecast, scope: CloseScope) {
   const series = forecast.days;
   const hour = (v: number) => String(v).padStart(2, '0');

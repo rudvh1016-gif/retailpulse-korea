@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties }
 import {
   change,
   closeClock,
+  closeHeadline,
   count,
   flightLines,
   forecastLines,
@@ -226,27 +227,23 @@ function Grid({
     </table>
   );
 }
-function Lead({ brief, scope }: { brief: Brief; scope: CloseScope }) {
-  const { plus, minus, result } = flightLines(brief, scope);
-  if (result.now == null) return <>하루 출발편을 집계하고 있어요</>;
+function Lead({ home }: { home: ReturnType<typeof flightLines> }) {
+  const { title, details } = closeHeadline(home);
+  if (home.result.now === null) return <>하루 출발편을 집계하고 있어요</>;
+  if (!title) return <>출발편 {count(home.result.now)}편　전일 자료 확인 중</>;
   return (
     <>
-      {plus || minus ? (
-        <>
-          {[plus, minus].map(
-            (r, i) =>
-              r && (
-                <span className="ac-move" key={r.label}>
-                  {i === 1 && plus ? ', ' : ''}
-                  {r.label}행 <Delta row={r} base="prior" unit="편" />
-                </span>
-              ),
-          )}
-        </>
-      ) : (
-        <>
-          출발편 {count(result.now)}편 <Delta row={result} base="prior" unit="편" />
-        </>
+      <span className="ac-headline">
+        전일 대비 출발편 <span className="ac-move" data-tone={title.tone}>{title.text}</span>
+      </span>
+      {details.length > 0 && (
+        <span className="ac-breakdown">
+          {details.map((part) => (
+            <span className="ac-move" key={part.label}>
+              {part.label} <span data-tone={part.tone}>{part.text}</span>
+            </span>
+          ))}
+        </span>
       )}
     </>
   );
@@ -326,14 +323,15 @@ export function AirportClose({ scope, today }: { scope: CloseScope; today: strin
   const { data, pax, failed, paxFailed, reload, retryHours } = useBrief(today, open);
   const day = shiftKstDay(today, -1);
   const ready = data && !data.waiting && data.days.length === 3 ? data : null;
-  const selection = open && ready ? flightLines(ready, tab) : null;
+  const home = ready ? flightLines(ready, scope) : null;
+  const selection = open && ready ? (tab === scope ? home : flightLines(ready, tab)) : null;
   const complete = !!selection?.complete;
   const report = open && page === 'report' && ready ? reportFor(ready, tab, pax) : [];
   const reportText = report.map((line) => line.map((piece) => piece.text).join('')).join('\n\n');
   const showingReport = page === 'report' && !!report.length;
   const paxTotal = pax ? forecastLines(pax, tab)[0] : null;
   const paxReady = !!paxTotal && ![paxTotal.now, paxTotal.prior, paxTotal.week].includes(null);
-  const homeComplete = ready && flightLines(ready, scope).complete;
+  const homeComplete = home?.complete;
   const awaitingHours = complete && !pax && !paxFailed;
   const read = useSyncExternalStore(
     subscribeRead,
@@ -404,11 +402,15 @@ export function AirportClose({ scope, today }: { scope: CloseScope; today: strin
         <span className="ac-action">{failed ? '다시 시도' : ready ? summaryLabel + ' 〉' : ''}</span>
       </span>
       <span className="ac-summary" key={scope}>
-        {noticeTitle ?? (ready && <Lead brief={ready} scope={scope} />)}
+        {noticeTitle ?? (home && <Lead home={home} />)}
       </span>
       <span className="ac-meta">
-        {longDate(day)} {ready ? '전일 대비' : '하루 기준'}
-        {ready ? (homeComplete ? '　03시부터 조회' : '　일부 집계 중') : ''}
+        <span>{longDate(day)}</span>
+        {home?.result.now != null && home.result.prior != null && <span>총 {count(home.result.now)}편</span>}
+        {scope === 'T1' && home && <span>탑승구는 본관 기준</span>}
+        {ready && (!homeComplete || scope !== 'T1') && (
+          <span>{homeComplete ? '03시부터 조회' : '일부 집계 중'}</span>
+        )}
       </span>
     </>
   );

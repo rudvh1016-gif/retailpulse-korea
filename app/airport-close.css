@@ -98,7 +98,28 @@
   font-size: 16px;
   letter-spacing: -0.035em;
 }
+.ac-headline {
+  display: block;
+  font-size: 19px;
+  line-height: 1.35;
+}
+.ac-breakdown,
 .ac-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+}
+.ac-breakdown {
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+}
+.ac-breakdown [data-tone] {
+  font-weight: 650;
+}
+.ac-meta {
+  column-gap: 10px;
   font-size: 12px;
   color: var(--ac-muted);
 }
@@ -479,6 +500,17 @@
   }
   .ac-notice .ac-summary {
     font-size: 15px;
+  }
+  .ac-headline {
+    font-size: 17px;
+  }
+  .ac-breakdown {
+    column-gap: 10px;
+    font-size: 12px;
+  }
+  .ac-meta {
+    column-gap: 8px;
+    font-size: 11px;
   }
 }
 @keyframes ac-open {
