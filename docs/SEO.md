@@ -148,3 +148,9 @@ Deploy Cloudflare의 `IndexNow HTTP` 결과에서 200은 접수, 202는 검증 �
 - /llms.txt는 이미 공개된 자료를 찾아볼 수 있는 보조 목차다. 외부 도구가 이 파일을 읽는다고 전제하지 않는다. 검색에 필요한 설명과 링크는 HTML에도 둔다. 이 파일은 사이트맵 제출이나 색인 요청을 대신하지 않는다.
 - 배포 뒤 Search Console 도메인 속성에서 사이트맵의 마지막 읽기와 오류를 확인한다. URL 검사에서 /service-guide, /ko/about, /ko, /en/about, /en 순으로 선언된 표준 URL과 Google 선택 URL을 대조한다. 특히 /ko는 첫 방문에 소개로 이동하므로 실제 렌더링 결과도 확인한다. 필요하면 변경한 표준 URL의 색인을 요청한다. 별칭, 필터 주소, API는 요청하지 않는다.
 - [Google 재크롤링 안내](https://developers.google.com/search/docs/crawling-indexing/ask-google-to-recrawl)와 [중복 URL 통합](https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls)을 따른다. 색인과 검색 순위는 해당 보고서에서 별도로 확인한다.
+
+### 정적 서비스 소개의 실제 수정일
+
+2026년 12월 20일 정적 소개에 서비스 범위와 자료 출처를 보완하고, 대표 주소로 이어지는 링크를 정리했다. 해당 문서의 변경 근거는 ff39576과 cccc911이다. 사이트맵에서 /service-guide에만 이 날짜를 기록한다. 화면에 표시하는 12월 16일 예시 수치의 기준일과 구분한다. 다른 페이지에는 일괄 적용하지 않는다.
+
+소개 본문이나 주요 링크를 실질적으로 바꿀 때는 app/sitemap.ts의 날짜와 tests/discoverability.test.mjs의 근거를 함께 검토한다. 변경일을 확인할 수 없으면 날짜를 생략한다. 배포, 요청, 수집 또는 단순 스타일 변경만으로 날짜를 갱신하지 않는다.
