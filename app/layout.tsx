@@ -46,7 +46,7 @@ export const metadata: Metadata = {
     url: "/ko", siteName: "KORETAIL", type: "website", locale: "ko_KR",
     images: [socialImage],
   },
-  twitter: { card: "summary", title: "KORETAIL", description: shareDescription, images: [socialImage.url] },
+  twitter: { card: "summary_large_image", title: "KORETAIL", description: shareDescription, images: [socialImage.url] },
 };
 
 // White-first: the browser chrome and PWA splash match the page, which is
@@ -77,7 +77,7 @@ export default async function RootLayout({
           name: "KORETAIL",
           alternateName: ["코리테일", "KORETAIL · Retail Demand Signals for Korea"],
           url: siteOrigin,
-          image: socialImage.url,
+          image: `${siteOrigin}/icon-512-20261216.png`,
           about: { "@type": "Airport", name: "인천국제공항", alternateName: "Incheon International Airport", iataCode: "ICN" },
           subjectOf: { "@id": `${siteOrigin}/ko/about` },
           publisher: {
@@ -86,7 +86,7 @@ export default async function RootLayout({
             name: "KORETAIL",
             alternateName: "코리테일",
             url: siteOrigin,
-            logo: { "@type": "ImageObject", url: socialImage.url, width: socialImage.width, height: socialImage.height },
+            logo: { "@type": "ImageObject", url: `${siteOrigin}/icon-512-20261216.png`, width: 512, height: 512 },
           },
           inLanguage: ["ko-KR", "en", "zh-CN", "ja-JP"],
           description: shareDescription,

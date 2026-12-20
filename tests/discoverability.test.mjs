@@ -30,7 +30,7 @@ const { airportTravelGuidePaths, seoLocales, seoPath, standaloneSeoSlugs, pageTi
 // builds against its isolated localhost verification origin, so hardcoding the production host
 // here would make the fixture disagree with the sitemap it is checking.
 const ORIGIN = siteOrigin;
-const logoPath = "/icon-512-20261216.png";
+const logoPath = "/kori-share-20261220.png";
 const logoBytes = readFileSync(new URL("../public" + logoPath, import.meta.url));
 
 const { DOCUMENT_LANGUAGE, HREFLANG_TAG, decodeHtmlText, robotsAllows } = await import("../lib/discoverability.ts");
@@ -76,10 +76,10 @@ function previewTags(overrides = {}) {
   return [
     `<meta property="og:image" content="${overrides.image ?? ORIGIN + logoPath}"/>`,
     '<meta property="og:image:type" content="image/png"/>',
-    `<meta property="og:image:width" content="${overrides.width ?? 512}"/>`,
+    `<meta property="og:image:width" content="${overrides.width ?? 1024}"/>`,
     '<meta property="og:image:height" content="512"/>',
     `<meta name="twitter:image" content="${overrides.twitterImage ?? ORIGIN + logoPath}"/>`,
-    `<meta name="twitter:card" content="${overrides.card ?? "summary"}"/>`,
+    `<meta name="twitter:card" content="${overrides.card ?? "summary_large_image"}"/>`,
     overrides.extra ?? "",
   ].join("");
 }
@@ -227,7 +227,7 @@ test("search and social crawlers need access to the official logo", async () => 
 test("each sitemap page shares just the approved square logo, including static and deep links", async () => {
   for (const [target, overrides] of [
     ["/ko", { image: logoPath }], ["/ja", { twitterImage: "https://example.org" + logoPath }],
-    ["/shopping-report/", { card: "summary_large_image" }],
+    ["/shopping-report/", { card: "summary" }],
     [airportTravelGuidePaths[0], { width: 1200 }],
     ["/zh/about", { extra: '<meta property="og:image" content="/legacy.jpg"/>' }],
     ["/en/airport", { extra: "<meta property='og:image:secure_url' content='/legacy.jpg'/>" }],
@@ -237,7 +237,7 @@ test("each sitemap page shares just the approved square logo, including static a
   }
 });
 
-test("the logo must be a direct 200 PNG with a 512 by 512 pixel header", async () => {
+test("the logo must be a direct 200 PNG with a 1024 by 512 pixel header", async () => {
   const wrongWidth = Buffer.from(logoBytes), wrongHeight = Buffer.from(logoBytes), wrongSignature = Buffer.from(logoBytes);
   wrongWidth.writeUInt32BE(1200, 16);
   wrongHeight.writeUInt32BE(630, 20);
@@ -335,7 +335,7 @@ test("a 200 service guide still needs the correct search and share identity", as
   for (const guide of [
     { canonical: ORIGIN + "/ko" }, { ogUrl: ORIGIN + "/service-guide.html" },
     { title: "KORETAIL" }, { ogTitle: "코리테일" }, { image: logoPath },
-    { card: "summary_large_image" }, { twitterImage: ORIGIN + "/legacy.jpg" },
+    { card: "summary" }, { twitterImage: ORIGIN + "/legacy.jpg" },
     { image: ORIGIN + "/wrong.png" }, { robots: "noindex" }, { robotsHeader: "noindex" },
   ]) {
     const report = await run({ guide });

@@ -408,17 +408,13 @@ approvedCanonicalPatches["app/airport-view.tsx"].unshift(
   ["  function selectDate(next: string | null) {\n    if (next !== date) trackAction('date_change');\n    setDate(next);\n  }\n", ""],
   ["      <DateNavigator lang={lang} date={date} onChange={selectDate} airportDates={!concourse} compactDatePicker\n", "      <DateNavigator lang={lang} date={date} onChange={setDate} airportDates={!concourse} compactDatePicker\n"],
 );
-// Reverse only the approved square Kori card and publisher logo in the test
-// copy. Preserve the original website, routes and icon-family checks.
-for(const file of ['app/layout.tsx','app/seo-config.ts']){
- approvedCanonicalPatches[file].unshift(['twitter: { card: "summary",','twitter: { card: "summary_large_image",']);
-}
+// Only the wide social card and the unchanged square publisher artwork.
 approvedCanonicalPatches['app/seo-config.ts'].unshift([
- '/icon-512-20261216.png`, width: 512, height: 512, type: "image/png"',
+ '/kori-share-20261220.png`, width: 1024, height: 512, type: "image/png"',
  '/og-kori-20261216.jpg`, width: 1200, height: 630, type: "image/jpeg"',
 ]);
 approvedCanonicalPatches['app/layout.tsx'].unshift([
- "          image: socialImage.url,\n          publisher: {\n            \"@type\": \"Organization\",\n            \"@id\": `${siteOrigin}/#publisher`,\n            name: \"KORETAIL\",\n            alternateName: \"코리테일\",\n            url: siteOrigin,\n            logo: { \"@type\": \"ImageObject\", url: socialImage.url, width: socialImage.width, height: socialImage.height },\n          },\n", '',
+ "          image: `${siteOrigin}/icon-512-20261216.png`,\n          publisher: {\n            \"@type\": \"Organization\",\n            \"@id\": `${siteOrigin}/#publisher`,\n            name: \"KORETAIL\",\n            alternateName: \"코리테일\",\n            url: siteOrigin,\n            logo: { \"@type\": \"ImageObject\", url: `${siteOrigin}/icon-512-20261216.png`, width: 512, height: 512 },\n          },\n", '',
 ]);
 // Google and AI discovery: reverse only the exact brand, source links and structured identity edits.
 approvedCanonicalPatches["app/seo-config.ts"].unshift(
@@ -429,7 +425,7 @@ approvedCanonicalPatches["app/seo-config.ts"].unshift(
  ["    publisher: { \"@id\": `${siteOrigin}/#publisher` },\n    ...(slug === \"about\" ? { mainEntity: { \"@id\": `${siteOrigin}/#website` } } : {}),\n    isPartOf: { \"@type\": \"WebSite\",", "    isPartOf: { \"@type\": \"WebSite\","],
 );
 approvedCanonicalPatches["app/layout.tsx"].unshift(
- ["          image: socialImage.url,\n          about: { \"@type\": \"Airport\", name: \"인천국제공항\", alternateName: \"Incheon International Airport\", iataCode: \"ICN\" },\n          subjectOf: { \"@id\": `${siteOrigin}/ko/about` },", "          image: socialImage.url,"],
+ ["          image: `${siteOrigin}/icon-512-20261216.png`,\n          about: { \"@type\": \"Airport\", name: \"인천국제공항\", alternateName: \"Incheon International Airport\", iataCode: \"ICN\" },\n          subjectOf: { \"@id\": `${siteOrigin}/ko/about` },", "          image: `${siteOrigin}/icon-512-20261216.png`,"],
 );
 approvedCanonicalPatches["app/retailpulse-app.tsx"].unshift(
  ["코리테일(KORETAIL)은 공항 근무자와 여행객을 위한 인천국제공항(ICN) 정보 서비스입니다. 이름은 Korea와 Retail을 합쳐 지었습니다. 터미널별 출국장 대기시간과 시간대별 예상 승객 수, 목적지별 출발편을 자료의 기준 시각과 함께 보여줍니다.", "인천공항 항공편·여객 흐름과 여행 준비 정보를 중심으로 제공하는 코리테일 KORETAIL은 Korea와 Retail을 합친 이름입니다. 자료별 기준일과 출처를 함께 안내합니다."],
