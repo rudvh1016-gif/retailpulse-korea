@@ -446,6 +446,11 @@ approvedCanonicalPatches["app/sitemap.ts"].unshift(
  [" * Dynamic pages omit lastModified. A scheduled collection or the current", " * lastModified is intentionally omitted. A scheduled collection or the current"],
  ["    // Static introduction: the source explanation and canonical links changed\n    // in ff39576 and cccc911 on this date. Review on material editorial edits.\n    { url: `${siteOrigin}/service-guide`, lastModified: \"2026-12-20\" },", "    { url: `${siteOrigin}/service-guide` },"]
 );
+// Owner-approved Bing verification on the production origin only. Keep the original UI digest.
+approvedCanonicalPatches["app/layout.tsx"].unshift([
+  "    other: {\n      ...(process.env.NAVER_SITE_VERIFICATION?.trim() ? { 'naver-site-verification': process.env.NAVER_SITE_VERIFICATION.trim() } : {}),\n      ...(!isStagingDeployment && siteOrigin === \"https://koretaildata.com\" ? { 'msvalidate.01': \"7B1CE6B3985F4C6019AEB672BA70197F\" } : {}),\n    },",
+  "    ...(process.env.NAVER_SITE_VERIFICATION?.trim() ? { other: { 'naver-site-verification': process.env.NAVER_SITE_VERIFICATION.trim() } } : {}),"
+]);
 function protectedUiBytes(file){
  const bytes=readFileSync(file);if(!approvedCanonicalPatches[file])return bytes;
  let source=bytes.toString('utf8');
