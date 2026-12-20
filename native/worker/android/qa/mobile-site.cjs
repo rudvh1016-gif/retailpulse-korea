@@ -15,6 +15,13 @@ async function capture(page,name) {
   // Capture the rendered viewport from the tab opened by the installed package.
   // Browser chrome is outside this image. Keep the Android activity identity in the CI log.
   await page.screenshot({path:'device-screens/android-'+name+'.png',timeout:45000});
+  // Store listing images include the entire installed app and the real Android system bars.
+  if (['home', 'briefing', 'peak', 'airport', 'countries'].includes(name)) {
+    const frame = execFileSync('adb', ['exec-out', 'screencap', '-p'], {timeout: 20000, maxBuffer: 16 * 1024 * 1024});
+    assert.equal(frame.readUInt32BE(16), 1080);
+    assert.equal(frame.readUInt32BE(20), 1920);
+    writeFileSync('device-screens/android-system-' + name + '.png', frame);
+  }
   console.log('Captured',name);
 }
 async function homeLayout(page) {
@@ -89,6 +96,9 @@ async function run(){
   await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
   await page.getByTestId('shift-count').evaluate(e=>window.scrollTo({top:window.scrollY+e.getBoundingClientRect().top-innerHeight*0.36,behavior:'instant'}));
   await capture(page,'briefing');
+  await page.locator('.shift-peak strong').first().evaluate(e =>
+    e.scrollIntoView({behavior: 'instant', block: 'center'}));
+  await capture(page,'peak');
   await page.goBack({waitUntil:'domcontentloaded'});
   await page.locator('#airport-insight-tab-briefing').waitFor();
   for(const [label,route,shot] of [['공항현황','airport','airport'],['국가별 흐름','airport-countries','countries'],['미리 준비','airport-prepare',null],['더보기','more',null]]){

@@ -2,8 +2,8 @@
 set -euo pipefail
 pkg=com.koretaildata.worker.candidate
 mkdir -p device-screens
-adb shell wm size 720x1280
-adb shell wm density 300
+adb shell wm size 1080x1920
+adb shell wm density 420
 adb shell pm path com.android.chrome | grep -q '^package:'
 adb shell am set-debug-app --persistent com.android.chrome
 adb shell 'echo "chrome --disable-fre --no-first-run --no-default-browser-check --disable-features=DefaultBrowserPromo,Translate --disable-translate" > /data/local/tmp/chrome-command-line'
