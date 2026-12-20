@@ -1,0 +1,31 @@
+import {gateSnapshot} from '../lib/commute-data';
+import {kstDayOf} from '../lib/kst';
+import {validDutyFreeRecent,type DutyFreeRecent} from '../lib/duty-free-recent';
+import {DUTY_FREE_CACHE_KEY,validDutyFreeSnapshot,dutyFreeDatedPresentation} from '../lib/duty-free-exchange';
+import {readStoredJson} from '../lib/read-stored-json';
+import {loadFlights} from './flights-client';
+import {commutePresets} from '../lib/shift-presets';
+
+export async function loadCommute(kind:string,recent?:DutyFreeRecent){
+ const day=kstDayOf(new Date().toISOString());
+ let storage:Storage|undefined;
+ try{storage=window.localStorage;}catch{/* blocked storage */}
+ const [flights,rates]=await Promise.all([
+  kind==='day'?undefined:loadFlights(day).catch(()=>undefined),
+  kind!=='brief'?null:recent??readStoredJson<unknown>('/api/live/duty-free-exchange/recent',{cache:'no-store',signal:AbortSignal.timeout(10000)}).catch(()=>null)
+ ]);
+ const schedule=gateSnapshot(day,flights?.status==='OK'?flights.payload:undefined,storage);
+ const days=validDutyFreeRecent(rates)&&rates.asOfDateKst===day?rates.days:[];
+ let krw=days[6]?.krwPerUsd??null,verifiedAt=days[6]?.verifiedAt??'';
+ try{
+  const cache=JSON.parse(storage?.getItem(DUTY_FREE_CACHE_KEY)||'null');
+  if(validDutyFreeSnapshot(cache)){
+   const row=dutyFreeDatedPresentation(cache,Date.now()).at(-1);
+   if(row&&(!verifiedAt||Date.parse(row.verifiedAt)>Date.parse(verifiedAt))){
+    verifiedAt=row.verifiedAt;
+    if(row.current&&row.serviceDateKst===day)krw=row.krwPerUnit;
+   }
+  }
+ }catch{/* use only validated recent records */}
+ return {day,schedule,days,krw,verifiedAt,presets:commutePresets};
+}

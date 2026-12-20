@@ -351,10 +351,12 @@ test('custom slots save only the hours on request, keep handoff private and repe
  await expect(preview).toContainText('포장');
  await page.reload();
  await page.getByTestId('shift-briefing').getByRole('button',{name:'설정 변경',exact:true}).click();
- await settings.getByRole('button',{name:'미들',exact:true}).click();
- await expect(settings.getByRole('combobox',{name:'근무 시작',exact:true})).toHaveValue('');
- await settings.getByRole('button',{name:'오픈',exact:true}).click();
- await expect(settings.getByRole('combobox',{name:'근무 시작',exact:true})).toHaveValue('07:00');
+ for(const [name,start,end] of [['미들','09:00','18:00'],['마감','12:30','21:30'],['오픈','06:30','15:30']]){
+  await settings.getByRole('button',{name,exact:true}).click();
+  await expect(settings.getByRole('combobox',{name:'근무 시작',exact:true})).toHaveValue(start);
+  await expect(settings.getByRole('combobox',{name:'근무 종료',exact:true})).toHaveValue(end);
+ }
+ await expect(settings.locator('.shift-slot-note')).toContainText('07:00–15:00');
  await settings.getByRole('button',{name:'저장한 오픈 시간 삭제'}).click();
  expect(await page.evaluate(key=>localStorage.getItem(key),key)).toBeNull();
  await page.reload();

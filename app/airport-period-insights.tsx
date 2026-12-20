@@ -1,5 +1,5 @@
 'use client';
-import {serviceGuidePath} from '../lib/site-share';
+import {CommuteMenu} from './commute';
 import {useFeatureTime} from './use-feature-time';
 import {useBusinessPreferences} from './business-preferences';
 import {AirportWeather} from './airport-weather';
@@ -95,7 +95,7 @@ function LocalizedGlance({children,briefing,date,lang}:{children:ReactNode;brief
  return <section className="airport-insight-shell" data-insight={active} aria-label={t('인천공항 한눈에')}>
   {lang==='ko'&&<div className="kt-hub">
     <div className="kt-app-tools">
-      <a className="kt-tools-heading kt-guide-link" href={serviceGuidePath}>서비스 소개<GlanceIcon name="right" size={14}/></a>
+      <CommuteMenu/>
       {view==='overview'&&<AirportWeather lang={lang} compact/>}
       <div ref={mountSettings} className="k-settings-row"/>
     </div>
