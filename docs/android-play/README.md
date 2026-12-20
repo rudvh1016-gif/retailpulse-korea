@@ -4,6 +4,15 @@ Android는 같은 운영 주소 https://koretaildata.com/ko 를 엽니다. 모�
 
 [운영자가 누를 순서](인계순서.md) · [스토어 문안](등록정보.md) · [이미지](media/) · [정책·권리·심사 답안](심사와권리.md) · [갤럭시·테스터 양식](갤럭시와테스터.md)
 
+## 12월 20일 운영 화면 재검사
+
+비로그인 운영 사이트와 최신 main b05f9297을 대조했습니다. #663(6d2afb74)과 #671(822d5153)의 각 Android 빌드·기기 검사는 성공했습니다. 개발자 계정 인증에는 실제 Android 기기가 필요하고, 아래 검사는 앱 동작만 확인합니다.
+
+- Android 15 가상폰에서 설치한 앱과 일반 Chrome을 각각 열었습니다. 홈 콘텐츠 너비 412 CSS px, 같은 스타일시트 12개, 검색·터미널 필터·근무 브리핑과 하단 메뉴를 포함한 8개 컨트롤의 좌표·크기 차이 최대 0이었습니다. T1/T2, 근무시간 저장, 뒤로 가기, 잠금 해제, 비행기 모드와 연결 복구 후 실제 API 응답을 확인했습니다. 모든 기종·화면 크기에 대한 측정값은 아닙니다. [Android 검사 로그](https://github.com/rudvh1016-gif/retailpulse-korea/actions/runs/50609488516/job/156162356650) · [해상도·메뉴별 좌표](android-parity-current.json)
+- 별도 Windows 모바일 브라우저에서 운항 응답을 2초 늦추고 582편 가운데 한 편을 제외하고 다른 한 편의 편명을 비웠습니다. T2 근무 브리핑에 149편과 예상 혼잡 시간 07:00–08:00이 표시됐습니다. 운항 요청만 실패시키면 승객 예보는 남았으나 항공편 자리에는 ‘선택한 근무시간의 자료가 없습니다.’가 표시됐습니다. 연결 복구 후 149편이 돌아왔습니다. [모바일웹 장애 재현](mobile-web-live.json) · [대기 관측 시각 재현](waits-live.json) · [별도 웹 반영안](관측안내-웹반영안.md)
+- 비로그인 개인정보·문의 두 페이지는 모두 200이고 같은 이메일 링크를 표시합니다. 공개된 개인정보 안내는 여전히 일반 안내이며 Android 절과 최종 방침은 미게시입니다. [응답 확인](public-pages-check.json) · [Android 원고](개인정보-웹반영안.md)
+- 다시 빌드한 AAB와 종전 AAB의 SHA-256은 같습니다. Play 신규 앱 대상 API 36, 버전 1.0(1), 네이티브 라이브러리 0개를 확인했습니다. 현재 운영 매니페스트 512px 아이콘과 스토어 아이콘도 모든 픽셀이 동일했습니다.
+
 ## 다시 빌드한 AAB
 
 - 확인 시점 origin/main f7704f38, #663 6d2afb74, #671 822d5153. 두 기존 PR의 Android 빌드와 가상 기기 검사는 성공했습니다. 새 후보는 #671의 Android 빌드 설정을 이어 사용합니다.
@@ -12,7 +21,7 @@ Android는 같은 운영 주소 https://koretaildata.com/ko 를 엽니다. 모�
 - release lint 오류 0, 경고 4. 빌드 도구/버전, 백업 설정, 아이콘 모양에 관한 경고입니다. bundletool 1.18.3 validate와 압축 무결성 검사를 통과했습니다. 네이티브 .so는 0개로 16KB ELF/압축 정렬 검사 대상이 없습니다. Android 번들에 이전 HTML/JS와 스토어 서명이 없습니다.
 - 다운로드용 AAB 크기 1,985,334바이트, SHA-256 `cce257c5df0e66eb1ef58ad2176070851c990957ef126bf713a6a55b1ec230c9`. **미서명 검사본이므로 Play에 바로 업로드할 수 없습니다.**
 
-[미서명 AAB](https://github.com/rudvh1016-gif/retailpulse-korea/actions/runs/49852784060/artifacts/17025121958) · [매니페스트·의존성·lint·해시](https://github.com/rudvh1016-gif/retailpulse-korea/actions/runs/49852784060/artifacts/17026176131) · [빌드 실행](https://github.com/rudvh1016-gif/retailpulse-korea/actions/runs/49852784060/job/153616360000) · [Google 대상 버전](https://support.google.com/googleplay/android-developer/answer/11926878)
+[미서명 AAB](https://github.com/rudvh1016-gif/retailpulse-korea/actions/runs/50608859197/artifacts/17358444876) · [매니페스트·의존성·lint·해시](https://github.com/rudvh1016-gif/retailpulse-korea/actions/runs/50608859197/artifacts/17359291468) · [빌드 실행](https://github.com/rudvh1016-gif/retailpulse-korea/actions/runs/50608859197) · [Google 대상 버전](https://support.google.com/googleplay/android-developer/answer/11926878)
 
 ## 운영 모바일웹에서 별도로 재현한 조건
 
@@ -34,4 +43,4 @@ Android는 운영 사이트의 오류 안내도 그대로 사용합니다. 오�
 
 대기 자료가 오래되면 마지막 관측 시각이 표시되지만, 신규 수집 실패 상태에서는 과거 시각이 있어도 미확인으로 나오는 경우를 재현했습니다. Android와 웹에 같은 개선이 필요합니다. [운영 웹 별도 반영안](관측안내-웹반영안.md)
 
-[홈](media/phone-1-home.png) · [브리핑 편수](media/phone-2-briefing.png) · [공항현황](media/phone-3-airport.png) · [국가별 흐름](media/phone-4-countries.png) · [붐비는 시간](media/phone-5-peak.png). 스토어 스크린샷 5장은 설치한 앱의 기기 화면으로, 주소창·상태바가 포함됩니다. 테스트용 응답을 넣은 화면은 스토어 이미지에 사용하지 않았습니다.
+[홈](media/phone-1-home.png) · [브리핑 편수](media/phone-2-briefing.png) · [공항현황](media/phone-3-airport.png) · [국가별 흐름](media/phone-4-countries.png) · [붐비는 시간](media/phone-5-peak.png). [출국장 대기](media/phone-6-waits.png). 12월 20일 갱신한 스토어 스크린샷 6장은 1080×1920 크기의 설치 앱 화면이며 주소창·상태바가 포함됩니다. 테스트용 응답을 넣은 화면은 스토어 이미지에 사용하지 않았습니다.

@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'native/worker/**'
+      - 'docs/android-play/**'
       - 'public/worker-preview/**'
       - '.github/workflows/worker-app-candidate.yml'
   workflow_dispatch:
@@ -44,6 +45,20 @@ jobs:
         with:
           name: koretail-unsigned-android
           path: native/worker/android/app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
+      - name: Prepare the Korean Android handoff for macOS and Windows
+        run: |
+          python3 -m venv "$RUNNER_TEMP/handoff-venv"
+          python="$RUNNER_TEMP/handoff-venv/bin/python"
+          "$python" -m pip install Markdown==3.7
+          inspection="$RUNNER_TEMP/handoff-inspection"
+          mkdir -p "$inspection"
+          cp android-manifest.xml android-sha256.txt android-dependencies.txt native/worker/android/app/build/reports/lint-results-release.xml "$inspection/"
+          "$python" docs/android-play/tools/build-handoff.py native/worker/android/app/build/outputs/bundle/release/app-release.aab "$inspection" "$RUNNER_TEMP/android-handoff"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KORETAIL-Android-test-kit
+          path: ${{ runner.temp }}/android-handoff/
           if-no-files-found: error
   screens:
     runs-on: ubuntu-24.04
