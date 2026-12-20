@@ -183,3 +183,23 @@ test('late receipt during month comparison is counted in the final ledger read',
   assert.equal(result.remaining,1);
   assert.deepEqual(await f.open(),[bands]);
 });
+
+test('A1 accepts only the exact private glance evidence attached by the producer',async t=>{
+  const f=await fixture(t);
+  const {AIRPORT_SIDES_VERSION}=await import('../lib/airport-sides.ts');
+  const base=f.summary.sources.find(s=>s.sourceId===flight).detail;
+  const suffix='; glance-v1 '+AIRPORT_SIDES_VERSION+' 1,0,0,0,0 '+'a'.repeat(64);
+  const setDetail=f.db.raw.prepare('UPDATE collector_runs SET detail=? WHERE source_id=?');
+  for(const bad of [base+'x'+suffix,base+suffix+'x',base+suffix+suffix,base+suffix.replace('1,0,0','2,0,0'),base+suffix.replace(AIRPORT_SIDES_VERSION,'wrong')]){
+    setDetail.run(bad,flight);
+    await f.check();
+    assert.equal((await f.open()).length,4);
+  }
+  setDetail.run(base+suffix,flight);
+  f.summary.airport.flightScope.T1=0;
+  await f.check();
+  assert.equal((await f.open()).length,4);
+  f.summary.airport.flightScope.T1=1;
+  await f.check();
+  assert.deepEqual(await f.open(),[]);
+});
