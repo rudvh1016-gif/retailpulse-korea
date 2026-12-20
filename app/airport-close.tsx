@@ -506,7 +506,7 @@ export function AirportClose({ scope, today }: { scope: CloseScope; today: strin
         }}
       >
         {open && (
-          <div className="ac-body" data-view={page}>
+          <div className="ac-body">
             <div className="ac-top">
               <button aria-label={showingReport ? '요약본으로 돌아가기' : '한눈에로 돌아가기'} onClick={back}>
                 〈 {showingReport ? '요약본' : '한눈에'}
@@ -560,19 +560,15 @@ export function AirportClose({ scope, today }: { scope: CloseScope; today: strin
                       <div className="ac-report">
                         {report.map((line, i) => (
                           <p key={i}>
-                            {line.map(({ text, tone, art }, j) => {
+                            {line.map(({ text, tone, art, amount }, j) => {
                               if (art) {
-                                const lead = text.replace(/, $/, '').trimEnd();
-                                const split = lead.indexOf('(');
-                                const label = split < 0 ? lead : lead.slice(0, split);
-                                const value = label.lastIndexOf(' ') + 1;
                                 return (
                                   <span key={j} className="ac-lead">
                                     <CloseArt kind={art} />
-                                    {art === 'gates' ? <span>{label}</span> : <>
-                                      <span>{label.slice(0, value)}</span>
-                                      <strong>{label.slice(value)}</strong>
-                                      {split >= 0 && <small>{lead.slice(split)}</small>}
+                                    {art === 'gates' ? <span>{text.trimEnd()}</span> : <>
+                                      <span>{art === 'routes' ? '하루 출발편' : '출국 예상 여객'}</span>
+                                      <strong>{amount}</strong>
+                                      {art === 'passengers' && <small>환승 제외</small>}
                                     </>}
                                   </span>
                                 );

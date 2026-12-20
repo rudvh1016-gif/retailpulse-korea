@@ -287,7 +287,7 @@
 }
 .ac-hero {
   border-radius: 20px;
-  background: linear-gradient(115deg, #e8f6ff 0%, #cce8ff 93%);
+  background: #f5f7fa;
   padding: 15px 17px;
   margin-top: 17px;
 }
@@ -297,6 +297,7 @@
   font-weight: 650;
 }
 .ac-total {
+  color: var(--ac-link);
   font-size: 37px;
   font-weight: 740;
   letter-spacing: -0.04em;
@@ -371,10 +372,13 @@
   margin: 1px 0 5px;
 }
 .ac-dialog .ac-body h3.ac-topic {
+  justify-content: flex-start;
+  gap: 7px;
   align-items: center;
   min-height: 42px;
   margin-bottom: 0;
 }
+.ac-topic .ac-scene { order: -1; }
 .ac-topic small {
   margin-left: 5px;
 }
@@ -389,7 +393,7 @@
   width: 21px;
   height: 21px;
 }
-.ac-dialog [data-view='report'] .ac-top button {
+.ac-dialog .ac-body .ac-top button {
   color: var(--ac-muted);
 }
 .ac-lead {
@@ -449,8 +453,12 @@
   font-weight: 550;
   padding: 8px 0;
 }
-.ac-dialog .ac-table td:nth-child(2),
-.ac-table [data-tone] {
+.ac-dialog .ac-table [data-tone],
+.ac-dialog .ac-compare [data-tone] {
+  color: var(--ac-muted);
+  font-weight: 500;
+}
+.ac-dialog .ac-table td:nth-child(2) {
   font-weight: 660;
 }
 .ac-report {
@@ -500,9 +508,7 @@
   color: inherit;
   font-weight: 530;
 }
-.ac-report :is([data-tone='up'], [data-tone='down']) {
-  white-space: nowrap;
-}
+.ac-dialog .ac-report p { text-wrap: pretty; }
 .ac-dialog .ac-report textarea {
   width: 100%;
   min-height: 8em;

@@ -195,8 +195,8 @@ test('all terminals use summed bases, no cross-day mixing or unsubstantiated not
     .map((v) => v.text)
     .join('');
   assert.match(words, /45편/);
-  assert.match(words, /5편\(△ 10%\) 감소/);
-  assert.match(words, /15편\(\+50%\) 증가/);
+  assert.match(words, /5편\(△ 10%\) 줄었고/);
+  assert.match(words, /15편\(\+50%\) 늘었습니다\./);
   assert.doesNotMatch(words, /통합|여객/);
   const withHours = reportFor(model, 'T1', await readForecast(client, keys))
     .flat()
@@ -273,7 +273,7 @@ test('a US decline alongside another growing route retains both daily comparison
     });
     const text = reportFor(data, 'T2').map((line) => line.map((part) => part.text).join('')).join('\n');
     assert.equal(text.match(/미국행/g)?.length, 1);
-    assert.match(text, /미국행 12편, 전주 동요일 대비 2편\(\+20%\) 증가, 전일 대비 3편\(△ 20%\) 감소/);
+    assert.match(text, /미국행은 12편으로, 지난주 같은 요일보다 2편\(\+20%\) 늘었고, 전날보다 3편\(△ 20%\) 줄었습니다\./);
   } finally {
     db.close();
   }
@@ -324,7 +324,10 @@ test('report guides mark each topic just once and remain separate from copyable 
       assert.deepEqual(report.map((line) => line[0].art).filter(Boolean), ['routes', 'gates', 'passengers']);
       assert.deepEqual(reportFor(brief, scope).map((line) => line[0].art).filter(Boolean), ['routes', 'gates']);
       const copy = report.map((line) => line.map((item) => item.text).join('')).join('\n\n');
-      assert.doesNotMatch(copy, /routes|gates|passengers|\.webp|습니다|입니다|했으며|했고|[.]$/m);
+      assert.doesNotMatch(copy, /routes|gates|passengers|\.webp/m);
+      assert.match(copy, /하루 출발편은 총 [0-9,]+편이었습니다[.]/);
+      assert.match(copy, /환승객을 제외한 출국 예상 여객은 [0-9,]+명이었습니다[.]/);
+      assert.match(copy, /공동운항편은 한 편으로 집계했습니다[.]/);
       assert.match(copy, /동향 보고\n\n하루 출발편/);
     }
   } finally {
@@ -353,25 +356,25 @@ test('T2 compares changes, not gate totals, for one year of KST service days aft
     for (const date of ['2026-12-17', '2026-12-27', '2027-06-08', '2027-12-16']) {
       const text = copy(date, 7, 2);
       assert.ok(text.includes(title));
-      assert.match(text, /전일 대비 동편과 중앙 7편\(\+14%\), 서편과 중앙 2편\(\+2%\) 증가\n동편이 서편보다 5편 더 증가/);
-      assert.match(text, /전주 동요일 대비 동편과 중앙 5편 증가, 서편과 중앙 3편 증가/);
-      assert.doesNotMatch(text, /습니다|입니다|했으며|했고|통합으로|[.]$/m);
+      assert.match(text, /전날과 비교하면 동편은 7편\(\+14%\), 서편은 2편\(\+2%\) 늘었습니다[.]\n동편이 서편보다 5편 더 늘었습니다/);
+      assert.match(text, /지난주 같은 요일과 비교하면 동편은 5편, 서편은 3편 늘었습니다/);
+      assert.doesNotMatch(text, /통합으로/);
       assert.equal(copy(date, 7, 2, 'all').split(title).length, 2);
       assert.doesNotMatch(copy(date, 7, 2, 'T1'), /통합 후|T2 탑승구/);
     }
     for (const date of ['2026-12-16', '2027-12-17']) {
       assert.ok(!copy(date, 7, 2).includes(title));
-      assert.doesNotMatch(copy(date, 7, 2), /5편 더 증가/);
-      assert.match(copy(date, 7, 2), /전주 동요일 대비 동편과 중앙/);
+      assert.doesNotMatch(copy(date, 7, 2), /5편 더 늘었습니다/);
+      assert.match(copy(date, 7, 2), /지난주 같은 요일과 비교하면 동편은/);
     }
     const during = (east: number, west: number) => copy('2027-04-01', east, west);
-    assert.match(during(2, 7), /서편이 동편보다 5편 더 증가/);
-    assert.match(during(-7, -2), /동편이 서편보다 5편 더 감소/);
-    assert.match(during(-2, -7), /서편이 동편보다 5편 더 감소/);
-    assert.match(during(-2, 7), /동편과 중앙 2편\(△ 4%\) 감소, 서편과 중앙 7편\(\+7%\) 증가/);
-    assert.match(during(0, 2), /동편과 중앙 변동 없음, 서편과 중앙 2편\(\+2%\) 증가/);
+    assert.match(during(2, 7), /서편이 동편보다 5편 더 늘었습니다/);
+    assert.match(during(-7, -2), /동편이 서편보다 5편 더 줄었습니다/);
+    assert.match(during(-2, -7), /서편이 동편보다 5편 더 줄었습니다/);
+    assert.match(during(-2, 7), /동편은 2편\(△ 4%\) 줄었고, 서편은 7편\(\+7%\) 늘었습니다/);
+    assert.match(during(0, 2), /동편은 변동이 없었고, 서편은 2편\(\+2%\) 늘었습니다/);
     for (const [east, west] of [[0, 0], [2, 2], [-2, -2], [-7, 2], [0, 5]]) {
-      assert.doesNotMatch(during(east, west), /더 증가|더 감소/);
+      assert.doesNotMatch(during(east, west), /더 늘었습니다|더 줄었습니다/);
     }
   } finally {
     db.close();
