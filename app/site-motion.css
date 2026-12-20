@@ -57,7 +57,7 @@
   .app :is(.airport-scene-picture img,.glance-airport img,.airport-tax-refund[open] img) {
     animation: kt-surface-in 260ms ease-out;
   }
-  .app :is(.k-mascot,.more-view a[href="/service-guide.html"] img) {
+  .app :is(.k-mascot,.more-view a:is([href="/service-guide"],[href="/service-guide.html"]) img) {
     animation: kt-art-in 360ms cubic-bezier(.2,.7,.3,1);
   }
 }

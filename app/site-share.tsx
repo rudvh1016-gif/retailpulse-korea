@@ -3,7 +3,7 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { Lang } from './retailpulse-data';
 import { siteOrigin } from './seo-config';
-import { copySiteLink, shareSiteLink, siteShareUrl, type SiteShareResult } from '../lib/site-share';
+import { serviceGuidePath, copySiteLink, shareSiteLink, siteShareUrl, type SiteShareResult } from '../lib/site-share';
 import styles from './site-share.module.css';
 
 const copy = {
@@ -91,7 +91,7 @@ export function SiteShare({lang}:{lang: Lang}) {
       <button type="button" className={styles.copy} onClick={() => void act(true)} disabled={busy}>{words.copy}</button>
     </div>}
   </div>
-  {lang==='ko' && <a className={styles.guideLink} href="/service-guide.html">
+  {lang==='ko' && <a className={styles.guideLink} href={serviceGuidePath}>
         <img alt="" width="38" height="36" src="/kori-welcome-20261216.webp"/>
         <span>서비스 소개 보기 <span aria-hidden="true">›</span></span>
       </a>}
