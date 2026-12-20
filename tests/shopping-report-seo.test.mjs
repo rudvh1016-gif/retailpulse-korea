@@ -46,3 +46,15 @@ test('sitemap includes the shopping report once without fake translations or fre
   assert.equal(entries[0].alternates, undefined);
   assert.equal(entries[0].lastModified, undefined);
 });
+
+test('report and reader guide identify the same canonical KORETAIL publication', () => {
+  const page = JSON.parse(head.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+  assert.equal(page.url, canonical);
+  assert.equal(page.name, meta('og:title')[0]);
+  assert.equal(page.description, meta('description')[0]);
+  assert.equal(page.isPartOf['@id'], 'https://koretaildata.com/#website');
+  assert.equal(page.isPartOf.name, 'KORETAIL');
+  assert.equal(page.isPartOf.alternateName, '코리테일');
+  assert.equal(page.publisher['@id'], page.isPartOf.publisher['@id']);
+  assert.ok(readFileSync('public/llms.txt', 'utf8').includes('](' + canonical + ')'));
+});
