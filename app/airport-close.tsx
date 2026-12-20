@@ -446,9 +446,7 @@ export function AirportClose({ scope, today }: { scope: CloseScope; today: strin
         <span>{longDate(day)}</span>
         {home?.result.now != null && home.result.prior != null && <span>총 {count(home.result.now)}편</span>}
         {scope === 'T1' && home && <span>탑승구는 본관 기준</span>}
-        {ready && (!homeComplete || scope !== 'T1') && (
-          <span>{homeComplete ? '03시부터 조회' : '일부 집계 중'}</span>
-        )}
+        {ready && !homeComplete && <span>일부 집계 중</span>}
       </span>
     </>
   );
