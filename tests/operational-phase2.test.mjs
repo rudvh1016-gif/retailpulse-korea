@@ -442,6 +442,10 @@ approvedCanonicalPatches["app/site-usage-guide.tsx"].unshift(
  ["    {children}\n", ""]
 );
 approvedCanonicalPatches["app/seo-config.ts"].unshift(["  // Only list links present in the rendered Korean documents. Keep filters\n  // and entry-state parameters out of the public page relationships.\n  const relatedPaths = locale !== \"ko\" ? [] : slug === \"about\"\n    ? [\"/service-guide\", \"/ko\", \"/ko/airport\", ...airportTravelGuidePaths]\n    : !slug ? [\"/service-guide\", \"/ko/about\", \"/ko/airport\"] : [];\n  const webPage = {\n    ...(relatedPaths.length ? { relatedLink: relatedPaths.map(path => siteOrigin + path) } : {}),", "  const webPage = {"]);
+approvedCanonicalPatches["app/sitemap.ts"].unshift(
+ [" * Dynamic pages omit lastModified. A scheduled collection or the current", " * lastModified is intentionally omitted. A scheduled collection or the current"],
+ ["    // Static introduction: the source explanation and canonical links changed\n    // in ff39576 and cccc911 on this date. Review on material editorial edits.\n    { url: `${siteOrigin}/service-guide`, lastModified: \"2026-12-20\" },", "    { url: `${siteOrigin}/service-guide` },"]
+);
 function protectedUiBytes(file){
  const bytes=readFileSync(file);if(!approvedCanonicalPatches[file])return bytes;
  let source=bytes.toString('utf8');

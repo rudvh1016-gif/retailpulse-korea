@@ -525,10 +525,14 @@ test("snippet width counts CJK as wide, so the four locales are judged on the sa
 test("the sitemap does not invent modification dates without content-change evidence", () => {
   const entries = sitemapModule.default();
   assert.ok(entries.length > 0);
-  for (const entry of entries) {
-    assert.equal(entry.lastModified, undefined,
-      `${entry.url}: request time or a collection schedule is not a verified content modification`);
-  }
+  // Only the reviewed static guide has an editorial revision. Do not give
+  // the dynamic dashboards the guide date or a new date on every build.
+  const dated = entries.filter(entry => entry.lastModified !== undefined);
+  assert.deepEqual(dated, [{url: ORIGIN + "/service-guide", lastModified: "2026-12-20"}]);
+  const html = readFileSync(new URL("../public/service-guide.html", import.meta.url), "utf8");
+  assert.ok(html.includes('href="/ko">koretaildata.com</a>'));
+  assert.ok(html.includes('href="/ko/airport">공항현황</a>'));
+  assert.ok(!html.includes('href="/ko?entry=glance"'));
 });
 
 test("every localized sitemap entry declares all four locales plus x-default", () => {
