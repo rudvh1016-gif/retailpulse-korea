@@ -296,6 +296,20 @@ approvedCanonicalPatches['wrangler.production.jsonc']=[[`,\n        {
           "database_id": "42373a40-b6a1-45b5-9d0e-c100b4867663",
           "migrations_dir": "db/a4-overflow-migrations"
         }`,''],[',\n        "RPK_A4_OVERFLOW_READS": "true"','']];
+// Match the complete privacy block exactly. Keep every other byte under the existing lock.
+approvedCanonicalPatches['wrangler.production.jsonc'].unshift([
+ `  "observability": {
+    "enabled": true,
+    "redact_query_string": true,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": false
+    },
+    "traces": {
+      "enabled": false
+    }
+  }`, '  "observability": { "enabled": true }'
+]);
 // Owner approved the Korean holiday provider replacement and deploy (2026-12-09 KST).
 // Reverse only the exact approved holiday edits; all unrelated bytes stay locked.
 const krHolidayPatches=JSON.parse(readFileSync('tests/fixtures/kr-official-holiday-approved-patches.json','utf8'));
@@ -402,6 +416,27 @@ approvedCanonicalPatches['app/seo-config.ts'].unshift([
 approvedCanonicalPatches['app/layout.tsx'].unshift([
  "          image: `${siteOrigin}/icon-512-20261216.png`,\n          publisher: {\n            \"@type\": \"Organization\",\n            \"@id\": `${siteOrigin}/#publisher`,\n            name: \"KORETAIL\",\n            alternateName: \"코리테일\",\n            url: siteOrigin,\n            logo: { \"@type\": \"ImageObject\", url: `${siteOrigin}/icon-512-20261216.png`, width: 512, height: 512 },\n          },\n", '',
 ]);
+// Google and AI discovery: reverse only the exact brand, source links and structured identity edits.
+approvedCanonicalPatches["app/seo-config.ts"].unshift(
+ ["코리테일(KORETAIL)에서 인천공항 T1·T2 출국장 대기시간, 오늘 출발편과 예상 출국객, 신라 인터넷 면세환율을 확인하세요.", "인천공항 T1·T2 출국장 대기시간, 오늘 출발편과 예상 출국객, 신라 인터넷 면세환율을 확인하세요."],
+ ["KORETAIL shows Incheon International Airport (ICN) flights, hourly passenger forecasts, passenger trends by destination, exchange rates and duty-free allowances.", "Check Incheon Airport departures and arrivals, hourly passenger forecasts, route-country passenger trends, exchange rates and arrival allowances."],
+ ["코리테일(KORETAIL)은 공항 근무자와 여행객을 위한 인천국제공항(ICN) 정보 서비스입니다. 출국장 대기시간의 관측 시각과 여객 예보, 월별 실적을 구분하는 법과 출처를 안내합니다.", "인천공항 항공편·여객 흐름과 여행 준비 정보를 제공하는 코리테일을 소개합니다. 자료의 출처와 기준일, 관측·예상·과거 기록의 차이를 안내합니다."],
+ ["KORETAIL is a guide to Incheon International Airport (ICN) for airport staff and travelers. Learn how checkpoint observations, passenger forecasts and monthly traffic figures differ.", "What KORETAIL is, who it is for, which official data it uses, and how live, forecast and past data differ."],
+ ["    publisher: { \"@id\": `${siteOrigin}/#publisher` },\n    ...(slug === \"about\" ? { mainEntity: { \"@id\": `${siteOrigin}/#website` } } : {}),\n    isPartOf: { \"@type\": \"WebSite\",", "    isPartOf: { \"@type\": \"WebSite\","],
+);
+approvedCanonicalPatches["app/layout.tsx"].unshift(
+ ["          image: `${siteOrigin}/icon-512-20261216.png`,\n          about: { \"@type\": \"Airport\", name: \"인천국제공항\", alternateName: \"Incheon International Airport\", iataCode: \"ICN\" },\n          subjectOf: { \"@id\": `${siteOrigin}/ko/about` },", "          image: `${siteOrigin}/icon-512-20261216.png`,"],
+);
+approvedCanonicalPatches["app/retailpulse-app.tsx"].unshift(
+ ["코리테일(KORETAIL)은 공항 근무자와 여행객을 위한 인천국제공항(ICN) 정보 서비스입니다. 이름은 Korea와 Retail을 합쳐 지었습니다. 터미널별 출국장 대기시간과 시간대별 예상 승객 수, 목적지별 출발편을 자료의 기준 시각과 함께 보여줍니다.", "인천공항 항공편·여객 흐름과 여행 준비 정보를 중심으로 제공하는 코리테일 KORETAIL은 Korea와 Retail을 합친 이름입니다. 자료별 기준일과 출처를 함께 안내합니다."],
+ ["KORETAIL (코리테일) helps airport staff and travelers check departures, checkpoint wait times and hourly passenger forecasts at Incheon International Airport (ICN). The name combines Korea and Retail. Each source has its own reporting date or time.", "KORETAIL combines Korea and Retail, focusing on Incheon Airport flights, passenger trends and travel preparation, with source dates and references."],
+ ["      <SiteUsageGuide lang={lang}>\n        {lang === \"ko\" && <section aria-labelledby=\"koretail-sources\">\n          <h3 data-heading=\"subsection\" id=\"koretail-sources\"><span className=\"heading-marker\" aria-hidden=\"true\"/>코리테일 자료와 출처</h3>\n          <p>코리테일의 공식 주소는 <Link prefetch={false} href=\"/ko\">koretaildata.com</Link>입니다. 현재는 인천공항 정보를 중심으로 운영합니다. 서울 상권별 혼잡도와 소비 정보는 더 이상 제공하지 않습니다.</p>\n          <p><Link prefetch={false} href=\"/ko/airport\">공항현황</Link>에서 출국장과 관측 시각을 먼저 확인하세요. <Link prefetch={false} href=\"/ko/airport-guides/departure-wait\">출국장 대기시간 안내</Link>에서 대기시간에 포함되는 구간과 인천공항의 터미널별 원문을 볼 수 있습니다.</p>\n          <p>시간대별 예상 승객 수는 예보입니다. 실제로 몇 명이 출국했는지는 <Link prefetch={false} href=\"/ko/airport-guides/monthly-passengers\">월별 여객 통계</Link>에서 집계 기간과 출처를 함께 확인하세요.</p>\n        </section>}\n      </SiteUsageGuide>\n    </section>", "      <SiteUsageGuide lang={lang} />\n    </section>"],
+);
+approvedCanonicalPatches["app/retailpulse-app.tsx"].unshift(["import Link from 'next/link';\n", ""]);
+approvedCanonicalPatches["app/site-usage-guide.tsx"].unshift(
+ ["export function SiteUsageGuide({ lang, children }: { lang: Lang; children?: React.ReactNode }) {", "export function SiteUsageGuide({ lang }: { lang: Lang }) {"],
+ ["    {children}\n", ""]
+);
 function protectedUiBytes(file){
  const bytes=readFileSync(file);if(!approvedCanonicalPatches[file])return bytes;
  let source=bytes.toString('utf8');

@@ -78,6 +78,8 @@ export default async function RootLayout({
           alternateName: ["코리테일", "KORETAIL · Retail Demand Signals for Korea"],
           url: siteOrigin,
           image: `${siteOrigin}/icon-512-20261216.png`,
+          about: { "@type": "Airport", name: "인천국제공항", alternateName: "Incheon International Airport", iataCode: "ICN" },
+          subjectOf: { "@id": `${siteOrigin}/ko/about` },
           publisher: {
             "@type": "Organization",
             "@id": `${siteOrigin}/#publisher`,

@@ -140,3 +140,11 @@ later evidence and are not guaranteed by this correction.
 배포 스크립트는 해당 빌드의 정적 자산에만 임의의 확인 파일을 생성한다. 확인 경로와 내용은 기록하거나 공유하지 않는다. 배포된 빌드, 확인 파일, 사이트맵이 일치할 때 [공식 공통 엔드포인트](https://www.indexnow.org/documentation)에 한 번만 전송한다. [참여 검색엔진](https://www.indexnow.org/faq)에는 네이버와 Bing이 포함된다. 별도 정기 작업이나 DB 접근은 없다. 배포 직후 이전 버전이나 전파 지연이 관측되면 공개 주소의 GET 확인만 3초, 7초 후에 추가로 수행한다. 하나의 일괄 POST를 보낸 뒤에는 자동 재전송하지 않는다. 검증 단계의 성공·실패와 HTTP 상태만 기록하며 확인 파일명과 값은 기록하지 않는다.
 
 Deploy Cloudflare의 `IndexNow HTTP` 결과에서 200은 접수, 202는 검증 대기다. 그 외 응답이나 확인 실패는 로그 경고로 남기며 배포를 중단하지 않는다. 접수는 색인이나 노출을 보장하지 않는다. Google은 별도로 Search Console에서 확인한다.
+
+### 2026-12-20 Google 검색과 코리테일 자료 출처
+
+- 한국어·영어 홈과 소개는 코리테일(KORETAIL)의 용도와 인천공항을 명시한다. 소개 페이지는 제공이 끝난 정보와 관측값·예보·월별 실적을 구분한다. 터미널별 대기시간과 월별 통계의 원문 링크는 해당 가이드에서 관리한다.
+- 서비스 소개와 앱에서 동일한 사이트 및 발행자 식별자, 이름, 로고를 쓴다. 인천국제공항(ICN)은 서비스가 다루는 대상이다. 발행자와 구분한다. 운영 앱의 메뉴와 공지, 공유 링크는 중간 리디렉션 없이 사이트맵의 /service-guide로 연결한다. 로컬 HTTP에서만 파일 경로를 사용한다.
+- /llms.txt는 이미 공개된 자료를 찾아볼 수 있는 보조 목차다. 외부 도구가 이 파일을 읽는다고 전제하지 않는다. 검색에 필요한 설명과 링크는 HTML에도 둔다. 이 파일은 사이트맵 제출이나 색인 요청을 대신하지 않는다.
+- 배포 뒤 Search Console 도메인 속성에서 사이트맵의 마지막 읽기와 오류를 확인한다. URL 검사에서 /service-guide, /ko/about, /ko, /en/about, /en 순으로 선언된 표준 URL과 Google 선택 URL을 대조한다. 특히 /ko는 첫 방문에 소개로 이동하므로 실제 렌더링 결과도 확인한다. 필요하면 변경한 표준 URL의 색인을 요청한다. 별칭, 필터 주소, API는 요청하지 않는다.
+- [Google 재크롤링 안내](https://developers.google.com/search/docs/crawling-indexing/ask-google-to-recrawl)와 [중복 URL 통합](https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls)을 따른다. 색인과 검색 순위는 해당 보고서에서 별도로 확인한다.

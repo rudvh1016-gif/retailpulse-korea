@@ -1,4 +1,5 @@
 "use client";
+import Link from 'next/link';
 import {trackAction} from '../lib/personal-analytics';
 import {createPortal} from 'react-dom';
 import {GlanceIcon} from './glance-icons';
@@ -993,11 +994,18 @@ function AirportAboutView({lang}:{lang:Lang}) {
         <div>
           <p className="eyebrow">ABOUT KORETAIL</p>
           <h1 data-heading="page"><span className="heading-marker" aria-hidden="true"/>{localText(lang, { ko: "인천공항의 흐름을\n한눈에", en: "Incheon Airport trends\nat a glance", zh: "仁川机场趋势\n一览", ja: "公式データだけを、\nありのままに" })}</h1>
-          <p>{localText(lang, { ko: "인천공항 항공편·여객 흐름과 여행 준비 정보를 중심으로 제공하는 코리테일 KORETAIL은 Korea와 Retail을 합친 이름입니다. 자료별 기준일과 출처를 함께 안내합니다.", en: "KORETAIL combines Korea and Retail, focusing on Incheon Airport flights, passenger trends and travel preparation, with source dates and references.", zh: "KORETAIL 由 Korea 与 Retail 组合而成，以仁川机场航班、旅客趋势与出行准备为中心，并标明资料日期和来源。", ja: "KORETAIL は Korea と Retail を組み合わせた名前です。仁川空港のフライト・旅客動向・旅行準備を中心に、資料の日付と出典を案内します。" })}</p>
+          <p>{localText(lang, { ko: "코리테일(KORETAIL)은 공항 근무자와 여행객을 위한 인천국제공항(ICN) 정보 서비스입니다. 이름은 Korea와 Retail을 합쳐 지었습니다. 터미널별 출국장 대기시간과 시간대별 예상 승객 수, 목적지별 출발편을 자료의 기준 시각과 함께 보여줍니다.", en: "KORETAIL (코리테일) helps airport staff and travelers check departures, checkpoint wait times and hourly passenger forecasts at Incheon International Airport (ICN). The name combines Korea and Retail. Each source has its own reporting date or time.", zh: "KORETAIL 由 Korea 与 Retail 组合而成，以仁川机场航班、旅客趋势与出行准备为中心，并标明资料日期和来源。", ja: "KORETAIL は Korea と Retail を組み合わせた名前です。仁川空港のフライト・旅客動向・旅行準備を中心に、資料の日付と出典を案内します。" })}</p>
         </div>
       </div>
 
-      <SiteUsageGuide lang={lang} />
+      <SiteUsageGuide lang={lang}>
+        {lang === "ko" && <section aria-labelledby="koretail-sources">
+          <h3 data-heading="subsection" id="koretail-sources"><span className="heading-marker" aria-hidden="true"/>코리테일 자료와 출처</h3>
+          <p>코리테일의 공식 주소는 <Link prefetch={false} href="/ko">koretaildata.com</Link>입니다. 현재는 인천공항 정보를 중심으로 운영합니다. 서울 상권별 혼잡도와 소비 정보는 더 이상 제공하지 않습니다.</p>
+          <p><Link prefetch={false} href="/ko/airport">공항현황</Link>에서 출국장과 관측 시각을 먼저 확인하세요. <Link prefetch={false} href="/ko/airport-guides/departure-wait">출국장 대기시간 안내</Link>에서 대기시간에 포함되는 구간과 인천공항의 터미널별 원문을 볼 수 있습니다.</p>
+          <p>시간대별 예상 승객 수는 예보입니다. 실제로 몇 명이 출국했는지는 <Link prefetch={false} href="/ko/airport-guides/monthly-passengers">월별 여객 통계</Link>에서 집계 기간과 출처를 함께 확인하세요.</p>
+        </section>}
+      </SiteUsageGuide>
     </section>
   );
 }

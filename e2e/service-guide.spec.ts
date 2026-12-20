@@ -490,3 +490,19 @@ test('desktop motion follows scrolling in both directions and respects reduced m
     await expect(page.locator(selector)).toHaveCSS('transform','none');
   }
 });
+
+test('the Korean about page links to the original wait-time sources on mobile', async ({ page }) => {
+  await page.setViewportSize({width:360,height:800});
+  await page.goto('/ko/about');
+  const intro = page.getByRole('dialog',{name:'인천공항 한눈에'});
+  await intro.getByRole('button').click();
+  const sources = page.getByRole('region',{name:'코리테일 자료와 출처'});
+  await expect(sources).toContainText('더 이상 제공하지 않습니다');
+  await expect(sources.getByRole('link',{name:'월별 여객 통계'})).toHaveAttribute('href','/ko/airport-guides/monthly-passengers');
+  await expect(sources.getByRole('link',{name:'koretaildata.com'})).toHaveAttribute('href','/ko');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  await sources.getByRole('link',{name:'출국장 대기시간 안내'}).click();
+  await expect(page).toHaveURL(/\/ko\/airport-guides\/departure-wait$/);
+  await expect(page.getByRole('link',{name:'인천공항 T1 실시간 출국장 대기'})).toBeVisible();
+  await expect(page.getByRole('link',{name:'인천공항 T2 실시간 출국장 대기'})).toBeVisible();
+});
