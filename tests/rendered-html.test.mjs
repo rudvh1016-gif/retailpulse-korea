@@ -1099,7 +1099,7 @@ for (const locale of ["ko", "en", "zh", "ja"]) {
     for (const key of ["og:image", "twitter:image"]) {
       const url = new URL(meta(key));
       assert.equal(url.origin, process.env.NEXT_PUBLIC_SITE_ORIGIN ?? "http://localhost:3000");
-      assert.equal(url.pathname, "/icon-512-20261216.png");
+      assert.equal(url.pathname, "/kori-share-20261220.png");
     }
   });
 }
@@ -1239,12 +1239,12 @@ test('Korean travel guides include canonical metadata, one H1 and FAQ answers wi
   assert.deepEqual(meta('og:url'),[canonical]);
   assert.deepEqual(meta('og:locale'),['ko_KR']);
   assert.deepEqual(meta('og:site_name'),['코리테일 KORETAIL']);
-  assert.deepEqual(meta('twitter:card'),['summary']);
+  assert.deepEqual(meta('twitter:card'),['summary_large_image']);
   assert.ok(meta('description')[0]);
   for(const network of ['og','twitter']){
    assert.deepEqual(meta(network+':title'),[title+' | KORETAIL']);
    assert.deepEqual(meta(network+':description'),meta('description'));
-   assert.deepEqual(meta(network+':image'),[origin+'/icon-512-20261216.png']);
+   assert.deepEqual(meta(network+':image'),[origin+'/kori-share-20261220.png']);
   }
  }
  assert.equal((await renderPath('/en/airport-guides/departure-wait','en')).status,404);

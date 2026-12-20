@@ -394,17 +394,13 @@ approvedCanonicalPatches["app/airport-view.tsx"].unshift(
   ["  function selectDate(next: string | null) {\n    if (next !== date) trackAction('date_change');\n    setDate(next);\n  }\n", ""],
   ["      <DateNavigator lang={lang} date={date} onChange={selectDate} airportDates={!concourse} compactDatePicker\n", "      <DateNavigator lang={lang} date={date} onChange={setDate} airportDates={!concourse} compactDatePicker\n"],
 );
-// Reverse only the approved square Kori card and publisher logo in the test
-// copy. Preserve the original website, routes and icon-family checks.
-for(const file of ['app/layout.tsx','app/seo-config.ts']){
- approvedCanonicalPatches[file].unshift(['twitter: { card: "summary",','twitter: { card: "summary_large_image",']);
-}
+// Only the wide social card and the unchanged square publisher artwork.
 approvedCanonicalPatches['app/seo-config.ts'].unshift([
- '/icon-512-20261216.png`, width: 512, height: 512, type: "image/png"',
+ '/kori-share-20261220.png`, width: 1024, height: 512, type: "image/png"',
  '/og-kori-20261216.jpg`, width: 1200, height: 630, type: "image/jpeg"',
 ]);
 approvedCanonicalPatches['app/layout.tsx'].unshift([
- "          image: socialImage.url,\n          publisher: {\n            \"@type\": \"Organization\",\n            \"@id\": `${siteOrigin}/#publisher`,\n            name: \"KORETAIL\",\n            alternateName: \"코리테일\",\n            url: siteOrigin,\n            logo: { \"@type\": \"ImageObject\", url: socialImage.url, width: socialImage.width, height: socialImage.height },\n          },\n", '',
+ "          image: `${siteOrigin}/icon-512-20261216.png`,\n          publisher: {\n            \"@type\": \"Organization\",\n            \"@id\": `${siteOrigin}/#publisher`,\n            name: \"KORETAIL\",\n            alternateName: \"코리테일\",\n            url: siteOrigin,\n            logo: { \"@type\": \"ImageObject\", url: `${siteOrigin}/icon-512-20261216.png`, width: 512, height: 512 },\n          },\n", '',
 ]);
 function protectedUiBytes(file){
  const bytes=readFileSync(file);if(!approvedCanonicalPatches[file])return bytes;
