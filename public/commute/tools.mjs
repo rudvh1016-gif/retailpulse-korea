@@ -11,7 +11,9 @@ function handle(event){
  const collected=schedule.latest?stamp(schedule.latest):'확인 중';
  const compare=schedule.previous?stamp(schedule.previous).slice(-5)+' → '+collected.slice(-5)+' 수집':schedule.latest?collected+' 수집':'확인 중';
  const dataReady=()=>schedule.ok&&currentDay()===day;
- const canCompare=()=>dataReady()&&!!schedule.previous;
+ const gateReady=()=>dataReady()&&!schedule.gatePending&&storeResult().hasEvidence;
+ const canCompare=()=>gateReady()&&!!schedule.previous&&storeResult().comparable;
+ const waiting=()=>dataReady()?'탑승구 확인 중':'출발편 확인 중';
  const today={flights:schedule.late};
  function reload(){parent.postMessage('reload-commute',window.origin)}
  const checkDay=()=>{if(currentDay()!==day)reload()};
@@ -120,7 +122,10 @@ function storeResult(){
  const z=zones[state.area],near=n=>n>=z.lo&&n<=z.hi,all=v=>v[0]===z.t&&inShift(v);
  const early=schedule.early.filter(v=>all(v)&&near(v[1])),later=schedule.late.filter(all),late=later.filter(v=>near(v[1]));
  const delta=later.filter(v=>priorGates.has(flightKey(v))&&v[1]!==prevGate(v)&&(near(v[1])||near(prevGate(v))));
- return storeCache={key,early,late,delta}
+ const unassigned=later.some(v=>!v[1]);
+ const hasEvidence=late.length>0||delta.length>0||(later.length>0&&!unassigned);
+ const comparable=later.some(v=>priorGates.has(flightKey(v))&&(near(v[1])||near(prevGate(v))));
+ return storeCache={key,early,late,delta,hasEvidence,comparable,unassigned}
 }
 const atStore=n=>n===12?storeResult().early:storeResult().late;
 function changed(){return storeResult().delta}
@@ -155,7 +160,7 @@ function logSheet(){const m=mem(),title='바빴던 시간';let dates=m.list.map(
  sheet(title,`<div class="eyebrow">${areaName()} · 실제 누른 시각</div>${max?`<h3>${per.filter(n=>n===max).length===1?per.indexOf(max)+'시대에 '+max+'번 기록했어요':'여러 시간대에 기록이 있어요'}</h3><div class="freq">${per.map(n=>`<i style="height:${n?100*n/max:3}%;opacity:${n?1:.14}"></i>`).join('')}</div><div class="scales"><span>0시</span><span>12시</span><span>24시</span></div>`:'<h3>줄이 생기면 한 번, 사라지면 한 번</h3>'}<p>이 기기에서 기록한 시작 시각을 시간대별로 모아요. 기록이 없는 시간의 혼잡도는 확인할 수 없어요.</p>${m.on?primary('rush','기록 종료','stop'):primary('rush','지금부터 기록','clock')}${dates}${m.list.length?go('undoLog','마지막 기록 취소','wide textbtn'):''}`)}
 function changesSheet(){sheet('탑승구가 바뀐 편',`<div class="eyebrow">${dateLabel} · ${areaName()} · ${span()}</div><p>${compare} 시점의 배정을 비교했어요. 실제 변경 시각은 알 수 없어요.</p>${changed().map(v=>`<div class="fline"><span class="txt"><b>${e(v[4])} · ${v[2]}</b><small>${e(v[3])} · ${atStore(19).includes(v)?(atStore(12).some(x=>flightKey(x)===flightKey(v))?'구역 내 이동':'구역에 추가'):'구역에서 제외'}</small></span><b>${gateLabel(prevGate(v))} → <em>${gateLabel(v[1])}</em></b></div>`).join('')}${primary('handoff','교대 메모로 보기','note')}`)}
 function reportText(){
- let deltaRows=changed();return [`${dateLabel} ${areaName()} · ${shiftName(state)} ${span()} ${which==='handoff'?'인계':'마감'}`,dataReady()?`근처 출발 예정 ${atStore(19).length}편 · `+(canCompare()?`배정 변경 ${deltaRows.length}편`:'이전 배정 확인 중'):'출발편 확인 중',...deltaRows.map(v=>v[3]+' '+v[4]+' '+v[2]+'　'+gateLabel(prevGate(v))+' → '+gateLabel(v[1])),compare,logSummary(),draftNote.trim()].filter(Boolean).join('\n')
+ let deltaRows=changed();return [`${dateLabel} ${areaName()} · ${shiftName(state)} ${span()} ${which==='handoff'?'인계':'마감'}`,gateReady()?`근처 출발 예정 ${atStore(19).length}편 · `+(canCompare()?`배정 변경 ${deltaRows.length}편`:'이전 배정 확인 중'):waiting(),...deltaRows.map(v=>v[3]+' '+v[4]+' '+v[2]+'　'+gateLabel(prevGate(v))+' → '+gateLabel(v[1])),compare,logSummary(),draftNote.trim()].filter(Boolean).join('\n')
 }
 function previewNote(){sheet(which==='handoff'?'다음 조에 전달':'본사 보고',`<div class="memoTop">${art(0)}<b>탑승구 변경과 대기 기록을<br>한 번에 복사해요</b></div><pre id="reportline">${e(reportText())}</pre><label class="note">현장 메모<textarea rows="3" maxlength="250" id="reportinput" placeholder="고객 정보와 사내 기밀은 제외해 주세요">${e(draftNote)}</textarea></label>${primary('copyReport','문구 복사','copy')}<div class="caption">직접 복사할 때만 전달할 수 있어요</div>`);$('#reportinput').oninput=ev=>{draftNote=ev.target.value;$('#reportline').textContent=reportText()}}
 function showPhrases(){const p=PT[topic],l=['ko','en','ja','zh-Hans'][lang];sheet('외국어 응대',`${tabset(PT.map(t=>t.label),topic,'topic')}${tabset(['한국어','English','日本語','中文'],lang,'lang')}<div class="qshow" lang="${l}"><h3>${p.q[lang]}</h3>${p.choices.map((r,i)=>go('answer:'+i,r[lang]+arrow,'option')).join('')}</div><p class="caption">손님이 고르면 직원에게 한국어로 보여요</p>`)}
@@ -169,7 +174,7 @@ function storeAction(a,v){
  else if(a==='rush'){let m=mem(),t=Date.now();if(m.on){m.list.unshift([m.on,t,m.shiftStart,m.shiftEnd]);m.list=m.list.slice(0,100);m.on=0;toast('바빴던 시간을 기록했어요')}else{m.on=t;m.shiftStart=state.start;m.shiftEnd=state.end;toast('지금부터 시간을 기록해요')}save();closeSheet();render();startTicks();$('.rush')?.classList.add('revealed')}
  else if(a==='logs')logSheet();
  else if(a==='undoLog'){mem().list.shift();save();render();logSheet()}
- else if(a==='listflights'){sheet('근무 구역 배정표',`<div class="eyebrow">${areaName()} · ${span()}</div>${canCompare()?tabset([stamp(schedule.previous).slice(-5)+' 수집',collected.slice(-5)+' 수집'],1,'fday'):''}<div id="flightrows">${dataReady()?flightRows(atStore(19)):'출발편 확인 중'}</div><p class="caption">${collected} · 출발 예정 기준</p>${primary('reload','다시 확인하기')}`)}
+ else if(a==='listflights'){sheet('근무 구역 배정표',`<div class="eyebrow">${areaName()} · ${span()}</div>${canCompare()?tabset([stamp(schedule.previous).slice(-5)+' 수집',collected.slice(-5)+' 수집'],1,'fday'):''}<div id="flightrows">${gateReady()?flightRows(atStore(19)):waiting()}</div><p class="caption">${collected} · 출발 예정 기준</p>${primary('reload','다시 확인하기')}`)}
  else if(a==='fday'){$('#flightrows').innerHTML=flightRows(atStore(+v?19:12));D.querySelector('.segments').outerHTML=tabset([stamp(schedule.previous).slice(-5)+' 수집',collected.slice(-5)+' 수집'],+v,'fday')}
  else if(a==='handoff'||a==='report'){draftNote='';which=a;previewNote()}
  else if(a==='copyReport')copyText(reportText());
@@ -307,14 +312,14 @@ function logSummary(){
  return lines.length?'\n직접 기록한 대기 줄 · 최근 기록(실제 시각)\n'+lines.join('\n'):''
 }
 function storeSummary(){
- if(!dataReady())return `<h2 class="storeTitle">출발편 확인 중</h2><p class="tip">마지막 수집 ${collected}</p>${go('reload','다시 확인하기','softaction')}`;
+ if(!gateReady())return `<h2 class="storeTitle">${waiting()}</h2>${dataReady()?'<p class="tip">선택한 근무 시간의 탑승구 배정을 기다리고 있어요</p>':''}<p class="tip">마지막 수집 ${collected}</p>${go('reload','다시 확인하기','softaction')}`;
  const pending=changed(),fl=atStore(19),group=pending.length?pending.slice(0,4):fl.slice(0,2);
  return ` <div class="eyebrow">${dateLabel} 출발 예정<span>${compare}</span></div>
  <h2 class="storeTitle">근처 출발 ${fl.length}편${pending.length?' · <em>변경 '+pending.length+'편</em>':''}</h2>
  <p class="tip">${pending.length?'선택한 시간대의 탑승구 배정을 비교했어요':canCompare()?'비교 가능한 편에서 배정 변경이 없어요':'이 기기에서 다음 수집본을 열면 변경을 비교해요'}</p>
  ${group.map(v=>go(pending.length?'changes':'listflights',`<strong>${v[2]}</strong><span>${e(v[4])}</span><b>${pending.length?'<s>'+gateLabel(prevGate(v))+'</s> → ':''}<em>${gateLabel(v[1])}</em></b>${ic('next',14)}`,'changeLine')).join('')}
  ${go(pending.length?'changes':'listflights',`${pending.length?'변경 내역 전체 보기':'전체 '+fl.length+'편 보기'} ${arrow}`,'softaction')}
- <p class="fine">배정표는 수집 시점 기준이에요. 실제 운항과 다를 수 있어요.</p>
+ <p class="fine">${storeResult().unassigned?'탑승구가 확인된 편만 집계했어요.':'배정표는 수집 시점 기준이에요.'} 실제 운항과 다를 수 있어요.</p>
 `
 }
 function storePage(){

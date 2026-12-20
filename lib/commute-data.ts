@@ -8,12 +8,12 @@ export const storeKey = 'koretail-commute-v1';
 
 // Keep one baseline and the most recent snapshot, only on this device.
 // Passage through midnight or a failed/truncated response cannot create changes.
-export function gateSnapshot(day: string, payload: {flights: MapFlightRow[]; retrievedAt?: string|null; truncated?: boolean;serviceDateKst?:string}|undefined, storage?: Pick<Storage,"getItem"|"setItem">) {
+export function gateSnapshot(day: string, payload: {flights: MapFlightRow[]; basis?: string; retrievedAt?: string|null; truncated?: boolean;serviceDateKst?:string}|undefined, storage?: Pick<Storage,"getItem"|"setItem">) {
  const empty = {early: [] as GateRow[], late: [] as GateRow[], previous: '', latest: '', ok: false};
  let saved;
  try { saved = JSON.parse(storage?.getItem(gateCache) || 'null'); } catch { /* private mode */ }
  const stamp = payload?.retrievedAt;
- const sameDay = saved?.day === day && Number.isFinite(Date.parse(saved?.current?.at));
+ const sameDay = saved?.schema === 2 && saved.day === day && Number.isFinite(Date.parse(saved?.current?.at));
  const last = sameDay ? new Date(saved.current.at).toISOString() : '';
  if (!payload || payload.truncated || payload.serviceDateKst !== day || !stamp || !Number.isFinite(Date.parse(stamp)) || Date.parse(stamp)>Date.now()+60_000 || (last && Date.parse(last)>Date.parse(stamp))) return {...empty,latest:last};
  const flights = departureMap({date:day,nextDate:shiftKstDay(day,1),terminal:'T1',buildingScope:'all',window:{startMin:0,endMin:1440},rows:payload.flights}).flights;
@@ -26,6 +26,11 @@ export function gateSnapshot(day: string, payload: {flights: MapFlightRow[]; ret
  }
  if(!late.length)return {...empty,latest:stamp};
  late.sort((a,b)=>a[2].localeCompare(b[2]));
+ // A published timetable may contain a handful of planned gates. It is
+ // usable for destination shares, never as evidence of actual gate coverage.
+ if(payload.basis==='OFFICIAL_DEPARTURE_SCHEDULE'||!late.some(row=>row[1])){
+   return {...empty,late,latest:stamp,ok:true,gatePending:true};
+ }
  const next=Date.parse(stamp)>Date.parse(last);
  const before=sameDay?(next?saved.current:saved.before):null;
  const previous=before && Number.isFinite(Date.parse(before.at)) && Date.parse(before.at)<Date.parse(stamp)?new Date(before.at).toISOString():'';
@@ -35,6 +40,6 @@ export function gateSnapshot(day: string, payload: {flights: MapFlightRow[]; ret
    if(previous&&row[3]&&Number.isInteger(gate)&&gate>0&&gate<=999&&row[1])early.push([row[0],gate,row[2],row[3],row[4],row[5],row[6]]);
  }
  const gates=Object.fromEntries(late.filter(row=>row[3]&&row[1]).map(row=>[gateKey(row),row[1]]));
- try {storage?.setItem(gateCache,JSON.stringify({day,before:previous?before:null,current:{at:stamp,gates}}));} catch { /* storage disabled */ }
+ try {storage?.setItem(gateCache,JSON.stringify({schema:2,day,before:previous?before:null,current:{at:stamp,gates}}));} catch { /* storage disabled */ }
  return {early,late,previous:early.length?previous:'',latest:stamp,ok:true};
 }
