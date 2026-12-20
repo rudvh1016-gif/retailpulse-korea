@@ -1,4 +1,5 @@
 'use client';
+import {CommuteChart} from './commute';
 import {displayDate} from '../lib/display-date';
 import {readStoredJson} from '../lib/read-stored-json';
 import {useEffect,useId,useRef,useState} from 'react';
@@ -31,7 +32,7 @@ export function DutyFreeMonthlyTrend({lang}:{lang:Lang}){
   <button type="button" data-disclosure-trigger className="duty-free-monthly-toggle" aria-expanded={open} aria-controls={id} onClick={()=>{setOpen(!open);setData(null);setFailed(false);setActive(null);dragging.current=false;}}><UiLineIcon kind="chart"/><span className="duty-free-monthly-title">{words.title}</span><span className="duty-free-monthly-state">{open?words.collapse:words.expand}</span></button>
   {open&&<div id={id}>
    {!data&&<p className="prep-note" role="status">{failed?words.failed:words.loading}</p>}
-   {data&&<figure className="duty-free-monthly-chart">
+   {data&&lang==='ko'&&values.length===7?<CommuteChart recent={data}/>:data&&<figure className="duty-free-monthly-chart">
     {values.length===0&&<p role="status">{words.missing}</p>}
     <div className="duty-free-monthly-plot duty-free-recent-plot" role="slider" tabIndex={0} aria-label={words.title} aria-valuemin={0} aria-valuemax={6} aria-valuenow={active??6} aria-valuetext={active===null?words.choose:label(active)} aria-describedby={`${id}-readout`}
      onFocus={()=>setActive(current=>current??6)} onPointerDown={event=>{dragging.current=true;event.currentTarget.setPointerCapture(event.pointerId);select(event.clientX,event.currentTarget);}}

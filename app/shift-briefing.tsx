@@ -15,7 +15,7 @@ import {PrepShare} from './prep-share';
 import type {ReportFacts} from '../lib/report-writer';
 import {buildShiftWindow,type ShiftWindowResult} from '../lib/shift-window';
 import {briefingLink,sourceLines,kstMinute,handoffDocument,resolveShiftView,shiftReportSections,windowLines} from '../lib/shift-handoff';
-import {shiftSlots,readSlot,writeSlot,type ShiftSlot} from '../lib/shift-presets';
+import {commutePresets,shiftSlots,readSlot,writeSlot,type ShiftSlot} from '../lib/shift-presets';
 import {ShiftUsage} from './shift-usage';
 import {shareLink,type ShareDocument} from '../lib/prep-share';
 import {siteOrigin} from './seo-config';
@@ -140,9 +140,10 @@ function ShiftSettings({chooseTerminal,lang,preferences,industry,configured,onSa
  function chooseSlot(next:ShiftSlot|null) {
   setSlot(next);setError(false);setSlotStatus('');
   if(!next){setWhole(false);return;}
-  const saved=readSlot(next);
-  setWhole(false);setOpen(saved?.open??'');setClose(saved?.close??'');
-  setSlotStatus(saved?'저장한 시간을 불러왔어요':'시작과 종료를 고르면 '+next+' 시간으로 저장해요');
+  const saved=readSlot(next),[,start,end]=commutePresets[shiftSlots.indexOf(next)];
+  setWhole(false);setOpen(start);setClose(end);
+  setSlotStatus(`${next} ${start}–${end}`+(saved&&(saved.open!==start||saved.close!==end)?' · 이전에 저장한 시간은 '+saved.open+'–'+saved.close:''));
+
  }
  const wholeDay=<label className="shift-whole-day"><input type="checkbox" checked={whole} onChange={event=>{setWhole(event.target.checked);setSlot(null);setError(false);}}/>{copy.wholeDay[lang]}</label>;
  return <form className="shift-settings" data-testid="shift-settings" onSubmit={event=>{event.preventDefault();if(!terminal)return;if(!whole&&(!open||!close)){setError(true);return;}onSave({version:1,place:'airport',terminal,side:side==='EAST'||side==='WEST'?side:null,hours:whole?null:{open,close}},business||null,whole?null:slot);}}>
@@ -402,6 +403,14 @@ export default function ShiftBriefing({lang,day,resources,onDateChange,industry,
    setVisit(null);
    const persisted=saveBusinessPreferences(next);
    const slotSaved=!slot||!next.hours||writeSlot(slot,next.hours);
+   if(slotSaved&&slot&&next.hours){
+    try{
+     const key='koretail-commute-v1',old=JSON.parse(localStorage.getItem(key)||'{}');
+     const minutes=(t:string)=>Number(t.slice(0,2))*60+Number(t.slice(3,5));
+     const start=minutes(next.hours.open),end=minutes(next.hours.close);
+     if(start<end)localStorage.setItem(key,JSON.stringify({...old,start,end}));
+    }catch{/* Settings are still usable without storage. */}
+   }
    setSlotFailed(!slotSaved);
    onIndustryChange(nextIndustry);
    trackPersonalEvent(persisted&&slotSaved?'shift_saved':'shift_save_failed',{language:lang});

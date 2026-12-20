@@ -3,6 +3,9 @@ import { HOUR_CHOICES } from './business-preferences';
 
 export const shiftSlots = ['오픈','미들','마감'] as const;
 export type ShiftSlot = typeof shiftSlots[number];
+export const commutePresets = [
+ ['오픈','06:30','15:30'], ['미들','09:00','18:00'], ['마감','12:30','21:30']
+] as const;
 const prefix = 'koretail-shift-hours-v1-';
 const inTab = new Map<ShiftSlot,BusinessHours>();
 

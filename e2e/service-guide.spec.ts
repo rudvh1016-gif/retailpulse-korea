@@ -41,6 +41,7 @@ for (const width of [360, 390, 1440]) {
     await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
     await expect(page).toHaveURL(/\/ko$/);
     await page.reload();
+    await page.getByRole('button',{name:'출근 치트키',exact:true}).click();
     const intro = page.getByRole('link',{name:'서비스 소개',exact:true});
     await expect(intro).toBeVisible();
     await intro.click();
