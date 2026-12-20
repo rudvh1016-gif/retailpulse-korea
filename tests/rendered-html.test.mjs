@@ -1249,3 +1249,46 @@ test('Korean travel guides include canonical metadata, one H1 and FAQ answers wi
  }
  assert.equal((await renderPath('/en/airport-guides/departure-wait','en')).status,404);
 });
+
+test("intro, home and about identify one site and its publisher, separate from the airport", async () => {
+  const origin = process.env.NEXT_PUBLIC_SITE_ORIGIN ?? "http://localhost:3000";
+  const guide = await readFile(new URL("../public/service-guide.html", import.meta.url), "utf8");
+  const data = html => Array.from(html.matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g), m=>JSON.parse(m[1]));
+  const [intro] = data(guide);
+  assert.equal(intro.mainEntity["@id"], intro.isPartOf["@id"]);
+  assert.equal(intro.publisher["@id"], intro.isPartOf.publisher["@id"]);
+  assert.match(guide, /href="\/ko\/airport"/);
+  for (const path of ["/ko", "/ko/about", "/en/about"]) {
+    const html = await (await renderPath(path, path.slice(1,3))).text();
+    const records = data(html).flat();
+    const site = records.find(record=>record["@type"] === "WebSite");
+    const page = records.find(record=>record["@type"] === "WebPage");
+    assert.equal(site["@id"], origin + "/#website");
+    assert.equal(site.publisher["@id"], origin + "/#publisher");
+    assert.equal(page.publisher["@id"], site.publisher["@id"]);
+    assert.equal(page.isPartOf["@id"], site["@id"]);
+    assert.equal(site.name, intro.isPartOf.name);
+    assert.equal(site.publisher.name, intro.isPartOf.publisher.name);
+    assert.equal(site.publisher.alternateName, intro.isPartOf.publisher.alternateName);
+    assert.equal(new URL(site.publisher.logo.url).pathname, new URL(intro.isPartOf.publisher.logo.url).pathname);
+    assert.deepEqual(site.about, intro.isPartOf.about);
+    assert.equal(site.about.iataCode, "ICN");
+    const visible = html.replace(/<(script|style|template)\b[^>]*>[\s\S]*?<\/\1>/gi, "");
+    if (path.endsWith("/about")) {
+      assert.equal(page.mainEntity["@id"],site["@id"]);
+      assert.match(visible,/ICN/);
+      assert.match(visible,/코리테일/);
+    }
+    if (path === "/ko/about") {
+      for (const slug of ["departure-wait","monthly-passengers"]) {
+        assert.ok(visible.includes('href="/ko/airport-guides/'+slug+'"'));
+      }
+      assert.match(visible,/더 이상 제공하지 않습니다/);
+    }
+    if (path.startsWith("/ko")) {
+      const guideLink = origin.startsWith("https://") ? "/service-guide" : "/service-guide.html";
+      assert.ok(visible.includes('href="' + guideLink + '"'));
+      if (guideLink === "/service-guide") assert.doesNotMatch(visible, /href="\/service-guide\.html"/);
+    }
+  }
+});

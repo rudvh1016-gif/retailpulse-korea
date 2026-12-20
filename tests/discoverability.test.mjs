@@ -707,3 +707,17 @@ test("verified allowance content is crawlable, not sibling or internal endpoints
   assert.equal(robotsAllows(served, path), false);
  }
 });
+
+test("the optional reader guide cites canonical, public pages in the actual sitemap", async () => {
+  const {default: sitemap} = await import("../app/sitemap.ts");
+  const paths = new Set(sitemap().map(entry => new URL(entry.url).pathname));
+  const guide = readFileSync(new URL("../public/llms.txt", import.meta.url), "utf8");
+  const links = [...guide.matchAll(/\]\(([^)]+)\)/g)].map(match => new URL(match[1]));
+  for (const path of ["/ko", "/service-guide", "/ko/about", "/en/about", ...airportTravelGuidePaths]) {
+    assert.ok(links.some(link => link.pathname === path), path);
+  }
+  for (const link of links) {
+    assert.equal(link.href, "https://koretaildata.com" + link.pathname);
+    assert.ok(paths.has(link.pathname), link.pathname);
+  }
+});
