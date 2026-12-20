@@ -2,6 +2,8 @@
 
 > 코리테일은 공항 근무자와 여행객을 위한 인천국제공항(ICN) 정보 서비스입니다. KORETAIL은 Korea와 Retail을 합친 이름입니다. 공식 사이트는 https://koretaildata.com/ 입니다.
 
+현재 인천공항 근무 브리핑은 근무 시간대의 출발편과 목적지 흐름을 정리합니다. 과거에 제공한 서울 상권별 실시간 혼잡도와 방문 예측은 현재 서비스 범위에서 제외됩니다.
+
 ## 서비스와 자료 기준
 
 - [코리테일 소개와 자료 출처](https://koretaildata.com/ko/about): 현재 제공 범위, 자료별 갱신 시점, 통계 해석 기준
@@ -12,7 +14,10 @@
 - [월별 여객 통계](https://koretaildata.com/ko/airport-guides/monthly-passengers): 월별 실적과 일평균의 차이, 통계 출처
 - [국가별 흐름](https://koretaildata.com/ko/airport-countries): 목적지 국가는 승객 국적을 나타내지 않습니다.
 - [미리 준비](https://koretaildata.com/ko/airport-prepare): 주요 휴일과 도착국의 입국 면세 한도
+- [외국인은 뭘 살까?](https://koretaildata.com/shopping-report/): 외국인 관광객 조사와 카드결제 분석, 일부 면세점의 판매 구성비를 구분한 별도 보고서
 
 ## English
+
+KORETAIL (Korea + Retail) provides Incheon International Airport flight and passenger information. Earlier Seoul neighborhood crowd forecasts are no longer offered.
 
 - [About KORETAIL (코리테일)](https://koretaildata.com/en/about): Incheon International Airport (ICN) information for airport staff and travelers. Check observation times, forecast periods and monthly reporting dates separately.
