@@ -74,13 +74,23 @@ export async function renderShareImage(doc: ShareDocument, fontFamily: string): 
   return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('image_encode_failed'))), 'image/png'));
 }
 
-export function PrepShare({ lang, doc, handoff, facts, fileName, analytics = {}, compact = false, shift = false }: { facts?:ReportFacts; handoff?:ShareDocument; shift?: boolean; lang: Lang; doc: ShareDocument; fileName: string; analytics?: Record<string, string>; compact?: boolean }) {
+export function PrepShare({ lang, doc, handoff, quickRoutes=[], facts, fileName, analytics = {}, compact = false, shift = false }: { quickRoutes?:ShareDocument['lines']; facts?:ReportFacts; handoff?:ShareDocument; shift?: boolean; lang: Lang; doc: ShareDocument; fileName: string; analytics?: Record<string, string>; compact?: boolean }) {
   const id = useId();
   const section = useRef<HTMLDivElement>(null);
   const [detailed,setDetailed]=useState(false);
   const [task,setTask]=useState(0);
-  const short=handoff&&lang==='ko'&&task!==0?{...handoff,lines:handoff.lines.map(line=>
-    line.text===handoffTasks[0]?{...line,text:handoffTasks[task]??handoffTasks[0]}:line)}:handoff;
+  const [showRoutes,setShowRoutes]=useState(true);
+  const [showPeak,setShowPeak]=useState(false);
+  const [memo,setMemo]=useState('');
+  const short=handoff&&lang==='ko'?{...handoff,lines:handoff.lines.flatMap(line=>{
+    if(line.text!==handoffTasks[0])return [line];
+    return [
+      ...(task<0?[]:[{...line,text:handoffTasks[task]??handoffTasks[0]}]),
+      ...(memo.trim()?[{kind:'text' as const,text:'특이사항 · '+memo.trim()}]:[]),
+      ...(showPeak&&facts?facts.groups.peak:[]),
+      ...(showRoutes?quickRoutes:[]),
+    ];
+  })}:handoff;
   const {picker,editor,report}=useShiftWriter(facts);
   const selected=report??(short&&!detailed?short:doc);
   const [detailChoice,warning,previewTitle]={
@@ -160,11 +170,19 @@ export function PrepShare({ lang, doc, handoff, facts, fileName, analytics = {},
       <p className="writer-help">선택한 자료와 작성한 내용이 함께 공유돼요</p>
     </section></div>}
     {handoff&&!report&&<div className="shift-handoff">
-      {!detailed&&lang==='ko'&&<label className="shift-task">다음 조에 전달할 일
+      {!detailed&&lang==='ko'&&<><label className="shift-task">바로 확인할 일
        <select name="handoff-task" autoComplete="off" value={task} onChange={e=>setTask(Number(e.target.value))}>
-        {['탑승구 변경 확인','포장재 확인','진열대 확인','대체 상품 확인'].map((label,i)=><option key={label} value={i}>{label}</option>)}
+        {['탑승구 변경 확인','포장재 확인','진열대 확인','대체 상품 확인','결제 대기 확인','예약품 인도 확인','행사 조건 확인'].map((label,i)=><option key={label} value={i}>{label}</option>)}
+        <option value="-1">안내 문구 제외</option>
        </select>
-      </label>}
+      </label>
+      <div className="shift-quick-options">
+        {!!quickRoutes.length&&<label><input type="checkbox" checked={showRoutes} onChange={e=>setShowRoutes(e.target.checked)}/>주요 목적지</label>}
+        {!!facts?.groups.peak.length&&<label><input type="checkbox" checked={showPeak} onChange={e=>setShowPeak(e.target.checked)}/>출발편 최다 시간</label>}
+      </div>
+      <textarea className="shift-quick-memo" aria-label="간단 전달 특이사항" rows={2} maxLength={140} autoComplete="off" placeholder="특이사항 입력 · 예) 예약품 인도 전 수량을 확인해 주세요." value={memo} onChange={e=>setMemo(e.target.value)}/>
+      <p className="writer-help">고객 정보는 적지 마세요. 메모는 간단 전달에만 포함됩니다.</p>
+      </>}
       <label><input type="checkbox" name="detailed-share" checked={detailed} onChange={event=>setDetailed(event.target.checked)}/>{detailChoice}</label>
       {detailed?<p role="status">{warning}</p>:<pre data-testid="handoff-preview" className="prep-share-preview"><ShiftPreview doc={selected}/></pre>}
     </div>}

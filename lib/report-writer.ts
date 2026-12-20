@@ -14,12 +14,12 @@ export type Template={title:string;fixed:string;topics:Topic[]};
 export type Draft=Template&{entry:Entry;saved:boolean;message:string;original:string|null};
 export const titles={team:'다음 조 인계',office:'공항 매장 근무 보고'};
 export const phrases={
-  team:['교대 전 변경된 탑승구를 확인해 주세요.','진열대 빈자리를 확인해 주세요.','포장재와 쇼핑백 수량을 확인해 주세요.','품절 품목의 대체 상품을 안내해 주세요.'],
+  team:['교대 전 변경된 탑승구를 확인해 주세요.','진열대 빈자리를 확인해 주세요.','포장재와 쇼핑백 수량을 확인해 주세요.','품절 품목의 대체 상품을 안내해 주세요.','미수령 예약품의 보관 위치와 인도 예정 시간을 확인해 주세요.','결제 대기 줄이 길어지면 지원 가능한 직원을 불러 주세요.','진열 가격과 결제 금액이 다르면 할인 적용 조건을 확인해 주세요.'],
   office:['다음 피크 전 응대 인원 조정을 검토해 주세요.','추가 입고 가능 일정 확인을 요청드립니다.','행사 안내물의 최신 기준을 공유해 주세요.','현장 문의에 대한 응대 기준 확인을 부탁드립니다.']
 };
 export const entryLabels=(kind:Audience)=>({situation:'현장 상황',action:'완료한 조치',request:kind==='team'?'다음 조 확인 사항':'본사 요청 사항'});
 export function newDraft(kind:Audience):Draft {
-  return {title:titles[kind],fixed:'',topics:kind==='office'?['volume','peak','destinations','comparison']:['upcoming','link'],
+  return {title:titles[kind],fixed:'',topics:kind==='office'?['volume','peak','destinations','comparison']:['upcoming','destinations','link'],
     entry:{situation:'',action:'',request:''},saved:false,message:'',original:null};
 }
 export const reportKey=(kind:Audience)=>'koretail-report-v1-'+kind;
@@ -70,6 +70,15 @@ export function buildReport(kind:Audience,draft:Draft,facts:ReportFacts):ShareDo
   const add=(value:string)=>{
     for(const text of value.trim().split(/\r?\n/)) if(text.trim())lines.push({kind:'text',text:text.trim()});
   };
+  const labels=entryLabels(kind);
+  function addEntries(keys:(keyof Entry)[]){
+   for(const key of keys){
+    if(!draft.entry[key].trim())continue;
+    lines.push({kind:'heading',text:labels[key]});
+    add(draft.entry[key]);
+  }
+  }
+  if(kind==='team')addEntries(['request','action','situation']);
   add(draft.fixed);
   const shiftData=include('volume')||include('peak')||include('destinations')||include('comparison');
   const missing:string[]=[];
@@ -81,12 +90,7 @@ export function buildReport(kind:Audience,draft:Draft,facts:ReportFacts):ShareDo
   }
   if(missing.length)lines.push({kind:'note',text:'자료 없음 · '+missing.join(' / ')});
   if(shiftData)lines.push(...facts.warning);
-  const labels=entryLabels(kind);
-  for(const key of Object.keys(labels) as (keyof Entry)[]){
-    if(!draft.entry[key].trim())continue;
-    lines.push({kind:'heading',text:labels[key]});
-    add(draft.entry[key]);
-  }
+  if(kind==='office')addEntries(['situation','action','request']);
   if(shiftData||include('upcoming'))lines.push(...facts.basis);
   if(include('link'))lines.push(...facts.groups.link);
   return {title:draft.title.trim()||titles[kind],lines};

@@ -32,10 +32,13 @@ export function windowLines(data:ShiftWindowResult) {
 }
 
 export const handoffTasks = [
-  '교대 전 탑승구 변경 여부 확인',
-  '교대 전 포장재·쇼핑백 수량 확인',
-  '교대 전 진열대 빈자리 확인',
-  '교대 전 품절 상품의 대체품 확인',
+  '교대 전 변경된 탑승구가 있는지 확인해 주세요.',
+  '다음 조가 쓸 포장재와 쇼핑백을 미리 채워 주세요.',
+  '진열대가 비어 있으면 창고 재고를 확인해 주세요.',
+  '품절 상품은 대신 안내할 수 있는 색상과 사이즈를 확인해 주세요.',
+  '계산 대기 줄이 길어지면 지원 가능한 직원을 불러 주세요.',
+  '예약품 인도 전 상품과 수량을 예약 내역과 대조해 주세요.',
+  '결제 전 행사 대상 상품과 할인 적용 금액을 확인해 주세요.',
 ] as const;
 
 function handoffData(day:string,terminal:Terminal,source:string|null,window:ShiftWindowResult|null) {
@@ -80,7 +83,7 @@ export function shiftReportSections(day:string,terminal:Terminal,source:string|n
   }
   const basis=sourceLines(collected,checked,'ko');
   const link=[briefingLink('ko')];
-  return {date:day+' · '+location,upcoming,basis,link};
+  return {date:day.replaceAll('-', '/')+' · '+location,upcoming,basis,link};
 }
 
 // Only fields below can enter the short message, including the image and share sheet.
@@ -98,7 +101,7 @@ export function handoffDocument(day:string,terminal:Terminal,source:string|null,
       ...sourceLines(collected,checked,lang),briefingLink(lang),
     ]};
   }
-  const title=day+' '+location+(data?' 출발 예정':' 교대 인계');
+  const title=day.replaceAll('-', '/')+' '+location+(data?' 출발 예정':' 근무 전달');
   const lines:ShareDocument['lines']=[];
   if(data){
     const side=data.side==='EAST'?'동편':'서편';
