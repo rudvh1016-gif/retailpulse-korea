@@ -75,6 +75,8 @@ export interface ProductionSourceOutcome {
   providerRequests?: number;
   /** A thrown execution or partial persistence cannot authorize automatic recollection. */
   executionUncertain?: boolean;
+  /** Internal receipt for a first-page connect timeout only. */
+  a1ReservationId?: string;
   /** What the run set source_health to. */
   sourceHealth?: string;
   /** True when stored rows were left intact by a failed attempt. */

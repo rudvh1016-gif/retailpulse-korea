@@ -17,7 +17,7 @@ export function airportMidnightReaders(db: CloudflareD1RestDatabase) {
     readCoverage: (nowIso: string) => readAirportTodayCoverage(db, nowIso),
     readSnapshot: (nowIso: string) => readAirportRunSnapshot(nowIso, fetch, process.env.GITHUB_TOKEN),
     sourceBlocked: () => airportMidnightSourceBlocked(database),
-    budgetAvailable: (nowIso: string) => airportRequestBudgetAvailable(database, nowIso),
+    budgetAvailable: (nowIso: string, maximum = 125) => airportRequestBudgetAvailable(database, nowIso, maximum),
   };
 }
 

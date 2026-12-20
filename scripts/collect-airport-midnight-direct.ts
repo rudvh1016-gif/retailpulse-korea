@@ -25,12 +25,13 @@ if (!gate.allowed) {
     const database = db as unknown as D1Database;
     const result = await executeAirportMidnightDirect({
       ...airportMidnightReaders(db), env: process.env, now: () => new Date().toISOString(),
-      collectA1: async () => {
+      collectA1: async firstPage => {
         const [source] = await runSelectedProductionSources({ DB: database,
           DATA_GO_KR_SERVICE_KEY: process.env.DATA_GO_KR_SERVICE_KEY,
           A1_SHARED_REQUEST_BUDGET: true, A1_MAX_REQUESTS: 125, A1_RESCAN_TODAY: false,
+          A1_DIRECT_FIRST_PAGE: firstPage,
           A1_EXPECTED_TARGET_DATE: process.env.RPK_A1_EXPECTED_TARGET_DATE }, ['airport_recent']);
-        console.log(JSON.stringify(source));
+        console.log(JSON.stringify({ ...source, a1ReservationId: undefined }));
         // Same DB-only preparation as native A1; no holidays/A2/new provider/retention work.
         if (source.status === 'SUCCESS') console.log(JSON.stringify({ context: 'airport_composition',
           ...await collectAirportComposition(database) }));

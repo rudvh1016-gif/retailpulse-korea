@@ -278,6 +278,7 @@ export class OperationalMemory {
   async openAttemptsWithoutReceipt(sourceId: string, logicalJob: string, before: string): Promise<string[]> {
     const rows=(await this.db.prepare(`SELECT attempt_id FROM operational_recovery_attempts a
       WHERE a.source_id=? AND a.logical_job=? AND a.mode='CONTROLLED' AND a.completed_at IS NULL AND a.started_at<?
+      AND a.outcome='RECOVERY_STARTED' AND a.provider_requests IS NULL
       AND NOT EXISTS(SELECT 1 FROM operational_incident_events e WHERE e.kind='RECOVERY_STARTED' AND e.run_id LIKE '%-receipt'
         AND length(a.attempt_id)>length(e.run_id)-8
         AND substr(a.attempt_id,length(a.attempt_id)-(length(e.run_id)-8))='|'||substr(e.run_id,1,length(e.run_id)-8))

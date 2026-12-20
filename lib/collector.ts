@@ -141,6 +141,8 @@ export interface CollectorEnv {
   A1_MAX_REQUESTS?: number;
   /** Production callers reserve their scan ceiling atomically before any provider request. */
   A1_SHARED_REQUEST_BUDGET?: boolean;
+  /** The direct midnight child may move its one page-one retry to a fresh runner. */
+  A1_DIRECT_FIRST_PAGE?: 'initial' | 'continuation';
   /** One window a day rescans today's A1 even when today is already recorded. */
   A1_RESCAN_TODAY?: boolean;
   /** A queued fallback must never collect a different KST day. */

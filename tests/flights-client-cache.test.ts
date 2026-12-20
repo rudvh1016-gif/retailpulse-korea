@@ -77,3 +77,18 @@ test('repeated transport failure stays FAILED and HTTP/invalid JSON never trigge
   reads=0;globalThis.fetch=async()=>{reads++;return new Response('invalid');};assert.equal((await loadFlights('2026-11-04')).status,'FAILED');assert.equal(reads,1);
  }finally{globalThis.fetch=saved;}
 });
+
+test('the same service date cannot use a stale previous-day relation after midnight',async()=>{
+ const saved=globalThis.fetch, originalNow=Date.now;
+ let now=Date.parse('2026-12-19T23:59:59+09:00'),reads=0;
+ const day='2026-12-20';
+ Date.now=()=>now;
+ globalThis.fetch=async()=>Response.json({mode:'live-flights',serviceDateKst:day,todayKst:++reads<3?'2026-12-19':day,flights:[]});
+ try{
+  assert.equal((await loadFlights(day)).status,'OK');
+  now+=1000;
+  assert.equal((await loadFlights(day)).status,'FAILED');
+  assert.equal((await loadFlights(day)).status,'OK');
+  assert.equal(reads,3);
+ } finally {globalThis.fetch=saved;Date.now=originalNow;}
+});
