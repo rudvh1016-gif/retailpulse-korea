@@ -188,7 +188,7 @@ test('midnight stored reads are bounded at twelve, and recover on an existing sc
  await page.clock.runFor(12*60_000+100);await expect(strip).toHaveAttribute('data-state','VERIFIED_TODAY');expect(reads).toBe(13);
 });
 test('blocked browser storage still reads today and retains it in memory after failure',async({page})=>{
- await page.addInitScript(()=>{Object.defineProperty(window,'localStorage',{get(){throw new Error('unavailable');}});});
+ await page.addInitScript(()=>{sessionStorage.setItem('koretail:service-guide:entered','1');Object.defineProperty(window,'localStorage',{get(){throw new Error('unavailable');}});});
  await page.clock.install({time:new Date('2026-10-08T03:00:00Z')});await fixtures(page);await page.goto('/ko/airport');
   const notice=page.getByRole('dialog',{name:'뉴 업데이트 공지사항'});await expect(notice).toBeVisible();await notice.getByRole('button',{name:'닫기',exact:true}).click();await expect(notice).not.toBeVisible();
  const strip=page.getByTestId('airport-duty-free-exchange');await expect(strip).toHaveAttribute('data-state','VERIFIED_TODAY');

@@ -46,25 +46,36 @@ const live = {
 };
 
 function mockSite(overrides, status = 200) {
-  const pages = { ...live, ...overrides }, posts = [];
+  const pages = { ...live, ...overrides }, posts = [], reads = [], waits = [], messages = [];
+  const options = { sleep: async ms => waits.push(ms), report: line => messages.push(line) };
   async function request(url, init = {}) {
     assert.equal(init.redirect, 'error');
     if (init.method === 'POST') {
       posts.push([String(url), JSON.parse(init.body)]);
+      if (status instanceof Error) throw status;
       return new Response(null, { status });
     }
     const path = new URL(url).pathname;
     assert.equal(new URL(url).origin, origin);
     assert.equal(init.method ?? 'GET', 'GET');
+    assert.equal(init.cache, 'no-store');
+    assert.equal(new Headers(init.headers).get('accept-encoding'), 'identity');
+    reads.push(path);
+    if (Array.isArray(pages[path])) {
+      const next = pages[path].shift();
+      if (next instanceof Error) throw next;
+      return next ?? new Response(live[path]);
+    }
     return new Response(pages[path], { status: pages[path] == null ? 404 : 200 });
   }
-  return { request, posts };
+  return { request, options, posts, reads, waits, messages };
 }
 
 test('one batch uses the official endpoint and reports its status without retrying', async () => {
   for (const status of [200, 202, 429]) {
     const site = mockSite({}, status);
-    assert.equal(await submitRelease(release, site.request), status);
+    assert.equal(await submitRelease(release, site.request, site.options), status);
+    assert.deepEqual(site.waits, []);
     assert.deepEqual(site.posts, [['https://api.indexnow.org/indexnow', {
       host: 'koretaildata.com', key, urlList: paths.map(path => origin + path),
     }]]);
@@ -80,7 +91,56 @@ test('missing or mismatched production evidence prevents submission', async () =
     ...Object.keys(live).map(path => ({ [path]: null })),
   ]) {
     const site = mockSite(override);
-    await assert.rejects(submitRelease(release, site.request));
+    await assert.rejects(submitRelease(release, site.request, site.options));
     assert.deepEqual(site.posts, []);
   }
+});
+
+test('stale Worker then missing asset rechecks the deployment before the single POST', async () => {
+  const site = mockSite({
+    '/api/build': [Response.json({ sha: 'c'.repeat(40), dirty: false })],
+    [`/${key}.txt`]: [new Response('unavailable', { status: 404 })],
+  });
+  assert.equal(await submitRelease(release, site.request, site.options), 200);
+  assert.deepEqual(site.waits, [3000, 7000]);
+  assert.equal(site.reads.filter(path => path === '/api/build').length, 3);
+  assert.equal(site.posts.length, 1);
+  const output = site.messages.join(' ');
+  assert.match(output, /build.*revision.*proof.*404.*sitemap.*POST/i);
+  assert.doesNotMatch(output, new RegExp(key + '|https:|unavailable'));
+});
+
+test('preflight failures are bounded, sanitized and respect rate limits', async () => {
+  for (const [status, attempts] of [[403, 1], [429, 1], [502, 3]]) {
+    const site = mockSite({ '/sitemap.xml': Array.from({ length: 3 }, () => new Response(key, { status })) });
+    await assert.rejects(submitRelease(release, site.request, site.options), new RegExp('sitemap.*' + status));
+    assert.equal(site.waits.length, attempts - 1);
+    assert.equal(site.posts.length, 0);
+    assert.ok(!site.messages.join('').includes(key));
+  }
+  const backoff = new Response(null, { status: 503, headers: { 'Retry-After': '120' } });
+  const site = mockSite({ '/api/build': [backoff] });
+  await assert.rejects(submitRelease(release, site.request, site.options), /build HTTP 503.*No POST/);
+  assert.deepEqual(site.waits, []);
+  assert.deepEqual(site.posts, []);
+});
+
+test('a body read failure can recover without logging response or error content', async () => {
+  const broken = new Response(new ReadableStream({ start(controller) { controller.error(new Error(key)); } }));
+  const site = mockSite({ '/sitemap.xml': [broken] });
+  assert.equal(await submitRelease(release, site.request, site.options), 200);
+  assert.deepEqual(site.waits, [3000]);
+  assert.equal(site.posts.length, 1);
+  assert.match(site.messages.join(' '), /sitemap body read failed/);
+  assert.ok(!site.messages.join('').includes(key));
+});
+
+test('a transient GET may recover, an ambiguous POST failure is never replayed or logged raw', async () => {
+  const failure = new Error('transport ' + key);
+  const site = mockSite({ [`/${key}.txt`]: [failure] }, failure);
+  await assert.rejects(submitRelease(release, site.request, site.options), err =>
+    /POST.*unconfirmed/i.test(err.message) && !err.message.includes(key));
+  assert.deepEqual(site.waits, [3000]);
+  assert.equal(site.posts.length, 1);
+  assert.ok(!site.messages.join('').includes(key));
 });

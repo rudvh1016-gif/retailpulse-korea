@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import type { ShiftHistoryRow } from '../lib/shift-briefing';
 import { isValidKstDay } from '../lib/kst';
+import { readStoredJson } from '../lib/read-stored-json';
 
 /** Existing /airport-days response: terminal/hour history, not side/hour data. */
 export interface AirportHistoryPayload {
@@ -47,10 +48,10 @@ export function loadAirportHistory(date: string, refresh = false): Promise<Airpo
   if (running) return running;
   const saved = cached.get(date);
   if (saved && Date.now() - saved.at < (refresh ? 5_000 : TTL_MS)) return Promise.resolve(saved.value);
-  const request = fetch(`/api/live/airport-days?date=${encodeURIComponent(date)}`, {
-    headers: { accept: 'application/json' }, signal: AbortSignal.timeout(15_000),
-  }).then(async response => {
-    const body = response.ok ? airportHistoryPayload(await response.json(), date) : null;
+  const request = readStoredJson(`/api/live/airport-days?date=${encodeURIComponent(date)}`, {
+    headers: { accept: 'application/json' },
+  }).then(value => {
+    const body = airportHistoryPayload(value, date);
     return body ? { status: 'OK' as const, payload: body } : { status: 'FAILED' as const };
   }).catch(() => ({ status: 'FAILED' as const }));
   pending.set(date, request);

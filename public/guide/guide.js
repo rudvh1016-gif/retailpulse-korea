@@ -1,10 +1,24 @@
-// Cached introductions may still have plain home links.
-document.querySelectorAll('a[href="/ko"]').forEach((link) => {
-  link.href = "/ko?entry=glance";
-});
 try {
   sessionStorage.setItem("koretail:service-guide:session", "1");
 } catch {}
+// A service link (including a briefing, guide or installation link) is an
+// explicit choice to enter. Scrolling or closing the tour does not count.
+document.addEventListener("click", (event) => {
+  const link = event.target.closest("a[href]");
+  if (!link || link.origin !== location.origin || !/^\/ko(?:\/|$)/.test(link.pathname)) return;
+  for (const store of ["localStorage", "sessionStorage"]) {
+    try {
+      window[store].setItem("koretail:service-guide:entered", "1");
+      if (window[store].getItem("koretail:service-guide:entered") === "1") return;
+    } catch {}
+  }
+  // No storage: retain the old one-time handoff only on activation. Plain
+  // links in the document, copied addresses and crawler URLs stay canonical.
+  if (link.getAttribute("href") === "/ko") {
+    link.href = "/ko?entry=glance";
+    setTimeout(() => { link.href = "/ko"; }, 0);
+  }
+});
 const phoneViewport = matchMedia("(max-width:780px) and (min-height:540px)");
 const motionKey = "koretail:service-guide:motion";
 let handheld = false, vivid = false, preferVivid = true;

@@ -1,4 +1,5 @@
 'use client';
+import {serviceGuidePath} from '../lib/site-share';
 import {useFeatureTime} from './use-feature-time';
 import {useBusinessPreferences} from './business-preferences';
 import {AirportWeather} from './airport-weather';
@@ -93,9 +94,8 @@ function LocalizedGlance({children,briefing,date,lang}:{children:ReactNode;brief
  const active=lang==='ko'&&analysis?'rhythm':view;
  return <section className="airport-insight-shell" data-insight={active} aria-label={t('인천공항 한눈에')}>
   {lang==='ko'&&<div className="kt-hub">
-    <script dangerouslySetInnerHTML={{__html:firstVisit}}/>
     <div className="kt-app-tools">
-      <a className="kt-tools-heading kt-guide-link" href="/service-guide.html">서비스 소개<GlanceIcon name="right" size={14}/></a>
+      <a className="kt-tools-heading kt-guide-link" href={serviceGuidePath}>서비스 소개<GlanceIcon name="right" size={14}/></a>
       {view==='overview'&&<AirportWeather lang={lang} compact/>}
       <div ref={mountSettings} className="k-settings-row"/>
     </div>
@@ -142,32 +142,3 @@ function LocalizedCountries({children,date,lang}:{children:ReactNode;date?:strin
 export function AirportCountryInsights({lang,...props}:{lang:Lang;children:ReactNode;date?:string|null}){
  useFeatureTime(lang==='ja'?'passengers':undefined);
  return lang==='ko'||lang==='zh'||lang==='en'?<LocalizedCountries {...props} lang={lang}/>:props.children;}
-
-// Before hydration, including installed web apps. Keep links to a specific view intact.
-const firstVisit = `(() => {
-  if (!["/ko", "/ko/"].includes(location.pathname) || location.hash) return;
-  const key = "koretail:service-guide:entered";
-  const stores = ["localStorage", "sessionStorage"];
-  // Record entry on arrival, even when the introduction script hasn't loaded yet.
-  if (location.search === "?entry=glance") {
-    history.replaceState(history.state, "", location.pathname);
-    for (const store of stores) {
-      try {
-        window[store].setItem(key, "1");
-        if (window[store].getItem(key) === "1") break;
-      } catch { /* Keep this visit usable if both stores are blocked. */ }
-    }
-    try { sessionStorage.setItem("koretail:service-guide:session", "1"); } catch {}
-    return;
-  }
-  if (!navigator.onLine) return;
-  for (const param of new URLSearchParams(location.search).keys()) {
-    if (!/^(utm_.*|fbclid|gclid|igsh|igshid|ref|source|_gl)$/i.test(param)) return;
-  }
-  for (const store of stores) {
-    try {
-      if (window[store].getItem(key) === "1") return;
-    } catch { /* The guide can still open the home without storage. */ }
-  }
-  location.replace("/service-guide.html");
-})();`;

@@ -123,6 +123,7 @@ test('an unreadable or foreign saved value falls back to the whole day', async (
 test('blocked storage keeps the chosen hours for the visit and says so', async ({ page }) => {
   await page.addInitScript(() => {
     const deny = () => { throw new DOMException('blocked', 'SecurityError'); };
+    sessionStorage.setItem('koretail:service-guide:entered','1');
     Object.defineProperty(window, 'localStorage', { configurable: true, get: () => ({ getItem: deny, setItem: deny, removeItem: deny, key: deny, clear: deny, length: 0 }) });
   });
   const prep = await open(page);

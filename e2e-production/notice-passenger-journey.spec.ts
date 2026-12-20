@@ -19,7 +19,7 @@ for(const width of [390,1440])test(`notice passenger journey · real click and v
  await first.close();
  await page.goto('/ko');await expectKoreanUpdateNotice(page);
  await expect(page.locator('dialog[open] .update-notice-items > .notice-logo:first-child')).toBeVisible();
- await expect(page.locator('dialog[open] [data-notice-item="service-guide"] a')).toHaveAttribute('href','/service-guide.html');
+ await expect(page.locator('dialog[open] [data-notice-item="service-guide"] a')).toHaveAttribute('href','/service-guide');
  await clickPassengerNotice(page,width);const target=await expectPassengerNoticeLanding(page,info);
  const reply=await page.request.get('/api/live/airport-passenger-stats');expect(reply.ok()).toBe(true);
  const stats=await reply.json(),month=stats.current?.ROUTE_COUNTRY_PASSENGERS;

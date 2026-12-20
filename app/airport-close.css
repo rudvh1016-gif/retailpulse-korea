@@ -1,3 +1,11 @@
+@font-face {
+  font-family: 'KORETAIL Report';
+  src: url('/fonts/koretail-report-v1.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 .ac-notice,
 .ac-dialog {
   --ac-ink: var(--k-ink, #121e35);
@@ -223,9 +231,6 @@
 .ac-dialog .ac-tabs button[aria-pressed='true'] {
   color: var(--ac-link);
 }
-.ac-dialog .ac-tabs button[data-tab='T1'][aria-pressed='true'] {
-  color: var(--ac-down);
-}
 .ac-tabs::after {
   content: '';
   position: absolute;
@@ -238,9 +243,6 @@
   transition:
     transform 0.24s cubic-bezier(0.2, 0.78, 0.24, 1),
     background 0.2s;
-}
-.ac-tabs:has([data-tab='T1'][aria-pressed='true'])::after {
-  background: var(--ac-down);
 }
 .ac-content {
   flex: 1;
@@ -285,7 +287,7 @@
 }
 .ac-hero {
   border-radius: 20px;
-  background: linear-gradient(115deg, #e8f6ff 0%, #cce8ff 93%);
+  background: #f5f7fa;
   padding: 15px 17px;
   margin-top: 17px;
 }
@@ -295,6 +297,7 @@
   font-weight: 650;
 }
 .ac-total {
+  color: var(--ac-link);
   font-size: 37px;
   font-weight: 740;
   letter-spacing: -0.04em;
@@ -369,82 +372,60 @@
   margin: 1px 0 5px;
 }
 .ac-dialog .ac-body h3.ac-topic {
+  justify-content: flex-start;
+  gap: 7px;
   align-items: center;
-  min-height: 50px;
+  min-height: 42px;
   margin-bottom: 0;
-  border-radius: 0 14px 0 0;
-  background: linear-gradient(103deg, transparent 32%, #eff8ff 67%, #d6ecff);
+}
+.ac-topic, .ac-lead {
+  background: linear-gradient(100deg, transparent 40%, #edf6ff);
+  border-radius: 0 14px 14px 0;
 }
 .ac-topic small {
   margin-left: 5px;
 }
 .ac-scene {
-  display: block;
-  flex: 0 0 auto;
-  width: 96px;
-  height: 54px;
-  overflow: hidden;
+  display: inline-flex;
+  flex: none;
   pointer-events: none;
+  order: 1;
+  margin-inline: auto 10px;
 }
+/* Kori poses in one transparent strip: backpack, notebook, shopping bag. */
 .ac-art {
   display: block;
-  width: 100%;
-  height: 100%;
-  background: center / contain no-repeat;
+  width: 40px;
+  height: 60px;
+  background: url('/visuals/kori/close-poses.webp') left center / 300% 100% no-repeat;
 }
-.ac-art[data-art='routes'] {
-  background-size: auto 89%;
-  background-image: url('/visuals/route-passengers/aircraft-320.webp');
+.ac-art[data-art='gates'] { background-position: center; }
+.ac-art[data-art='passengers'] { background-position: right center; }
+.ac-dialog .ac-body .ac-top button {
+  color: var(--ac-muted);
 }
-.ac-art[data-art='gates'] {
-  background-image: url('/visuals/gates/gate-center-192.webp');
-}
-.ac-art[data-art='passengers'] {
-  background-image: url('/visuals/prep-symbols/v2/crowd-320.webp');
-}
-.ac-report .ac-scene {
+.ac-lead {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 12px;
-  width: 100%;
-  height: 57px;
-  margin: 5px 0 9px;
-  overflow: visible;
-  background: radial-gradient(ellipse 80px 41px at center, #e2f2ff, transparent 92%);
-  user-select: none;
+  gap: 6px;
+  margin-bottom: 5px;
+  font-size: 15px;
+  font-weight: 690;
+  line-height: 1.55;
 }
-.ac-report .ac-scene::before,
-.ac-report .ac-scene::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: linear-gradient(to right, transparent, #c4dcf6);
-  transform-origin: right;
+.ac-lead strong {
+  white-space: nowrap;
+  color: var(--ac-link);
+  font-size: 17px;
+  font-weight: 730;
 }
-.ac-report .ac-scene::after {
-  background: linear-gradient(to left, transparent, #c4dcf6);
-  transform-origin: left;
+.ac-lead small {
+  font-size: 12px;
+  font-weight: 450;
+  color: var(--ac-muted);
 }
-.ac-report .ac-art {
-  width: 88px;
-  height: 56px;
-  border-radius: 18px;
-  transform-origin: center bottom;
-}
-.ac-report .ac-art[data-art='routes'] {
-  transform-origin: center;
-  --ac-arrival: translate(-32px, 13px) rotate(24deg) scale(0.84);
-}
-.ac-report .ac-art[data-art='gates'] {
-  --ac-arrival: translateY(11px) scale(0.93);
-  --ac-delay: 100ms;
-}
-.ac-report .ac-art[data-art='passengers'] {
-  background-size: auto 112%;
-  background-position: 50% 80%;
-  --ac-arrival: translateY(4px) scale(0.7);
-  --ac-delay: 160ms;
+.ac-report .ac-scene {
+  --ac-arrival: translateY(3px);
 }
 .ac-dialog .ac-table {
   width: 100%;
@@ -480,31 +461,49 @@
   font-weight: 550;
   padding: 8px 0;
 }
-.ac-dialog .ac-table td:nth-child(2),
-.ac-table [data-tone] {
+.ac-dialog .ac-table [data-tone],
+.ac-dialog .ac-compare [data-tone] {
+  color: var(--ac-muted);
+  font-weight: 500;
+}
+.ac-dialog .ac-table td:nth-child(2) {
   font-weight: 660;
 }
 .ac-report {
+  /* The shared Korean type layer reads this variable on every paragraph and span. */
+  --kr-type: 'KORETAIL Report', var(--font-ui, system-ui);
   margin-top: 18px;
   border-top: 1px solid var(--ac-line);
+  font-family: var(--kr-type);
+}
+@layer airportType {
+  .ac-dialog .ac-report p {
+    font-weight: 450 !important;
+    letter-spacing: -0.015em !important;
+  }
+  .ac-dialog .ac-report p:first-child {
+    font-weight: 690 !important;
+  }
 }
 .ac-dialog .ac-report p {
   white-space: pre-line;
   display: flow-root;
-  font-size: 15px;
-  line-height: 1.75;
-  margin: 15px 0;
+  font-size: 14px;
+  line-height: 1.7;
+  margin: 11px 0;
   color: var(--ac-ink);
 }
 .ac-dialog .ac-report p:first-child {
-  font-weight: 690;
   margin-bottom: 0;
 }
 .ac-dialog .ac-report p:has(.ac-scene) {
-  margin-top: 19px;
+  margin-top: 16px;
+  padding-top: 0;
 }
 .ac-dialog .ac-report p:first-child + p {
-  margin-top: 7px;
+  margin-top: 12px;
+  padding-top: 0;
+  border: 0;
 }
 .ac-dialog .ac-report p:last-of-type {
   font-size: 12px;
@@ -512,12 +511,11 @@
   padding-top: 14px;
   border-top: 1px solid var(--ac-line);
 }
-.ac-report [data-tone] {
-  font-weight: 650;
+.ac-dialog .ac-report [data-tone] {
+  color: inherit;
+  font-weight: 530;
 }
-.ac-report :is([data-tone='up'], [data-tone='down']) {
-  white-space: nowrap;
-}
+.ac-dialog .ac-report p { text-wrap: pretty; }
 .ac-dialog .ac-report textarea {
   width: 100%;
   min-height: 8em;
@@ -590,9 +588,6 @@
   .ac-notice .ac-summary {
     font-size: 15px;
   }
-  .ac-topic .ac-scene {
-    width: 78px;
-  }
   .ac-headline {
     font-size: 17px;
   }
@@ -639,10 +634,8 @@
   .ac-report .ac-scene[data-reveal='waiting'] {
     opacity: 0;
   }
-  .ac-report .ac-scene[data-reveal='shown']::before,
-  .ac-report .ac-scene[data-reveal='shown']::after,
   .ac-report .ac-scene[data-reveal='shown'] .ac-art {
-    animation: ac-arrive 560ms cubic-bezier(0.22, 0.68, 0.28, 1) var(--ac-delay, 0ms) backwards;
+    animation: ac-arrive 240ms ease-out backwards;
   }
   .ac-dialog[open] {
     animation: ac-open 0.24s cubic-bezier(0.18, 0.8, 0.32, 1);

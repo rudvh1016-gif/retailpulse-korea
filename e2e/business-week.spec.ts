@@ -95,6 +95,7 @@ test('the removed feeling entry preserves existing device records and the weekly
 test('the weekly review remains available with the removed entry and blocked storage', async ({ page }) => {
   await page.addInitScript(() => {
     const deny = () => { throw new DOMException('blocked', 'SecurityError'); };
+    sessionStorage.setItem('koretail:service-guide:entered','1');
     Object.defineProperty(window, 'localStorage', { configurable: true, get: () => ({ getItem: deny, setItem: deny, removeItem: deny, key: deny, clear: deny, length: 0 }) });
   });
   const prep = await open(page);

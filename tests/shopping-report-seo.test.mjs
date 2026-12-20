@@ -28,7 +28,11 @@ test('shopping report share previews describe its own content using an existing 
   for (const name of ['og:title', 'twitter:title']) assert.deepEqual(meta(name), [title]);
   for (const name of ['og:description', 'twitter:description']) assert.deepEqual(meta(name), [description]);
   assert.deepEqual(meta('og:locale'), ['ko_KR']);
-  assert.deepEqual(meta('twitter:card'), ['summary_large_image']);
+  assert.deepEqual(meta('og:image'), ['https://koretaildata.com/icon-512-20261216.png']);
+  assert.deepEqual(meta('og:image:width'), ['512']);
+  assert.deepEqual(meta('og:image:height'), ['512']);
+  assert.ok(head.includes('rel="icon" href="/icon-192-20261216.png"'));
+  assert.deepEqual(meta('twitter:card'), ['summary']);
   const image = meta('og:image')[0];
   assert.ok(image?.startsWith('https://koretaildata.com/'));
   assert.ok(existsSync(`public${new URL(image).pathname}`));

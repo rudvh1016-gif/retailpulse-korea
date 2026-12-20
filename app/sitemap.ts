@@ -19,7 +19,7 @@ function localeAlternates(slug?: SeoSlug, area?: (typeof tourismDeskAreas)[numbe
 }
 
 /**
- * lastModified is intentionally omitted. A scheduled collection or the current
+ * Dynamic pages omit lastModified. A scheduled collection or the current
  * KST date does not prove that a page changed: sources can be stale, unchanged
  * or unavailable. Restore this optional field only with a persisted timestamp
  * for a significant change to that page's actual content, not request/build time.
@@ -43,7 +43,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   ]),
     // Cloudflare redirects /service-guide.html to the extensionless Korean page.
-    { url: `${siteOrigin}/service-guide` },
+    // Static introduction: the source explanation and canonical links changed
+    // in ff39576 and cccc911 on this date. Review on material editorial edits.
+    { url: `${siteOrigin}/service-guide`, lastModified: "2026-12-20" },
     // This static report exists only in Korean. Do not invent translations or lastmod.
     { url: `${siteOrigin}/shopping-report/` },
     ...airportTravelGuidePaths.map(path=>({url:siteOrigin+path,changeFrequency:"weekly" as const})),

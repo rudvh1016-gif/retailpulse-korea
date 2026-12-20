@@ -1,4 +1,5 @@
 'use client';
+import {serviceGuidePath} from '../lib/site-share';
 import {useLayoutEffect,useRef,useState} from 'react';
 import Link from 'next/link';
 import {usePathname} from 'next/navigation';
@@ -47,6 +48,7 @@ export default function UpdateNotice({lang}:{lang:string}){
   const close=()=>{if(node.open){node.close();setChange(null);}unlock();};
   const reconcile=()=>{
    window.clearTimeout(timer);
+   if(!explicitOpen&&document.documentElement.dataset.koretailIntro){close();return;}
    if(!explicitOpen&&isShiftShortcut(window.location.pathname,window.location.search)){close();return;}
    const until=noticeDeadline(read('localStorage',UPDATE_NOTICE_UNTIL_KEY,untilFallback),Date.now());
    if(!explicitOpen&&read('sessionStorage','koretail:service-guide:session',null)==='1'){close();return;}
@@ -102,7 +104,7 @@ export default function UpdateNotice({lang}:{lang:string}){
     </summary>
     <div className="t2-guide"><CounterGuide change={change}/></div>
    </details>}
-   {locale==='ko'&&<NoticeRow item="service-guide" icon="board" href="/service-guide.html"
+   {locale==='ko'&&<NoticeRow item="service-guide" icon="board" href={serviceGuidePath}
      copy={['서비스 소개',null,'서비스 소개 보기']} onNavigate={()=>dismiss.current(false)}/>}
    <NoticeRow item="checkpoint-waits" icon="clock" href={`/${locale}/airport#airport-checkpoints-title`} copy={c.waits} onNavigate={()=>dismiss.current(false)}/>
    {'brief' in c&&<NoticeRow item="shift-briefing" icon="tasks" href={`/${locale}?insight=briefing`} copy={c.brief} onNavigate={()=>dismiss.current(false)}/>}
