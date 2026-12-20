@@ -22,7 +22,8 @@ function approvedPolicy(raw: unknown): Policy | null {
   try {
     const data = JSON.parse(raw);
     if (data?.publish !== true || data?.scope !== 'web-iphone') return null;
-    if (fields.some(key => typeof data[key] !== 'string' || !data[key].trim())) return null;
+    if (fields.some(key => typeof data[key] !== 'string' || !data[key].trim()
+      || /\[(?:공개 전[^\]]*|[^\]]*확인 필요)\]/u.test(data[key]))) return null;
     if (data.operator.length > 100 || !/^[A-Za-z0-9._-]{1,80}$/.test(data.version)
       || !isMailbox(data.email)
       || !/^\d{4}-\d{2}-\d{2}$/.test(data.effectiveDate)
@@ -44,6 +45,7 @@ async function publicationRecord() {
     const { env } = await import('cloudflare:workers');
     return {
       policy: 'KORETAIL_PUBLIC_PRIVACY_POLICY' in env ? env.KORETAIL_PUBLIC_PRIVACY_POLICY : undefined,
+      operator: 'KORETAIL_PUBLIC_SUPPORT_OPERATOR' in env ? env.KORETAIL_PUBLIC_SUPPORT_OPERATOR : undefined,
       support: 'KORETAIL_PUBLIC_SUPPORT_EMAIL' in env ? env.KORETAIL_PUBLIC_SUPPORT_EMAIL : undefined,
     };
   } catch {
@@ -52,17 +54,23 @@ async function publicationRecord() {
   }
 }
 
-function contact(policy: Policy | null, email: string | null) {
+function contact(policy: Policy | null, email: string | null, operator: string) {
   return email
     ? `<h2>문의 및 개인정보 요청</h2>
-<p>${policy ? '운영자 ' + policy.operator + ' · ' : '코리테일 문의 · '}<a href="mailto:${email}">${email}</a></p>
+<p>${operator ? '운영자 ' + operator + ' · ' : '코리테일 문의 · '}<a href="mailto:${email}">${email}</a></p>
+${policy ? '' : '<p>문의에 답하기 위해 보내신 이메일 주소와 내용을 확인합니다. 문의 처리에 더 이상 필요하지 않은 메일과 답변은 지체 없이 삭제합니다. 다른 법령에 따라 보관해야 할 때는 해당 기간 동안 별도로 보관합니다.</p>'}
 <p>오류가 난 화면 이름과 발생한 순서만 적어 주세요. 고객 정보, 여권, 항공권, 근무표나 백업 파일은 보내지 마세요.</p>
 <p>열람·정정·삭제 및 처리 정지는 위 메일로 요청하세요. 개인 자료를 공개 게시판에 남기지 마세요.</p>`
     : `<h2>개인정보 문의</h2>
 <p>개인정보 문의를 받을 비공개 연락처는 아직 이 페이지에 표시되지 않습니다. 공개 오류 게시판에 개인정보나 권리 행사에 필요한 자료를 올리지 마세요.</p>`;
 }
 
-function privacy(policy: Policy | null, email: string | null) {
+function iphoneStorage() {
+  return `<p>모바일 웹과 같은 화면을 사용하는 iPhone 앱은 근무 설정과 인계·본사 보고 양식, 당일 예보를 기기에 저장합니다. Safari와 앱은 저장 공간이 서로 다릅니다. 근무 브리핑에서 지울 양식을 고르고 ‘이 양식 삭제’를 누르면 그 양식과 날짜별 내용이 삭제됩니다.</p>
+<p>앱에 저장된 자료 전체를 지우려면 필요한 자료를 먼저 별도로 보관하세요. 이 버전은 앱 안에 ‘기기 데이터 초기화’ 버튼이 없습니다. 설정 → 일반 → iPhone 저장 공간에서 코리테일을 선택하고 ‘앱 삭제’를 누르면 앱도 함께 삭제됩니다. ‘앱 정리하기’는 문서와 데이터를 남깁니다. 다른 앱에 저장하거나 공유한 사본은 별도로 삭제하세요. <a href="https://support.apple.com/ko-kr/108429">Apple 저장 공간 안내</a></p>`;
+}
+
+function privacy(policy: Policy | null, email: string | null, operator: string) {
   return `${policy ? `<p>시행일 ${policy.effectiveDate} · 버전 ${policy.version}</p>
 <h2>처리 항목과 목적</h2><p>${policy.processing}</p>
 <h2>보관 기간과 파기</h2><p>${policy.retention}</p>
@@ -85,17 +93,19 @@ function privacy(policy: Policy | null, email: string | null) {
 <p><a href="/ko/more#analytics-consent-title">더보기에서 선택적 이용 통계 변경</a></p>
 <p>끄면 새로운 Google Analytics 이용 통계 전송을 중단합니다. 브라우저 저장이 차단되면 이 선택은 현재 탭에서만 적용됩니다. 끄기 전에 보낸 자료는 이 설정으로 삭제되지 않습니다. 사이트 저장 데이터를 삭제하면 통계 선택도 초기화됩니다.</p>
 <h2>iPhone 근무 앱</h2>
-<p>근무 설정과 준비 항목, 저장한 예보는 iPhone에 보관합니다. 근무지는 직접 선택합니다. 근무 설정에서 ‘기기 데이터 초기화’를 누르면 이 자료를 지울 수 있습니다. 웹의 Google Analytics 설정은 앱과 별개입니다.</p>
+${iphoneStorage()}
+<p>앱은 처음 실행할 때 이용 통계를 사용하지 않습니다. Safari의 통계 선택은 앱에 적용되지 않습니다. 저장된 공개 예보는 한국 시간으로 당일에만 보여 줍니다.</p>
 <h2>자료 요청과 외부 서비스</h2>
 <p>자료를 읽을 때 조회 날짜와 같은 요청 조건, IP 주소 등 통신 정보가 처리될 수 있습니다. 서비스 제공과 오류 확인에 Cloudflare를 이용합니다. 웹에서는 Cloudflare의 방문 통계가 별도로 처리될 수 있습니다.</p>
 <p>웹의 브리핑 공유 문구에는 근무시간과 구역 등이 들어갈 수 있습니다. 보내기 전에 내용을 확인하세요. 공유한 자료는 받는 사람과 선택한 서비스에 남을 수 있습니다. 외부 링크를 열면 해당 사이트의 방침이 적용됩니다.</p>
-${contact(policy, email)}`;
+${contact(policy, email, operator)}`;
 }
 
-function support(policy: Policy | null, email: string | null) {
+function support(policy: Policy | null, email: string | null, operator: string) {
   return `<h2>근무시간으로 조회하기</h2>
-<p>웹의 <a href="/ko?insight=briefing">내 근무 브리핑</a>에서 터미널과 근무시간을 선택하세요. iPhone 앱에서는 근무 설정을 저장한 뒤 ‘근무 브리핑’을 확인하세요.</p>
-<p>시간대만 지우려면 ‘설정 변경’에서 저장한 시간대를 선택하고 시간 삭제를 누르세요. 현재 근무 조건은 유지됩니다. 웹의 전체 초기화는 필요한 여행 기록을 백업한 뒤 브라우저에서 이 사이트의 저장 데이터를 지우세요. iPhone 앱은 근무 설정에서 ‘기기 데이터 초기화’를 누르세요.</p>
+<p>모바일 웹과 iPhone 앱의 <a href="/ko?insight=briefing">내 근무 브리핑</a>에서 터미널과 근무시간을 선택하세요.</p>
+<p>시간대만 지우려면 ‘설정 변경’에서 저장한 시간대를 선택하고 시간 삭제를 누르세요. 현재 근무 조건은 유지됩니다. 웹의 전체 초기화는 필요한 여행 기록을 백업한 뒤 브라우저에서 이 사이트의 저장 데이터를 지우세요.</p>
+${iphoneStorage()}
 <h2>예보와 자료 시각 확인하기</h2>
 <p>‘공항현황’에서 출국장 관측 시각과 단위를 확인하세요. 시간대별 예상 출국객은 실제 출국 인원 및 출국장 대기시간과 다를 수 있습니다. 탑승동은 T1과 같은 출국장 예보를 사용합니다.</p>
 <p>‘국가별 흐름’의 목적지는 승객의 국적과 다릅니다. 출발 예정편 수는 매장 방문객 수나 매출을 뜻하지 않습니다. 면세환율은 실제 결제 전에 해당 면세점의 적용 기준을 확인하세요.</p>
@@ -106,20 +116,26 @@ function support(policy: Policy | null, email: string | null) {
 <li><a href="https://www.data.go.kr/data/15140153/openapi.do">항공편 운항 정보</a></li>
 <li><a href="https://www.data.go.kr/data/15148225/openapi.do">T1 출국장 혼잡도</a></li>
 <li><a href="https://www.data.go.kr/data/15161098/openapi.do">T2 출국장 혼잡도</a></li>
-<li><a href="https://www.data.go.kr/data/15084084/openapi.do">기상청 단기예보</a></li></ul>
-${contact(policy, email)}
+<li><a href="https://www.data.go.kr/data/15059455/openapi.do">기상청 항공기상전문 · 인천공항 관측</a></li>
+<li><a href="https://www.data.go.kr/data/15084084/openapi.do">기상청 단기예보</a> · 공공누리 제1유형</li></ul>
+<p>날씨 옆에 예보 표시가 있으면 인천공항 주변의 해당 시간대 예측값입니다. 기상청 자료에서 기온과 하늘 상태를 골라 숫자와 아이콘으로 표시합니다.</p>
+<h2>면세환율 기준</h2>
+<p>신라인터넷면세점의 미국 달러 기준 환율을 표시합니다. 다른 면세점이나 오프라인 매장의 결제 환율은 다를 수 있습니다. 화면 상단에서 면세환율을 누르면 적용일과 출처를 확인할 수 있습니다.</p>
+${contact(policy, email, operator)}
 <h2>일반 오류 제보</h2>
 <p>GitHub 계정이 있으면 화면 이름과 오류가 발생한 순서를 공개로 제보할 수 있습니다. 누구나 글을 볼 수 있습니다. 이름, 연락처, 근무표, 여권·항공권, 고객 정보, 화면 사진이나 백업 파일은 올리지 마세요.</p>
 <a href="https://github.com/rudvh1016-gif/retailpulse-korea/issues" rel="noreferrer">공개 오류 게시판 열기</a>`;
 }
 
-export async function serviceDocument(page: Page, raw?: unknown, mailbox?: unknown): Promise<Response> {
-  const record = raw === undefined && mailbox === undefined
+export async function serviceDocument(page: Page, raw?: unknown, mailbox?: unknown, publicOperator?: unknown): Promise<Response> {
+  const record = raw === undefined && mailbox === undefined && publicOperator === undefined
     ? await publicationRecord()
-    : { policy: raw, support: mailbox };
+    : { policy: raw, support: mailbox, operator: publicOperator };
   const policy = approvedPolicy(record.policy);
   // A standalone mailbox can never enable the policy, operator name, or draft fields.
   const email = policy?.email ?? (isMailbox(record.support) ? record.support : null);
+  const operator = policy?.operator ?? (typeof record.operator === 'string' &&
+    /^[\uAC00-\uD7A3A-Za-z][\uAC00-\uD7A3A-Za-z .-]{0,99}$/.test(record.operator) ? escapeText(record.operator.trim()) : '');
   const privacyTitle = policy ? '개인정보처리방침' : '개인정보 처리 안내';
   const title = page === 'support' ? '도움말 및 문의' : privacyTitle;
   const html = `<!doctype html>
@@ -139,7 +155,7 @@ p{margin:.4rem 0;white-space:pre-line}ul{padding-left:1.2rem}
 </style></head>
 <body data-policy="${policy ? 'published' : 'information'}" data-contact="${email ? 'available' : 'unavailable'}">
 <header><a href="/ko"><strong>KORETAIL</strong></a><a href="#content">본문으로</a></header>
-<main id="content"><h1>${title}</h1>${page === 'privacy' ? privacy(policy, email) : support(policy, email)}</main>
+<main id="content"><h1>${title}</h1>${page === 'privacy' ? privacy(policy, email, operator) : support(policy, email, operator)}</main>
 <footer><a href="/ko">한눈에</a>${page === 'privacy' ? '<a href="/support">도움말 및 문의</a>' : `<a href="/privacy">${privacyTitle}</a>`}</footer>
 </body></html>`;
   return new Response(html, { headers: {

@@ -80,6 +80,8 @@ test('standalone support never publishes a draft, operator or policy status', as
     for (const raw of [null, draft, '{']) {
       const html = await (await serviceDocument(page, raw, 'help+app@example.test')).text();
       assert.match(html, /data-policy="information" data-contact="available"/);
+      assert.doesNotMatch(html, /운영자 코리테일/);
+      assert.match(html, /지체 없이 삭제/);
       assert.equal(html.split('mailto:').length, 2);
       assert.ok(html.includes('href="mailto:help+app@example.test">help+app@example.test</a>'));
       assert.doesNotMatch(html, /desk@|Example &|unsafe|<h1>개인정보처리방침<\/h1>/);
@@ -87,7 +89,7 @@ test('standalone support never publishes a draft, operator or policy status', as
     const full = await (await serviceDocument(page, JSON.stringify(approved), 'help@example.test')).text();
     assert.match(full, /data-policy="published" data-contact="available"/);
     assert.match(full, /mailto:desk@koretail\.test/);
-    assert.doesNotMatch(full, /help@example/);
+    assert.doesNotMatch(full, /help@example|지체 없이 삭제/);
   }
 });
 
@@ -98,5 +100,50 @@ test('invalid mailbox values do not render as links or HTML', async () => {
     const html = await (await serviceDocument('support', null, value)).text();
     assert.match(html, /data-contact="unavailable"/);
     assert.doesNotMatch(html, /mailto:|<script>/);
+  }
+});
+
+test('shared mobile screens explain real iPhone deletion controls and keep exported copies distinct', async () => {
+  for (const page of ['support', 'privacy'] as const) {
+    for (const policy of [undefined, JSON.stringify(approved)]) {
+      const body = await (await serviceDocument(page, policy, approved.email)).text();
+      for (const term of ['이 양식 삭제', 'Safari', '앱 삭제', '앱 정리하기', '공유한 사본', '기기 데이터 초기화']) {
+        assert.ok(body.includes(term), page + ' ' + term);
+      }
+      assert.doesNotMatch(body, /근무 설정에서 ‘기기 데이터 초기화’/);
+      assert.match(body, /https:\/\/support.apple.com\/ko-kr\/108429/);
+    }
+  }
+});
+
+test('public operator requires separate opt-in and a valid mailbox, and cannot override a published policy', async () => {
+  for (const page of ['support','privacy'] as const) {
+    const render = async (email: string, operator: string, raw: string|null = null) =>
+      (await serviceDocument(page,raw,email,operator)).text();
+    const html = await render('help@example.test','홍길동');
+    assert.match(html,/운영자 홍길동 · <a href="mailto:help@example.test"/);
+    assert.doesNotMatch(html,/30일 이내|data-policy="published"/);
+    assert.doesNotMatch(await render('invalid','홍길동'),/홍길동/);
+    assert.doesNotMatch(await render('help@example.test','<b>홍길동<\/b>'),/홍길동/);
+    assert.doesNotMatch(await render('help@example.test','홍길동',JSON.stringify(approved)),/홍길동/);
+  }
+});
+
+test('help separates observed and forecast weather and identifies the online exchange rate', async () => {
+  const html = await (await support()).text();
+  for (const id of ['15059455', '15084084']) assert.ok(html.includes('https://www.data.go.kr/data/' + id + '/openapi.do'));
+  assert.match(html, /인천공항 관측/);
+  assert.match(html, /예보 표시/);
+  assert.match(html, /신라인터넷면세점/);
+  assert.match(html, /오프라인 매장/);
+});
+
+test('publication flag cannot accidentally publish unfinished policy fields', async () => {
+  for (const page of ['privacy', 'support'] as const) {
+    for (const overseas of ['[공개 전 서비스별 이전 국가 확인]', '[접속 기록 보관·파기 기간 확인 필요]']) {
+      const text = await (await serviceDocument(page, JSON.stringify({...approved, overseas}))).text();
+      assert.match(text, /data-policy="information"/);
+      assert.ok(!text.includes(overseas) && !text.includes(approved.email));
+    }
   }
 });

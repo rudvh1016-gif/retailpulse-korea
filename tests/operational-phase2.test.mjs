@@ -296,6 +296,20 @@ approvedCanonicalPatches['wrangler.production.jsonc']=[[`,\n        {
           "database_id": "42373a40-b6a1-45b5-9d0e-c100b4867663",
           "migrations_dir": "db/a4-overflow-migrations"
         }`,''],[',\n        "RPK_A4_OVERFLOW_READS": "true"','']];
+// Match the complete privacy block exactly. Keep every other byte under the existing lock.
+approvedCanonicalPatches['wrangler.production.jsonc'].unshift([
+ `  "observability": {
+    "enabled": true,
+    "redact_query_string": true,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": false
+    },
+    "traces": {
+      "enabled": false
+    }
+  }`, '  "observability": { "enabled": true }'
+]);
 // Owner approved the Korean holiday provider replacement and deploy (2026-12-09 KST).
 // Reverse only the exact approved holiday edits; all unrelated bytes stay locked.
 const krHolidayPatches=JSON.parse(readFileSync('tests/fixtures/kr-official-holiday-approved-patches.json','utf8'));
