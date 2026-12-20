@@ -268,7 +268,7 @@ function CloseArt({ kind }: { kind: CloseArtwork }) {
         divider.dataset.reveal = 'shown';
         return;
       }
-      const start = kind === 'routes' ? 'translate(-14px, 7px)' : 'translateY(7px)';
+      const start = 'translateY(4px)';
       stop = animateChoice(node, [{ opacity: 0.35, transform: start }, { opacity: 1, transform: 'none' }], REVEAL_MS);
     }, { root: node.closest('.ac-content'), threshold: 0.35 });
     observer.observe(divider ?? node);
@@ -548,8 +548,19 @@ export function AirportClose({ scope, today }: { scope: CloseScope; today: strin
                       <div className="ac-report">
                         {report.map((line, i) => (
                           <p key={i}>
-                            {line[0]?.art && <CloseArt kind={line[0].art} />}
-                            {line.map(({ text, tone }, j) => {
+                            {line.map(({ text, tone, art, amount }, j) => {
+                              if (art) {
+                                return (
+                                  <span key={j} className="ac-lead">
+                                    <CloseArt kind={art} />
+                                    {art === 'gates' ? <span>{text.trimEnd()}</span> : <>
+                                      <span>{art === 'routes' ? '하루 출발편' : '출국 예상 여객'}</span>
+                                      <strong>{amount}</strong>
+                                      {art === 'passengers' && <small>환승 제외</small>}
+                                    </>}
+                                  </span>
+                                );
+                              }
                               const end = tone ? text.indexOf(')') + 1 : 0;
                               return (
                                 <span key={j} data-tone={tone}>
