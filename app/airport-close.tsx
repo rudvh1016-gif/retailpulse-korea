@@ -268,7 +268,7 @@ function CloseArt({ kind }: { kind: CloseArtwork }) {
         divider.dataset.reveal = 'shown';
         return;
       }
-      const start = kind === 'routes' ? 'translate(-14px, 7px)' : 'translateY(7px)';
+      const start = 'translateY(4px)';
       stop = animateChoice(node, [{ opacity: 0.35, transform: start }, { opacity: 1, transform: 'none' }], REVEAL_MS);
     }, { root: node.closest('.ac-content'), threshold: 0.35 });
     observer.observe(divider ?? node);
@@ -280,19 +280,7 @@ function CloseArt({ kind }: { kind: CloseArtwork }) {
   }, [kind]);
   return (
     <span className="ac-scene" aria-hidden="true">
-      <span className="ac-art" data-art={kind} ref={art}>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" focusable="false">
-          {kind === 'routes' && <path d="M3 21h18M3 12l3 1 5-2.7L6.8 5l2.3-1 6.5 4 3.5-1.8c2.8-1.4 4.1 1.9 1.5 3.4L6.1 17 2 13z" />}
-          {kind === 'gates' && <>
-            <rect x="2.5" y="3" width="19" height="9" rx="2" />
-            <path d="M6.5 12v9m11-9v9M10 21v-5h4v5M8 7.5h8m-2-2 2 2-2 2" />
-          </>}
-          {kind === 'passengers' && <>
-            <circle cx="9" cy="8" r="3.5" />
-            <path d="M2.5 20v-1a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v1M16 5a3.3 3.3 0 0 1 0 6.3m1.8 3A5 5 0 0 1 21.5 19v1" />
-          </>}
-        </svg>
-      </span>
+      <span className="ac-art" data-art={kind} ref={art} />
     </span>
   );
 }

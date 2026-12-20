@@ -378,35 +378,43 @@
   min-height: 42px;
   margin-bottom: 0;
 }
-.ac-topic .ac-scene { order: -1; }
+.ac-topic, .ac-lead {
+  background: linear-gradient(100deg, transparent 40%, #edf6ff);
+  border-radius: 0 14px 14px 0;
+}
 .ac-topic small {
   margin-left: 5px;
 }
 .ac-scene {
   display: inline-flex;
   flex: none;
-  color: var(--ac-muted);
   pointer-events: none;
+  order: 1;
+  margin-inline: auto 10px;
 }
-.ac-art, .ac-art svg {
+/* Kori poses in one transparent strip: backpack, notebook, shopping bag. */
+.ac-art {
   display: block;
-  width: 21px;
-  height: 21px;
+  width: 40px;
+  height: 60px;
+  background: url('/visuals/kori/close-poses.webp') left center / 300% 100% no-repeat;
 }
+.ac-art[data-art='gates'] { background-position: center; }
+.ac-art[data-art='passengers'] { background-position: right center; }
 .ac-dialog .ac-body .ac-top button {
   color: var(--ac-muted);
 }
 .ac-lead {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 3px 7px;
+  gap: 6px;
   margin-bottom: 5px;
   font-size: 15px;
   font-weight: 690;
   line-height: 1.55;
 }
 .ac-lead strong {
+  white-space: nowrap;
   color: var(--ac-link);
   font-size: 17px;
   font-weight: 730;
@@ -490,8 +498,7 @@
 }
 .ac-dialog .ac-report p:has(.ac-scene) {
   margin-top: 16px;
-  padding-top: 15px;
-  border-top: 1px solid var(--ac-line);
+  padding-top: 0;
 }
 .ac-dialog .ac-report p:first-child + p {
   margin-top: 12px;

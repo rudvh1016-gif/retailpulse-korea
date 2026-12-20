@@ -38,7 +38,17 @@ test('a full-day airport close leads with terminal movement and loads passengers
   await notice.click();
   const dialog = page.locator('dialog.ac-dialog');
   await expect(dialog).toBeVisible();
-  await expect(dialog.locator('.ac-topic .ac-art')).toHaveCount(3);
+  const poses = [/^0(?:%|px) 50%$/, '50% 50%', '100% 50%'];
+  const mascots = dialog.locator('.ac-topic .ac-art');
+  await expect(mascots).toHaveCount(3);
+  for (const [i, pose] of poses.entries()) {
+    await expect(mascots.nth(i)).toHaveCSS('background-position', pose);
+  }
+  await page.evaluate(async () => {
+    const img = new Image();
+    img.src = '/visuals/kori/close-poses.webp';
+    await img.decode();
+  });
   await expect(dialog.getByText('하루 합계', { exact: true })).toBeVisible();
   await dialog.getByRole('button', { name: '전체', exact: true }).click();
   await expect(dialog.locator('.ac-total')).toContainText('43편');
@@ -68,13 +78,14 @@ test('a full-day airport close leads with terminal movement and loads passengers
     await expect(divider.locator('.ac-art')).toHaveAttribute('data-art', topic);
     await expect(divider.locator('.ac-art')).toHaveCSS('transform', 'none');
     await expect(divider.locator('.ac-art')).toHaveCSS('opacity', '1');
-    await expect(divider.locator('svg')).toHaveCount(1);
-    await expect(divider.locator('.ac-art')).toHaveCSS('background-image', 'none');
+    await expect(divider.locator('svg')).toHaveCount(0);
+    await expect(divider.locator('.ac-art')).toHaveCSS('background-image', /kori\/close-poses\.webp/);
+    await expect(divider.locator('.ac-art')).toHaveCSS('background-position', poses[index]);
     expect(await divider.evaluate((el) => {
       const paragraph = el.parentElement!.getBoundingClientRect();
       const image = el.querySelector('.ac-art')!.getBoundingClientRect();
       const text = el.nextElementSibling!.getBoundingClientRect();
-      return Math.abs(image.left - paragraph.left) < 1 && image.right <= text.left && image.top < text.bottom;
+      return image.right <= paragraph.right && image.left >= text.right && image.top < text.bottom;
     })).toBe(true);
   }
   await expect(dialog.locator('.ac-lead strong')).toHaveText(['43편', '42명']);

@@ -97,3 +97,7 @@ KORETAIL must continue to label clearly:
 - stale / missing / degraded data
 
 The brand promise depends on evidence and transparent uncertainty, not on exaggerated confidence.
+
+## Kori mascot in airport close reports
+
+The blue bear hood with a gold plane pin is KORETAIL’s mascot logo. Use the owner’s plush character for the summary and report headings. The web adaptation in `public/visuals/kori/close-poses.webp` shows the backpack and staff badge for destinations, the notepad for gate assignments, and the shopping bag for forecast passengers. Preserve these poses when updating the layout. Keep standalone aircraft, terminal buildings and generic people icons out of these headings.
