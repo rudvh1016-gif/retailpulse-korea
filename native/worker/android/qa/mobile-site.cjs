@@ -16,7 +16,7 @@ async function capture(page,name) {
   // Browser chrome is outside this image. Keep the Android activity identity in the CI log.
   await page.screenshot({path:'device-screens/android-'+name+'.png',timeout:45000});
   // Store listing images include the entire installed app and the real Android system bars.
-  if (['home', 'briefing', 'peak', 'airport', 'countries'].includes(name)) {
+  if (['home', 'briefing', 'peak', 'airport', 'countries', 'waits'].includes(name)) {
     const frame = execFileSync('adb', ['exec-out', 'screencap', '-p'], {timeout: 20000, maxBuffer: 16 * 1024 * 1024});
     assert.equal(frame.readUInt32BE(16), 1080);
     assert.equal(frame.readUInt32BE(20), 1920);
@@ -80,7 +80,10 @@ async function run(){
     await button.click();
     await page.waitForFunction(t=>document.querySelector('button[aria-label="'+t+'"]').getAttribute('aria-pressed')==='true',terminal);
   }
-  assert(await page.getByText('출국장 대기 시간',{exact:true}).first().count());
+  const waits = page.getByRole('region', {name: '출국장 대기 시간', exact: true}).first();
+  await waits.waitFor();
+  await waits.evaluate(e => window.scrollTo({top: window.scrollY + e.getBoundingClientRect().top - innerHeight * 0.19, behavior: 'instant'}));
+  await capture(page,'waits');
   await page.getByRole('tab',{name:'내 근무 브리핑'}).click();
   await page.waitForURL(/insight=briefing/);
   const settings=page.getByTestId('shift-settings');
@@ -96,8 +99,9 @@ async function run(){
   await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
   await page.getByTestId('shift-count').evaluate(e=>window.scrollTo({top:window.scrollY+e.getBoundingClientRect().top-innerHeight*0.36,behavior:'instant'}));
   await capture(page,'briefing');
-  await page.locator('.shift-peak strong').first().evaluate(e =>
-    e.scrollIntoView({behavior: 'instant', block: 'center'}));
+  const passengerPeak = page.locator('.shift-peak').filter({hasText: '가장 붐빌 시간'}).first();
+  await passengerPeak.locator('strong').waitFor();
+  await passengerPeak.evaluate(e => e.scrollIntoView({behavior: 'instant', block: 'center'}));
   await capture(page,'peak');
   await page.goBack({waitUntil:'domcontentloaded'});
   await page.locator('#airport-insight-tab-briefing').waitFor();
