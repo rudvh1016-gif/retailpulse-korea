@@ -63,13 +63,17 @@ test('a full-day airport close leads with terminal movement and loads passengers
     await expect(divider.locator('.ac-art')).toHaveAttribute('data-art', topic);
     await expect(divider.locator('.ac-art')).toHaveCSS('transform', 'none');
     await expect(divider.locator('.ac-art')).toHaveCSS('opacity', '1');
+    await expect(divider.locator('svg')).toHaveCount(1);
+    await expect(divider.locator('.ac-art')).toHaveCSS('background-image', 'none');
     expect(await divider.evaluate((el) => {
       const paragraph = el.parentElement!.getBoundingClientRect();
       const image = el.querySelector('.ac-art')!.getBoundingClientRect();
       const text = el.nextElementSibling!.getBoundingClientRect();
-      return Math.abs(image.left + image.right - paragraph.left - paragraph.right) < 2 && image.bottom <= text.top;
+      return Math.abs(image.left - paragraph.left) < 1 && image.right <= text.left && image.top < text.bottom;
     })).toBe(true);
   }
+  await expect(dialog.locator('.ac-lead strong')).toHaveText(['43편', '42명']);
+  expect(await reportBody.evaluate(p => [...p.querySelectorAll('[data-tone]')].every(n => getComputedStyle(n).color === getComputedStyle(p).color))).toBe(true);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await dialog.getByRole('button', { name: 'T2', exact: true }).click();
   await expect(dividers).toHaveCount(3);

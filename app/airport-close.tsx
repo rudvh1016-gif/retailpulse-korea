@@ -280,7 +280,19 @@ function CloseArt({ kind }: { kind: CloseArtwork }) {
   }, [kind]);
   return (
     <span className="ac-scene" aria-hidden="true">
-      <span className="ac-art" data-art={kind} ref={art} />
+      <span className="ac-art" data-art={kind} ref={art}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" focusable="false">
+          {kind === 'routes' && <path d="M3 21h18M3 12l3 1 5-2.7L6.8 5l2.3-1 6.5 4 3.5-1.8c2.8-1.4 4.1 1.9 1.5 3.4L6.1 17 2 13z" />}
+          {kind === 'gates' && <>
+            <rect x="2.5" y="3" width="19" height="9" rx="2" />
+            <path d="M6.5 12v9m11-9v9M10 21v-5h4v5M8 7.5h8m-2-2 2 2-2 2" />
+          </>}
+          {kind === 'passengers' && <>
+            <circle cx="9" cy="8" r="3.5" />
+            <path d="M2.5 20v-1a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v1M16 5a3.3 3.3 0 0 1 0 6.3m1.8 3A5 5 0 0 1 21.5 19v1" />
+          </>}
+        </svg>
+      </span>
     </span>
   );
 }
@@ -494,7 +506,7 @@ export function AirportClose({ scope, today }: { scope: CloseScope; today: strin
         }}
       >
         {open && (
-          <div className="ac-body">
+          <div className="ac-body" data-view={page}>
             <div className="ac-top">
               <button aria-label={showingReport ? '요약본으로 돌아가기' : '한눈에로 돌아가기'} onClick={back}>
                 〈 {showingReport ? '요약본' : '한눈에'}
@@ -548,8 +560,23 @@ export function AirportClose({ scope, today }: { scope: CloseScope; today: strin
                       <div className="ac-report">
                         {report.map((line, i) => (
                           <p key={i}>
-                            {line[0]?.art && <CloseArt kind={line[0].art} />}
-                            {line.map(({ text, tone }, j) => {
+                            {line.map(({ text, tone, art }, j) => {
+                              if (art) {
+                                const lead = text.replace(/, $/, '').trimEnd();
+                                const split = lead.indexOf('(');
+                                const label = split < 0 ? lead : lead.slice(0, split);
+                                const value = label.lastIndexOf(' ') + 1;
+                                return (
+                                  <span key={j} className="ac-lead">
+                                    <CloseArt kind={art} />
+                                    {art === 'gates' ? <span>{label}</span> : <>
+                                      <span>{label.slice(0, value)}</span>
+                                      <strong>{label.slice(value)}</strong>
+                                      {split >= 0 && <small>{lead.slice(split)}</small>}
+                                    </>}
+                                  </span>
+                                );
+                              }
                               const end = tone ? text.indexOf(')') + 1 : 0;
                               return (
                                 <span key={j} data-tone={tone}>
