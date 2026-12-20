@@ -12,6 +12,9 @@ for (const width of [360, 390, 1440]) {
     await expect(page).toHaveURL(/\/service-guide(?:\.html)?$/);
     const go = page.getByRole('link',{name:'한눈에 열기'});
     await expect(go).toBeInViewport();
+    await expect(go).toHaveAttribute('href','/ko');
+    await expect(page.locator('.hero .actions .go')).toHaveAttribute('href','/ko');
+    await expect(page.locator('a[href*="entry=glance"]')).toHaveCount(0);
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
     await expect(page.locator('.hero .copy p')).toContainText('코리테일');
     const luggage=page.locator('.hero .photo img');

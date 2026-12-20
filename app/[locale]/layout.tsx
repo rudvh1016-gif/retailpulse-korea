@@ -21,12 +21,16 @@ const firstVisit = String.raw`(() => {
   // Redirects alone cannot distinguish a new visit from a saved or retired URL.
   const arrival = (!navigation || navigation.type === "navigate") &&
     (from ? from.origin !== location.origin : params.some(isTracking));
-  if (path === "/ko" && query.get("entry") === "glance") {
-    query.delete("entry");
-    history.replaceState(history.state, "", location.pathname + (query.toString() ? "?" + query : "") + location.hash);
+  const fromGuide = from?.origin === location.origin && /^\/service-guide(?:\.html)?$/.test(from.pathname);
+  const legacyEntry = query.get("entry") === "glance";
+  if (path === "/ko" && (legacyEntry || (fromGuide && !params.length && !location.hash))) {
+    if (legacyEntry) {
+      query.delete("entry");
+      history.replaceState(history.state, "", location.pathname + (query.toString() ? "?" + query : "") + location.hash);
+    }
     // The entry URL alone should not skip the tour for a new recipient.
     // When both storage and the referrer are unavailable, avoid a loop.
-    let returning = from?.origin === location.origin && /^\/service-guide(?:\.html)?$/.test(from.pathname);
+    let returning = fromGuide;
     try {
       returning = returning || sessionStorage.getItem("koretail:service-guide:session") === "1"
         || localStorage.getItem(key) === "1" || sessionStorage.getItem(key) === "1";
