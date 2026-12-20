@@ -22,7 +22,10 @@ export const metadata: Metadata = {
   other: {'koretail-build-sha':buildRevision.sha??'unavailable','koretail-build-dirty':String(buildRevision.dirty)},
   verification: {
     ...(process.env.GOOGLE_SITE_VERIFICATION?.trim() ? { google: process.env.GOOGLE_SITE_VERIFICATION.trim() } : {}),
-    ...(process.env.NAVER_SITE_VERIFICATION?.trim() ? { other: { 'naver-site-verification': process.env.NAVER_SITE_VERIFICATION.trim() } } : {}),
+    other: {
+      ...(process.env.NAVER_SITE_VERIFICATION?.trim() ? { 'naver-site-verification': process.env.NAVER_SITE_VERIFICATION.trim() } : {}),
+      ...(!isStagingDeployment && siteOrigin === "https://koretaildata.com" ? { 'msvalidate.01': "7B1CE6B3985F4C6019AEB672BA70197F" } : {}),
+    },
   },
   metadataBase: new URL(siteOrigin),
   title: pageTitle('ko'),
