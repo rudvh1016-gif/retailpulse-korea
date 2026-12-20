@@ -24,6 +24,8 @@ function approvedPolicy(raw: unknown): Policy | null {
     if (data?.publish !== true || data?.scope !== 'web-iphone') return null;
     if (fields.some(key => typeof data[key] !== 'string' || !data[key].trim()
       || /\[(?:공개 전[^\]]*|[^\]]*확인 필요)\]/u.test(data[key]))) return null;
+    // Publishing is always a separate decision. Never render draft transfer placeholders.
+    if (/미확정|미확인|미정(?:$|[\s\]])|확인\s*(?:중|필요)|검토\s*(?:중|필요)|추후\s*(?:기재|확정)|\b(?:TBD|TODO|FIXME)\b/iu.test(data.overseas)) return null;
     if (data.operator.length > 100 || !/^[A-Za-z0-9._-]{1,80}$/.test(data.version)
       || !isMailbox(data.email)
       || !/^\d{4}-\d{2}-\d{2}$/.test(data.effectiveDate)
@@ -70,6 +72,17 @@ function iphoneStorage() {
 <p>앱에 저장된 자료 전체를 지우려면 필요한 자료를 먼저 별도로 보관하세요. 이 버전은 앱 안에 ‘기기 데이터 초기화’ 버튼이 없습니다. 설정 → 일반 → iPhone 저장 공간에서 코리테일을 선택하고 ‘앱 삭제’를 누르면 앱도 함께 삭제됩니다. ‘앱 정리하기’는 문서와 데이터를 남깁니다. 다른 앱에 저장하거나 공유한 사본은 별도로 삭제하세요. <a href="https://support.apple.com/ko-kr/108429">Apple 저장 공간 안내</a></p>`;
 }
 
+function interimTransfers(email: string | null) {
+  const gmail = email?.toLowerCase().endsWith('@gmail.com');
+  return `<h2>국외 처리와 선택 방법</h2>
+<p>Cloudflare와 Google은 여러 국가에서 서비스를 운영합니다. 코리테일에서 처리하는 정보별 국외 이전 국가와 적용 근거는 아직 확정하지 못했습니다.</p>
+<p>화면을 열 때 Cloudflare가 사이트 제공과 보안을 위해 요청 주소와 IP 주소 등 통신 정보를 처리합니다. 이 연결을 차단하면 실시간 자료를 불러올 수 없습니다. Workers의 자동 호출 로그는 사용하지 않습니다. 오류 확인용 진단 기록의 기본 보관 기간은 7일입니다. 이 기간은 Cloudflare 전체 보안 기록에는 적용되지 않습니다.</p>
+<p>Google Analytics를 통한 선택적 이용 통계는 <a href="/ko/more#analytics-consent-title">더보기에서 거부</a>해도 공항 자료와 브리핑을 사용할 수 있습니다. 통계 설정은 서비스 제공에 필요한 연결에는 영향을 주지 않습니다.</p>
+${gmail ? '<p>직접 이메일을 보내면 Gmail에서 발신 주소와 문의 내용, 함께 보낸 파일을 처리합니다. 문의는 선택 사항입니다. 문의가 끝나면 받은 편지함과 보낸 편지함의 사본, 휴지통까지 삭제 대상에 포함합니다. 고객이나 동료의 개인정보는 보내지 마세요.</p>' : ''}
+<p>이용자와 법정대리인은 문의처로 처리 내역 열람, 정정, 삭제, 처리 정지 또는 동의 철회를 요청할 수 있습니다. 본인 확인에 필요한 최소 정보만 별도로 안내합니다.</p>
+<p><a href="https://www.cloudflare.com/privacypolicy/">Cloudflare 개인정보 안내</a> · <a href="https://policies.google.com/privacy?hl=ko">Google 개인정보 안내</a></p>`;
+}
+
 function privacy(policy: Policy | null, email: string | null, operator: string) {
   return `${policy ? `<p>시행일 ${policy.effectiveDate} · 버전 ${policy.version}</p>
 <h2>처리 항목과 목적</h2><p>${policy.processing}</p>
@@ -97,6 +110,7 @@ ${iphoneStorage()}
 <p>앱은 처음 실행할 때 이용 통계를 사용하지 않습니다. Safari의 통계 선택은 앱에 적용되지 않습니다. 저장된 공개 예보는 한국 시간으로 당일에만 보여 줍니다.</p>
 <h2>자료 요청과 외부 서비스</h2>
 <p>자료를 읽을 때 조회 날짜와 같은 요청 조건, IP 주소 등 통신 정보가 처리될 수 있습니다. 서비스 제공과 오류 확인에 Cloudflare를 이용합니다. 웹에서는 Cloudflare의 방문 통계가 별도로 처리될 수 있습니다.</p>
+${policy ? '' : interimTransfers(email)}
 <p>웹의 브리핑 공유 문구에는 근무시간과 구역 등이 들어갈 수 있습니다. 보내기 전에 내용을 확인하세요. 공유한 자료는 받는 사람과 선택한 서비스에 남을 수 있습니다. 외부 링크를 열면 해당 사이트의 방침이 적용됩니다.</p>
 ${contact(policy, email, operator)}`;
 }

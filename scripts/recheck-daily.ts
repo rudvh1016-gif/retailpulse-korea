@@ -1,5 +1,6 @@
 /** Optional follow-up in existing record and morning maintenance jobs. No collection, retry or scheduler. */
 import { isDeepStrictEqual } from 'node:util';
+import { readA1CardEvidence } from '../lib/a1-current-snapshot';
 import { publicAreaIds } from '../lib/areas';
 import { lookupAirline } from '../lib/airline-country';
 import { AIRPORT_STATS_SCHEMA_VERSION } from '../lib/airport-monthly-stats';
@@ -26,12 +27,24 @@ type Pending = {fingerprint:string; source_id:string; contract_version:string; l
 type Usage = {rowsRead:number; rowsWritten:number};
 const time = (value:unknown) => typeof value==='string' ? Date.parse(value) : NaN;
 
+// airport-today appends a private card witness only to collector_runs.
+// Keep the ENTIRE public detail and require exactly one current, valid witness.
+function matchesReceipt(m:SourceMeasurement) {
+  const raw=m.run?.detail, published=m.health?.detail;
+  if(typeof raw!=='string'||typeof published!=='string'||!published.trim()) return false;
+  if(raw===published) return true;
+  if(m.sourceId!==flight || !raw.startsWith(published+'; glance-v1 ') ||
+     raw.indexOf('; glance-v1 ')!==published.length || raw.lastIndexOf('; glance-v1 ')!==published.length) return false;
+  const expected=Number(/today unique physical (\d+);/.exec(published)?.[1]);
+  return expected===m.sample.length && !!readA1CardEvidence(raw,expected);
+}
+
 function freshReceipt(m:SourceMeasurement, summary:PublicSummary, day:string) {
   const {sourceId:id,run,health}=m;
   const matches=summary.sources?.filter(row=>row.sourceId===id);
   if (!run || !health || !m.runId || matches?.length!==1 || run.status!=='SUCCESS' || m.failureClass ||
     health.schema_version!==schemas[id] || health.consecutive_failures!==0 ||
-    health.status!==(id===bands?'OFFICIAL_HISTORICAL':'LIVE') || run.detail!==health.detail) return false;
+    health.status!==(id===bands?'OFFICIAL_HISTORICAL':'LIVE') || !matchesReceipt(m)) return false;
   const published=matches[0], retrieved=time(health.last_retrieved_at), generated=time(summary.generatedAt);
   return published.status===health.status && published.detail===health.detail && published.retrievedAt===health.last_retrieved_at &&
     retrieved>=Date.parse(day+'T00:00:00+09:00') && retrieved<=generated &&
@@ -107,12 +120,12 @@ function healthyEvent(db:D1Database, pending:Pending, m:SourceMeasurement, now:s
     FROM operational_incidents WHERE fingerprint=? AND last_seen=? AND current_state IN ('OPEN','DEGRADED')
     AND EXISTS (SELECT 1 FROM source_health WHERE source_id=? AND updated_at=? AND status=? AND last_retrieved_at=?
       AND schema_version=? AND consecutive_failures=0 AND detail=?)
-    AND EXISTS (SELECT 1 FROM collector_runs WHERE source_id=? AND run_id=? AND started_at=? AND finished_at=? AND status='SUCCESS')
+    AND EXISTS (SELECT 1 FROM collector_runs WHERE source_id=? AND run_id=? AND started_at=? AND finished_at=? AND status='SUCCESS' AND detail=?)
     AND NOT EXISTS (SELECT 1 FROM collector_runs WHERE source_id=? AND started_at>?)
     ON CONFLICT(event_id) DO NOTHING`).bind(pending.fingerprint+'|HEALTHY|'+m.runId,m.runId,now,
       'Daily source rechecked: newer successful receipt, bounded storage and current public projection agree',now,
       pending.fingerprint,pending.last_seen,id,health.updated_at,health.status,health.last_retrieved_at,
-      health.schema_version,health.detail,id,m.runId,run.started_at,run.finished_at,id,run.started_at);
+      health.schema_version,health.detail,id,m.runId,run.started_at,run.finished_at,run.detail,id,run.started_at);
 }
 
 function budgetReason(usage:Usage|null) {

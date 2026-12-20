@@ -392,10 +392,13 @@ export async function collectAirportFlightEnrichment(env: CollectorEnv): Promise
     await writeSourceHealth(env.DB, sourceId, "MISSING", "DATA_GO_KR_SERVICE_KEY is not configured");
     return { status: "NEEDS_KEY", records: 0 };
   }
+  // 15134279 otherwise starts the first page three days before today.
+  // Keep one page and match A1 by scheduled departure in Korea.
+  const searchDate = kstDayOf(nowIso()).replaceAll("-", "");
   const url = buildDataGoKrUrl(
     "https://apis.data.go.kr/B551177/statusOfAPaxFlt4DutyFree/getAPaxFlt4DutyFreeDepartures",
     env.DATA_GO_KR_SERVICE_KEY,
-    { type: "json", numOfRows: "100", pageNo: "1" },
+    { type: "json", numOfRows: "100", pageNo: "1", searchdtCode: "S", searchDate },
   );
   try {
     const payload = await fetchOfficialJson(url, DATA_GO_KR_LOW_CALL_POLICY);
