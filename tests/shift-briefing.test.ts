@@ -320,3 +320,33 @@ test('whole-terminal all-day comparisons use a verified exact scan even when ret
   assert.equal(buildShiftBriefing(missingDetail).current.total, 2);
   assert.equal(aggregate.peak, null);
 });
+
+import {previousDestinations} from '../lib/shift-briefing';
+import {destinationDelta} from '../lib/shift-destination-text';
+
+test('destination changes use yesterday as denominator and never invent a rate',()=>{
+  assert.equal(destinationDelta(20,17,'ko'),'+3편(+18%)');
+  assert.equal(destinationDelta(14,17,'ko'),'△ 3편(△ 18%)');
+  assert.equal(destinationDelta(2,0,'ko'),'+2편(전일 0편)');
+  assert.equal(destinationDelta(18,18,'ko'),'변동 없음');
+  assert.equal(destinationDelta(18,undefined,'ko'),'');
+  assert.equal(destinationDelta(14,17,'en'),'△ 3 flights(△ 18%)');
+  assert.equal(destinationDelta(14,17,'ja'),'△ 3便(△ 18%)');
+  assert.equal(destinationDelta(14,17,'zh'),'△ 3班(△ 18%)');
+});
+
+test('daily destination baselines require unique, verified terminal and date',()=>{
+  const prior=input({nowIso:'2026-11-02T06:00:00+09:00',hours:null,history:[history(day,hours())],flights:null});
+  const jp={date:day,scope:'T2',metric:'departure_flights',country:'JP',value:2,complete:true};
+  assert.equal(previousDestinations(prior,['JP'],[jp]).get('JP'),2);
+  for(const bad of [[jp,jp],[{...jp,date:'2026-10-31'}],[{...jp,scope:'T1'}],[{...jp,complete:false}],[{...jp,value:3}]])
+    assert.equal(previousDestinations(prior,['JP'],bad).size,0);
+});
+
+test('previous shift excludes other times, cancelled flights and codeshares; missing rows are not zero',()=>{
+  const a=row('a','07:00','T2','250',{airportCode:'NRT'});
+  const prior=withFlights([a,a,row('b','08:00','T2','250',{airportCode:'PVG'}),row('c','15:00'),
+    row('d','08:00','T2','250',{status:'cancelled'})],{nowIso:'2026-11-02T06:00:00+09:00',history:[history(day,hours())]});
+  assert.deepEqual([...previousDestinations(prior,['JP','CN','US'])],[['JP',1],['CN',1],['US',0]]);
+  assert.equal(previousDestinations({...prior,flights:{...prior.flights!,flights:[a]}},['JP']).size,0);
+});

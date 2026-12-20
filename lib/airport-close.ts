@@ -1,6 +1,6 @@
 import { formatChangeRate, formatCountChange } from './change-rate';
 import { kstDayOf, kstNowIsoOf, shiftKstDay } from './kst';
-import { integrationDay, launchDay } from './t2-integration';
+import { launchDay } from './t2-integration';
 
 export const scopes = ['all', 'T1', 'T2'] as const;
 export type CloseScope = (typeof scopes)[number];
@@ -49,7 +49,9 @@ export function change(now: Count, base: Count) {
   const verb = value === null ? '집계 중' : value > 0 ? '증가' : value < 0 ? '감소' : '변동 없음';
   const signed = value === null ? '집계 중' : formatCountChange(value, count, true);
   // Counts are always comparable for measured zeroes. Avoid a misleading rate on a tiny base.
-  const pct = value !== null && base !== null && base >= 5 ? formatChangeRate((value * 100) / base) : null;
+  const rate = value !== null && base !== null && base >= 5 ? (value * 100) / base : null;
+  const pct = rate === null ? null : rate !== 0 && Math.abs(rate) < 0.5
+    ? (rate > 0 ? '+<1%' : '△ <1%') : formatChangeRate(rate);
   return { value, tone, verb, signed, pct };
 }
 function line<T>(label: string, days: (Pair<T> | null)[], scope: CloseScope, read: (value: T) => Count): Line {
@@ -127,13 +129,14 @@ function comparison(row: Line, base: 'prior' | 'week', unit = '편', rate = true
   if (!value) return { text: connect ? '같았고' : '같았습니다.', tone };
   const verb = value > 0 ? (connect ? '늘었고' : '늘었습니다.') : (connect ? '줄었고' : '줄었습니다.');
   // A nonzero change can round to zero when the terminal has hundreds of flights.
-  const percent = pct?.replace(/^(?:[+△]\s*)?0%$/, '1% 미만');
+  const percent = pct?.includes('<1%') ? '1% 미만' : pct;
   return { text: count(Math.abs(value)) + unit + (rate && percent ? '(' + percent + ')' : '') + (ending === 'amount' ? '' : ' ' + verb), tone };
 }
 
 function compareBoth(row: Line, unit = '편'): Sentence {
   if (row.week === row.prior && row.week !== null) {
-    return [plain(row.now === row.week ? '지난주 같은 요일과도, 전날과도 ' : '지난주 같은 요일과 전날에 비해 각각 '),
+    if (row.now === row.week) return [plain('전날과 지난주 같은 요일에도 같은 수치를 기록했습니다.')];
+    return [plain('전날과 지난주 같은 요일보다 각각 '),
       comparison(row, 'week', unit)];
   }
   const sameDirection = change(row.now, row.week).tone === change(row.now, row.prior).tone;
@@ -152,7 +155,7 @@ function gateChanges(east: Line, west: Line, base: 'prior' | 'week'): Sentence {
   const sameDirection = change(east.now, east[base]).tone === change(west.now, west[base]).tone;
   if (sameEast && sameWest) return [plain('동편과 서편 모두 ' + day + '과 같았습니다.')];
   return [
-    plain(day + '과 비교하면 동편은 '),
+    plain(base === 'prior' ? (sameEast ? '전날과 비교하면 동편은 ' : '전날보다 동편은 ') : '지난주 같은 요일과 비교하면 동편은 '),
     sameEast ? plain('변동이 없었고') : comparison(east, base, '편', base === 'prior', sameDirection ? 'amount' : 'connect'),
     plain(', 서편은 '),
     sameWest ? plain('변동이 없었습니다.') : comparison(west, base, '편', base === 'prior'),
@@ -183,7 +186,14 @@ function gateReport(
       { text: count(Math.abs(eastChange - westChange)) + '편 더 ' + (a.tone === 'up' ? '늘었습니다.' : '줄었습니다.'), tone: a.tone },
     );
   }
-  gate.push(plain('\n'), ...gateChanges(east, west, 'week'));
+  const samePattern = a.tone !== b.tone && a.value && b.value
+    && a.tone === change(east.now, east.week).tone && b.tone === change(west.now, west.week).tone;
+  if (samePattern) {
+    gate.push(plain('\n지난주 같은 요일보다도 동편은 '), comparison(east, 'week', '편', false, 'connect'),
+      plain(', 서편은 '), comparison(west, 'week', '편', false));
+  } else {
+    gate.push(plain('\n'), ...gateChanges(east, west, 'week'));
+  }
   return gate;
 }
 
@@ -203,9 +213,21 @@ export function reportFor(brief: Brief, scope: CloseScope, forecast?: Forecast |
       ]),
     );
   const us = routes.find((x) => x.label === '미국');
+  const routeSummary: Sentence = [];
   for (const route of new Set([plus, minus, us])) {
-    if (route) text.push([plain(route.label + '행은 ' + count(route.now!) + '편으로, '), ...compareBoth(route)]);
+    if (!route) continue;
+    const name = route.label + '행은 ';
+    const total = count(route.now!) + '편';
+    if (!routeSummary.length) routeSummary.push(plain('목적지별로 보면 '));
+    else routeSummary.push(plain(route === minus && plus ? '\n반면 ' : '\n'));
+    if (route.now === route.prior) {
+      if (route.now === route.week) routeSummary.push(plain(name + '전날과 지난주 같은 요일 모두 ' + total + '으로 같았습니다.'));
+      else routeSummary.push(plain(name + '전날과 같은 ' + total + '으로, 지난주 같은 요일보다 '), comparison(route, 'week'));
+    } else {
+      routeSummary.push(plain(name + total + '으로, '), ...compareBoth(route));
+    }
   }
+  if (routeSummary.length) text.push(routeSummary);
   areas.forEach((area, index) => text.push(gateReport(brief.day, scope, area, index === 0)));
   if (forecast?.day === brief.day) {
     const pax = forecastLines(forecast, scope)[0];
@@ -215,14 +237,11 @@ export function reportFor(brief: Brief, scope: CloseScope, forecast?: Forecast |
         ...compareBoth(pax, '명'),
       ]);
   }
-  const notice = integrationDay(brief.day, Date.parse(brief.day + 'T12:00:00+09:00'), scope);
-  if (notice && !notice.preview)
-    text.push([plain('T2 탑승수속 위치가 바뀌었습니다. 실제 여객 동선이 어떻게 달라졌는지는 추가 확인이 필요합니다.')]);
   text.push([
     plain(
       '출발 예정 시각을 기준으로 결항편은 제외하고 공동운항편은 한 편으로 집계했습니다.\n' +
         (scope === 'T2' ? '' : 'T1 출발편에는 탑승동을 포함했고, 탑승구는 본관만 비교했습니다.\n') +
-        '중앙 탑승구는 양쪽에 포함돼 동편과 서편 수치를 합산하지 않습니다.',
+        '동편과 서편 수치에는 중앙 탑승구가 각각 포함돼 있어 두 수치를 더하면 중복됩니다.',
     ),
   ]);
   return text;

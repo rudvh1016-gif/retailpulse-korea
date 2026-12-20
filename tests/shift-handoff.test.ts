@@ -27,10 +27,10 @@ const windowData={day,terminal:'T2' as const,side:'EAST' as const,current,next,r
 test('short handoff keeps each window with its own counts and one action',()=>{
  const message=shareText(handoffDocument(day,'T2',at(17),windowData));
  assert.equal(message,[
-  '[2026-12-15 T2 출발 예정]',
+  '[2026/12/15 T2 출발 예정]',
   '18:00–19:00  23편 (동편·중앙 9편)',
   '19:00–20:00  16편 (동편·중앙 9편)',
-  '','교대 전 탑승구 변경 여부 확인','',
+  '','교대 전 변경된 탑승구가 있는지 확인해 주세요.','',
   '인천국제공항공사 운항자료 수집','2026년 12월 15일 17:00 KST','최종 확인','2026년 12월 15일 18:00 KST',
  ].join('\n'));
  assert.doesNotMatch(message,/06:30|17:30|증가|매장명|근무시간|https?:|terminal=|side=|industry=|memo=/);
@@ -46,7 +46,7 @@ test('short handoff distinguishes unknown areas, prior dates and genuine zeroes'
 });
 test('the report editor keeps full data provenance, time bands and the optional link',()=>{
  const sections=shiftReportSections(day,'T2',at(17),windowData);
- assert.equal(sections.date,day+' · T2');
+ assert.equal(sections.date,'2026/12/15 · T2');
  assert.deepEqual(sections.upcoming.map(row=>row.text),[
   '18:00–19:00 → 19:00–20:00 KST','전체 출발 예정 23편 → 16편','동편·중앙 포함 9편 → 9편',
  ]);
@@ -58,7 +58,7 @@ test('the report editor keeps full data provenance, time bands and the optional 
 });
 test('missing time windows do not leak a previous day or convert missing data to zero',()=>{
  const text=shareText(handoffDocument('2026-12-16','T2',null,windowData));
- assert.match(text,/2026-12-16 T2 교대 인계/);
+ assert.match(text,/2026\/12\/16 T2 근무 전달/);
  assert.doesNotMatch(text,/2026-12-15|0편|23편|16편/);
  assert.doesNotMatch(shareText(handoffDocument(day,'T1',at(17),windowData)),/23편/);
  const zero=shareText(handoffDocument(day,'T2',at(17),{...windowData,current:{...current,area:null,total:0},next:null}));

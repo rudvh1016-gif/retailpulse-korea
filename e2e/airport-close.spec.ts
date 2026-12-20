@@ -54,8 +54,12 @@ test('a full-day airport close leads with terminal movement and loads passengers
   await expect(dialog.locator('.ac-total')).toContainText('43편');
   for (const mode of ['증감률', '날짜별 수치', '증감 수']) {
     await dialog.getByRole('button', { name: mode, exact: true }).click();
-    const colors = await dialog.locator('.ac-table [data-tone]').evaluateAll(nodes => [...new Set(nodes.map(n => getComputedStyle(n).color))]);
-    if (mode !== '날짜별 수치') expect(colors).toEqual(['rgb(82, 100, 122)']);
+    const changes = dialog.locator('.ac-compare [data-tone], .ac-table [data-tone]');
+    for (const [tone,color] of Object.entries({up:'rgb(7, 87, 199)',down:'rgb(189, 36, 59)',flat:'rgb(89, 99, 110)'})) {
+      const colors = await changes.evaluateAll((nodes,key) => nodes.filter(n=>n.getAttribute('data-tone')===key).map(n=>getComputedStyle(n).color),tone);
+      if (mode !== '날짜별 수치') expect(colors.length).toBeGreaterThan(0);
+      expect(colors.every(value=>value===color)).toBe(true);
+    }
   }
   await dialog.getByRole('button', { name: '보고 문구 보기' }).click();
   await expect(dialog.locator('.ac-report p').first()).toHaveText('8월 30일(일) 인천공항 전체 출발편 동향 보고');

@@ -319,7 +319,13 @@ test('a temporary building change preserves the saved store and sharing starts w
  await expect(scope).toContainText('서편 근무');
  const message=card.getByTestId('handoff-preview');
  await expect(message).toContainText('13:00–14:00  0편 (서편·중앙 0편)');
- await expect(message).toContainText('교대 전 탑승구 변경 여부 확인');
+ await expect(message).toContainText('교대 전 변경된 탑승구가 있는지 확인해 주세요.');
+ await expect(message).toContainText('주요 출발 목적지 · 전일 대비');
+ await expect(message).toContainText('중국행 2편 · 변동 없음');
+ await card.getByLabel('간단 전달 특이사항').fill('보관 위치 확인');
+ await expect(message).toContainText('보관 위치 확인');
+ await card.getByLabel('주요 목적지',{exact:true}).uncheck();
+ await expect(message).not.toContainText('중국행');
  await expect(message).not.toContainText(/https?:|브리핑 열기/);
  await expect(message).not.toContainText(/07:00|15:00–|terminal=|side=|매장명/);
  const copy=card.getByRole('button',{name:'문구 복사',exact:true});
@@ -448,7 +454,7 @@ test('reports share exactly the preview, save on request, keep the two formats s
  const short=area.getByTestId('handoff-preview');
  await expect(short).not.toContainText(/인계 전용|via=team/);
  await area.locator('[name=handoff-task]').selectOption('2');
- await expect(short).toContainText('교대 전 진열대 빈자리 확인');
+ await expect(short).toContainText('진열대가 비어 있으면 창고 재고를 확인해 주세요.');
  await area.getByRole('button',{name:'공유하기'}).click();
  expect(await page.evaluate(()=>Reflect.get(window,'sharedValue'))).toEqual(await short.textContent());
  await page.setViewportSize({width:320,height:720});

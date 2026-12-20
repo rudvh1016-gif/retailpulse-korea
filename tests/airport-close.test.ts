@@ -173,6 +173,8 @@ test('direction, accessible wording, absent and small bases', () => {
   assert.equal(change(11, 11).tone, 'flat');
   assert.equal(change(5, null).signed, '집계 중');
   assert.equal(change(3, 0).pct, null);
+  assert.equal(change(262, 261).pct, '+<1%');
+  assert.equal(change(261, 262).pct, '△ <1%');
   assert.equal(change(5, 3).pct, null);
   assert.equal(change(0, 10).pct, '△ 100%');
   assert.equal(change(120, 121).tone, 'down');
@@ -356,9 +358,9 @@ test('T2 compares changes, not gate totals, for one year of KST service days aft
     for (const date of ['2026-12-17', '2026-12-27', '2027-06-08', '2027-12-16']) {
       const text = copy(date, 7, 2);
       assert.ok(text.includes(title));
-      assert.match(text, /전날과 비교하면 동편은 7편\(\+14%\), 서편은 2편\(\+2%\) 늘었습니다[.]\n동편이 서편보다 5편 더 늘었습니다/);
+      assert.match(text, /전날보다 동편은 7편\(\+14%\), 서편은 2편\(\+2%\) 늘었습니다[.]\n동편이 서편보다 5편 더 늘었습니다/);
       assert.match(text, /지난주 같은 요일과 비교하면 동편은 5편, 서편은 3편 늘었습니다/);
-      assert.doesNotMatch(text, /통합으로/);
+      assert.doesNotMatch(text, /통합으로|동선|탑승수속 위치/);
       assert.equal(copy(date, 7, 2, 'all').split(title).length, 2);
       assert.doesNotMatch(copy(date, 7, 2, 'T1'), /통합 후|T2 탑승구/);
     }

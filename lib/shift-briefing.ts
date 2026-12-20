@@ -330,3 +330,35 @@ export function shiftBriefingSignature(value: ShiftBriefing): string {
       comparisonEligible: current.comparisonEligible },
     comparisons: value.comparisons, status: value.status });
 }
+
+// Whole-day country observations are already in airport-days. A shorter shift
+// needs actual departures and an independent count for that exact time span.
+export function previousDestinations(
+  input: ShiftBriefingInput,
+  countries: readonly string[],
+  observations?: readonly import('./holiday-period-comparison.mjs').DailyObservation[],
+): Map<string, number> {
+  const result = new Map<string, number>();
+  const {day,terminal,history,flights} = input;
+  const window = shiftWindow(day,input.hours);
+  if (!window || window.crossesMidnight || input.side || day >= kstDayOf(input.nowIso)) return result;
+  const candidates = history?.filter(row => row[terminal].day === day);
+  if (candidates?.length !== 1) return result;
+  const expected = historicalCount(candidates[0][terminal],day,window);
+  if (expected === null) return result;
+  if (window.wholeDay && Array.isArray(observations)) {
+    const seen = new Set<string>();
+    for (const row of observations) {
+      if (!row || row.date !== day || row.scope !== terminal || row.metric !== 'departure_flights') continue;
+      if (seen.has(row.country)) return new Map();
+      seen.add(row.country);
+      if (row.complete === true && count(row.value) && row.value <= expected) result.set(row.country,row.value);
+    }
+    if (sum([...result.values()]) > expected) return new Map();
+  }
+  if (flights?.basis !== 'COLLECTED_FLIGHT_RECORDS') return result;
+  const prior = currentShift({...input,weekReference:null},window);
+  if (!prior.destinations || prior.unknownBuilding || prior.destinations.unknown || prior.confirmed !== expected) return result;
+  const totals = new Map(prior.destinations.countries.map(item => [item.country,item.flights]));
+  return new Map(countries.map(country => [country,totals.get(country) ?? 0]));
+}
