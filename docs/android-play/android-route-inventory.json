@@ -1,0 +1,179 @@
+{
+  "at": "2026-12-16T17:03:32.602766+00:00",
+  "platform": "same Android 16 emulator, installed custom tab and normal Chrome",
+  "appTargetId": "C8E179E270DAAE3E574D6AF4F5451D46",
+  "referenceTargetId": "C04C72A0A15A896A5ADBE42C286A3649",
+  "scope": "visible/nonzero-size links, buttons, inputs, selects, summaries, tabs in document order incl. below the fold; tag, role, type, aria-label, link target, name",
+  "routes": {
+    "/ko": {
+      "appMode": "browser",
+      "webMode": "browser",
+      "appUrl": "https://koretaildata.com/ko",
+      "webUrl": "https://koretaildata.com/ko",
+      "appControls": 149,
+      "webControls": 149,
+      "sameOrderedControls": true,
+      "sameStylesheets": true,
+      "sameWidth": true,
+      "sameBoxWithin2px": 149,
+      "maxBoxDifferenceCssPx": 0,
+      "viewportHeights": [
+        628,
+        628
+      ]
+    },
+    "/ko?insight=briefing": {
+      "appMode": "browser",
+      "webMode": "browser",
+      "appUrl": "https://koretaildata.com/ko?insight=briefing",
+      "webUrl": "https://koretaildata.com/ko?insight=briefing",
+      "appControls": 38,
+      "webControls": 38,
+      "sameOrderedControls": true,
+      "sameStylesheets": true,
+      "sameWidth": true,
+      "sameBoxWithin2px": 38,
+      "maxBoxDifferenceCssPx": 0,
+      "viewportHeights": [
+        628,
+        628
+      ]
+    },
+    "/ko?insight=rhythm": {
+      "appMode": "browser",
+      "webMode": "browser",
+      "appUrl": "https://koretaildata.com/ko?insight=rhythm&aStart=2026-11-01&aEnd=2026-11-30&bStart=2026-12-01&bEnd=2026-12-15",
+      "webUrl": "https://koretaildata.com/ko?insight=rhythm&aStart=2026-11-01&aEnd=2026-11-30&bStart=2026-12-01&bEnd=2026-12-15",
+      "appControls": 19,
+      "webControls": 19,
+      "sameOrderedControls": true,
+      "sameStylesheets": true,
+      "sameWidth": true,
+      "sameBoxWithin2px": 19,
+      "maxBoxDifferenceCssPx": 0,
+      "viewportHeights": [
+        628,
+        628
+      ]
+    },
+    "/ko/airport": {
+      "appMode": "browser",
+      "webMode": "browser",
+      "appUrl": "https://koretaildata.com/ko/airport",
+      "webUrl": "https://koretaildata.com/ko/airport",
+      "appControls": 123,
+      "webControls": 123,
+      "sameOrderedControls": true,
+      "sameStylesheets": true,
+      "sameWidth": true,
+      "sameBoxWithin2px": 123,
+      "maxBoxDifferenceCssPx": 0,
+      "viewportHeights": [
+        628,
+        628
+      ]
+    },
+    "/ko/airport-countries": {
+      "appMode": "browser",
+      "webMode": "browser",
+      "appUrl": "https://koretaildata.com/ko/airport-countries",
+      "webUrl": "https://koretaildata.com/ko/airport-countries",
+      "appControls": 56,
+      "webControls": 56,
+      "sameOrderedControls": true,
+      "sameStylesheets": true,
+      "sameWidth": true,
+      "sameBoxWithin2px": 56,
+      "maxBoxDifferenceCssPx": 0.01,
+      "viewportHeights": [
+        628,
+        628
+      ]
+    },
+    "/ko/airport-prepare": {
+      "appMode": "browser",
+      "webMode": "browser",
+      "appUrl": "https://koretaildata.com/ko/airport-prepare",
+      "webUrl": "https://koretaildata.com/ko/airport-prepare",
+      "appControls": 99,
+      "webControls": 99,
+      "sameOrderedControls": true,
+      "sameStylesheets": true,
+      "sameWidth": true,
+      "sameBoxWithin2px": 99,
+      "maxBoxDifferenceCssPx": 0,
+      "viewportHeights": [
+        628,
+        628
+      ]
+    },
+    "/ko/more": {
+      "appMode": "browser",
+      "webMode": "browser",
+      "appUrl": "https://koretaildata.com/ko/more",
+      "webUrl": "https://koretaildata.com/ko/more",
+      "appControls": 49,
+      "webControls": 49,
+      "sameOrderedControls": true,
+      "sameStylesheets": true,
+      "sameWidth": true,
+      "sameBoxWithin2px": 49,
+      "maxBoxDifferenceCssPx": 0,
+      "viewportHeights": [
+        628,
+        628
+      ]
+    },
+    "/ko/travel-records": {
+      "appMode": "browser",
+      "webMode": "browser",
+      "appUrl": "https://koretaildata.com/ko/travel-records",
+      "webUrl": "https://koretaildata.com/ko/travel-records",
+      "appControls": 8,
+      "webControls": 8,
+      "sameOrderedControls": true,
+      "sameStylesheets": true,
+      "sameWidth": true,
+      "sameBoxWithin2px": 8,
+      "maxBoxDifferenceCssPx": 0,
+      "viewportHeights": [
+        628,
+        628
+      ]
+    },
+    "/privacy": {
+      "appMode": "browser",
+      "webMode": "browser",
+      "appUrl": "https://koretaildata.com/privacy",
+      "webUrl": "https://koretaildata.com/privacy",
+      "appControls": 6,
+      "webControls": 6,
+      "sameOrderedControls": true,
+      "sameStylesheets": true,
+      "sameWidth": true,
+      "sameBoxWithin2px": 6,
+      "maxBoxDifferenceCssPx": 0,
+      "viewportHeights": [
+        628,
+        628
+      ]
+    },
+    "/support": {
+      "appMode": "browser",
+      "webMode": "browser",
+      "appUrl": "https://koretaildata.com/support",
+      "webUrl": "https://koretaildata.com/support",
+      "appControls": 11,
+      "webControls": 11,
+      "sameOrderedControls": true,
+      "sameStylesheets": true,
+      "sameWidth": true,
+      "sameBoxWithin2px": 11,
+      "maxBoxDifferenceCssPx": 0,
+      "viewportHeights": [
+        628,
+        628
+      ]
+    }
+  }
+}

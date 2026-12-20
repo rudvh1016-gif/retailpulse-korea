@@ -1,0 +1,34 @@
+{
+  "platform": "installed Android candidate / API 36, Windows WHPX, Chrome 133",
+  "observedUtc": "2026-12-16T17:00:45.039512+00:00",
+  "appForeground": "com.android.chrome/org.chromium.chrome.browser.customtabs.CustomTabActivity",
+  "systemBack": "https://koretaildata.com/ko",
+  "delayedPartial": {
+    "delaySeconds": 2,
+    "input": [
+      {
+        "received": 534,
+        "removed": "TK091"
+      }
+    ],
+    "displayedCount": "131\n편",
+    "peak": "가장 붐빌 시간\n\n07:00–08:00\n· 5,028명",
+    "timestamps": [
+      "인천국제공항공사 · 운항 자료 수집 2026-12-16 18:28 KST"
+    ]
+  },
+  "http503": {
+    "displayedCount": "선택한 근무시간의 자료가 없습니다.",
+    "peak": "가장 붐빌 시간\n\n07:00–08:00\n· 5,028명"
+  },
+  "recoveredCount": "131\n편",
+  "controlledStaleWaits": {
+    "STALE": [
+      "T2 · 마지막 관측 12-17 00:44 KST · T2 공식 실시간 대기 ↗"
+    ],
+    "FAILED": [
+      "T2 · 관측 시각 미확인 · T2 공식 실시간 대기 ↗"
+    ],
+    "fixtureObservation": "2026-12-17T00:44:58+09:00"
+  }
+}

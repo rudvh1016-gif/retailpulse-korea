@@ -1,0 +1,27 @@
+{
+  "checkedUTC": "2026-12-20T09:42:42+00:00",
+  "method": "Unauthenticated HTTPS GET with browser User-Agent, no cookies",
+  "routes": {
+    "https://koretaildata.com/privacy": {
+      "status": 200,
+      "bodyAttributes": {
+        "data-policy": "information",
+        "data-contact": "available"
+      },
+      "hasContactMailLink": true,
+      "mentionsAndroid": false,
+      "mentionsDeletion": true
+    },
+    "https://koretaildata.com/support": {
+      "status": 200,
+      "bodyAttributes": {
+        "data-policy": "information",
+        "data-contact": "available"
+      },
+      "hasContactMailLink": true,
+      "mentionsAndroid": false,
+      "mentionsDeletion": true
+    }
+  },
+  "matchingNonemptyMailLinks": true
+}
