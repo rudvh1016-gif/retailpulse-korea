@@ -1286,6 +1286,12 @@ test("intro, home and about identify one site and its publisher, separate from t
       assert.match(visible,/더 이상 제공하지 않습니다/);
     }
     if (path.startsWith("/ko")) {
+      const expected = path === "/ko" ? ["/service-guide","/ko/about","/ko/airport"]
+        : ["/service-guide","/ko","/ko/airport","/ko/airport-guides/departure-wait","/ko/airport-guides/monthly-passengers"];
+      assert.deepEqual(page.relatedLink, expected.map(target=>origin+target));
+      for (const target of expected) {
+        if (target !== "/service-guide") assert.ok(visible.includes('href="'+target+'"'),target);
+      }
       const guideLink = origin.startsWith("https://") ? "/service-guide" : "/service-guide.html";
       assert.ok(visible.includes('href="' + guideLink + '"'));
       if (guideLink === "/service-guide") assert.doesNotMatch(visible, /href="\/service-guide\.html"/);
