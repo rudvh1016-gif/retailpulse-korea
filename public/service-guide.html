@@ -34,12 +34,24 @@
         "description": "코리테일(KORETAIL)에서 인천공항 T1·T2 출국장 대기시간과 시간대별 예상 승객 수를 확인하세요. 근무 시간에 맞춰 출발편과 주요 목적지를 보는 방법을 예시로 소개합니다.",
         "image": "https://koretaildata.com/icon-512-20261216.png",
         "inLanguage": "ko-KR",
+        "mainEntity": { "@id": "https://koretaildata.com/#website" },
+        "publisher": { "@id": "https://koretaildata.com/#publisher" },
         "isPartOf": {
           "@type": "WebSite",
           "@id": "https://koretaildata.com/#website",
           "url": "https://koretaildata.com/",
           "name": "KORETAIL",
-          "alternateName": "코리테일"
+          "alternateName": "코리테일",
+          "about": { "@type": "Airport", "name": "인천국제공항", "alternateName": "Incheon International Airport", "iataCode": "ICN" },
+          "subjectOf": { "@id": "https://koretaildata.com/ko/about" },
+          "publisher": {
+            "@type": "Organization",
+            "@id": "https://koretaildata.com/#publisher",
+            "url": "https://koretaildata.com/",
+            "name": "KORETAIL",
+            "alternateName": "코리테일",
+            "logo": { "@type": "ImageObject", "url": "https://koretaildata.com/icon-512-20261216.png", "width": 512, "height": 512 }
+          }
         }
       }
     </script>
@@ -684,9 +696,11 @@
       <div class="wrap line">
         <div>
           <p>
-            <b translate="no">코리테일 KORETAIL</b>은 인천공항의 출국장 대기시간과 시간대별 여객 예보, 목적지별 출발편을 보여주는 서비스입니다.
+            <b translate="no">코리테일 KORETAIL</b>은 공항 근무자와 여행객을 위한 인천국제공항(ICN) 정보 서비스입니다.
             <br />
-            이 페이지의 수치는 2026년 12월 16일 자료로 만든 예시입니다.
+            공식 사이트 <a href="/ko">koretaildata.com</a>에서 출국장 대기시간과 시간대별 여객 예보, 목적지별 출발편을 볼 수 있습니다.
+            <br />
+            이 페이지의 수치는 2026년 12월 16일 자료로 만든 예시입니다. 현재 대기시간은 <a href="/ko/airport">공항현황</a>에서 관측 시각과 함께 확인하세요.
           </p>
           <a href="/ko/about">소개와 자료 출처</a> ·
           <a href="/ko/airport-guides/departure-wait">대기시간 읽는 법</a> ·

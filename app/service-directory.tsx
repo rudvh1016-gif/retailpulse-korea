@@ -1,4 +1,5 @@
 'use client';
+import {serviceGuidePath} from '../lib/site-share';
 import {useEffect,useRef,useState} from 'react';
 import {GlanceIcon} from './glance-icons';
 
@@ -120,7 +121,7 @@ export function ServiceDirectory({lang,href,label}:DirectoryProps){
  function column([page,items]:typeof groups[number]){
   const base=href(page);
   return <section key={page}><h3>{label(page)}</h3>
-   {lang==='ko'&&page==='more'&&<a href="/service-guide.html" onClick={close}>서비스 소개</a>}
+   {lang==='ko'&&page==='more'&&<a href={serviceGuidePath} onClick={close}>서비스 소개</a>}
    {lang==='ja'&&page==='airport-countries'?<a href={base}>{label(page)}</a>:items.map(([label,param])=>{
     if(lang==='ja'&&(param==='insight=rhythm'||param==='insight=weekday'||param==='#arrival-allowances'))return null;
     const suffix=!param||param.startsWith('#')?param:(base.includes('?')?'&':'?')+param;
