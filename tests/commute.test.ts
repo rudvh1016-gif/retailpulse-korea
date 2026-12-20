@@ -28,3 +28,20 @@ test('Only compare matching departures on distinct collections of the same day',
 test('Approved shifts keep half-hour boundaries',()=>{
  assert.deepEqual(commutePresets,[['오픈','06:30','15:30'],['미들','09:00','18:00'],['마감','12:30','21:30']]);
 });
+
+test('A timetable with incidental gate fields can inform route shares but not gate counts or the next baseline',()=>{
+ let state:string|null=null;
+ const storage={getItem:()=>state,setItem:(_:string,value:string)=>{state=value;}};
+ const timetable=gateSnapshot(day,{...load('209',1),basis:'OFFICIAL_DEPARTURE_SCHEDULE'},storage);
+ assert.equal(timetable.ok,true);
+ assert.equal(timetable.late.length,1);
+ assert.ok('gatePending' in timetable&&timetable.gatePending);
+ assert.equal(state,null);
+ const absent=gateSnapshot(day,load('',1),storage);
+ assert.ok('gatePending' in absent&&absent.gatePending);
+ assert.equal(state,null);
+ state=JSON.stringify({day,current:{at:load('209',1).retrievedAt,gates:{'["KE1","06:45","NRT"]':209}}});
+ const records=gateSnapshot(day,{...load('211',2),basis:'COLLECTED_FLIGHT_RECORDS'},storage);
+ assert.equal(records.previous,'');
+ assert.equal(records.early.length,0);
+});
