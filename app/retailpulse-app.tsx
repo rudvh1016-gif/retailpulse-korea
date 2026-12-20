@@ -998,13 +998,14 @@ function AirportAboutView({lang}:{lang:Lang}) {
         </div>
       </div>
 
-      <SiteUsageGuide lang={lang} />
-      {lang === "ko" && <section className="site-usage-guide" aria-labelledby="koretail-sources">
-        <h2 data-heading="section" id="koretail-sources"><span className="heading-marker" aria-hidden="true"/>코리테일 자료와 출처</h2>
-        <p>코리테일의 공식 주소는 <Link prefetch={false} href="/ko">koretaildata.com</Link>입니다. 현재는 인천공항 정보를 중심으로 운영합니다. 서울 상권별 혼잡도와 소비 정보는 더 이상 제공하지 않습니다.</p>
-        <p><Link prefetch={false} href="/ko/airport">공항현황</Link>에서 출국장과 관측 시각을 먼저 확인하세요. <Link prefetch={false} href="/ko/airport-guides/departure-wait">출국장 대기시간 안내</Link>에서 대기시간에 포함되는 구간과 인천공항의 터미널별 원문을 볼 수 있습니다.</p>
-        <p>시간대별 예상 승객 수는 예보입니다. 실제로 몇 명이 출국했는지는 <Link prefetch={false} href="/ko/airport-guides/monthly-passengers">월별 여객 통계</Link>에서 집계 기간과 출처를 함께 확인하세요.</p>
-      </section>}
+      <SiteUsageGuide lang={lang}>
+        {lang === "ko" && <section aria-labelledby="koretail-sources">
+          <h3 data-heading="subsection" id="koretail-sources"><span className="heading-marker" aria-hidden="true"/>코리테일 자료와 출처</h3>
+          <p>코리테일의 공식 주소는 <Link prefetch={false} href="/ko">koretaildata.com</Link>입니다. 현재는 인천공항 정보를 중심으로 운영합니다. 서울 상권별 혼잡도와 소비 정보는 더 이상 제공하지 않습니다.</p>
+          <p><Link prefetch={false} href="/ko/airport">공항현황</Link>에서 출국장과 관측 시각을 먼저 확인하세요. <Link prefetch={false} href="/ko/airport-guides/departure-wait">출국장 대기시간 안내</Link>에서 대기시간에 포함되는 구간과 인천공항의 터미널별 원문을 볼 수 있습니다.</p>
+          <p>시간대별 예상 승객 수는 예보입니다. 실제로 몇 명이 출국했는지는 <Link prefetch={false} href="/ko/airport-guides/monthly-passengers">월별 여객 통계</Link>에서 집계 기간과 출처를 함께 확인하세요.</p>
+        </section>}
+      </SiteUsageGuide>
     </section>
   );
 }
