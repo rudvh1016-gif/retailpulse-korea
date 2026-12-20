@@ -25,7 +25,7 @@ export function transferCoverage(date: string, now: Date, summary: unknown) {
       new Set(rows.map(r => r.terminal)).size !== rows.length) return result('UNVERIFIED');
   const missing = missingTransferTerminals(rows);
   if (!missing.length) return result('COMPLETE', []);
-  // The final ticket expires at KST midnight. Allow the running job and cached public data to settle.
+  // Review after midnight without interrupting the remaining morning retries.
   const graceEnd = Date.parse(date + 'T00:10:00+09:00');
   return result(+now < graceEnd ? 'AWAITING_COLLECTION' : 'REVIEW_IN_ACTIONS', missing);
 }

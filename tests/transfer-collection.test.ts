@@ -130,15 +130,15 @@ test('a silently dropped terminal insert cannot produce LIVE, and the late slot 
 
 test('unpublished files wait for a later slot, without redownloading a good terminal', async t => {
   const { sqlite, health, run, calls } = fixture(t);
-  await assert.rejects(run({T2:'NETWORK_DOWNLOAD_FAILURE'}), /T2=NETWORK_DOWNLOAD_FAILURE/);
+  await run({T2:'PUBLICATION_PENDING'});
   const requests: string[] = [];
   t.mock.method(globalThis,'fetch',async (url:string) => {
     requests.push(new URL(url).searchParams.get('selTm') ?? '');
     return new Response(null,{status: requests.length===1 ? 202 : 204});
   });
   for (const time of ['08:37','10:07']) {
-    await assert.rejects(runTransferCollection(sqlite as unknown as D1Database,new Date('2026-12-19T'+time+':00Z')),/T2=PUBLICATION_PENDING/);
-    assert.equal(health()?.status,'ERROR');
+    await runTransferCollection(sqlite as unknown as D1Database,new Date('2026-12-19T'+time+':00Z'));
+    assert.equal(health()?.status,undefined);
   }
   await run({},new Date('2026-12-19T14:07:00Z'));
   assert.deepEqual(requests,['T2','T2']);
@@ -180,4 +180,23 @@ test('health reconciliation never silently clears a permanent review lock', asyn
   await assert.rejects(run(), /PERMANENT_FAILURE_REQUIRES_SCHEMA_REVIEW/);
   assert.deepEqual(calls,['T1','T2']);
   assert.equal(writes(),before);
+});
+
+test('an unpublished terminal cannot silence a real failure; the overnight attempt repairs both', async t => {
+  const {run, health, calls} = fixture(t);
+  await assert.rejects(run({T1:'PUBLICATION_PENDING',T2:'NETWORK_DOWNLOAD_FAILURE'}), /T2=NETWORK_DOWNLOAD_FAILURE/);
+  assert.equal(health()?.status,'ERROR');
+  await run({},new Date('2026-12-19T15:07:00Z'));
+  assert.deepEqual(calls,['T1','T2','T1','T2']);
+  assert.equal(health()?.status,'LIVE');
+});
+
+test('a 5xx consumes one request per missing terminal and recovers on a later ticket', async t => {
+  const {sqlite,run,health,calls} = fixture(t);
+  const fetch = t.mock.method(globalThis,'fetch',async () => new Response(null,{status:503}));
+  await assert.rejects(runTransferCollection(sqlite as unknown as D1Database,now), /NETWORK_DOWNLOAD_FAILURE/);
+  assert.equal(fetch.mock.callCount(),2);
+  await run({},new Date('2026-12-19T08:37:00Z'));
+  assert.deepEqual(calls,['T1','T2']);
+  assert.equal(health()?.status,'LIVE');
 });

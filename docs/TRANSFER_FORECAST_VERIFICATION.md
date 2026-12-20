@@ -75,10 +75,9 @@ Excel label: 환승 보안검색 이용 예상 · 도착 기준.
 
 ## Production operation and cost
 
-The transfer workflow runs on four existing Worker-triggered realtime dispatches:
-08:22/08:37/10:07/14:07 UTC = 17:22/17:37/19:07/23:07 KST. There is no separate
-GitHub schedule for transfer. The final slot reserves an evening opportunity for
-publication delay or runner outage without adding requests. The same Actions
+Twelve existing Worker realtime dispatches check the same service date from
+17:07 through 07:07 KST. There is no separate GitHub schedule for transfer.
+The same Actions
 concurrency group serializes manual main runs, deployment bootstraps and tagged slots.
 Before 17:00 KST, a bootstrap requests today's service date. From 17:00 the
 target is tomorrow. All timestamps reflect the actual run, never the nominal alarm.
@@ -91,10 +90,11 @@ Recurring ChatGPT/Claude/Gemini/LLM calls and tokens: ZERO.
 Each run reads up to two service-date rows and a source-health row by indexed keys.
 A successful repair verifies up to two stored rows before publishing LIVE.
 A healthy run makes zero provider requests and zero writes. A normal first run
-downloads at most two files. Network and HTTP 5xx failures get at most three
-attempts per missing terminal per run. The four scheduled slots therefore still
-bound workbook fetch attempts to 24 per day before any separate manual or deployment runs.
-HTTP 202/204 wait for a later slot. Redirects, HTTP 4xx including 429, and schema
+downloads at most two files. Network and HTTP 5xx failures wait for the next
+slot. One request per missing terminal per slot keeps the daily maximum at 24
+before separate manual or deployment runs. HTTP 202/204 alone finish quietly
+without marking the source LIVE or ERROR. Other failures remain visible.
+Redirects, HTTP 4xx including 429, and schema
 failures lock the affected terminal for that service date pending review.
 No silent cell fallback.
 D1 stores separate date/terminal rows in airport_transfer_forecast; no pruning,
@@ -118,12 +118,12 @@ Fixtures preserve exact original bytes encoded as gzip + base64, with no authore
 
 1. `node --import tsx scripts/check-transfer-coverage.ts 2026-12-20`처럼 서비스 날짜로 조회한다. 날짜를 생략하면 한국 시간 17시 전에는 오늘, 17시부터는 내일을 조회한다. 공항 엑셀을 다시 받거나 DB를 수정하지 않는다.
 2. COMPLETE는 두 터미널 각각 해당 날짜의 정수 한 건과 전날 17시부터 점검 시점 사이의 수집 시각이 확인된 상태다. 0명도 유효하다. NOT_DUE는 발표 전, AWAITING_COLLECTION은 마지막 확인과 공개 캐시 반영을 기다리는 시간이다.
-3. UNVERIFIED는 조회·응답 검증 실패다. 빈 예보로 단정하지 않는다. 마지막 실행과 공개 캐시 반영 시간을 고려해 당일 00:10 KST가 지나도 한쪽 이상 비었으면 REVIEW_IN_ACTIONS에 해당 터미널만 표시한다. 이 두 상태와 INVALID_DATE는 로컬에서 종료 코드 1로 구분한다.
+3. UNVERIFIED는 조회·응답 검증 실패다. 빈 예보로 단정하지 않는다. 자정 직후 실행과 공개 캐시 반영 시간을 고려해 당일 00:10 KST가 지나도 한쪽 이상 비었으면 REVIEW_IN_ACTIONS에 해당 터미널만 표시한다. 이 두 상태와 INVALID_DATE는 로컬에서 종료 코드 1로 구분한다.
 4. 이 점검은 사용자에게 대기·누락·복구 알림을 보내지 않는다. 외부 점검도 자동 실행을 추가하지 말고 같은 원칙을 따른다. GitHub의 Collect Realtime Signals → transfer_forecast / collect 단계와 별도 배포 후 실행 기록을 대조한다. 실패 원인과 원본 검토가 필요한 잠금은 운영 기록에 남긴다.
 
 ### 예약과 데이터 보존
 
-- 기존 Worker의 168회 정상 일일 호출 중 17:22, 17:37, 19:07, 23:07 KST 네 건에만 예약 시각을 담는다. Worker에는 수집·DB 접근을 추가하지 않는다. 별도 GitHub 환승 cron은 함께 제거한다. 앞 세 번의 예약은 15분 동안 유효하다. 마지막 23:07 예약만 당일 자정 직전까지 허용하고 다른 날의 예약과 잘못된 시각은 거부한다.
+- 기존 Worker의 하루 168회 호출 중 전날 17:07, 17:22, 17:37, 17:52, 18:22, 19:07, 20:07, 21:37, 23:07과 당일 00:07, 03:07, 07:07 KST에 같은 날짜의 누락분만 확인한다. 별도 환승 cron은 없다. 예약은 15분간 유효하며 23:07만 자정 직전까지 허용한다. 00:10 이후 내부 검토 표시가 나와도 자동 재확인은 계속한다.
 - 정시 확인, main 수동 실행, 배포 성공 후 확인은 같은 production-collector-transfer 잠금을 사용한다. 다른 수집 작업의 성공을 기다리지 않는다. 동일 날짜의 두 행과 상태가 모두 정상이면 원본 요청과 쓰기는 0건이다. 두 행을 저장한 직후 작업이 끊겼다면 다음 확인 때 원래 수집 시각으로 상태만 복구한다. 영구 검토 잠금은 해제하지 않는다.
 - 일시 오류는 다음 유효 실행 때 빠진 터미널만 다시 확인한다. 파일 서식·날짜·터미널 불일치 등은 그 날짜·터미널에 잠그고 다른 터미널은 처리한다. 터미널명이 없는 기존 영구 잠금은 그대로 보존한다.
-- 운영 확인은 변경 버전의 Worker 배포 후 첫 네 시각의 실행 기록과 공개 자료로 한다. 되돌릴 때는 먼저 Worker가 예약 시각을 보내지 않는 버전을 배포하고, 이후 기존 GitHub 예약을 복구한다. 종료되지 않은 작업을 강제로 중복 실행하지 않는다.
+- 운영 확인은 변경 버전의 Worker 배포 후 첫 열두 시각의 실행 기록과 공개 자료로 한다. 되돌릴 때는 먼저 Worker가 예약 시각을 보내지 않는 버전을 배포하고, 이후 기존 GitHub 예약을 복구한다. 종료되지 않은 작업을 강제로 중복 실행하지 않는다.

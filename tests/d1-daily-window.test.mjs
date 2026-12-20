@@ -11,7 +11,7 @@ const workflow = name => load(readFileSync(dir + name, 'utf8'));
 const fixed = Date.parse('2026-12-15T00:37:00Z');
 const at = '2026-12-15T00:37Z';
 
-test('168 alarms, one maintenance and four disjoint transfer tickets without new requests', async () => {
+test('168 alarms, one maintenance and twelve disjoint transfer tickets without new requests', async () => {
   const tagged = [];
   let calls = 0;
   for (const cron of PRODUCTION_CRONS) {
@@ -32,10 +32,8 @@ test('168 alarms, one maintenance and four disjoint transfer tickets without new
   assert.equal(calls,168);
   assert.deepEqual(tagged,[
     [0,37,realtime,{maintenance_utc:at}],
-    [8,22,realtime,{transfer_utc:'2026-12-15T08:22Z'}],
-    [8,37,realtime,{transfer_utc:'2026-12-15T08:37Z'}],
-    [10,7,realtime,{transfer_utc:'2026-12-15T10:07Z'}],
-    [14,7,realtime,{transfer_utc:'2026-12-15T14:07Z'}],
+    ...['08:07','08:22','08:37','08:52','09:22','10:07','11:07','12:37','14:07','15:07','18:07','22:07']
+      .map(slot => [...slot.split(':').map(Number),realtime,{transfer_utc:'2026-12-15T'+slot+'Z'}]),
   ]);
 });
 

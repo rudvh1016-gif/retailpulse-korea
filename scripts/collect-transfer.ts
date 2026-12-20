@@ -13,16 +13,11 @@ import { writeSourceHealth } from '../lib/collector';
 
 async function downloadTransfer(date: string, terminal: TransferForecast['terminal']): Promise<TransferForecast> {
   const url = `https://www.airport.kr/pni/ap_ko/statisticPredictCrowdedOfInoutExcel.do?selTm=${terminal}&pday=${date.replaceAll('-', '')}`;
-  let response: Response | null = null;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    response = await fetch(url, {signal: AbortSignal.timeout(30000), redirect:'manual'}).catch(() => null);
-    // Acknowledged but no workbook yet. Wait until the next regular slot, never accept an empty file.
-    if (response?.status === 202 || response?.status === 204) throw new Error('PUBLICATION_PENDING');
-    if (response?.status === 200) break;
-    if (response && response.status < 500) throw new Error('PERMANENT_DOWNLOAD_HTTP');
-    if (attempt < 2) await new Promise(r => setTimeout(r, 2000 * (attempt + 1)));
-  }
-  if (!response?.ok) throw new Error('NETWORK_DOWNLOAD_FAILURE');
+  // Spread recovery across clock ticks instead of exhausting retries in a few seconds.
+  const response = await fetch(url, {signal: AbortSignal.timeout(30000), redirect:'manual'}).catch(() => null);
+  if (!response || response.status >= 500) throw new Error('NETWORK_DOWNLOAD_FAILURE');
+  if (response.status === 202 || response.status === 204) throw new Error('PUBLICATION_PENDING');
+  if (response.status !== 200) throw new Error('PERMANENT_DOWNLOAD_HTTP');
   validateTransferDownloadHeaders(response.headers, date, terminal);
   const raw = Buffer.from(await response.arrayBuffer());
   if (raw.length > 2_000_000) throw new Error('SCHEMA_SIZE');
@@ -84,6 +79,12 @@ export async function runTransferCollection(db: D1Database, now: Date, download 
     for (const terminal of missingTransferTerminals(stored)) failures[terminal] = 'STORAGE_INCOMPLETE';
   }
   const detail = transferFailureDetail(date, failures);
+  if (detail && Object.values(failures).every(code => code === 'PUBLICATION_PENDING')) {
+    // An explicit pending response is not an outage. Keep last-good health and
+    // let the next ticket recheck missing rows. Never mask a concurrent failure.
+    console.log(detail);
+    return;
+  }
   if (detail) {
     await writeSourceHealth(db, TRANSFER_SOURCE, 'ERROR', detail);
     throw new Error(detail);
