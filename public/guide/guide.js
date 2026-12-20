@@ -1,7 +1,3 @@
-// Cached introductions may still have plain home links.
-document.querySelectorAll('a[href="/ko"]').forEach((link) => {
-  link.href = "/ko?entry=glance";
-});
 try {
   sessionStorage.setItem("koretail:service-guide:session", "1");
 } catch {}
@@ -13,8 +9,14 @@ document.addEventListener("click", (event) => {
   for (const store of ["localStorage", "sessionStorage"]) {
     try {
       window[store].setItem("koretail:service-guide:entered", "1");
-      if (window[store].getItem("koretail:service-guide:entered") === "1") break;
+      if (window[store].getItem("koretail:service-guide:entered") === "1") return;
     } catch {}
+  }
+  // No storage: retain the old one-time handoff only on activation. Plain
+  // links in the document, copied addresses and crawler URLs stay canonical.
+  if (link.getAttribute("href") === "/ko") {
+    link.href = "/ko?entry=glance";
+    setTimeout(() => { link.href = "/ko"; }, 0);
   }
 });
 const phoneViewport = matchMedia("(max-width:780px) and (min-height:540px)");

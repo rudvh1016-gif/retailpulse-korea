@@ -441,6 +441,7 @@ approvedCanonicalPatches["app/site-usage-guide.tsx"].unshift(
  ["export function SiteUsageGuide({ lang, children }: { lang: Lang; children?: React.ReactNode }) {", "export function SiteUsageGuide({ lang }: { lang: Lang }) {"],
  ["    {children}\n", ""]
 );
+approvedCanonicalPatches["app/seo-config.ts"].unshift(["  // Only list links present in the rendered Korean documents. Keep filters\n  // and entry-state parameters out of the public page relationships.\n  const relatedPaths = locale !== \"ko\" ? [] : slug === \"about\"\n    ? [\"/service-guide\", \"/ko\", \"/ko/airport\", ...airportTravelGuidePaths]\n    : !slug ? [\"/service-guide\", \"/ko/about\", \"/ko/airport\"] : [];\n  const webPage = {\n    ...(relatedPaths.length ? { relatedLink: relatedPaths.map(path => siteOrigin + path) } : {}),", "  const webPage = {"]);
 function protectedUiBytes(file){
  const bytes=readFileSync(file);if(!approvedCanonicalPatches[file])return bytes;
  let source=bytes.toString('utf8');

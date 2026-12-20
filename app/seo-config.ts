@@ -180,7 +180,13 @@ export function pageStructuredData(locale: SeoLocale, requestedSlug?: SeoSlug, t
   const path = seoPath(locale, slug, tourismArea);
   const url = `${siteOrigin}${path}`;
   const inLanguage = locale === "ko" ? "ko-KR" : locale === "zh" ? "zh-CN" : locale === "ja" ? "ja-JP" : "en";
+  // Only list links present in the rendered Korean documents. Keep filters
+  // and entry-state parameters out of the public page relationships.
+  const relatedPaths = locale !== "ko" ? [] : slug === "about"
+    ? ["/service-guide", "/ko", "/ko/airport", ...airportTravelGuidePaths]
+    : !slug ? ["/service-guide", "/ko/about", "/ko/airport"] : [];
   const webPage = {
+    ...(relatedPaths.length ? { relatedLink: relatedPaths.map(path => siteOrigin + path) } : {}),
     "@context": "https://schema.org",
     "@type": "WebPage",
     "@id": url,

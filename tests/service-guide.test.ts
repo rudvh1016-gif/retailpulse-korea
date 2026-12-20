@@ -55,5 +55,10 @@ test('the public introduction connects the dated example to KORETAIL and its sou
   assert.match(body,/코리테일 KORETAIL/);
   assert.match(body,/href="\/ko\/about"/);
   assert.match(body,/href="\/ko\/airport-guides\/departure-wait"/);
-  assert.match(body,/href="\/ko\?entry=glance"/);
+  assert.match(body,/href="\/ko"/);
+  assert.doesNotMatch(body,/href="\/ko\?entry=/);
+  for (const path of ['/ko','/ko/about','/ko/airport','/ko/airport-guides/departure-wait','/ko/airport-guides/monthly-passengers']) {
+    assert.ok(page.relatedLink.includes('https://koretaildata.com'+path));
+    assert.ok(body.includes('href="'+path+'"'));
+  }
 });
