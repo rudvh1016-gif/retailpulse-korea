@@ -7,7 +7,7 @@ import {GlanceIcon} from './glance-icons';
 import './commute.css';
 
 const tools = [
- ['store','우리 매장','바뀐 탑승구 확인하고 교대 메모 남기기'],
+ ['store','우리 매장','탑승구 변경 확인하고 교대 메모 남기기'],
  ['brief','달러 계산기','할인한 달러 가격을 원화로 계산하기'],
  ['day','공항 첫 출근','준비물과 공항 용어 확인하기']
 ] as const;
