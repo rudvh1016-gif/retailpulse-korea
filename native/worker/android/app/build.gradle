@@ -4,7 +4,7 @@ android {
     namespace 'com.koretaildata.worker'
     compileSdk 36
     defaultConfig {
-        applicationId providers.gradleProperty('koretailApplicationId').getOrElse('com.koretaildata.worker.candidate')
+        applicationId providers.gradleProperty('koretailApplicationId').getOrElse('com.koretaildata.android')
         minSdk 26
         targetSdk 36
         versionCode providers.gradleProperty('koretailVersionCode').getOrElse('1').toInteger()
