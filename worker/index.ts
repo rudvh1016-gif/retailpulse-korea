@@ -8,7 +8,11 @@ import { shouldRouteToSummaryCache } from "./summary-cache-routing";
 import { canonicalSummaryRequest } from "./summary-cache-key";
 import { rewriteNotFoundMetadata } from "./not-found-metadata";
 
+import { waitRoute, type WaitNamespace } from './wait-alerts';
+export { WaitAlerts } from './wait-alerts';
+
 interface Env {
+  WAIT_ALERTS?: WaitNamespace;
   ASSETS: Fetcher;
   DB?: D1Database;
   DATA_GO_KR_SERVICE_KEY?: string;
@@ -58,6 +62,8 @@ const worker = {
     if (httpsRedirect) return httpsRedirect;
 
     const url = new URL(request.url);
+
+    if (url.pathname === '/api/wait-alerts') return waitRoute(request, env.WAIT_ALERTS);
 
     if (url.pathname === "/_vinext/image") {
       const allowedWidths = [...DEFAULT_DEVICE_SIZES, ...DEFAULT_IMAGE_SIZES];

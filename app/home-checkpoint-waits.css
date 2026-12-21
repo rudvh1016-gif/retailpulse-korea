@@ -47,3 +47,22 @@
 @media(prefers-reduced-motion:reduce){.checkpoint-schematic[data-enhanced] :is(.checkpoint-walker,.checkpoint-walker-body,.checkpoint-walker-leg,.checkpoint-walker-arm,.checkpoint-walker-bag,.checkpoint-walker-shadow,.checkpoint-schematic-leaders path),.checkpoint-schematic[data-enhanced] .checkpoint-schematic-reading::before{animation:none!important}}
 @media(forced-colors:active){.checkpoint-schematic-reading[data-longest]{outline-color:Highlight}.checkpoint-schematic-leaders g[data-longest] path{stroke:Highlight}.home-checkpoint-details .checkpoint-schematic figcaption strong{color:CanvasText}}
 @media(forced-colors:active){.home-checkpoint-details .checkpoint-schematic-reading[data-wait-level=very-busy]{color:CanvasText;border:1px solid CanvasText}}
+.app .wait-settings {border-top:1px solid var(--k-line); margin-top:6px; scroll-margin-top:90px}
+.app .wait-settings summary {display:flex;align-items:center;justify-content:space-between;gap:6px;list-style:none;min-height:44px;cursor:pointer;font-size:14px;font-weight:600;letter-spacing:-.035em}
+.app .wait-settings summary::-webkit-details-marker {display:none}
+.app .wait-settings summary span,.app .wait-settings button:first-child {color:var(--k-blue)}
+.app .wait-settings summary span {white-space:nowrap;font-size:13px}
+.app .wait-settings button {min-height:44px; font-size:14px; color:var(--k-sub);font-weight:600;padding:0 3px}
+.app .wait-settings .wait-scopes,.app .wait-settings .wait-actions {display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.app .wait-settings .wait-scopes button {flex:1;color:var(--k-sub);border-bottom:2px solid transparent}
+.app .wait-settings .wait-scopes button[aria-pressed=true] {border-bottom-color:currentColor;color:var(--k-blue)}
+.app .wait-settings button:disabled {opacity:.58}
+.app .wait-settings [role=status]:empty {display:none}
+@media(prefers-color-scheme:dark) {
+ .app .home-checkpoint-details .wait-settings[open] {
+  --k-sub:#bfccdc;--k-blue:#8bbdff;color:#f3f6fc;background:#1b2533;
+  border-color:#324257;border-radius:14px;padding:6px 12px;
+ }
+ .app .home-checkpoint-details .wait-settings[open]>summary {color:#f3f6fc}
+ .app .wait-settings[open] button {background:transparent}
+}

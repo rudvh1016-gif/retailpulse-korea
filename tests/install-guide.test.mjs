@@ -162,12 +162,12 @@ test("iOS is given its own icon and a standalone app title", async () => {
 /**
  * The offline promise nobody made.
  *
- * KORETAIL has no service worker, so an installed home-screen app still
- * needs the network — and every figure on screen is live official data
- * anyway. The guide says so. If a service worker is ever added, this test
- * fails and forces the guide to be corrected at the same time.
+ * Installed push must never take over page loads or cache live data.
  */
-test("the guide's offline answer matches the fact that there is no service worker", async () => {
+test("the notification worker leaves the guide's online-only guarantee intact", async () => {
+  const worker=await read('../public/wait-push.js');
+  assert.match(worker,/showNotification/);
+  assert.doesNotMatch(worker,/['"]fetch['"]|caches\.|respondWith/);
   for (const path of ["../app/install-app.tsx", "../app/layout.tsx", "../app/retailpulse-app.tsx", "../app/airport-view.tsx", "../app/month-range-picker.tsx"]) {
     assert.doesNotMatch(await read(path), /serviceWorker\.register/,
       "adding a service worker changes the offline answer this guide gives");

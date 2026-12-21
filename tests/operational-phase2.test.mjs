@@ -310,6 +310,10 @@ approvedCanonicalPatches['wrangler.production.jsonc'].unshift([
     }
   }`, '  "observability": { "enabled": true }'
 ]);
+// The wait-alert SQLite binding is isolated from D1. Keep every other configuration byte locked.
+approvedCanonicalPatches['wrangler.production.jsonc'].unshift([`      "durable_objects": { "bindings": [{ "name": "WAIT_ALERTS", "class_name": "WaitAlerts" }] },
+      "migrations": [{ "tag": "wait-alerts-v1", "new_sqlite_classes": ["WaitAlerts"] }],
+`, '']);
 // Owner approved the Korean holiday provider replacement and deploy (2026-12-09 KST).
 // Reverse only the exact approved holiday edits; all unrelated bytes stay locked.
 const krHolidayPatches=JSON.parse(readFileSync('tests/fixtures/kr-official-holiday-approved-patches.json','utf8'));
