@@ -297,7 +297,7 @@ export function AirportClose({scope,today}:{scope:CloseScope;today:string}){
    {view==='choose'?<div className="kr-choice">
     <div className="kr-head"><h2 tabIndex={-1} data-heading="subsection"><span className="heading-marker" aria-hidden="true"/>공항 마감 리포트</h2><SheetClose onClose={close}/></div>
     <button className="kr-option" onClick={()=>choose('day')}><i className="kr-note"/><span>전일 마감<small>{longDate(day)}</small></span><GlanceIcon name="right" size={19}/></button>
-    <button className="kr-option sand" onClick={()=>choose(first?last:current)}><i className="kr-bag"/><span>월별 마감<small>{first?monthLabel(today,last):monthLabel(today,current)+' · '+monthLabel(today,last)+' 대비'}</small></span><GlanceIcon name="right" size={19}/></button>
+    <button className="kr-option sand" onClick={()=>choose(first?last:current)}><i className="kr-bag"/><span>월별 마감<small>{first?monthLabel(today,last):<><bdi>{monthLabel(today,current)}</bdi> <bdi>· {monthLabel(today,last)} 대비</bdi></>}</small></span><GlanceIcon name="right" size={19}/></button>
     {!first&&<button className="kr-mtd" onClick={()=>choose(last)}>전월 마감 바로 보기 <span>{monthLabel(today,last)}<GlanceIcon name="right" size={16}/></span></button>}
    </div>:reading&&<div className="kr-page">
     <div className="kr-head"><button className="kr-back" onClick={back}><GlanceIcon name="right" size={17}/>{report?'요약':passengers?'전일 마감':'목록'}</button><h2 tabIndex={-1} data-heading="subsection"><span className="heading-marker" aria-hidden="true"/>{report?'보고 문구':passengers?'시간대별 여객':daily?'전일 마감':'월별 마감'}</h2><SheetClose onClose={close}/></div>

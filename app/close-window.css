@@ -163,3 +163,8 @@ dialog.kr-modal::backdrop{background:#10203b66}
 .kr-modal .kr-back{gap:0;margin-left:-5px}
 .kr-back svg{transform:rotate(180deg)}
 .kr-choice .kr-option>svg{flex:none;color:var(--muted)}
+.kr-option small bdi{white-space:nowrap}
+@media(max-width:359px){
+ .kr-choice .kr-option{gap:7px;padding-inline:10px}
+ .kr-option :is(.kr-bag,.kr-note){width:58px;height:72px}
+}

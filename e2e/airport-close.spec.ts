@@ -64,6 +64,11 @@ test('a full-day airport close leads with terminal movement and loads passengers
   await expect(dialog.getByRole('button',{name:/전월 마감/})).toBeVisible();
   await expect(dialog.locator('table')).toHaveCount(0);
   expect(hourReads).toBe(0);
+  await page.setViewportSize({width:320,height:680});
+  const period = dialog.locator('.kr-option.sand small');
+  await expect(period).toContainText('8월 31 MTD · 7월 마감 대비');
+  expect(await period.evaluate(el=>el.scrollWidth<=el.clientWidth && el.clientHeight<=parseFloat(getComputedStyle(el).lineHeight)+1)).toBe(true);
+  await page.setViewportSize({width:390,height:844});
   await dialog.locator('.kr-option').first().click();
   await expect(dialog.locator('.kr-hero')).toContainText('25편');
   await expect(dialog.locator('.kr-card table')).toContainText('미국행');
