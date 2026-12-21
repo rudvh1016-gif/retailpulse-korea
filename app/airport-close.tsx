@@ -12,12 +12,13 @@ import {
   type Forecast,
   type CloseScope,
 } from '../lib/airport-close';
-import { monthLabel,passengerBreakdown,closePair,dayWindow,monthWindow,compare,closeText,reportDetail,display,locations,units } from '../lib/close-window';
+import { monthLabel,passengerBreakdown,closePair,dayWindow,monthWindow,compare,percent,closeText,reportDetail,display,locations,units } from '../lib/close-window';
 import { previousFlightMonth,type AirportFlightMonth } from '../lib/airport-monthly-metrics';
 
 import { GlanceIcon, SheetClose } from './glance-icons';
 import { InkStar } from './ink-star';
 import { tracking } from '../lib/close-zones';
+import {readStoredJson} from '../lib/read-stored-json';
 import { shiftKstDay } from '../lib/kst';
 
 const label = (scope: CloseScope) => (scope === 'all' ? '전체' : scope);
@@ -171,15 +172,15 @@ function PassengerHighlights({data,prior}:{data:PassengerData;prior:boolean}){
  return <div className="kr-highlights">
    <div><small>시간당 여객 최다</small><strong>{peak?.label??(total.now===0?'해당 없음':'확인 중')}</strong>
     {peak&&<span>{people(peak.average)} {peak.delta.pct&&<b data-tone={peak.delta.tone}>({peak.delta.pct})</b>}</span>}</div>
-   <div><small>{prior?'전일':'전주'} 대비 최대 변화</small>
+   <div><small>{data.monthly?'전월':prior?'전일':'전주'} 대비 최대 변화</small>
     <strong>{!biggest?'확인 중':biggest.delta.value?biggest.label:'변동 없음'}</strong>
-    {biggest&&!!biggest.delta.value&&<span data-tone={biggest.delta.tone}>{passengerChange(biggest.delta)}</span>}
+    {biggest&&!!biggest.delta.value&&<span data-tone={biggest.delta.tone}>{biggest.delta.signed}명{biggest.delta.pct&&<b> ({biggest.delta.pct})</b>}</span>}
    </div>
   </div>;
 }
-function PassengerTable({rows,prior}:{rows:PassengerData['rows'];prior:boolean}){
+function PassengerTable({rows,prior,monthly=false}:{rows:PassengerData['rows'];prior:boolean;monthly?:boolean}){
  return <table aria-label="시간대별 출국 예상 여객과 증감">
-    <thead><tr><th>시간대</th><th>예상 여객</th><th>{prior?'전일':'전주'} 대비</th><th>증감률</th></tr></thead>
+    <thead><tr><th>시간대</th><th>{monthly?'일평균':'예상 여객'}</th><th>{monthly?'전월':prior?'전일':'전주'} 대비</th><th>증감률</th></tr></thead>
     <tbody>{rows.map(({label,now,delta:d})=><tr key={label}>
      <th scope="row">{label}</th><td>{now===null?'—':people(now)}</td>
      <td data-tone={d.tone} aria-label={d.value===null?'확인 중':people(Math.abs(d.value))+' '+d.verb}>{d.value===null?'—':d.signed+'명'}</td>
@@ -190,28 +191,29 @@ function PassengerTable({rows,prior}:{rows:PassengerData['rows'];prior:boolean})
 const passengerChange=(d:PassengerData['delta'])=>d.value===null?'비교 확인 중':d.signed+'명'+(d.pct?' ('+d.pct+')':'');
 function passengerText(data:PassengerData|null,expanded:boolean){
  if(!data||data.total.now===null)return '시간대별 출국 예상 여객 확인 중';
- const {total,delta,peak,biggest,rows}=data;
+ const {total,delta,peak,biggest,rows,monthly}=data;
+ const base=monthly?'전월':'전일';
  const join=(...parts:string[])=>parts.map(v=>v.replaceAll(' ','\u00a0')).join(' · ');
  return [
   '출국 예상 여객 (환승 제외)',
-  join('하루 '+people(total.now),'전일 대비 '+passengerChange(delta)),
+  join((monthly?'일평균 ':'하루 ')+people(total.now),base+' 대비 '+passengerChange(delta)),
   peak&&join('시간당 최다 '+peak.label,'평균 '+people(peak.average)+(peak.delta.pct?' ('+peak.delta.pct+')':'')),
-  !biggest?'시간대별 증감 확인 중':biggest.delta.value?join('전일 대비 최대 변화 '+biggest.label,passengerChange(biggest.delta)):'전 시간대 변동 없음',
+  !biggest?'시간대별 증감 확인 중':biggest.delta.value?join(base+' 대비 최대 변화 '+biggest.label,passengerChange(biggest.delta)):'전 시간대 변동 없음',
   ...(expanded?rows.map(r=>join(r.label+' '+people(r.now),passengerChange(r.delta))):[]),
  ].filter(Boolean).join('\n');
 }
 function PassengerReport({data,expanded,toggle,retry,failed}:{data:PassengerData|null;expanded:boolean;toggle:()=>void;retry:()=>void;failed:boolean}){
  if(!data||data.total.now===null)return <div className="kr-missing" role="status">시간대별 출국 예상 여객 확인 중 {(failed||data)&&<button onClick={retry}>다시 확인</button>}</div>;
- const {total,delta,rows}=data;
+ const {total,delta,rows,monthly}=data;
  return <section className="kr-hour-report" aria-label="시간대별 출국 예상 여객">
   <button type="button" aria-expanded={expanded} onClick={toggle}>
-   <strong>시간대별 예상 여객</strong><span>{expanded?'접기':'6개 구간 보기'}<GlanceIcon name="right" size={16}/></span>
+   <strong>{monthly?'시간대별 일평균 여객':'시간대별 예상 여객'}</strong><span>{expanded?'접기':'6개 구간 보기'}<GlanceIcon name="right" size={16}/></span>
   </button>
   <div className="kr-hour-total"><strong>{people(total.now)}</strong>
    <b data-tone={delta.tone}>{passengerChange(delta)}</b><small>환승 제외</small>
   </div>
   <PassengerHighlights data={data} prior/>
-  {expanded&&<div className="kr-pax-list"><PassengerTable rows={rows} prior/></div>}
+  {expanded&&<div className="kr-pax-list"><PassengerTable rows={rows} prior monthly={monthly}/></div>}
  </section>;
 }
 function PassengerView({forecast,scope,base,setBase,failed,retry}:{
@@ -250,6 +252,8 @@ function PassengerView({forecast,scope,base,setBase,failed,retry}:{
 type MonthReply={month:string;months:string[];data?:{months:AirportFlightMonth[]};calculatedAt?:string;lastPreparedAt?:string};
 function useMonths(today:string,month:string|null){
  const [reply,set]=useState<MonthReply>();
+ const [forecast,setForecast]=useState<Forecast>();
+ const [hoursFailed,setHoursFailed]=useState('');
  const [attempt,retry]=useState(0);
  const [failed,setFailed]=useState('');
  const key=today+'/'+month+'/'+attempt;
@@ -257,18 +261,24 @@ function useMonths(today:string,month:string|null){
   if(!month)return;
   const ac=new AbortController();
   const timer=setTimeout(()=>ac.abort('timeout'),12000);
+  const end=closePair(today,month)?.[0];
+  if(end)void readStoredJson<Forecast>('/api/live/airport-close?view=month-hours&month='+month+'&end='+end,{signal:ac.signal},8500)
+   .then(data=>{
+    if(data.day!==end||data.days?.length!==2)throw Error();
+    if(!ac.signal.aborted)setForecast(data);
+   }).catch(()=>{if(!ac.signal.aborted||ac.signal.reason==='timeout')setHoursFailed(key)});
   fetch('/api/live/airport-months?month='+month,{signal:ac.signal})
    .then(r=>{if(!r.ok)throw Error();return r.json() as Promise<MonthReply>})
    .then(r=>{if(!ac.signal.aborted&&r.month===month)set(r)})
    .catch(()=>{if(!ac.signal.aborted||ac.signal.reason==='timeout')setFailed(key)})
    .finally(()=>clearTimeout(timer));
   return ()=>{ac.abort();clearTimeout(timer)};
- },[month,key]);
- return {reply:reply?.month===month?reply:undefined,available:reply?.months??[],error:failed===key,retry:()=>retry(n=>n+1)};
+ },[month,key,today]);
+ return {forecast,hoursFailed:hoursFailed===key,reply:reply?.month===month?reply:undefined,available:reply?.months??[],error:failed===key,retry:()=>retry(n=>n+1)};
 }
 const tint=(n:number)=>n>0?'up':n<0?'down':'flat';
-function Movement({n}:{n:number}){
- return <b data-tone={tint(n)} aria-label={n===0?'변동 없음':display(n)+' '+(n>0?'증가':'감소')}>{display(n)}</b>;
+function Movement({n,prior}:{n:number;prior?:number}){
+ return <b data-tone={tint(n)} aria-label={n===0?'변동 없음':display(n)+' '+(n>0?'증가':'감소')}>{display(n)}{prior!==undefined&&prior>0&&<small> ({percent(n,prior)})</small>}</b>;
 }
 export function AirportClose({scope,today}:{scope:CloseScope;today:string}){
  const [view,setView]=useState<'closed'|'choose'|'summary'|'report'|'passengers'>('closed');
@@ -288,7 +298,9 @@ export function AirportClose({scope,today}:{scope:CloseScope;today:string}){
  const pair=closePair(today,period);
  const mtd=period===current,first=today.endsWith('-01');
  const periodTitle=daily?'':monthLabel(today,period);
- const hours=daily&&pax&&!passengers&&reading?passengerBreakdown(pax,tab,'prior'):null;
+ const source=daily?pax:month.forecast?.day===pair?.[0]?month.forecast:null;
+ const hours=source&&!passengers&&reading?passengerBreakdown(source,tab,'prior',!daily):null;
+ const hourBlock=<PassengerReport data={hours} expanded={expanded} toggle={()=>setExpanded(!expanded)} failed={daily?paxFailed:month.hoursFailed} retry={daily?retryHours:month.retry}/>;
  const peak=hours?.peak;
  const periods=[...new Set([...(first?[]:[current]),last,previousFlightMonth(last),...month.available.filter(k=>month.available.includes(previousFlightMonth(k))&&k<current)])].sort().reverse();
  const windows=!reading?undefined:daily?ready?.days.slice(0,2).map(d=>dayWindow(d,tab)):pair?.map(end=>monthWindow(month.reply?.data?.months.find(m=>m.month===end.slice(0,7)),end,tab));
@@ -299,7 +311,7 @@ export function AirportClose({scope,today}:{scope:CloseScope;today:string}){
  const caption=daily?longDate(day):periodTitle+' · 일평균';
  const detail=stats&&report?reportDetail(stats):null;
  const lines=stats&&detail?closeText(stats,caption+' · '+label(tab)+' · '+reference,!daily,detail,scopeNote):[];
- if(report&&daily)lines.splice(2,0,passengerText(hours,expanded));
+ if(report)lines.splice(2,0,passengerText(hours,expanded));
  if(report&&daily&&tracking(day)&&tab==='T2'&&pax?.baseline)lines.push(pax.baseline);
  if(report&&!daily&&stats)lines.push('구역·목적지 미확인 편은 노선 비교에서 제외.');
  const text=lines.filter(Boolean).join('\n\n');
@@ -344,7 +356,7 @@ export function AirportClose({scope,today}:{scope:CloseScope;today:string}){
      {!daily&&<div className="kr-period">
       <label><strong>{periodTitle}</strong>
        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
-       <select aria-label="마감 월 선택" value={period} onChange={e=>setPeriod(e.target.value)}>{periods.map(k=><option value={k} key={k}>{monthLabel(today,k)}</option>)}</select>
+       <select aria-label="마감 월 선택" value={period} onChange={e=>{setExpanded(false);setPeriod(e.target.value)}}>{periods.map(k=><option value={k} key={k}>{monthLabel(today,k)}</option>)}</select>
       </label><span>{reference}</span>
      </div>}
      <div key={tab+view+period} className="kr-reveal">
@@ -355,7 +367,7 @@ export function AirportClose({scope,today}:{scope:CloseScope;today:string}){
      :detail?<section className="kr-card kr-text"><div className="kr-line"><strong>{caption} · {label(tab)}</strong><i className={daily?'kr-note':'kr-bag'}/></div>
       <div className="kr-summary-line"><span>{daily?reference+' · ':''}출발 {units(stats.current)}</span><span>비교 기준 {units(stats.prior)}</span></div>
       <div className="kr-result" data-tone={tint(stats.delta)}>{detail.total.value} <span>{detail.total.rate}</span></div>
-      {daily&&<PassengerReport data={hours} expanded={expanded} toggle={()=>setExpanded(!expanded)} failed={paxFailed} retry={retryHours}/>}
+      {hourBlock}
       {detail.highlight&&<div className="kr-highlight">{detail.highlight}</div>}
       {detail.zones.map(({total,rows})=><div className="kr-zone" key={total.name}>
        {[total,...rows].map(r=><div key={r.name} className="kr-metric"><span>{r.name}</span><span data-tone={tint(r.n)}>{r.value}</span><span data-tone={tint(r.n)}>{r.rate}</span></div>)}
@@ -364,11 +376,12 @@ export function AirportClose({scope,today}:{scope:CloseScope;today:string}){
       {manual===text&&<textarea readOnly aria-label="복사할 보고 문구" value={text} onFocus={e=>e.target.select()}/>}</section>
      :<>
       <section className={'kr-hero '+(daily?'':'sand')}><div><small>{daily?longDate(day)+' · '+reference:'일평균 출발 · '+windows?.[0]?.days+'일 기준'}</small>
-       <div className="kr-flight-value">{daily&&'출발 '}<strong>{units(stats.current).slice(0,-1)}<span>편</span></strong> <Movement n={stats.delta}/></div>
+       <div className="kr-flight-value">{daily&&'출발 '}<strong>{units(stats.current).slice(0,-1)}<span>편</span></strong> <Movement n={stats.delta} prior={daily?undefined:stats.prior}/></div>
        {!daily&&<small>{Number(previousFlightMonth(period).slice(5))}월 일평균 {units(stats.prior)} · {windows?.[1]?.days}일 기준</small>}</div><i className={daily?'kr-note':'kr-bag'}/></section>
-      <section className="kr-card"><div className="kr-line"><strong>목적지별 {daily?'':'일평균 '}증감</strong><small>{tab==='all'?'T1 + T2 합산':tab}</small></div>
+      {!daily&&<div className="kr-card kr-month-hours">{hourBlock}</div>}
+      <section className={'kr-card'+(daily?'':' kr-month-routes')}><div className="kr-line"><strong>목적지별 {daily?'':'일평균 '}증감</strong><small>{tab==='all'?'T1 + T2 합산':tab}</small></div>
        <table><thead><tr><th>출발 노선</th>{locations.map(z=><th key={z}>{z}</th>)}</tr></thead>
-       <tbody>{[...stats.rows,{name:'전체 노선',values:stats.area}].map(r=><tr key={r.name}><th>{r.name}</th>{r.values.map((n,i)=><td key={i}><Movement n={n}/></td>)}</tr>)}</tbody></table></section>
+       <tbody>{[...stats.rows,{name:'전체 노선',values:stats.area,prior:stats.areaPrior}].map(r=><tr key={r.name}><th>{r.name}</th>{r.values.map((n,i)=><td key={i}><Movement n={n} prior={daily?undefined:r.prior[i]}/></td>)}</tr>)}</tbody></table></section>
       {daily&&<button type="button" className="kr-pax-entry" onClick={()=>setView('passengers')}>
        <svg width="22" height="22" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 20V12m5 8V4m6 16V8m5 12V16"/></svg>
        <span><strong>시간대별 예상 여객</strong><small>{peak?peak.label+' 최다 · 시간당 '+people(peak.average):'전일과 전주 같은 요일 비교'}</small></span>
@@ -378,7 +391,7 @@ export function AirportClose({scope,today}:{scope:CloseScope;today:string}){
      {stats&&!passengers&&<p className="kr-fine">{scopeNote}{!daily&&' · 구역이나 목적지 미확인 편 제외'}</p>}
      </div>
     </div>
-    {!passengers&&<button disabled={!stats} className="kr-cta" onClick={()=>report?void copy():setView('report')}>{report?copied===text?'복사했어요':daily&&expanded&&hours?.total.now!=null?'6개 구간 포함해 복사':'보고 문구 복사':'보고 문구 보기'}{!report&&<GlanceIcon name="right" size={18}/>}</button>}
+    {!passengers&&<button disabled={!stats} className="kr-cta" onClick={()=>report?void copy():setView('report')}>{report?copied===text?'복사했어요':expanded&&hours?.total.now!=null?'6개 구간 포함해 복사':'보고 문구 복사':'보고 문구 보기'}{!report&&<GlanceIcon name="right" size={18}/>}</button>}
    </div>}
   </dialog>
  </>

@@ -6,13 +6,13 @@ import {readStoredJson} from '../lib/read-stored-json';
 import {loadFlights} from './flights-client';
 import {commutePresets} from '../lib/shift-presets';
 
-export async function loadCommute(kind:string,recent?:DutyFreeRecent){
+export async function loadCommute(kind:string,recent?:DutyFreeRecent,localOnly=false){
  const day=kstDayOf(new Date().toISOString());
  let storage:Storage|undefined;
  try{storage=window.localStorage;}catch{/* blocked storage */}
  const [flights,rates]=await Promise.all([
-  kind!=='store'?undefined:loadFlights(day).catch(()=>undefined),
-  kind!=='brief'?null:recent??readStoredJson<unknown>('/api/live/duty-free-exchange/recent',{cache:'no-store',signal:AbortSignal.timeout(10000)}).catch(()=>null)
+  localOnly||kind!=='store'?undefined:loadFlights(day).catch(()=>undefined),
+  kind!=='brief'?null:recent??(localOnly?null:readStoredJson<unknown>('/api/live/duty-free-exchange/recent',{cache:'no-store'},7000).catch(()=>null))
  ]);
  const schedule=gateSnapshot(day,flights?.status==='OK'?flights.payload:undefined,storage);
  const days=validDutyFreeRecent(rates)&&rates.asOfDateKst===day?rates.days:[];

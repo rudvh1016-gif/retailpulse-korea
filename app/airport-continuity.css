@@ -963,3 +963,21 @@ html:has(#kt-directory[open]) {overflow:hidden}
  .app:not(.lang-ko):not(:has(.glance-stage)) .site-header .topbar:has(.top-nav) {grid-template-columns:auto 1fr auto}
  .app:not(.lang-ko):not(:has(.glance-stage)) .site-header .kt-directory-button {grid-row:1;grid-column:3}
 }
+
+/* Next-week names use the same type as the route names above. */
+@layer airportType {
+ @media(min-width:601px){
+  .app.lang-ko .kt-home-stories .focus-preparation-brief .focus-event-row :is(h4,.focus-event-country){font-size:17px!important}
+ }
+ .app.lang-ko .kt-home-stories .focus-preparation-brief .focus-event-row :is(h4,.focus-event-country){
+  font-weight:600!important;line-height:1.45!important;letter-spacing:inherit!important
+ }
+ .app.lang-ko .kt-home-stories .focus-preparation-brief .focus-event-details>summary{
+  font-weight:500!important;line-height:1.45!important;letter-spacing:inherit!important
+ }
+}
+.app.lang-ko .kt-home-stories .focus-preparation-brief .focus-event-row h4{font-size:17px;color:var(--k-ink)}
+.app.lang-ko .kt-home-stories .focus-preparation-brief .focus-event-country img{width:24px;height:24px}
+.app.lang-ko .kt-home-stories .focus-preparation-brief :is(.focus-event-details>summary,.focus-event-weekday){
+ font:500 14px/1.45 var(--kr-type);color:var(--k-sub)
+}

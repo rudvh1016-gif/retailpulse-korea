@@ -108,6 +108,49 @@ export async function readForecast(db: Reader, keys: string[]): Promise<Forecast
   };
 }
 
+// One covered range per closed month. Keep only the two terminals' six means.
+export const monthHoursSQL=`SELECT target_date,terminal,target_start_at,target_end_at,expected_passengers
+ FROM airport_passenger_forecast INDEXED BY airport_passenger_forecast_month_idx
+ WHERE direction='departure' AND is_aggregate=1 AND target_date>=? AND target_date<=?
+ ORDER BY target_date,terminal,target_start_at LIMIT 1489`;
+export async function readMonthHours(db:Reader,end:string){
+ const start=end.slice(0,8)+'01',days=Number(end.slice(-2));
+ const data=await db.prepare(monthHoursSQL).bind(start,end).all<Hour>();
+ if(!data.success||!data.results||data.results.length>1488)throw Error('MONTH_HOURS_UNAVAILABLE');
+ const byDate=new Map<string,Hour[]>();
+ for(const row of data.results){
+  const list=byDate.get(row.target_date)??[];
+  list.push(row);byDate.set(row.target_date,list);
+ }
+ function means(terminal:Building){
+  const totals=bands.slice(1).map(()=>0);
+  for(let i=0;i<days;i++){
+   const date=shiftKstDay(start,i),values=groupHours(byDate.get(date)??[],date,terminal);
+   if(!values)return null;
+   values.forEach((v,j)=>totals[j]+=v);
+  }
+  return totals.map(n=>n/days);
+ }
+ return {T1:means('T1'),T2:means('T2')};
+}
+type Means=Awaited<ReturnType<typeof readMonthHours>>;
+const savedMonths=new Map<string,{values:Means;expires:number}>();
+export async function cachedMonthHours(end:string,url:string,getClient:()=>Promise<Reader>){
+ const now=Date.now(),saved=savedMonths.get(end);
+ if(saved&&saved.expires>now)return saved.values;
+ const cache=typeof caches==='undefined'?undefined:(caches as CacheStorage & {default?:Cache}).default;
+ const key=new Request(new URL('/__koretail/monthly-hours-v1/'+end,url));
+ const cached=await cache?.match(key).catch(()=>undefined);
+ const values=cached?await cached.json() as Means:await readMonthHours(await getClient(),end);
+ const ttl=values.T1&&values.T2?21600:600;
+ if(!cached&&cache)await cache.put(key,Response.json(values,{headers:{'cache-control':'public,max-age='+ttl}})).catch(()=>{});
+ if(!cached){
+  savedMonths.set(end,{values,expires:now+ttl*1000});
+  if(savedMonths.size>8)savedMonths.delete(savedMonths.keys().next().value!);
+ }
+ return values;
+}
+
 // Two public aggregates per Worker instance, irrespective of URL parameters.
 // Only settled values are shared. Never carry request-scoped I/O across isolates.
 export function createCloseReader() {

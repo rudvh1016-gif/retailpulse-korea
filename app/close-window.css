@@ -190,3 +190,21 @@ dialog.kr-modal::backdrop{background:#10203b66}
  .kr-hour-total strong{font-size:17px}
 }
 @media(prefers-reduced-motion:no-preference){.kr-hour-report>button svg{transition:transform .16s}}
+
+.kr-modal .kr-month-hours{padding-block:2px}
+.kr-month-hours .kr-hour-report{margin:0;border:0;padding-bottom:12px}
+.kr-month-hours .kr-missing{padding-block:10px}
+.kr-modal .kr-month-routes th:first-child{width:22%}
+.kr-modal .kr-month-routes td{white-space:normal;font-size:14px}
+.kr-month-routes td b,.kr-modal .kr-flight-value b{white-space:nowrap}
+.kr-modal .kr-month-routes td small,.kr-modal .kr-flight-value b small{color:inherit;font-weight:600;font-size:12px}
+.kr-modal .kr-month-routes td b{display:inline-flex;flex-wrap:wrap;justify-content:flex-end;align-items:baseline;gap:0 3px}
+.kr-modal .kr-hour-report .kr-highlights>div{min-width:0}
+.kr-modal .kr-hour-report .kr-highlights span{display:flex;flex-wrap:wrap;gap:0 3px}
+.kr-modal .kr-hour-report .kr-highlights b{white-space:nowrap}
+@media(max-width:359px){
+ .kr-modal .kr-month-routes td{font-size:13px}
+ .kr-modal .kr-month-routes td b{flex-direction:column;align-items:end;line-height:1.32}
+ .kr-modal .kr-month-routes td{height:43px}
+ .kr-modal .kr-hour-report>button{font-size:15px}
+}

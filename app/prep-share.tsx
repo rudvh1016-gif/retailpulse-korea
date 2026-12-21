@@ -29,7 +29,7 @@ const PAD = 72;
  * the same glyphs as the screen, and it makes no network request.
  */
 export async function renderShareImage(doc: ShareDocument, fontFamily: string): Promise<Blob> {
-  if (document.fonts?.ready) await document.fonts.ready;
+  if (document.fonts?.status==='loading') await Promise.race([document.fonts.ready,new Promise(resolve=>setTimeout(resolve,800))]);
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('2d');
   if (!context) throw new Error('canvas_unavailable');
@@ -74,19 +74,51 @@ export async function renderShareImage(doc: ShareDocument, fontFamily: string): 
   return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('image_encode_failed'))), 'image/png'));
 }
 
-export function PrepShare({ lang, doc, handoff, quickRoutes=[], facts, fileName, analytics = {}, compact = false, shift = false }: { quickRoutes?:ShareDocument['lines']; facts?:ReportFacts; handoff?:ShareDocument; shift?: boolean; lang: Lang; doc: ShareDocument; fileName: string; analytics?: Record<string, string>; compact?: boolean }) {
+// A visible image gives mobile browsers a save path even when download clicks are ignored.
+function ImagePreview({file,lang,mobile}:{file:File;lang:Lang;mobile:boolean}){
+  const [src,setSrc]=useState('');
+  const [failed,setFailed]=useState(false);
+  const panel=useRef<HTMLDetailsElement>(null);
+  useLayoutEffect(()=>{
+    const reader=new FileReader();
+    reader.onload=()=>setSrc(String(reader.result));
+    reader.onerror=()=>setFailed(true);
+    reader.readAsDataURL(file);
+    return ()=>reader.abort();
+  },[file]);
+  useLayoutEffect(()=>{if(src&&mobile)panel.current?.scrollIntoView({block:'center'});},[src,mobile]);
+  const files=[file];
+  const send=async()=>{
+    try{setFailed(false);await navigator.share({files});}
+    catch(error){if(!(error instanceof DOMException&&error.name==='AbortError'))setFailed(true);}
+  };
+  return <details ref={panel} className={styles.png} open={mobile}>
+    <summary>{shareCopy.openImage[lang]}</summary>
+    <p>{shareCopy.saveHint[lang]}</p>
+    {/* Local PNG for native long-press saving, never sent to an image server. */}
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    {src&&<img src={src} alt={shareCopy.openImage[lang]}/>}
+    <div>{src&&<a download={file.name} href={src}>{shareCopy.download[lang]}</a>}
+    {typeof navigator.share==="function"&&navigator.canShare?.({files})&&<button type="button" onClick={send}>{shareCopy.sendImage[lang]}</button>}</div>
+    {failed&&<p role="alert">{src?shareCopy.saveHint[lang]:shareCopy.imageFailed[lang]}</p>}
+  </details>;
+}
+
+export function PrepShare({ lang, doc, handoff, overview=[], quickRoutes=[], facts, fileName, analytics = {}, compact = false, shift = false }: { overview?:ShareDocument['lines']; quickRoutes?:ShareDocument['lines']; facts?:ReportFacts; handoff?:ShareDocument; shift?: boolean; lang: Lang; doc: ShareDocument; fileName: string; analytics?: Record<string, string>; compact?: boolean }) {
   const id = useId();
   const section = useRef<HTMLDivElement>(null);
   const [detailed,setDetailed]=useState(false);
   const [task,setTask]=useState(0);
   const [showRoutes,setShowRoutes]=useState(true);
-  const [showPeak,setShowPeak]=useState(false);
+  const [showPeak,setShowPeak]=useState(true);
   const [memo,setMemo]=useState('');
   const short=handoff&&lang==='ko'?{...handoff,lines:handoff.lines.flatMap(line=>{
     if(line.text!==handoffTasks[0])return [line];
     return [
       ...(task<0?[]:[{...line,text:handoffTasks[task]??handoffTasks[0]}]),
+      ...(task===0?[{kind:'item' as const,text:'변경된 편은 편명과 출발 시각, 이전 탑승구와 새 탑승구를 남겨 주세요.'}]:[]),
       ...(memo.trim()?[{kind:'text' as const,text:'특이사항 · '+memo.trim()}]:[]),
+      ...overview,...(facts?.warning??[]),
       ...(showPeak&&facts?facts.groups.peak:[]),
       ...(showRoutes?quickRoutes:[]),
     ];
@@ -100,13 +132,14 @@ export function PrepShare({ lang, doc, handoff, quickRoutes=[], facts, fileName,
     zh:['分享包含工作时间和行业的详细内容','详细内容包含你的工作设置。','预览详细内容'],
   }[lang];
   const text = shareText(selected);
+  const [png,setPng]=useState<{file:File;mobile:boolean}|null>(null);
   const [documentText,setDocumentText]=useState(text);
   const [status, setStatus] = useState<ShareStatus>('idle');
   const [fallback, setFallback] = useState(false);
   const confirmation=useRef<SVGSVGElement>(null),stopConfirmation=useRef<()=>void>(()=>{}),copyAttempt=useRef(0);
   // Invalidate pending copies before paint when their document is replaced.
   useLayoutEffect(()=>()=>{copyAttempt.current++;stopConfirmation.current();},[text]);
-  if(documentText!==text){setDocumentText(text);setStatus('idle');setFallback(false);}
+  if(documentText!==text){setDocumentText(text);setPng(null);setStatus('idle');setFallback(false);}
   const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
   const copy = async () => {
@@ -131,14 +164,17 @@ export function PrepShare({ lang, doc, handoff, quickRoutes=[], facts, fileName,
       const family = getComputedStyle(section.current ?? document.body).fontFamily || 'sans-serif';
       const blob = await renderShareImage(selected, family);
       if(attempt!==copyAttempt.current)return;
+      const file=new File([blob],fileName,{type:'image/png'});
+      const mobile=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||navigator.maxTouchPoints>1||matchMedia('(display-mode: standalone)').matches;
+      setPng({file,mobile});
+      if(!mobile){
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
       link.download = fileName;
       document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      try{link.click();}finally{link.remove();window.setTimeout(() => URL.revokeObjectURL(url), 30_000);}
+      }
       setStatus('imageReady');
       if (shift) trackPersonalEvent('shift_image_created', {language:lang});
       else trackPersonalEvent('business_prep_image_created', analytics);
@@ -192,6 +228,7 @@ export function PrepShare({ lang, doc, handoff, quickRoutes=[], facts, fileName,
       {canShare && <button type="button" onClick={share}>{shareCopy.share[lang]}</button>}
     </div>
     <p className="prep-note" role="status" aria-live="polite" data-testid="share-status" data-status={status}>{status === 'idle' ? '' : shareCopy[status][lang]}</p>
+    {png&&<ImagePreview key={png.file.lastModified} {...png} lang={lang}/>}
     {fallback && <label className="prep-share-fallback">{shareCopy.selectable[lang]}
       <textarea readOnly value={text} rows={12} onFocus={(event) => event.currentTarget.select()} data-testid="share-fallback"/>
     </label>}

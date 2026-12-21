@@ -3,13 +3,14 @@ const PT=[{"name": "뷰티 제품", "label": "뷰티", "q": ["어떤 사용감�
 function handle(event){
  if(event.source!==parent||event.origin!==window.origin||!event.data?.entry)return;
  window.removeEventListener('message',handle);
- const {day,schedule,gateNumbers,presets,days,entry,krw,verifiedAt,index,mode}=event.data;
+ const {day,gateNumbers,presets,entry,index,mode}=event.data;
+ let {schedule,days,krw,verifiedAt,pending:loadingData}=event.data;
  const dateLabel=day.slice(5).replace('-','/');
  const currentDay=()=>new Date(Date.now()+32400000).toISOString().slice(0,10);
  const stamp=iso=>iso?new Date(Date.parse(iso)+32400000).toISOString().slice(5,16).replace('T',' ').replace('-','/'):'확인 중';
- const checked=stamp(verifiedAt);
- const collected=schedule.latest?stamp(schedule.latest):'확인 중';
- const compare=schedule.previous?stamp(schedule.previous).slice(-5)+' → '+collected.slice(-5)+' 수집':schedule.latest?collected+' 수집':'확인 중';
+ let checked=stamp(verifiedAt);
+ let collected=schedule.latest?stamp(schedule.latest):'확인 중';
+ let compare=schedule.previous?stamp(schedule.previous).slice(-5)+' → '+collected.slice(-5)+' 수집':schedule.latest?collected+' 수집':'확인 중';
  const dataReady=()=>schedule.ok&&currentDay()===day;
  const gateReady=()=>dataReady()&&!schedule.gatePending&&storeResult().hasEvidence;
  const canCompare=()=>gateReady()&&!!schedule.previous&&storeResult().comparable;
@@ -104,7 +105,8 @@ document.addEventListener('click',event=>{
 });
 function info(a){if(a==='settings'){sheet('출근 치트키 설정',`<div class="list">${page==='store'?row('pick','pin','내 근무 구역',areaName(true)+' · '+span()):''}${row('tone','compass','화면 모드', '기기 설정 · 라이트 · 다크',({auto:'기기',system:'기기',light:'라이트',dark:'다크'})[parent===window?state.tone||'auto':parent.document.documentElement.dataset.appearance])}${row('motion','spark','화면 움직임 줄이기','기기의 모션 줄이기도 적용돼요',state.slow?'켬':'끔')}${row('source','info','사용한 자료와 범위')}${row('reset','handoff','기기 기록 지우기','이 브라우저에 저장한 출근 치트키 정보만 삭제')}</div>`);return}
 sheet('자료 출처',`<h3>인천공항 출발 예정편</h3><p>오늘 이 기기에서 확인한 두 수집 시점의 배정을 비교해요. 변경 시각이나 실제 매장 방문 수를 뜻하지 않아요. 시각은 모두 한국 기준이에요.</p><p>인터넷면세점의 달러당 원화 표시값과 실제 매장 결제 금액은 다를 수 있어요.</p><p>설정과 대기 기록은 이 브라우저에만 저장합니다. 메모에는 개인 정보와 사내 기밀을 적지 마세요.</p>${link('공개 운항편','/api/live/flights?date='+day)}${link('7일 면세환율','/api/live/duty-free-exchange/recent')}${link('인천공항 입주자 가이드',guide+18)}`)}
-const flightKey=r=>r[3]+'|'+r[2]+'|'+r[4],priorGates=new Map(schedule.early.map(r=>[flightKey(r),Number(r[1])||0]));
+const flightKey=r=>r[3]+'|'+r[2]+'|'+r[4];
+const priorGates=new Map();
 // Numeric keys were used by the six old presets and their queue logs.
 const legacyAreas=['T2:208,209,210,211','T2:249,250,251,252,253','T2:220,221,222,223','T1:14,15,16,17,18','T1:8,9,10,11,12','CONCOURSE:105,106,107,108,109,110'];
 const buildings={T1:'T1',T2:'T2',CONCOURSE:'탑승동'};
@@ -146,7 +148,13 @@ function slots(s,action){
 function syncSlots(s,el){
  const i=shiftId(s);el.style.setProperty('--at',i);el.dataset.manual=String(i===-1);el.querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));
 }
-const minuteOfFlight=new Map([...schedule.early,...schedule.late].map(v=>[v,minute(v[2])]));
+const minuteOfFlight=new Map();
+function indexSchedule(){
+ priorGates.clear();minuteOfFlight.clear();
+ for(const r of schedule.early)priorGates.set(flightKey(r),Number(r[1])||0);
+ for(const v of [...schedule.early,...schedule.late])minuteOfFlight.set(v,minute(v[2]));
+}
+indexSchedule();
 function inShift(v){const m=minuteOfFlight.get(v)??minute(v[2]);return m>=state.start&&m<state.end}
 let storeCache=null;
 function storeResult(){
@@ -299,7 +307,17 @@ const glossary=[
  ['주기장','항공기가 머무는 자리','항공기를 세워 두는 자리예요. 직원이 매장 위치를 말할 때 쓰는 탑승구 번호와 구분해요.'],
  ['지상조업','다음 운항을 준비하는 지상 작업','항공기가 도착해 다시 출발하기까지 짐을 내리고 싣거나 기내를 정리하는 등의 작업이에요.'],
  ['ETD','예상 출발 시각','Estimated Time of Departure. 지연 등으로 바뀔 수 있어요. 매장에서는 탑승구나 출발 예정 시각이 바뀌었는지 확인해요.'],
+ ['STD','계획 출발 시각','시간표에 정해진 출발 시각이에요. 지연 편은 ETD와 나란히 확인해요.'],
+ ['ATD','실제 출발 시각','이미 출발한 편의 시각이에요. 예정 시각과 구분해요.'],
+ ['인솔','허가 조건에 따라 함께 출입하는 절차','인솔이 필요하면 담당자와 만날 곳과 시간을 확인해요. 인솔만으로 출입 허가를 대신할 수 없어요.'],
  ['공동운항','한 항공편을 여러 편명으로 표시','같은 출발 시각에 여러 편명이 보여도 실제로는 한 편일 수 있어요. 노선 차트는 실제 운항편 단위로 집계해요.']
+];
+const firstCases=[
+ ['집합 장소를 몰라요','근무지와 만날 곳을 구분해요','근무표에 T1·T2·탑승동 중 어디가 적혀 있는지 보세요. 집합 장소가 본관인지, 에어인지 랜드인지와 담당자를 확인해요.','첫날 어느 터미널, 몇 층에서 누구를 만나면 될까요? 집합은 랜드인가요, 에어인가요?',18],
+ ['출입증 발급 전이에요','일반지역에서 담당자와 먼저 만나요','신분증으로 보호구역에 들어갈 수 없어요. 출입증 신청과 보안교육 진행 상태, 사진 촬영 때 필요한 신분증과 인솔 조건을 확인해요.','아직 출입증을 받지 못했습니다. 교육과 사진 촬영 일정, 지참할 신분증과 대기 장소를 알려 주실 수 있을까요?',18],
+ ['가방에 작업 공구가 있어요','확인 전에는 반입하지 않아요','커터칼날이나 공구가 있다면 보호구역 진입 전에 멈추세요. 업무용도 승인 대상일 수 있어요. 품명과 용도를 알리고 반입 승인과 보관 방법을 확인해요.','작업 공구를 가져왔습니다. 반입 승인이 되어 있나요? 확인 전 어디에 맡기면 될까요?',31],
+ ['출입증을 잃어버렸어요','즉시 분실 신고가 필요해요','출입을 멈추고 출입증관리센터 또는 공항 대테러상황실에 즉시 구두 신고하세요. 소속 출입증 관리책임자에게도 바로 알려 주세요. 메시지만 보내고 기다리지 마세요.','출입증 분실을 확인했습니다. 즉시 신고하고 있습니다. 후속 신고와 재발급 절차를 안내해 주세요.',19],
+ ['랜드에서 에어로 지원을 가요','출입 권한부터 확인해요','같은 터미널이어도 일반지역과 보호구역의 출입 조건은 달라요. 배정받은 곳이 허가 범위에 포함되는지 확인하고 개별 출입 절차를 따라요.','지원 근무지가 출입 허가 범위에 포함되나요? 추가 신청이나 인솔이 필요한가요?',18]
 ];
 const starter=[
  ['meet','집합 터미널과 근무 구역','T1·T2·탑승동과 에어·랜드 구분','처음 만나는 장소와 실제 근무지가 다를 수 있어요. 터미널, 층, 만날 곳과 보호구역 출입 여부를 확인해요.','어느 터미널 몇 층에서 만나나요? 집합 장소는 일반지역인가요, 보호구역인가요?',18],
@@ -326,6 +344,7 @@ function dayPage(){
  return head('공항 첫 출근','guide','공식 안내')+`<div class="grid daygrid"><div><div class="card">${scene(2,'인천공항 근무 준비','에어와 랜드,<br>어디서 일하나요?',go('words','공항 용어 보기'+arrow,'artlink'))}
  <div class="inside">${tabset(['아직 몰라요','에어 · A/S','랜드 · L/S'],areaMode(),'side')}
  <p class="tip">${['에어는 보호구역, 랜드는 일반지역이에요. 집합 장소와 근무 구역을 각각 확인해요.','보호구역이에요. 허가된 출입증과 가방 속 위해물품을 확인하세요.','일반지역이에요. 직원 전용 사무실이나 창고는 별도 권한이 필요할 수 있어요.'][areaMode()]}</p>
+ <div class="day-help"><b>첫날, 지금 필요한 도움</b><div class="chips">${(areaMode()===2?[0,4,3]:[0,1,2,3]).map(i=>go('help:'+i,['집합 장소','출입증 발급 전','공구 반입','출입증 분실','에어 지원'][i])).join('')}</div></div>
  <div id="prep">${progressList()}</div></div></div>
  <p class="fine">개인 확인용이에요. 출입 허가와 필수 교육은 소속 담당자와 공항의 최신 안내를 따라 주세요.</p></div>
  <div class="right"><article class="card inside"><div class="subhead"><h2>가방에 넣어도 될까요?</h2>${ic('book')}</div><p class="tip">보호구역으로 가져갈 물건을 눌러 보세요</p><div class="chips">${['커터칼날','작업 공구','신분증','기타 물품'].map((v,i)=>go('bag:'+i,v)).join('')}</div></article>
@@ -341,6 +360,10 @@ function dayAction(a,v,w){
  const item=starter.find(t=>t[0]===v);
  if(a==='side'){state.side=+v;save();render();$('.segments [aria-pressed=true]')?.focus({preventScroll:true})}
  else if(a==='mark'){const oldWidth=$('#prep .progress i')?.style.width;state.checks=state.checks.includes(v)?state.checks.filter(id=>id!==v):[...state.checks,v];save();closeSheet();$('#prep').innerHTML=progressList();progressMove(oldWidth,v);$('button[data-act="mark:'+v+'"]').focus({preventScroll:true})}
+ else if(a==='help'){
+  const [title,action,detail,ask,p]=firstCases[v];
+  sheet(title,`<h3>${action}</h3><p>${detail}</p>${v==='3'?link('출입증 분실 신고 안내',guide+p):''}<pre id="askText">${ask}</pre>${primary('copyAsk','담당자에게 보낼 문구 복사','copy')}${v==='3'?'':link('인천공항 공식 안내',guide+p)}`)
+ }
  else if(a==='item'){sheet(item[1],'<p>'+item[3]+'</p>'+(v==='bag'?'<div class="chips">'+['커터칼날','작업 공구','기타 물품'].map((name,i)=>go('bag:'+(i===2?3:i),name)).join('')+'</div>':'')+link('인천공항 입주자 가이드',guide+item[5])+primary('mark:'+v,state.checks.includes(v)?'확인 취소':'확인했어요','check'))}
  else if(a==='ask'){const missing=steps().filter(r=>!state.checks.includes(r[0]));const qs=missing.length?missing:steps();sheet(missing.length?'담당자에게 물어볼 말':'전체 질문 다시 보기','<pre id="askText">안녕하세요. 첫 출근 준비 중이라 몇 가지 여쭤봅니다.\n\n'+qs.map(r=>r[4]).join('\n\n')+'</pre>'+primary('copyAsk','질문 복사','copy')+'<p>직접 복사해서 전달할 수 있어요</p>')}
  else if(a==='copyAsk')copyText($('#askText').textContent)
@@ -374,6 +397,7 @@ function logSummary(){
  return lines.length?'\n직접 기록한 대기 줄 · 최근 기록(실제 시각)\n'+lines.join('\n'):''
 }
 function storeSummary(){
+ if(loadingData)return '<p class="tip" role="status">주변 출발편을 불러오고 있어요</p>';
  if(!gateReady())return `<h2 class="storeTitle">${waiting()}</h2>${dataReady()?'<p class="tip">선택한 근무 시간의 탑승구 배정을 기다리고 있어요</p>':''}<p class="tip">마지막 수집 ${collected}</p>${go('reload','다시 확인하기','softaction')}`;
  const pending=changed(),fl=atStore(19),group=pending.length?pending.slice(0,4):fl.slice(0,2);
  return ` <div class="eyebrow">${dateLabel} 출발 예정<span>${compare}</span></div>
@@ -451,7 +475,7 @@ function drawCurrency(){
  const host=$('#chartHost');if(!host)return;
  drawTotal();
  if(!ratesOK()){
-  host.innerHTML='<div class="k6error" role="status">7일 자료 확인 중 · 마지막 확인 '+checked+'</div>';
+  host.innerHTML='<div class="k6error" role="status">7일 자료 확인 중 · 마지막 확인 '+checked+'</div>'+(loadingData?'':go('reload','환율 다시 확인','softaction'));
   return;
  }
  activeChart6=koretailChart(host,{values:days.map(d=>d.krwPerUsd),rate:true,caption:'1달러 기준',days,index:refDay,mode:daily6,slow:()=>state.slow,onSelect:(i,b)=>{refDay=i;daily6=b}});
@@ -463,6 +487,36 @@ document.addEventListener('input',ev=>{
  if(input.id==='discount'){rebate=raw;drawTotal()}
  if(input.id==='budget'){budget=input.value;$('#howmuch').innerHTML=limitText()}
 });
+if(loadingData){
+ const stop=setTimeout(()=>finish(null),8000);
+ function finish(value){
+  clearTimeout(stop);window.removeEventListener('message',refresh);loadingData=false;
+  if(!value){
+   if(page==='store')$('#shiftReview').innerHTML=storeSummary();
+   else drawCurrency();
+   return;
+  }
+  if(entry==='store'){
+   schedule=value.schedule;
+   collected=schedule.latest?stamp(schedule.latest):'확인 중';
+   compare=schedule.previous?stamp(schedule.previous).slice(-5)+' → '+collected.slice(-5)+' 수집':schedule.latest?collected+' 수집':'확인 중';
+   indexSchedule();
+   storeCache=null;
+   if(page==='store')$('#shiftReview').innerHTML=storeSummary();
+  }else{
+   ({days,krw,verifiedAt}=value);checked=stamp(verifiedAt);
+   const update=()=>{if(page==='brief')render()};
+   if(main.contains(document.activeElement)&&document.activeElement.tagName==='INPUT'){
+    drawTotal();$('#howmuch').innerHTML=limitText();
+    const afterEdit=()=>{if(main.querySelector('input:focus'))return;main.removeEventListener('focusout',onBlur);update()};
+    const onBlur=()=>setTimeout(afterEdit,100);
+    main.addEventListener('focusout',onBlur);
+   }else update();
+  }
+ }
+ function refresh(e){if(e.source===parent&&e.origin===window.origin&&e.data?.update&&e.data.day===day)finish(e.data)}
+ window.addEventListener('message',refresh);
+}
 render(true);parent.postMessage('commute-ready',window.origin);
 function still(){return state.slow||matchMedia('(prefers-reduced-motion: reduce)').matches}
 function glideIn(el,keyframes,ms=270){
@@ -500,3 +554,4 @@ document.addEventListener('click',ev=>{
 
 }
 window.addEventListener('message',handle);
+if(parent!==window)parent.postMessage('commute-boot',window.origin);

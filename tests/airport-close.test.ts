@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import { change, closeClock, closeHeadline, flightLines, forecastLines, reportFor, type Brief } from '../lib/airport-close';
-import { createCloseReader, closeSQL, hoursSQL, readBrief, readForecast } from '../lib/airport-close-read';
+import { readMonthHours,monthHoursSQL,createCloseReader, closeSQL, hoursSQL, readBrief, readForecast } from '../lib/airport-close-read';
 import { dailyFlightProfile } from '../lib/airport-day-profile';
 import { dedupePhysicalFlights } from '../lib/airport-flight-dedupe';
 import { shiftKstDay } from '../lib/kst';
@@ -381,4 +381,22 @@ test('T2 compares changes, not gate totals, for one year of KST service days aft
   } finally {
     db.close();
   }
+});
+
+test('monthly passenger means use the covering index, full KST days and separate terminals',async()=>{
+ const {db,client}=setup();
+ db.exec('PRAGMA query_only=OFF;CREATE INDEX airport_passenger_forecast_month_idx ON airport_passenger_forecast(direction,is_aggregate,target_date,terminal,target_start_at,target_end_at,expected_passengers)');
+ const plan=db.prepare('EXPLAIN QUERY PLAN '+monthHoursSQL).all('2026-10-01','2026-10-02');
+ assert.match(JSON.stringify(plan),/SEARCH .*COVERING INDEX airport_passenger_forecast_month_idx/);
+ assert.doesNotMatch(JSON.stringify(plan),/TEMP B-TREE|SCAN /);
+ db.exec(`INSERT INTO airport_passenger_forecast SELECT direction,is_aggregate,'2026-10-02',terminal,datetime(target_start_at,'+1 day'),datetime(target_end_at,'+1 day'),3 FROM airport_passenger_forecast WHERE target_date='2026-10-01'`);
+ // UTC conversions have lost the exact local interval markers, so no average is published.
+ assert.deepEqual(await readMonthHours(client,'2026-10-02'),{T1:null,T2:null});
+ db.exec(`DELETE FROM airport_passenger_forecast WHERE target_date='2026-10-02';
+ INSERT INTO airport_passenger_forecast SELECT direction,is_aggregate,'2026-10-02',terminal,replace(target_start_at,'10-01T','10-02T'),CASE WHEN target_end_at LIKE '2026-10-02T%' THEN replace(target_end_at,'10-02T','10-03T') ELSE replace(target_end_at,'10-01T','10-02T') END,3 FROM airport_passenger_forecast WHERE target_date='2026-10-01'`);
+ assert.deepEqual((await readMonthHours(client,'2026-10-02')).T2,[12,6,4,10,10,6]);
+ db.exec("DELETE FROM airport_passenger_forecast WHERE target_date='2026-10-02' AND terminal='T1'");
+ const mix=await readMonthHours(client,'2026-10-02');
+ assert.equal(mix.T1,null);assert.equal(mix.T2?.[0],12);
+ db.close();
 });

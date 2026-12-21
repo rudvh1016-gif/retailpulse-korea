@@ -17,16 +17,23 @@ export function monthLabel(today:string,month:string){
  const year=month.slice(0,4);
  return (year===today.slice(0,4)?'':year+'년 ')+Number(month.slice(5))+'월 마감';
 }
-export function passengerBreakdown(data:Forecast,scope:CloseScope,base:'prior'|'week'){
+export function passengerBreakdown(data:Forecast,scope:CloseScope,base:'prior'|'week',monthly=false){
  const [total,...intervals]=forecastLines(data,scope);
+ function movement(now:number|null,before:number|null){
+  const d=change(now,before);
+  if(!monthly||d.value===null||before===null)return d;
+  const n=Math.abs(d.value)<1e-8?0:d.value;
+  const signed=formatCountChange(n,v=>Math.round(v).toLocaleString('ko-KR'),true);
+  return {...d,value:n,signed,tone:n===0?'flat' as const:d.tone};
+ }
  const rows=intervals.map((r,i)=>({
-  ...r,delta:change(r.now,r[base]),average:r.now===null?null:r.now/(bands[i+1]-bands[i]),
+  ...r,delta:movement(r.now,r[base]),average:r.now===null?null:r.now/(bands[i+1]-bands[i]),
  }));
  const peak=total.now&&rows.every(r=>r.average!==null)
   ?rows.reduce((a,b)=>Number(a.average)>=Number(b.average)?a:b):null;
  const biggest=rows.every(r=>r.delta.value!==null)
   ?rows.reduce((a,b)=>Math.abs(Number(a.delta.value))>=Math.abs(Number(b.delta.value))?a:b):null;
- return {rows,total,peak,biggest,delta:change(total.now,total[base])};
+ return {rows,total,peak,biggest,delta:movement(total.now,total[base]),monthly};
 }
 export function closePair(today:string,month:string){
  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)||month+'-01'>=today)return null;

@@ -179,3 +179,32 @@ test('More persists an explicit palette and follows the device only in system mo
  await page.emulateMedia({colorScheme:'dark'});
  await expect(html).toHaveAttribute('data-theme','dark');
 });
+
+test('commute tools open without waiting for the flight and FX transports',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.addInitScript(()=>localStorage.setItem('koretail:service-guide:entered','1'));
+ await page.route('**/api/**',r=>r.fulfill({json:{status:'UNAVAILABLE'}}));
+ await page.route('**/api/live/summary*',r=>r.fulfill({json:SUMMARY_FIXTURE}));
+ let release!:()=>void;
+ const hold=new Promise<void>(resolve=>{release=resolve});
+ await page.route(/\/api\/live\/(flights|duty-free-exchange\/recent)\b/,async r=>{await hold;await r.abort()});
+ try{
+  await page.goto('/ko?entry=glance',{waitUntil:'domcontentloaded'});
+  await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
+  for(const kind of ['store','brief','day']){
+   await page.locator('#kr-launch').click();await page.locator('[data-work='+kind+']').click();
+   const ui=page.frameLocator('#kr-tools-v5 iframe');
+   await expect(ui.locator('#main .scene')).toBeVisible({timeout:5000});
+   if(kind==='store')await expect(ui.locator('.setArea')).toBeVisible();
+   if(kind==='brief'){await ui.locator('#discount').fill('37');await expect(ui.locator('#quoteTotal')).toContainText('$63')}
+   if(kind==='day'){
+    await ui.getByRole('button',{name:'출입증 발급 전',exact:true}).click();
+    await expect(ui.locator('#askText')).toContainText('사진 촬영');
+    await ui.locator('dialog [data-act=close]').first().click();
+    await expect(ui.locator('dialog')).toBeHidden();
+   }
+   await ui.locator('.gohome').click();
+   await expect(page.locator('#kr-tools-v5')).toHaveCount(0);
+  }
+ }finally{release()}
+});

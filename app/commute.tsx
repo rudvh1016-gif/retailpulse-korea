@@ -9,17 +9,18 @@ import './commute.css';
 const tools = [
  ['store','우리 매장','탑승구 변경 확인하고 교대 메모 남기기'],
  ['brief','달러 계산기','할인한 달러 가격을 원화로 계산하기'],
- ['day','공항 첫 출근','준비물과 공항 용어 확인하기']
+ ['day','공항 첫 출근','출입증·가방 점검과 첫날 상황별 대처']
 ] as const;
 type Tool = typeof tools[number][0];
 type Comparison = {index:number;mode:boolean;recent:DutyFreeRecent};
+const assets = ["/commute/tools.css?v=8","/commute/tools.mjs?v=8","/commute/chart.mjs"];
 const scene = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
-<link rel="stylesheet" href="/commute/tools.css"><title>출근 치트키</title></head><body>
-<a class="skip" href="#main">본문으로</a><header id="hdr"></header><main id="main" tabindex="-1"><p role="status">자료 확인 중…</p></main><nav id="navbar" aria-label="하단 메뉴"></nav><dialog id="dialog" aria-labelledby="sheetTitle"></dialog><div id="toasts" aria-live="polite"></div>
+<link rel="stylesheet" href="${assets[0]}"><title>출근 치트키</title></head><body>
+<a class="skip" href="#main">본문으로</a><header id="hdr"></header><main id="main" tabindex="-1"></main><nav id="navbar" aria-label="하단 메뉴"></nav><dialog id="dialog" aria-labelledby="sheetTitle"></dialog><div id="toasts" aria-live="polite"></div>
 <template id="terminal"><img class="scenePhoto" src="/commute/kori1.webp" width="512" height="512" alt=""></template>
 <template id="storeArt"><img class="scenePhoto" src="/commute/kori0.webp" width="512" height="512" alt=""></template>
 <template id="badge"><img class="firstPhoto" src="/commute/kori2.webp" width="512" height="512" alt=""></template>
-<script type="module" src="/commute/tools.mjs"></script></body></html>`;
+<script type="module" src="${assets[1]}"></script></body></html>`;
 
 function openTool(kind:Tool, comparison?:Comparison){
  const host=document.createElement('dialog'),frame=document.createElement('iframe');
@@ -28,26 +29,43 @@ function openTool(kind:Tool, comparison?:Comparison){
  host.setAttribute('aria-label',frame.title);
  const focus=document.activeElement,previous=document.documentElement.style.overflow;
  const close=()=>host.close();
+ const loading=document.createElement('button');
+ loading.className='kr-opening';loading.textContent=frame.title+' 여는 중 · 닫기';loading.onclick=close;
+ const failure=()=>{
+  if(!host.open||!frame.isConnected||!loading.isConnected)return;
+  loading.textContent='다시 열기';
+  loading.onclick=()=>{host.addEventListener('close',()=>openTool(kind,comparison),{once:true});close()};
+  const back=document.createElement('button');
+  back.textContent='홈으로';back.className='kr-opening kr-home';back.onclick=close;
+  host.replaceChildren(loading,back);
+ };
+ const timer=setTimeout(failure,8000);
+ const send=(data:object)=>{if(host.open&&frame.isConnected)frame.contentWindow?.postMessage(data,location.origin)};
+ const loader=import('./commute-load');
+ const needsLive=kind==='store'||(kind==='brief'&&!comparison);
+ let booted=false;
+ const boot=async()=>{
+  if(booted||!host.open)return;
+  booted=true;
+  const {loadCommute}=await loader;
+  const local=await loadCommute(kind,comparison?.recent,true);
+  send({...local,entry:kind,index:comparison?.index??0,mode:comparison?.mode??false,pending:needsLive});
+  if(!needsLive||!host.open)return;
+  const value=await loadCommute(kind).catch(()=>local);
+  if(value.day===local.day)send({...value,update:true});
+ };
  const message=(e:MessageEvent)=>{
   if(e.source!==frame.contentWindow||e.origin!==location.origin)return;
-  if(e.data==='commute-ready')clearTimeout(timer);
+  if(e.data==='commute-boot')void boot().catch(failure);
+  if(e.data==='commute-ready'){clearTimeout(timer);loading.remove()}
   if(e.data==='return-home')close();
   if(e.data==='reload-commute'){host.addEventListener('close',()=>openTool(kind),{once:true});close();}
  };
- const data=import('./commute-load').then(mod=>mod.loadCommute(kind,comparison?.recent));
- const failure=()=>{
-  if(!host.open)return;
-  const button=document.createElement('button');
-  button.textContent='화면을 불러오지 못했어요 · 홈으로';button.onclick=close;host.replaceChildren(button);
- };
- const timer=setTimeout(failure,22000);
- frame.onload=()=>{void data.then(value=>{
-  if(!host.open)return;
-  frame.contentWindow?.postMessage({...value,entry:kind,index:comparison?.index??0,mode:comparison?.mode??false},location.origin);
- }).catch(failure);};
- frame.srcdoc=scene;
- host.append(frame);document.body.append(host);host.showModal();document.documentElement.style.overflow='hidden';
  window.addEventListener('message',message);
+ void loader.catch(failure);
+ frame.srcdoc=scene;
+ host.append(loading);
+ host.append(frame);document.body.append(host);host.showModal();document.documentElement.style.overflow='hidden';
  host.onclose=()=>{
   clearTimeout(timer);window.removeEventListener('message',message);
   host.remove();if(!document.querySelector('#kr-tools-v5')){document.documentElement.style.overflow=previous;if(focus instanceof HTMLElement)focus.focus({preventScroll:true});}
@@ -65,7 +83,15 @@ export function CommuteMenu(){
  },[]);
  function show(){
   const p=popup.current!,box=trigger.current!.getBoundingClientRect();
-  p.showModal();setExpanded(true);
+  p.showModal();p.focus({preventScroll:true});setExpanded(true);
+  void import('./commute-load').catch(()=>{});
+  for(const href of assets){
+   if(document.head.querySelector('link[href="'+href+'"]'))continue;
+   const link=document.createElement('link');link.href=href;
+   link.rel=href.includes('.css')?'preload':'modulepreload';
+   if(link.rel==='preload')link.as='style';
+   document.head.append(link);
+  }
   p.style.left=Math.max(12,Math.min(innerWidth-p.offsetWidth-12,box.left))+'px';
   p.style.top=Math.max(8,Math.min(innerHeight-p.offsetHeight-8,box.bottom+5))+'px';
  }

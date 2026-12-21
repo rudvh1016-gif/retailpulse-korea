@@ -30,6 +30,7 @@
    & .kt-growth .glance-country-name span {font-weight:550!important}
    & :where(.kt-route-change .change-rate,.kt-gates button strong,.kt-gates time,.glance-zone-destinations span) {font-size:.875rem!important}
    & :where(.kt-gates .kt-numbers button,.focus-event-row h4,.focus-event-country) {font-size:.9375rem!important}
+   & .kt-home-stories .focus-preparation-brief :is(h4,.focus-event-country) {font-size:1rem!important}
 
    /* Airport, country comparisons, preparation and More */
    & :where(.airport-metric-value) {font-size:2rem!important}
