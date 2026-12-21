@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { closePair, compare, display, completeMonth, percent, reportDetail } from '../lib/close-window';
+import { closePair, compare, display, completeMonth, percent, reportDetail, monthLabel, passengerBreakdown } from '../lib/close-window';
 import { observeWait } from '../lib/wait-episode';
 import type {AirportFlightMonth} from '../lib/airport-monthly-metrics';
 test('KST yesterday rolls forward, first day, leap year and January boundaries',()=>{
@@ -35,4 +35,20 @@ test('alert includes verified outer T1 checkpoint minutes in addition to the mai
  assert.equal(observeWait('T1',[{...r,waitTimeMinutes:45,waitTimeRaw:'45'}],now),undefined);
  assert.equal(observeWait('T1',[{...r,zone:'DG7_W'}],now),undefined);
  }
+});
+
+test('MTD shows the KST viewing date, while only completed days enter the daily average',()=>{
+ assert.equal(monthLabel('2026-12-21','2026-12'),'12월 21 MTD');
+ assert.equal(monthLabel('2026-12-21','2026-11'),'11월 마감');
+ assert.equal(monthLabel('2027-01-02','2026-12'),'2026년 12월 마감');
+ assert.equal(closePair('2026-12-21','2026-12')?.[0],'2026-12-20');
+});
+test('daily passengers compare like intervals but rank intensity by people per hour',()=>{
+ const f={day:'2026-12-20',days:[[600,450,200,550,640,90],[620,430,200,490,610,90],[600,270,200,520,610,90]].map(T2=>({T1:null,T2}))};
+ const d=passengerBreakdown(f,'T2','prior');
+ assert.equal(d.peak?.label,'06–09시');assert.equal(d.peak?.average,150);
+ assert.equal(d.biggest?.label,'11–16시');assert.equal(d.biggest?.delta.value,60);
+ assert.equal(passengerBreakdown(f,'T2','week').biggest?.delta.value,180);
+ assert.equal(passengerBreakdown(f,'all','prior').peak,null);
+ assert.equal(passengerBreakdown(f,'T1','prior').biggest,null);
 });

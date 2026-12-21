@@ -19,7 +19,7 @@ dialog.kr-modal::backdrop{background:#10203b66}
 .kr-page>.kr-tabs:after{content:'';position:absolute;bottom:0;left:14px;width:calc((100% - 28px)/3);height:3px;background:var(--blue);transform:translateX(calc(100% * var(--i))) scaleX(.73);transition:transform .2s ease}
 .kr-scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px 15px 0}
 .kr-modal .kr-cta{flex:none;border-radius:16px;min-height:52px;margin:12px 15px;background:#086bf1;color:#fff;font-size:17px;text-align:center}
-.kr-modal .kr-hero,.kr-modal .kr-card,.kr-more,.kr-modal .kr-option{border-radius:20px;padding:15px 17px;margin-bottom:10px;background:var(--card)}
+.kr-modal .kr-hero,.kr-modal .kr-card,.kr-modal .kr-option{border-radius:20px;padding:15px 17px;margin-bottom:10px;background:var(--card)}
 .kr-modal .kr-hero,.kr-modal .kr-option{background:var(--sky);padding:7px 16px;line-height:1.55}
 .kr-modal .sand{background:var(--sand)}.kr-hero[data-on=true]{background:var(--mint)}
 .kr-modal :is(.kr-note,.kr-bag,.kr-pass){flex:none;display:block;width:72px;height:85px;background:center/contain no-repeat url('/commute/kori1-small.webp')}
@@ -27,7 +27,14 @@ dialog.kr-modal::backdrop{background:#10203b66}
 .kr-modal .kr-hero strong{font-size:27px;letter-spacing:-.05em;white-space:nowrap}.kr-hero b{display:inline-block;background:var(--card);font-size:15px;border-radius:9px;padding:3px 6px;vertical-align:3px}
 .kr-modal [data-tone=up]{color:var(--blue)}.kr-modal [data-tone=down]{color:var(--red)}
 .kr-modal small,.kr-modal .kr-fine,.kr-period span{font-size:13px;font-weight:530;color:var(--muted);line-height:1.5}
-.kr-period{margin:0 0 9px}.kr-period select{font-size:15px;color:var(--blue);background:var(--card);border-radius:12px;padding-inline:9px;max-width:56%}
+/* Match the title to the report typeface while keeping the native month picker. */
+.kr-modal .kr-period{margin:0 1px 10px;gap:6px;flex-wrap:wrap;white-space:nowrap}
+.kr-period label{position:relative;display:flex;align-items:center;gap:7px;padding:0 12px 0 14px;border-radius:14px;background:var(--card);min-height:44px;box-shadow:inset 0 0 0 1px var(--line)}
+.kr-period label strong{font:720 17px/1.4 "KORETAIL Sans Variable","Pretendard Variable",system-ui,sans-serif;letter-spacing:-.035em}
+.kr-period label svg{color:var(--blue)}
+.kr-modal .kr-period label select{position:absolute;inset:0;opacity:0;width:100%;height:100%;font-size:16px;cursor:pointer}
+.kr-period label:focus-within{outline:2px solid var(--blue);outline-offset:2px}
+.kr-period>span{font-weight:600;font-size:14px;margin-left:auto}
 .kr-summary-line,.kr-result{display:flex;align-items:baseline;gap:3px 10px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
 .kr-summary-line{font-size:14px;color:var(--muted);justify-content:space-between}
 .kr-result{font-size:19px;font-weight:750;margin-top:4px}
@@ -52,7 +59,7 @@ dialog.kr-modal::backdrop{background:#10203b66}
 .kr-card :is(th,td){height:41px;text-align:right;white-space:nowrap;font-size:15px;font-weight:650;padding:0}
 .kr-card th:first-child{width:30%;text-align:left}.kr-card thead th{font-size:13px;color:var(--muted);font-weight:550;height:34px}
 .kr-card tbody tr{border-top:1px solid var(--line)}.kr-card tbody tr:last-child{background:var(--bg)}
-.kr-more{padding:12px;font-size:14px}.kr-more summary{cursor:pointer;color:var(--blue);font-weight:620}
+
 .kr-modal .kr-fine{padding:0 3px 8px}.kr-text .kr-line i{width:36px;height:43px}
 .kr-modal .kr-text p,.kr-settings p{font-size:15px;line-height:1.6;margin:6px 0}.kr-zone{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
 .kr-text textarea{width:100%;height:120px}
@@ -81,4 +88,64 @@ dialog.kr-modal::backdrop{background:#10203b66}
  .kr-scroll .kr-text p{margin:4px 0;line-height:1.45}
  .kr-scroll .kr-text .kr-line i{height:32px}
  .kr-scroll .kr-text{padding-block:9px}
+}
+
+/* Daily passenger view. Keep the comparison in the passenger unit throughout. */
+.kr-modal .kr-pax-entry{background:var(--card);border-radius:19px;display:flex;align-items:center;gap:14px;text-align:left;width:100%;margin-bottom:10px;padding:14px 17px;color:var(--ink)}
+.kr-pax-entry svg{color:var(--blue);flex:none}
+.kr-pax-entry span{display:grid;gap:3px;flex:1}
+.kr-pax-entry strong,.kr-passengers .kr-line strong{font-size:17px;font-weight:720}
+.kr-modal .kr-pax-entry small{font-size:14px;white-space:nowrap}
+.kr-passengers{font-variant-numeric:tabular-nums;padding-bottom:8px}
+.kr-base,.kr-highlights{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:10px}
+.kr-base{padding:4px;gap:3px;border-radius:15px;background:var(--card)}
+.kr-modal .kr-base button{color:var(--muted);border-radius:12px;font-size:15px;white-space:nowrap;font-weight:650;line-height:1.3}
+.kr-modal .kr-base button[aria-pressed=true]{color:#fff;background:#0863d4}
+.kr-pax-number{display:flex;align-items:baseline;gap:3px 11px;flex-wrap:wrap;margin:4px 0 2px}
+.kr-pax-number strong{font-size:30px;letter-spacing:-.05em;font-weight:760}
+.kr-pax-number b{font-size:15px;white-space:nowrap;font-weight:680}
+.kr-highlights>div{display:grid;gap:3px;border-radius:18px;background:var(--sky);padding:14px 15px}
+.kr-highlights>div+div{background:var(--card)}
+.kr-highlights strong{font-size:22px;letter-spacing:-.04em;font-weight:730}
+.kr-highlights span{font-size:15px;font-weight:650}
+.kr-modal .kr-highlights small{font-weight:620}
+.kr-highlights :is(span,strong,small){white-space:nowrap}
+.kr-modal .kr-pax-list{padding:16px 15px 9px}
+.kr-pax-list table{table-layout:auto}
+.kr-pax-list :is(th,td){font-size:14px;height:43px;font-weight:600}
+.kr-pax-list th:first-child{width:auto}
+.kr-pax-list tbody th{font-weight:590}
+.kr-pax-list tbody tr:last-child{background:none}
+.kr-pax-list tbody td:nth-child(2){font-weight:700}
+.kr-missing{font-size:14px;color:var(--muted)}
+.kr-modal .kr-missing button{color:var(--blue)}
+@media(max-width:359px){
+ .kr-modal .kr-pax-entry{padding:12px;gap:9px}.kr-modal .kr-pax-entry small{font-size:13px}
+ .kr-modal .kr-period label strong{font-size:16px}.kr-period label{padding:0 10px;gap:4px}
+ .kr-modal .kr-pax-list{padding:12px 10px 6px}.kr-modal .kr-pax-list :is(th,td){font-size:13px;height:37px}
+ .kr-modal .kr-highlights>div{padding:10px 11px}.kr-modal .kr-highlights strong{font-size:20px}
+ .kr-modal .kr-base button{font-size:13px;padding:0 2px}
+ .kr-pax-number strong{font-size:26px}.kr-pax-number b{font-size:14px}
+ .kr-pax-entry strong,.kr-passengers .kr-line strong{font-size:16px}
+}
+@media(prefers-reduced-motion:no-preference){.kr-modal .kr-base button{transition:background-color .16s,color .16s}}
+
+.kr-modal .kr-page>.kr-head{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+.kr-page>.kr-head button:first-child{justify-self:start}
+.kr-page>.kr-head button:last-child{justify-self:end}
+.kr-modal .kr-flight-value{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}
+.kr-modal .kr-flight-value strong{font-size:30px;font-weight:760;letter-spacing:-.045em;line-height:1.3}
+.kr-flight-value strong span{font-size:.74em;margin-left:2px}
+.kr-modal .kr-flight-value b{white-space:nowrap;align-self:center}
+@media(max-width:359px){.kr-modal .kr-flight-value strong{font-size:25px}.kr-modal .kr-page>.kr-head button:first-child{padding:0;font-size:14px}}
+@media(max-height:735px){
+ .kr-passengers{padding-bottom:0}
+ .kr-modal .kr-passengers .kr-card,.kr-base,.kr-highlights{margin-bottom:6px}
+ .kr-modal .kr-passengers .kr-pax-list{padding-block:9px 4px}
+ .kr-pax-list table{margin-top:3px}
+ .kr-modal .kr-pax-list :is(th,td){height:33px}
+ .kr-modal .kr-highlights>div{padding-block:9px}
+ .kr-modal .kr-pax-number{margin:0}
+ .kr-modal .kr-text .kr-zone{margin-top:5px;padding-top:5px}
+ .kr-modal .kr-scroll .kr-text .kr-metric{line-height:1.45}
 }
