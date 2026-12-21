@@ -15,6 +15,7 @@ import {
 import { monthLabel,passengerBreakdown,closePair,dayWindow,monthWindow,compare,closeText,reportDetail,display,locations,units } from '../lib/close-window';
 import { previousFlightMonth,type AirportFlightMonth } from '../lib/airport-monthly-metrics';
 
+import { GlanceIcon, SheetClose } from './glance-icons';
 import { InkStar } from './ink-star';
 import { tracking } from '../lib/close-zones';
 import { shiftKstDay } from '../lib/kst';
@@ -269,7 +270,7 @@ export function AirportClose({scope,today}:{scope:CloseScope;today:string}){
  useEffect(()=>{
   const el=dialog.current;if(!open||!el)return;
   const saved=document.body.style.overflow;
-  document.body.style.overflow='hidden';el.showModal();
+  document.body.style.overflow='hidden';el.showModal();el.querySelector('h2')?.focus({preventScroll:true});
   return ()=>{el.close();document.body.style.overflow=saved};
  },[open]);
  useEffect(()=>{
@@ -277,7 +278,7 @@ export function AirportClose({scope,today}:{scope:CloseScope;today:string}){
   if(!el?.open)return;
   el.querySelector('.kr-scroll')?.scrollTo(0,0);
   // Keep keyboard focus in the dialog when the action that opened this view unmounts.
-  if(!el.contains(document.activeElement))el.focus({preventScroll:true});
+  if(!el.contains(document.activeElement))el.querySelector('h2')?.focus({preventScroll:true});
  },[period,tab,view]);
  async function copy(){
   try{await navigator.clipboard.writeText(text);setCopied(text)}catch{setManual(text)}
@@ -294,12 +295,12 @@ export function AirportClose({scope,today}:{scope:CloseScope;today:string}){
     }
    }} onCancel={e=>{e.preventDefault();back()}} onClick={e=>{if(e.target===dialog.current)close()}}>
    {view==='choose'?<div className="kr-choice">
-    <div className="kr-head"><h2 data-heading="subsection"><span className="heading-marker" aria-hidden="true"/>공항 마감 리포트</h2><button onClick={close} aria-label="닫기">×</button></div>
-    <button className="kr-option" onClick={()=>choose('day')}><i className="kr-note"/><span>전일 마감<small>{longDate(day)}</small></span>〉</button>
-    <button className="kr-option sand" onClick={()=>choose(first?last:current)}><i className="kr-bag"/><span>월별 마감<small>{first?monthLabel(today,last):monthLabel(today,current)+' · '+monthLabel(today,last)+' 대비'}</small></span>〉</button>
-    {!first&&<button className="kr-mtd" onClick={()=>choose(last)}>전월 마감 바로 보기 <span>{monthLabel(today,last)} 〉</span></button>}
+    <div className="kr-head"><h2 tabIndex={-1} data-heading="subsection"><span className="heading-marker" aria-hidden="true"/>공항 마감 리포트</h2><SheetClose onClose={close}/></div>
+    <button className="kr-option" onClick={()=>choose('day')}><i className="kr-note"/><span>전일 마감<small>{longDate(day)}</small></span><GlanceIcon name="right" size={19}/></button>
+    <button className="kr-option sand" onClick={()=>choose(first?last:current)}><i className="kr-bag"/><span>월별 마감<small>{first?monthLabel(today,last):monthLabel(today,current)+' · '+monthLabel(today,last)+' 대비'}</small></span><GlanceIcon name="right" size={19}/></button>
+    {!first&&<button className="kr-mtd" onClick={()=>choose(last)}>전월 마감 바로 보기 <span>{monthLabel(today,last)}<GlanceIcon name="right" size={16}/></span></button>}
    </div>:reading&&<div className="kr-page">
-    <div className="kr-head"><button onClick={back}>〈 {report?'요약':passengers?'전일 마감':'목록'}</button><h2 data-heading="subsection"><span className="heading-marker" aria-hidden="true"/>{report?'보고 문구':passengers?'시간대별 여객':daily?'전일 마감':'월별 마감'}</h2><button onClick={close} aria-label="닫기">×</button></div>
+    <div className="kr-head"><button className="kr-back" onClick={back}><GlanceIcon name="right" size={17}/>{report?'요약':passengers?'전일 마감':'목록'}</button><h2 tabIndex={-1} data-heading="subsection"><span className="heading-marker" aria-hidden="true"/>{report?'보고 문구':passengers?'시간대별 여객':daily?'전일 마감':'월별 마감'}</h2><SheetClose onClose={close}/></div>
     <div className="kr-tabs" style={{'--i':scopes.indexOf(tab)} as CSSProperties}>{scopes.map(k=><button key={k} aria-pressed={k===tab} onClick={()=>setTab(k)}>{label(k)}</button>)}</div>
     <div className="kr-scroll">
      {!daily&&<div className="kr-period">
@@ -339,7 +340,7 @@ export function AirportClose({scope,today}:{scope:CloseScope;today:string}){
      {stats&&!passengers&&<p className="kr-fine">{scopeNote}{!daily&&' · 구역이나 목적지 미확인 편 제외'}</p>}
      </div>
     </div>
-    {!passengers&&<button disabled={!stats} className="kr-cta" onClick={()=>report?void copy():setView('report')}>{report?copied===text?'복사했어요':'보고 문구 복사':'보고 문구 보기 〉'}</button>}
+    {!passengers&&<button disabled={!stats} className="kr-cta" onClick={()=>report?void copy():setView('report')}>{report?copied===text?'복사했어요':'보고 문구 복사':'보고 문구 보기'}{!report&&<GlanceIcon name="right" size={18}/>}</button>}
    </div>}
   </dialog>
  </>

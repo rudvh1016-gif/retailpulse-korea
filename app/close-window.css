@@ -14,7 +14,7 @@ dialog.kr-modal::backdrop{background:#10203b66}
 .kr-modal button:active{transform:scale(.98)}.kr-modal button:disabled{opacity:.54}
 .kr-modal .kr-page{display:flex;flex-direction:column;height:min(100dvh,850px);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);font-size:16px}
 .kr-modal .kr-head,.kr-line,.kr-period,.kr-modal .kr-hero,.kr-modal .kr-option{display:flex;align-items:center;justify-content:space-between}
-.kr-modal .kr-head{padding:6px 14px;flex:none;background:var(--card)}.kr-head h2{font-size:18px;font-weight:750}.kr-modal .kr-head button{font-size:15px;color:var(--muted);min-width:50px}.kr-modal .kr-head button:last-child{font-size:25px;font-weight:400}
+.kr-modal .kr-head{padding:6px 14px;flex:none;background:var(--card)}.kr-head h2{font-size:18px;font-weight:750}.kr-modal .kr-head button{font-size:15px;color:var(--muted);min-width:50px}
 .kr-modal .kr-tabs{display:flex;padding:0 14px;flex:none;position:relative;background:var(--card)}.kr-modal .kr-tabs button{flex:1;color:var(--muted);position:relative;font-size:16px;text-align:center}.kr-modal .kr-tabs button[aria-pressed=true]{color:var(--blue)}
 .kr-page>.kr-tabs:after{content:'';position:absolute;bottom:0;left:14px;width:calc((100% - 28px)/3);height:3px;background:var(--blue);transform:translateX(calc(100% * var(--i))) scaleX(.73);transition:transform .2s ease}
 .kr-scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px 15px 0}
@@ -130,7 +130,7 @@ dialog.kr-modal::backdrop{background:#10203b66}
 }
 @media(prefers-reduced-motion:no-preference){.kr-modal .kr-base button{transition:background-color .16s,color .16s}}
 
-.kr-modal .kr-page>.kr-head{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+.kr-modal .kr-head:has(>.kr-back){display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
 .kr-page>.kr-head button:first-child{justify-self:start}
 .kr-page>.kr-head button:last-child{justify-self:end}
 .kr-modal .kr-flight-value{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}
@@ -149,3 +149,17 @@ dialog.kr-modal::backdrop{background:#10203b66}
  .kr-modal .kr-text .kr-zone{margin-top:5px;padding-top:5px}
  .kr-modal .kr-scroll .kr-text .kr-metric{line-height:1.45}
 }
+
+/* A 32px mark inside a 44px hit area. Keep focus on the heading on entry. */
+.kr-modal .kr-head h2:focus{outline:none}
+.kr-modal .kr-head .kr-dismiss{display:grid;place-items:center;width:44px;min-width:44px;height:44px;border-radius:50%;padding:0;margin-right:-6px;outline:none;-webkit-tap-highlight-color:transparent}
+.kr-dismiss svg{padding:5px;border-radius:50%;background:#eff1f5;color:#526174;stroke-width:2.25}
+:root[data-theme=dark] .kr-dismiss svg{background:#303e51;color:#e4edfa}
+.kr-modal .kr-dismiss:focus-visible svg{outline:2px solid var(--blue);outline-offset:2px}
+.kr-modal .kr-dismiss:active svg{transform:scale(.9)}
+@media(hover:hover){.kr-modal .kr-dismiss:hover svg{background:var(--sky);color:var(--blue)}}
+@media(prefers-reduced-motion:no-preference){.kr-dismiss svg{transition:transform .14s,background-color .14s,color .14s}}
+.kr-modal .kr-back,.kr-modal .kr-cta,.kr-mtd span{display:inline-flex;justify-content:center;align-items:center;gap:3px}
+.kr-modal .kr-back{gap:0;margin-left:-5px}
+.kr-back svg{transform:rotate(180deg)}
+.kr-choice .kr-option>svg{flex:none;color:var(--muted)}
