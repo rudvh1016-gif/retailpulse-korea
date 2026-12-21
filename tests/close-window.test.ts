@@ -37,8 +37,11 @@ test('alert includes verified outer T1 checkpoint minutes in addition to the mai
  }
 });
 
-test('MTD shows the KST viewing date, while only completed days enter the daily average',()=>{
- assert.equal(monthLabel('2026-12-21','2026-12'),'12월 21 MTD');
+test('MTD label and daily average use the same last closed KST day',()=>{
+ assert.equal(monthLabel('2026-12-21','2026-12'),'12월 20일 MTD');
+ assert.equal(monthLabel('2026-12-22','2026-12'),'12월 21일 MTD');
+ assert.equal(monthLabel('2026-12-02','2026-12'),'12월 1일 MTD');
+ assert.equal(monthLabel('2026-12-01','2026-12'),'확인 중');
  assert.equal(monthLabel('2026-12-21','2026-11'),'11월 마감');
  assert.equal(monthLabel('2027-01-02','2026-12'),'2026년 12월 마감');
  assert.equal(closePair('2026-12-21','2026-12')?.[0],'2026-12-20');

@@ -10,7 +10,10 @@ const groups:Record<string,string>=destinations.groupOf;
 const routes=[['CN','중국행'],['JP','일본행'],['US','미국행'],['EUROPE','유럽행'],['SEA','동남아행']] as const;
 export const locations=['동편·중앙','서편·중앙'];
 export function monthLabel(today:string,month:string){
- if(month===today.slice(0,7))return Number(month.slice(5))+'월 '+Number(today.slice(-2))+' MTD';
+ if(month===today.slice(0,7)){
+  const end=closePair(today,month)?.[0];
+  return end?Number(end.slice(5,7))+'월 '+Number(end.slice(-2))+'일 MTD':'확인 중';
+ }
  const year=month.slice(0,4);
  return (year===today.slice(0,4)?'':year+'년 ')+Number(month.slice(5))+'월 마감';
 }

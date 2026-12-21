@@ -260,7 +260,7 @@ export function AirportClose({scope,today}:{scope:CloseScope;today:string}){
  const scopeNote='중앙은 양쪽에 포함'+(tab==='T2'?'':' · T1 본관 기준');
  const caption=daily?longDate(day):periodTitle+' · 일평균';
  const detail=stats&&report?reportDetail(stats):null;
- const lines=stats&&detail?closeText(stats,caption+(mtd?' ('+shortDate(day)+'까지)':'')+' · '+label(tab)+' · '+reference,!daily,detail,scopeNote):[];
+ const lines=stats&&detail?closeText(stats,caption+' · '+label(tab)+' · '+reference,!daily,detail,scopeNote):[];
  if(report&&daily&&tracking(day)&&tab==='T2'&&pax?.baseline)lines.push(pax.baseline);
  if(report&&!daily&&stats)lines.push('구역·목적지 미확인 편은 노선 비교에서 제외.');
  const text=lines.filter(Boolean).join('\n\n');
@@ -297,8 +297,7 @@ export function AirportClose({scope,today}:{scope:CloseScope;today:string}){
    {view==='choose'?<div className="kr-choice">
     <div className="kr-head"><h2 tabIndex={-1} data-heading="subsection"><span className="heading-marker" aria-hidden="true"/>공항 마감 리포트</h2><SheetClose onClose={close}/></div>
     <button className="kr-option" onClick={()=>choose('day')}><i className="kr-note"/><span>전일 마감<small>{longDate(day)}</small></span><GlanceIcon name="right" size={19}/></button>
-    <button className="kr-option sand" onClick={()=>choose(first?last:current)}><i className="kr-bag"/><span>월별 마감<small>{first?monthLabel(today,last):<><bdi>{monthLabel(today,current)}</bdi> <bdi>· {monthLabel(today,last)} 대비</bdi></>}</small></span><GlanceIcon name="right" size={19}/></button>
-    {!first&&<button className="kr-mtd" onClick={()=>choose(last)}>전월 마감 바로 보기 <span>{monthLabel(today,last)}<GlanceIcon name="right" size={16}/></span></button>}
+    <button className="kr-option sand" onClick={()=>choose(first?last:current)}><i className="kr-bag"/><span>전월 마감<small>{monthLabel(today,last)}{!first&&' 대비'} · 월 선택</small></span><GlanceIcon name="right" size={19}/></button>
    </div>:reading&&<div className="kr-page">
     <div className="kr-head"><button className="kr-back" onClick={back}><GlanceIcon name="right" size={17}/>{report?'요약':passengers?'전일 마감':'목록'}</button><h2 tabIndex={-1} data-heading="subsection"><span className="heading-marker" aria-hidden="true"/>{report?'보고 문구':passengers?'시간대별 여객':daily?'전일 마감':'월별 마감'}</h2><SheetClose onClose={close}/></div>
     <div className="kr-tabs" style={{'--i':scopes.indexOf(tab)} as CSSProperties}>{scopes.map(k=><button key={k} aria-pressed={k===tab} onClick={()=>setTab(k)}>{label(k)}</button>)}</div>
@@ -315,7 +314,6 @@ export function AirportClose({scope,today}:{scope:CloseScope;today:string}){
       {asOf&&<p>마지막 집계 {new Date(asOf).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})}</p>}
       {(daily?failed||ready:month.error||month.reply)&&<button onClick={daily?reload:month.retry}>다시 확인</button>}</section>
      :detail?<section className="kr-card kr-text"><div className="kr-line"><strong>{caption} · {label(tab)}</strong><i className={daily?'kr-note':'kr-bag'}/></div>
-      {mtd&&<small>{shortDate(day)}까지 집계</small>}
       <div className="kr-summary-line"><span>{daily?reference+' · ':''}출발 {units(stats.current)}</span><span>비교 기준 {units(stats.prior)}</span></div>
       <div className="kr-result" data-tone={tint(stats.delta)}>{detail.total.value} <span>{detail.total.rate}</span></div>
       {detail.highlight&&<div className="kr-highlight">{detail.highlight}</div>}
@@ -325,7 +323,7 @@ export function AirportClose({scope,today}:{scope:CloseScope;today:string}){
       {daily&&tab==='T2'&&tracking(day)&&<p>{pax?.baseline??'통합 전 4주 같은 요일 평균 확인 중'}</p>}
       {manual===text&&<textarea readOnly aria-label="복사할 보고 문구" value={text} onFocus={e=>e.target.select()}/>}</section>
      :<>
-      <section className={'kr-hero '+(daily?'':'sand')}><div><small>{daily?longDate(day)+' · '+reference:mtd?Number(period.slice(5))+'월 '+Number(day.slice(-2))+'일까지 · 일평균 출발':Number(period.slice(5))+'월 '+windows?.[0]?.days+'일간 · 일평균 출발'}</small>
+      <section className={'kr-hero '+(daily?'':'sand')}><div><small>{daily?longDate(day)+' · '+reference:'일평균 출발 · '+windows?.[0]?.days+'일 기준'}</small>
        <div className="kr-flight-value">{daily&&'출발 '}<strong>{units(stats.current).slice(0,-1)}<span>편</span></strong> <Movement n={stats.delta}/></div>
        {!daily&&<small>{Number(previousFlightMonth(period).slice(5))}월 일평균 {units(stats.prior)} · {windows?.[1]?.days}일 기준</small>}</div><i className={daily?'kr-note':'kr-bag'}/></section>
       <section className="kr-card"><div className="kr-line"><strong>목적지별 {daily?'':'일평균 '}증감</strong><small>{tab==='all'?'T1 + T2 합산':tab}</small></div>

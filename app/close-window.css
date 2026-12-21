@@ -66,7 +66,6 @@ dialog.kr-modal::backdrop{background:#10203b66}
 .kr-choice{padding:10px 18px calc(14px + env(safe-area-inset-bottom));background:var(--card)}
 .kr-choice .kr-head{padding:4px 0 12px}.kr-choice .kr-head h2{font-size:21px}
 .kr-choice .kr-option{width:100%;gap:12px;text-align:left;font-size:18px}.kr-option span{flex:1}.kr-option small{display:block;margin-top:3px}
-.kr-choice .kr-mtd{display:flex;align-items:center;justify-content:space-between;font-size:15px;width:100%;color:var(--blue)}.kr-mtd span{font-size:13px}
 .kr-settings .kr-hero{gap:10px;min-height:126px}.kr-settings .kr-hero strong{font-size:20px}.kr-settings .kr-hero p{font-size:14px}.kr-settings .kr-hero .kr-pass{width:81px;height:100px}
 .kr-modal .kr-settings .kr-tabs{padding:4px;background:var(--bg);border-radius:15px;margin:10px 0 4px}
 .kr-modal .kr-settings .kr-tabs button{border-radius:11px;display:flex;align-items:center;justify-content:center;gap:5px;transition:background-color .16s,color .16s}
@@ -78,7 +77,7 @@ dialog.kr-modal::backdrop{background:#10203b66}
 .kr-settings [role=switch] i:after{content:'';display:block;width:25px;height:25px;border-radius:50%;background:white;transition:transform .22s}
 .kr-settings [aria-checked=true] i{background:#0875f6}.kr-settings [aria-checked=true] i:after{transform:translateX(19px)}.kr-settings .kr-renew{color:var(--blue);font-size:14px}
 @media(max-width:600px){dialog.kr-modal{border-radius:0;width:100%}dialog.kr-modal[data-sheet=true]{margin:auto auto 0;border-radius:24px 24px 0 0}.kr-modal .kr-page{height:100dvh}}
-@media(max-width:359px),(max-height:740px){.kr-modal .kr-scroll{padding:9px 11px 0}.kr-modal .kr-card{padding:11px 13px}.kr-card :is(th,td){font-size:13px;height:35px}.kr-modal .kr-hero{padding:6px 12px}.kr-modal .kr-hero strong{font-size:21px}.kr-modal .kr-hero b{font-size:13px}.kr-hero :is(.kr-note,.kr-bag){max-width:50px;max-height:66px}.kr-modal .kr-cta{min-height:46px;margin:9px 11px}.kr-modal .kr-period select,.kr-modal .kr-text p{font-size:14px}.kr-period span,.kr-modal small,.kr-modal .kr-fine,.kr-mtd span{font-size:12px}.k-home .ac-first .inktitle{font-size:14px}.k-home button.kr-bell{font-size:12px;padding:7px}.k-home .k-waits .k-heading{font-size:15px;gap:0}.kr-settings .kr-hero strong{font-size:17px}.kr-settings .kr-hero .kr-pass{width:64px;height:85px}.kr-settings .kr-hero{min-height:106px}#airport-insight-tab-briefing>span{font-size:12px;gap:1px}#airport-insight-tab-briefing .inkstar{width:16px}}
+@media(max-width:359px),(max-height:740px){.kr-modal .kr-scroll{padding:9px 11px 0}.kr-modal .kr-card{padding:11px 13px}.kr-card :is(th,td){font-size:13px;height:35px}.kr-modal .kr-hero{padding:6px 12px}.kr-modal .kr-hero strong{font-size:21px}.kr-modal .kr-hero b{font-size:13px}.kr-hero :is(.kr-note,.kr-bag){max-width:50px;max-height:66px}.kr-modal .kr-cta{min-height:46px;margin:9px 11px}.kr-modal .kr-period select,.kr-modal .kr-text p{font-size:14px}.kr-period span,.kr-modal small,.kr-modal .kr-fine{font-size:12px}.k-home .ac-first .inktitle{font-size:14px}.k-home button.kr-bell{font-size:12px;padding:7px}.k-home .k-waits .k-heading{font-size:15px;gap:0}.kr-settings .kr-hero strong{font-size:17px}.kr-settings .kr-hero .kr-pass{width:64px;height:85px}.kr-settings .kr-hero{min-height:106px}#airport-insight-tab-briefing>span{font-size:12px;gap:1px}#airport-insight-tab-briefing .inkstar{width:16px}}
 :root[data-theme=dark] dialog.kr-modal{--track:#56677f;--card:#192231;--ink:#f1f6ff;--bg:#10151d;--sky:#19324f;--sand:#382f29;--mint:#1a3839;--line:#324156;--muted:#aec1d5;--blue:#75b6ff;--red:#ff94a2}:root[data-theme=dark] .k-home button.kr-bell{background:#273648;color:#d4deec}:root[data-theme=dark] .k-home button.kr-bell[data-on=true]{background:#17335b;color:#86c0ff}
 @media(prefers-reduced-motion:no-preference){.kr-reveal,.kr-page,.kr-choice{animation:kr-in .2s ease-out}.kr-choice{animation-duration:.25s}.kr-settings [data-on=true] i{animation:kr-in .24s ease-out}@keyframes kr-in{from{opacity:.46;transform:translateY(8px)}to{opacity:1;transform:none}}}
 @media(prefers-reduced-motion:reduce){.kr-modal *,.kr-modal :after{transition:none!important}}
@@ -159,11 +158,10 @@ dialog.kr-modal::backdrop{background:#10203b66}
 .kr-modal .kr-dismiss:active svg{transform:scale(.9)}
 @media(hover:hover){.kr-modal .kr-dismiss:hover svg{background:var(--sky);color:var(--blue)}}
 @media(prefers-reduced-motion:no-preference){.kr-dismiss svg{transition:transform .14s,background-color .14s,color .14s}}
-.kr-modal .kr-back,.kr-modal .kr-cta,.kr-mtd span{display:inline-flex;justify-content:center;align-items:center;gap:3px}
+.kr-modal .kr-back,.kr-modal .kr-cta{display:inline-flex;justify-content:center;align-items:center;gap:3px}
 .kr-modal .kr-back{gap:0;margin-left:-5px}
 .kr-back svg{transform:rotate(180deg)}
 .kr-choice .kr-option>svg{flex:none;color:var(--muted)}
-.kr-option small bdi{white-space:nowrap}
 @media(max-width:359px){
  .kr-choice .kr-option{gap:7px;padding-inline:10px}
  .kr-option :is(.kr-bag,.kr-note){width:58px;height:72px}
