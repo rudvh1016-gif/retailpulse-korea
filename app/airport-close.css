@@ -651,3 +651,7 @@
     animation: none !important;
   }
 }
+
+.ac-content .ac-zones p{margin:12px 0;white-space:pre-line;overflow-wrap:anywhere;line-height:1.65;font-size:14px;word-break:keep-all}
+.ac-content .ac-zones p::first-line{font-weight:700}
+.ac-content .ac-zones+.ac-zones{margin-top:24px}

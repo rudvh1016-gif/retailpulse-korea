@@ -9,6 +9,8 @@ import {
   forecastLines,
   longDate,
   reportFor,
+  zoneNotes,
+  monthNotes,
   scopes,
   shortDate,
   type Brief,
@@ -366,6 +368,7 @@ export function AirportClose({ scope, today }: { scope: CloseScope; today: strin
   const complete = !!selection?.complete;
   const report = open && page === 'report' && ready ? reportFor(ready, tab, pax) : [];
   const reportText = report.map((line) => line.map((piece) => piece.text).join('')).join('\n\n');
+  const monthly=open&&ready?monthNotes(day,tab,pax):[];
   const showingReport = page === 'report' && !!report.length;
   const paxTotal = pax ? forecastLines(pax, tab)[0] : null;
   const paxReady = !!paxTotal && ![paxTotal.now, paxTotal.prior, paxTotal.week].includes(null);
@@ -602,6 +605,10 @@ export function AirportClose({ scope, today }: { scope: CloseScope; today: strin
                             </div>
                           </div>
                         </div>
+                        {monthly.length>0&&<section className="ac-zones">
+                          <h3 className="ac-topic">전월 마감</h3>
+                          {monthly.map((line,i)=><p key={i}>{line}</p>)}
+                        </section>}
                         {!complete && (
                           <div className="ac-tip">
                             확인된 항목만 표시합니다. 집계가 끝나면 보고 문구가 열립니다.{' '}
@@ -641,13 +648,15 @@ export function AirportClose({ scope, today }: { scope: CloseScope; today: strin
                             <CloseArt kind="gates" />
                           </h3>
                           {selection.areas.map(({ key, rows }) => (
+                            <div className="ac-zones" key={key}>
                             <Grid
-                              key={key}
                               rows={rows}
                               heading={key === 'T1' ? 'T1 본관' : 'T2'}
                               day={day}
                               mode={mode}
                             />
+                            {zoneNotes(ready,key,pax).map((line,i)=><p key={i}>{line}</p>)}
+                            </div>
                           ))}
                           <p className="ac-tip">중앙은 양쪽에 포함돼 두 수치를 합산하지 않습니다.</p>
                         </section>
