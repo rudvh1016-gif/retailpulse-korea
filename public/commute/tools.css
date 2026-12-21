@@ -219,3 +219,38 @@ footer{padding:20px 4px 35px;color:var(--muted);font-size:12.5px;gap:8px}footer 
 .manual-fx{margin-top:12px;display:flex;gap:8px;flex-wrap:wrap}
 .manual-fx label{min-width:0;flex:1;font-weight:650}
 .manual-fx input{margin:6px 0;padding:12px;border:0;border-radius:12px;color:var(--ink);background:var(--bg);font:inherit;width:100%}
+
+/* Keep the terminal, selection and shift visible while browsing gate numbers. */
+.gateBuildings{display:flex;border-bottom:1px solid var(--line)}
+.gateBuildings button{flex:1;min-height:44px;color:var(--muted);border-bottom:2px solid transparent;font-size:16px}
+.gateBuildings button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+.gateStatus{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:15px;min-height:48px}
+#gateToggle{min-height:44px;flex-shrink:0;font-size:14px}
+#gateGrid{position:relative;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;max-height:clamp(140px,calc(90dvh - 478px - env(safe-area-inset-bottom)),300px);overflow-y:auto;overflow-anchor:none;scroll-padding:3px;scroll-snap-type:y proximity;padding:3px;margin:-3px;align-content:start;scrollbar-width:thin;scrollbar-color:var(--muted) transparent}
+#gateGrid button{scroll-snap-align:start;padding:0;min-width:0;min-height:44px;border-radius:12px;background:var(--bg);font-size:15px;font-variant-numeric:tabular-nums;touch-action:manipulation;transition:background-color .13s,color .13s}
+#gateGrid button[aria-pressed=true]{background:#0064d6;color:white;box-shadow:inset 0 0 0 1px #ffffff40;font-weight:800}
+#gateGrid button:focus-visible,.gateBuildings button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+[data-sheet=gatePicker] .sheetbody p{font-size:13px;margin:9px 0 0}
+[data-sheet=gatePicker] .gateHint{display:flex;align-items:center;justify-content:space-between;min-height:45px;border-bottom:1px solid var(--line);font-size:13px;color:var(--muted)}
+#gateJump{min-height:44px;font-size:14px}
+#gateJump[hidden]{display:none}
+@media(max-height:740px){
+ [data-sheet=gatePicker] .sheethead{padding-block:5px 0}
+ [data-sheet=gatePicker] .sheetbody{padding-block:0 12px}
+ [data-sheet=gatePicker] .sheetbody .shift7{margin:8px 0}
+ [data-sheet=gatePicker] .sheetbody .primary{margin-top:8px;min-height:45px}
+ [data-sheet=gatePicker] .sheetbody p{margin-top:6px}
+ [data-sheet=gatePicker] .gateStatus{min-height:44px}
+ #gateGrid{max-height:clamp(110px,calc(90dvh - 423px - env(safe-area-inset-bottom)),258px)}
+}
+[data-sheet=gatePicker] .primary{margin-top:13px;background:#0064d6}
+[data-sheet=gatePicker] .primary:disabled{background:var(--bg);color:var(--muted);cursor:default}
+[data-sheet=gatePicker] .pair select{min-height:44px}
+[data-sheet=gatePicker] .shift7{margin:13px 0 11px}
+.setArea b{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.sheetbody pre,.sheetbody .eyebrow{overflow-wrap:anywhere}
+[data-sheet=gatePicker]{scroll-padding-top:64px}
+@media(max-width:359px){#gateGrid{grid-template-columns:repeat(5,minmax(0,1fr))}.gateStatus{font-size:14px}}
+@media(hover:hover){#gateGrid button:hover{box-shadow:inset 0 0 0 1px var(--accent)}}
+@media(prefers-reduced-motion:reduce){#gateGrid button{transition:none}}
+:root.reduce #gateGrid button{transition:none}

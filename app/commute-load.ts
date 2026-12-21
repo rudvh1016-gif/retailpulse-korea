@@ -1,4 +1,4 @@
-import {gateSnapshot} from '../lib/commute-data';
+import {gateSnapshot,commuteGates} from '../lib/commute-data';
 import {kstDayOf} from '../lib/kst';
 import {validDutyFreeRecent,type DutyFreeRecent} from '../lib/duty-free-recent';
 import {DUTY_FREE_CACHE_KEY,validDutyFreeSnapshot,dutyFreeDatedPresentation} from '../lib/duty-free-exchange';
@@ -27,5 +27,5 @@ export async function loadCommute(kind:string,recent?:DutyFreeRecent){
    }
   }
  }catch{/* use only validated recent records */}
- return {day,schedule,days,krw,verifiedAt,presets:commutePresets};
+ return {day,schedule,gateNumbers:commuteGates,days,krw,verifiedAt,presets:commutePresets};
 }
