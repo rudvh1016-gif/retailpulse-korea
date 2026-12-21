@@ -11,7 +11,7 @@ export async function loadCommute(kind:string,recent?:DutyFreeRecent){
  let storage:Storage|undefined;
  try{storage=window.localStorage;}catch{/* blocked storage */}
  const [flights,rates]=await Promise.all([
-  kind==='day'?undefined:loadFlights(day).catch(()=>undefined),
+  kind!=='store'?undefined:loadFlights(day).catch(()=>undefined),
   kind!=='brief'?null:recent??readStoredJson<unknown>('/api/live/duty-free-exchange/recent',{cache:'no-store',signal:AbortSignal.timeout(10000)}).catch(()=>null)
  ]);
  const schedule=gateSnapshot(day,flights?.status==='OK'?flights.payload:undefined,storage);
