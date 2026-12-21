@@ -1,16 +1,17 @@
 import { formatChangeRate, formatCountChange } from './change-rate';
 import { kstDayOf, kstNowIsoOf, shiftKstDay } from './kst';
-import { launchDay } from './t2-integration';
+import { dailyZones, tracking, closesMonth, type Zones, type MonthReview } from './close-zones';
+
 
 export const scopes = ['all', 'T1', 'T2'] as const;
 export type CloseScope = (typeof scopes)[number];
 export type Building = Exclude<CloseScope, 'all'>;
 type Count = number | null;
-export type Flights = { total: number; countries: Record<string, number> | null; east: Count; west: Count };
+export type Flights = { total: number; countries: Record<string, number> | null; east: Count; west: Count; zones?: Zones };
 export type Pair<T> = Record<Building, T | null>;
 export type CloseDay = { day: string; flights: Pair<Flights> | null };
 export type Brief = { day: string; waiting: boolean; days: CloseDay[] };
-export type Forecast = { day: string; days: Pair<number[]>[] };
+export type Forecast = { day: string; days: Pair<number[]>[]; month?:MonthReview; baseline?:string };
 export const countries = {
   US: '미국',
   CN: '중국',
@@ -163,14 +164,14 @@ function gateChanges(east: Line, west: Line, base: 'prior' | 'week'): Sentence {
 }
 
 // This window applies to the closed day, independently of the short check-in notice.
-const t2ReviewEnd = '2027-12-17';
+
 function gateReport(
   day: string,
   scope: CloseScope,
   { key, rows: [east, west] }: ReturnType<typeof flightLines>['areas'][number],
   first: boolean,
 ): Sentence {
-  const track = key === 'T2' && day >= launchDay && day < t2ReviewEnd;
+  const track = key === 'T2' && tracking(day);
   const prefix = track ? '대한항공과 아시아나항공 통합 후 T2 ' : scope === 'all' ? key + ' ' : '';
   const gate: Sentence = [plain(prefix + '탑승구 배정\n', first ? 'gates' : undefined)];
   const a = change(east.now, east.prior);
@@ -228,7 +229,11 @@ export function reportFor(brief: Brief, scope: CloseScope, forecast?: Forecast |
     }
   }
   if (routeSummary.length) text.push(routeSummary);
-  areas.forEach((area, index) => text.push(gateReport(brief.day, scope, area, index === 0)));
+  areas.forEach((area, index) => {
+    text.push(gateReport(brief.day, scope, area, index === 0));
+    for(const line of zoneNotes(brief,area.key,forecast))text.push([plain(line)]);
+  });
+  for(const line of monthNotes(brief.day,scope,forecast))text.push([plain(line)]);
   if (forecast?.day === brief.day) {
     const pax = forecastLines(forecast, scope)[0];
     if (pax.now !== null && pax.prior !== null && pax.week !== null)
@@ -245,4 +250,29 @@ export function reportFor(brief: Brief, scope: CloseScope, forecast?: Forecast |
     ),
   ]);
   return text;
+}
+
+export function zoneNotes(brief:Brief,key:Building,forecast?:Forecast|null){
+ const [now,prior,week]=brief.days.map(d=>d.flights?.[key]?.zones);
+ const track=key==='T2'&&tracking(brief.day);
+ const notes=dailyZones(now,prior,week,track);
+ if(track){
+  if(forecast?.day===brief.day&&forecast.baseline)notes.push(forecast.baseline);
+  else notes.push('통합 전 4주 같은 요일 평균 확인 중');
+  notes.push('통합 전 KE·OZ 합계와 통합 후 KE 운항편 기준입니다. 편명 변경만으로 증편으로 보지 않으며 다른 요인도 영향을 줄 수 있습니다.');
+ }
+ return notes;
+}
+export function monthNotes(day:string,scope:CloseScope,forecast?:Forecast|null){
+ if(!closesMonth(day))return [];
+ const review=forecast?.day===day?forecast.month:undefined;
+ const start=day.slice(0,4)+'년 '+Number(day.slice(5,7))+'월 마감';
+ if(!review)return [start+' · 전달 비교 확인 중'];
+ const result=[start+' · '+review.previous+' 대비\n마감 '+review.days+'일 · 비교 '+review.baseDays+'일'];
+ for(const key of ['T1','T2'] as const){
+  if(scope!=='all'&&scope!==key)continue;
+  const lines=review[key];
+  result.push((key==='T1'?'T1 본관':'T2')+' · 월간 탑승구 배정\n'+(lines?lines.join('\n\n'):'월 전체의 구역별 목적지 확인 중'));
+ }
+ return result;
 }

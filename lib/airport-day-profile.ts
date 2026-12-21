@@ -13,14 +13,17 @@
  * the day ran after the day had ended; a day still in progress is never
  * compared as if it were a whole past day.
  */
-import { AIRPORT_SIDES_VERSION, boardingAreaOf, summarizeGateSides, type SideFlightRow } from "./airport-sides";
+import { operatingDesignator } from "./airline-ranking";
+import type { Zones, Matrix } from "./close-zones";
+import { AIRPORT_SIDES_VERSION, gateSideOf, boardingAreaOf, summarizeGateSides, type SideFlightRow } from "./airport-sides";
 import { dailyFlightHours, latestDayFlights, cancelledFlight } from "./airport-flight-hours";
-import { normalizeDestination } from "./airport-destinations";
+import { destinationOf, normalizeDestination, DESTINATIONS_VERSION } from "./airport-destinations";
 
 export const PROFILE_VERSION = 1;
 
 export interface ProfileRow extends SideFlightRow {
   airportCode?: unknown;
+  operatingFlight?: unknown;
 }
 
 export interface TerminalProfile {
@@ -45,6 +48,8 @@ export interface DayProfile {
   CONCOURSE: TerminalProfile;
   unknownBuilding: number;
   cancelled: number;
+  zoneVersion?: string;
+  zones?: Partial<Record<"T1"|"T2",Zones>>;
 }
 
 const empty = (): TerminalProfile => ({ total: 0, hours: Array.from({ length: 24 }, () => 0), halfHours: Array.from({ length: 48 }, () => 0), sides: [0, 0, 0, 0], destinations: {} });
@@ -64,6 +69,8 @@ export function dailyFlightProfile(rows: readonly ProfileRow[], day: string, com
   }
   // Destinations of the same physical flights summarizeGateSides counted.
   const latest = latestDayFlights(rows, day);
+  const zones:Record<'T1'|'T2',Zones>={T1:{routes:{}},T2:{routes:{},integrated:{}}};
+  const usable={T1:true,T2:true};
   let precise = true;
   for (const row of latest.values()) {
     if (cancelledFlight(row)) continue;
@@ -76,9 +83,26 @@ export function dailyFlightProfile(rows: readonly ProfileRow[], day: string, com
     const raw = row.airportCode === null || row.airportCode === undefined ? "" : String(row.airportCode).trim();
     const key = raw ? normalizeDestination(raw) : "";
     profile[area].destinations[key] = (profile[area].destinations[key] ?? 0) + 1;
+    if(!complete || area==='CONCOURSE')continue;
+    const country=destinationOf(raw)?.country,side=gateSideOf(area,row.gate);
+    if(!country||side==='UNVERIFIED'){usable[area]=false;continue;}
+    const lane=side==='EAST'?0:side==='WEST'?1:2;
+    const increment=(matrix:Matrix)=>{const tuple=matrix[country]??=[0,0,0];tuple[lane]++;};
+    increment(zones[area].routes);
+    if(area==='T2'&&zones.T2.integrated){
+      const airline=operatingDesignator(typeof row.operatingFlight==='string'?row.operatingFlight:null);
+      if(!airline||(day>='2026-12-17'&&airline==='OZ'))delete zones.T2.integrated;
+      else if(airline==='KE'||airline==='OZ')increment(zones.T2.integrated);
+    }
   }
   // A malformed source clock must not acquire false minute precision.
   if (!precise) for (const area of ['T1', 'T2', 'CONCOURSE'] as const) delete profile[area].halfHours;
+  if(complete&&!profile.unknownBuilding){
+    for(const key of ['T1','T2'] as const)if(usable[key]&&profile[key].total){
+      profile.zoneVersion=DESTINATIONS_VERSION;
+      (profile.zones??={})[key]=zones[key];
+    }
+  }
   return profile;
 }
 

@@ -74,7 +74,7 @@ export async function prepareAirportMonths(db:Pick<D1Database,'prepare'>,today:s
  // original summary/profile intact and withhold that day's finer comparison.
  const byDay=new Map<string,MonthFlightRow[]>();
  for(const row of rows){const day=String(row.scheduledAt??'').slice(0,10);const found=byDay.get(day)??[];found.push(row);byDay.set(day,found);}
- const withoutPrecision=(profile:DayProfile)=>({...profile,...Object.fromEntries((['T1','T2','CONCOURSE'] as const).map(area=>{
+ const withoutPrecision=(profile:DayProfile)=>({...profile,zones:undefined,zoneVersion:undefined,...Object.fromEntries((['T1','T2','CONCOURSE'] as const).map(area=>{
   const rest={...profile[area]};delete rest.halfHours;return [area,rest];
  }))});
  let profileWrites=0;
@@ -88,7 +88,7 @@ export async function prepareAirportMonths(db:Pick<D1Database,'prepare'>,today:s
   const fresh=dailyFlightProfile(dayRows??[],record.day,true);
   if(!(['T1','T2','CONCOURSE'] as const).every(area=>verifiedHalfHours(fresh[area]))
    ||await sha256(withoutPrecision(old))!==await sha256(withoutPrecision(fresh)))continue;
-  const profile={...old,...Object.fromEntries((['T1','T2','CONCOURSE'] as const).map(area=>[area,{...old[area],halfHours:fresh[area].halfHours}]))};
+  const profile={...old,zones:fresh.zones,zoneVersion:fresh.zoneVersion,...Object.fromEntries((['T1','T2','CONCOURSE'] as const).map(area=>[area,{...old[area],halfHours:fresh[area].halfHours}]))};
   const data={...record.data,profile},hash=await compositionHash(data);
   if(hash===record.sourceHash)continue;
   const upgraded=await runPreparationWrite(db.prepare(`UPDATE airport_daily_composition SET payload=?,source_hash=?,calculated_at=? WHERE day=? AND source_hash=?`)

@@ -2,7 +2,10 @@ import { profileOf, type DayProfile } from './airport-day-profile';
 import { countryDayObservations } from './airport-country-day-history';
 import { AIRPORT_SIDES_VERSION } from './airport-sides';
 import { bands, type Brief, type Building, type CloseDay, type Flights, type Forecast } from './airport-close';
-import { kstDayBounds } from './kst';
+import { DESTINATIONS_VERSION } from './airport-destinations';
+import { launchDay } from './t2-integration';
+import { combine, cohortReview, tracking, closesMonth, monthLines, type Matrix, type Zones, type MonthReview } from './close-zones';
+import { kstDayBounds, shiftKstDay } from './kst';
 
 type Reader = Pick<D1Database, 'prepare'>;
 const valid = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) >= 0;
@@ -25,6 +28,7 @@ function terminal(p: DayProfile, building: Building): Flights {
   return {
     total: area.total + (building === 'T1' ? p.CONCOURSE.total : 0),
     countries,
+    ...(known?{zones:checkedZones(p,building)}:{}),
     east: known ? sides[0] + sides[2] : null,
     west: known ? sides[1] + sides[2] : null,
   };
@@ -94,8 +98,12 @@ export async function readForecast(db: Reader, keys: string[]): Promise<Forecast
     .all<Hour>();
   if (!data.success || !data.results || data.results.length > 144) throw new Error('FORECAST_UNAVAILABLE');
   const hours = data.results;
+  const [month,baseline]=await Promise.all([
+    readMonthZones(db,keys[0]).catch(()=>undefined),readPreIntegration(db,keys[0]).catch(()=>undefined),
+  ]);
   return {
     day: keys[0],
+    ...(month?{month}:{}),...(baseline?{baseline}:{}),
     days: keys.map((day) => ({ T1: groupHours(hours, day, 'T1'), T2: groupHours(hours, day, 'T2') })),
   };
 }
@@ -132,4 +140,57 @@ export function createCloseReader() {
     cache[view] = entry;
     return entry;
   };
+}
+
+function checkedZones(p:DayProfile,key:Building):Zones|undefined{
+ const zone=p.zones?.[key],area=p[key];
+ if(!zone||p.zoneVersion!==DESTINATIONS_VERSION||p.sidesVersion!==AIRPORT_SIDES_VERSION||
+    !area?.total||area.sides?.length!==4||area.sides[3]!==0||sum(area.sides)!==area.total)return;
+ function validMatrix(matrix:Matrix,all?:Matrix){
+  if(!matrix||typeof matrix!=='object'||Array.isArray(matrix))return false;
+  const totals=[0,0,0];
+  for(const [code,values] of Object.entries(matrix)){
+   if(!/^[A-Z]{2}$/.test(code)||!Array.isArray(values)||values.length!==3||
+    !values.every((v,i)=>valid(v)&&(!all||v<=(all[code]?.[i]??0))))return false;
+   values.forEach((v,i)=>totals[i]+=v);
+  }
+  return !!all||totals.every((v,i)=>v===area.sides[i]);
+ }
+ if(validMatrix(zone.routes))return {routes:zone.routes,...(zone.integrated&&validMatrix(zone.integrated,zone.routes)?{integrated:zone.integrated}:{})};
+}
+export const monthZoneSQL=`SELECT day,json_extract(payload,'$.profile') AS profile FROM airport_daily_composition
+ WHERE day>=? AND day<=? ORDER BY day LIMIT 62`;
+export const baseZoneSQL=`SELECT day,json_extract(payload,'$.profile') AS profile FROM airport_daily_composition
+ WHERE day IN (?,?,?,?,?) LIMIT 5`;
+type ZoneRow={day:string;profile:string};
+function fromRow(row:ZoneRow,key:Building){
+ try {
+  const p=profileOf({profile:JSON.parse(row.profile)});
+  if(p?.complete===true&&p.day===row.day&&p.unknownBuilding===0)return checkedZones(p,key);
+ }catch{ /* Never substitute other days. */ }
+}
+export async function readMonthZones(db:Reader,day:string):Promise<MonthReview|undefined>{
+ if(!closesMonth(day))return;
+ const month=day.slice(0,7),previous=shiftKstDay(month+'-01',-1).slice(0,7);
+ const first=previous+'-01',days=Number(day.slice(-2)),baseDays=Number(shiftKstDay(month+'-01',-1).slice(-2));
+ const result=await db.prepare(monthZoneSQL).bind(first,day).all<ZoneRow>();
+ const rows=result.results;
+ if(!result.success||!rows||rows.length!==days+baseDays||rows.some((row,i)=>row.day!==shiftKstDay(first,i)))return;
+ const review:MonthReview={month,previous,days,baseDays};
+ for(const key of ['T1','T2'] as const){
+  const zones=rows.map(row=>fromRow(row,key));
+  if(zones.every((z):z is Zones=>!!z))review[key]=monthLines(zones.slice(baseDays),zones.slice(0,baseDays),month,key==='T2'&&(tracking(day)||tracking(month+'-01')));
+ }
+ return review;
+}
+export async function readPreIntegration(db:Reader,day:string){
+ if(!tracking(day))return;
+ const offset=(Date.parse(day)-Date.parse(launchDay))/86400000%7;
+ const keys=[day,...[1,2,3,4].map(w=>shiftKstDay(launchDay,offset-7*w))];
+ const current=await db.prepare(baseZoneSQL).bind(...keys).all<ZoneRow>();
+ if(!current.success||current.results?.length!==5)return;
+ const dates=new Map(current.results.map(r=>[r.day,fromRow(r,'T2')]));
+ const periods=keys.map(k=>dates.get(k));
+ if(!periods.every((v):v is Zones=>!!v))return;
+ return '통합 전 4주 같은 요일 평균 대비 · 통합 항공편\n'+cohortReview(periods[0],combine(periods.slice(1)),1,4);
 }
