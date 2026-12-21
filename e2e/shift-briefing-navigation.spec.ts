@@ -324,6 +324,28 @@ test('a temporary building change preserves the saved store and sharing starts w
  await expect(message).toContainText('중국행 2편 · 변동 없음');
  await card.getByLabel('간단 전달 특이사항').fill('보관 위치 확인');
  await expect(message).toContainText('보관 위치 확인');
+ await expect(message).toContainText('근무 시간대 출발편');
+ await expect(message).toContainText('이전 탑승구와 새 탑승구');
+ await page.evaluate(()=>{
+  Object.defineProperties(navigator,{
+   maxTouchPoints:{configurable:true,value:5},
+   canShare:{configurable:true,value:()=>true},
+   share:{configurable:true,value:async({files}:{files:File[]})=>{
+    document.body.dataset.png=files[0].type+' '+(await files[0].slice(1,4).text());
+   }}
+  });
+ });
+ await card.getByRole('button',{name:'이미지 저장'}).click();
+ const image=card.getByRole('img',{name:'이미지 미리보기'});
+ await expect(image).toBeVisible();
+ await expect.poll(()=>image.evaluate(el=>(el as HTMLImageElement).naturalWidth)).toBe(1080);
+ await card.getByRole('button',{name:'이미지 공유'}).click();
+ await expect(page.locator('body')).toHaveAttribute('data-png','image/png PNG');
+ const saved=page.waitForEvent('download');
+ await card.getByRole('link',{name:'PNG 다운로드'}).click();
+ expect((await saved).suggestedFilename()).toMatch(/\.png$/);
+ await card.getByLabel('간단 전달 특이사항').fill('보관 위치 재확인');
+ await expect(image).toHaveCount(0);
  await card.getByLabel('주요 목적지',{exact:true}).uncheck();
  await expect(message).not.toContainText('중국행');
  await expect(message).not.toContainText(/https?:|브리핑 열기/);

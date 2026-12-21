@@ -290,6 +290,13 @@ export function ShiftBriefingView({priorCounts,chooseTerminal,lang,day,resources
  ]};
  const handoff=preview?undefined:handoffDocument(day,preferences.terminal,current?.retrievedAt??null,upcoming,lang);
  const quickRoutes=routeLines(3);
+ const week=result?.comparisons.week;
+ const overview:ShareDocument['lines']=[
+  {kind:'heading',text:'근무 시간대 출발편',paragraph:true},
+  {kind:'item',text:preferences.terminal+(current?.total==null?' 확인된 편수 ':' 출발 예정 ')+(count===null?'확인 중':format(count)+'편')},
+  ...(preferences.side&&areaCount!==null?[{kind:'item' as const,text:(preferences.side==='WEST'?'서편·중앙':'동편·중앙')+(areaReference?.current.status==='PARTIAL'?' 확인된 편수 ':' 배정 ')+format(areaCount)+'편'}]:[]),
+  ...(week?.delta!=null&&week.baseline!=null?[{kind:'item' as const,text:comparisonRows[1].text}]:[]),
+ ];
  if(lang!=='ko'&&handoff&&leading.length)handoff.lines.splice(2,0,...quickRoutes);
  const sections=lang==='ko'&&handoff?shiftReportSections(day,preferences.terminal,current?.retrievedAt??null,upcoming):null;
  const facts:ReportFacts|undefined=sections?{
@@ -353,7 +360,7 @@ export function ShiftBriefingView({priorCounts,chooseTerminal,lang,day,resources
    </div></details>
    <p className="shift-source-line">{lang==='ko'?'인천국제공항공사 · 운항 자료 수집':copy.source[lang]} {stamp(current?.retrievedAt)} KST{current?.checkedAt&&current.checkedAt!==current.retrievedAt?' · '+copy.checked[lang]+' '+stamp(current.checkedAt)+' KST':''}</p>
    {count!==null&&<PrepShare key={day+condition} compact shift={!preview} lang={lang} doc={doc}
-     handoff={handoff} quickRoutes={leading.length?quickRoutes:[]} facts={facts} fileName={`koretail-shift-${day}-${preferences.terminal}.png`} analytics={{language:lang,location:'airport',terminal:preferences.terminal}}/>}
+     handoff={handoff} overview={overview} quickRoutes={leading.length?quickRoutes:[]} facts={facts} fileName={`koretail-shift-${day}-${preferences.terminal}.png`} analytics={{language:lang,location:'airport',terminal:preferences.terminal}}/>}
    {businessHref&&<a className="shift-detail-link" href={businessHref}>{copy.more[lang]} ↗</a>}
   </>}
   {!preview&&<ShiftUsage lang={lang} configured={configured} state={current?.status??'LOADING'} numeric={count!==null} resultRef={resultRef} scope={day+'|'+condition+'|'+count}/>}

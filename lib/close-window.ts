@@ -1,7 +1,7 @@
 import {formatCountChange} from './change-rate';
 import {shiftKstDay} from './kst';
 import {nextFlightMonth, type AirportFlightMonth} from './airport-monthly-metrics';
-import type {CloseScope, CloseDay} from './airport-close';
+import {bands, change, forecastLines, type Forecast, type CloseScope, type CloseDay} from './airport-close';
 import type {Matrix} from './close-zones';
 import destinations from '../config/airport-destinations.v1.json' with {type:'json'};
 
@@ -9,6 +9,32 @@ export type WindowData={total:number;days:number;area:number[];routes:Matrix};
 const groups:Record<string,string>=destinations.groupOf;
 const routes=[['CN','중국행'],['JP','일본행'],['US','미국행'],['EUROPE','유럽행'],['SEA','동남아행']] as const;
 export const locations=['동편·중앙','서편·중앙'];
+export function monthLabel(today:string,month:string){
+ if(month===today.slice(0,7)){
+  const end=closePair(today,month)?.[0];
+  return end?Number(end.slice(5,7))+'월 '+Number(end.slice(-2))+'일 MTD':'확인 중';
+ }
+ const year=month.slice(0,4);
+ return (year===today.slice(0,4)?'':year+'년 ')+Number(month.slice(5))+'월 마감';
+}
+export function passengerBreakdown(data:Forecast,scope:CloseScope,base:'prior'|'week',monthly=false){
+ const [total,...intervals]=forecastLines(data,scope);
+ function movement(now:number|null,before:number|null){
+  const d=change(now,before);
+  if(!monthly||d.value===null||before===null)return d;
+  const n=Math.abs(d.value)<1e-8?0:d.value;
+  const signed=formatCountChange(n,v=>Math.round(v).toLocaleString('ko-KR'),true);
+  return {...d,value:n,signed,tone:n===0?'flat' as const:d.tone};
+ }
+ const rows=intervals.map((r,i)=>({
+  ...r,delta:movement(r.now,r[base]),average:r.now===null?null:r.now/(bands[i+1]-bands[i]),
+ }));
+ const peak=total.now&&rows.every(r=>r.average!==null)
+  ?rows.reduce((a,b)=>Number(a.average)>=Number(b.average)?a:b):null;
+ const biggest=rows.every(r=>r.delta.value!==null)
+  ?rows.reduce((a,b)=>Math.abs(Number(a.delta.value))>=Math.abs(Number(b.delta.value))?a:b):null;
+ return {rows,total,peak,biggest,delta:movement(total.now,total[base]),monthly};
+}
 export function closePair(today:string,month:string){
  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)||month+'-01'>=today)return null;
  const end=month===today.slice(0,7)?today:nextFlightMonth(month)+'-01';
@@ -87,9 +113,9 @@ export function reportDetail(data:ReturnType<typeof compare>){
  }));
  return {highlight,zones,total:line('출발',data.delta,data.prior)};
 }
-export function closeText(data:ReturnType<typeof compare>,heading:string,monthly:boolean,detail=reportDetail(data)){
+export function closeText(data:ReturnType<typeof compare>,heading:string,monthly:boolean,detail=reportDetail(data),note='중앙 포함, T1 구역은 본관 기준.'){
  const {highlight,zones,total}=detail;
  const metric=(r:typeof total)=>(r.name+' '+r.value).replaceAll(' ','\u00a0')+(r.rate==='—'?'':' ('+r.rate.replace(' ','\u00a0')+')');
  return [heading,(monthly?'일평균 출발 ':'출발 ')+units(data.current)+' · 비교 기준 '+units(data.prior)+' · '+metric({...total,name:''}).trim(),highlight,
-  ...zones.map(z=>[metric(z.total),...z.rows.map(metric)].join('\n')),'중앙 포함, T1 구역은 본관 기준.'];
+  ...zones.map(z=>[metric(z.total),...z.rows.map(metric)].join('\n')),note];
 }

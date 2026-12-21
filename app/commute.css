@@ -117,3 +117,7 @@
 .kt6 .k6ext button:disabled{opacity:1;cursor:default}
 .kt6 .k6ext button:enabled:hover b{color:var(--k6ink)}
 .kt6 .k8tag[hidden]{display:none}
+
+#kr-tools-v5 .kr-opening{position:absolute;z-index:1;left:50%;top:42%;transform:translateX(-50%);white-space:nowrap;padding:12px 18px;min-height:44px;border:none;border-radius:18px;background:var(--kr-tint);color:var(--kr-blue);font:inherit}
+#kr-tools-v5 .kr-home{top:calc(42% + 60px)}
+.kr-pop:focus{outline:none}

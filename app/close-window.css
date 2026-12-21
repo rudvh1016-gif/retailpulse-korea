@@ -14,12 +14,12 @@ dialog.kr-modal::backdrop{background:#10203b66}
 .kr-modal button:active{transform:scale(.98)}.kr-modal button:disabled{opacity:.54}
 .kr-modal .kr-page{display:flex;flex-direction:column;height:min(100dvh,850px);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);font-size:16px}
 .kr-modal .kr-head,.kr-line,.kr-period,.kr-modal .kr-hero,.kr-modal .kr-option{display:flex;align-items:center;justify-content:space-between}
-.kr-modal .kr-head{padding:6px 14px;flex:none;background:var(--card)}.kr-head h2{font-size:18px;font-weight:750}.kr-modal .kr-head button{font-size:15px;color:var(--muted);min-width:50px}.kr-modal .kr-head button:last-child{font-size:25px;font-weight:400}
+.kr-modal .kr-head{padding:6px 14px;flex:none;background:var(--card)}.kr-head h2{font-size:18px;font-weight:750}.kr-modal .kr-head button{font-size:15px;color:var(--muted);min-width:50px}
 .kr-modal .kr-tabs{display:flex;padding:0 14px;flex:none;position:relative;background:var(--card)}.kr-modal .kr-tabs button{flex:1;color:var(--muted);position:relative;font-size:16px;text-align:center}.kr-modal .kr-tabs button[aria-pressed=true]{color:var(--blue)}
 .kr-page>.kr-tabs:after{content:'';position:absolute;bottom:0;left:14px;width:calc((100% - 28px)/3);height:3px;background:var(--blue);transform:translateX(calc(100% * var(--i))) scaleX(.73);transition:transform .2s ease}
 .kr-scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px 15px 0}
 .kr-modal .kr-cta{flex:none;border-radius:16px;min-height:52px;margin:12px 15px;background:#086bf1;color:#fff;font-size:17px;text-align:center}
-.kr-modal .kr-hero,.kr-modal .kr-card,.kr-more,.kr-modal .kr-option{border-radius:20px;padding:15px 17px;margin-bottom:10px;background:var(--card)}
+.kr-modal .kr-hero,.kr-modal .kr-card,.kr-modal .kr-option{border-radius:20px;padding:15px 17px;margin-bottom:10px;background:var(--card)}
 .kr-modal .kr-hero,.kr-modal .kr-option{background:var(--sky);padding:7px 16px;line-height:1.55}
 .kr-modal .sand{background:var(--sand)}.kr-hero[data-on=true]{background:var(--mint)}
 .kr-modal :is(.kr-note,.kr-bag,.kr-pass){flex:none;display:block;width:72px;height:85px;background:center/contain no-repeat url('/commute/kori1-small.webp')}
@@ -27,7 +27,14 @@ dialog.kr-modal::backdrop{background:#10203b66}
 .kr-modal .kr-hero strong{font-size:27px;letter-spacing:-.05em;white-space:nowrap}.kr-hero b{display:inline-block;background:var(--card);font-size:15px;border-radius:9px;padding:3px 6px;vertical-align:3px}
 .kr-modal [data-tone=up]{color:var(--blue)}.kr-modal [data-tone=down]{color:var(--red)}
 .kr-modal small,.kr-modal .kr-fine,.kr-period span{font-size:13px;font-weight:530;color:var(--muted);line-height:1.5}
-.kr-period{margin:0 0 9px}.kr-period select{font-size:15px;color:var(--blue);background:var(--card);border-radius:12px;padding-inline:9px;max-width:56%}
+/* Match the title to the report typeface while keeping the native month picker. */
+.kr-modal .kr-period{margin:0 1px 10px;gap:6px;flex-wrap:wrap;white-space:nowrap}
+.kr-period label{position:relative;display:flex;align-items:center;gap:7px;padding:0 12px 0 14px;border-radius:14px;background:var(--card);min-height:44px;box-shadow:inset 0 0 0 1px var(--line)}
+.kr-period label strong{font:720 17px/1.4 "KORETAIL Sans Variable","Pretendard Variable",system-ui,sans-serif;letter-spacing:-.035em}
+.kr-period label svg{color:var(--blue)}
+.kr-modal .kr-period label select{position:absolute;inset:0;opacity:0;width:100%;height:100%;font-size:16px;cursor:pointer}
+.kr-period label:focus-within{outline:2px solid var(--blue);outline-offset:2px}
+.kr-period>span{font-weight:600;font-size:14px;margin-left:auto}
 .kr-summary-line,.kr-result{display:flex;align-items:baseline;gap:3px 10px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
 .kr-summary-line{font-size:14px;color:var(--muted);justify-content:space-between}
 .kr-result{font-size:19px;font-weight:750;margin-top:4px}
@@ -52,14 +59,13 @@ dialog.kr-modal::backdrop{background:#10203b66}
 .kr-card :is(th,td){height:41px;text-align:right;white-space:nowrap;font-size:15px;font-weight:650;padding:0}
 .kr-card th:first-child{width:30%;text-align:left}.kr-card thead th{font-size:13px;color:var(--muted);font-weight:550;height:34px}
 .kr-card tbody tr{border-top:1px solid var(--line)}.kr-card tbody tr:last-child{background:var(--bg)}
-.kr-more{padding:12px;font-size:14px}.kr-more summary{cursor:pointer;color:var(--blue);font-weight:620}
+
 .kr-modal .kr-fine{padding:0 3px 8px}.kr-text .kr-line i{width:36px;height:43px}
 .kr-modal .kr-text p,.kr-settings p{font-size:15px;line-height:1.6;margin:6px 0}.kr-zone{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
 .kr-text textarea{width:100%;height:120px}
 .kr-choice{padding:10px 18px calc(14px + env(safe-area-inset-bottom));background:var(--card)}
 .kr-choice .kr-head{padding:4px 0 12px}.kr-choice .kr-head h2{font-size:21px}
 .kr-choice .kr-option{width:100%;gap:12px;text-align:left;font-size:18px}.kr-option span{flex:1}.kr-option small{display:block;margin-top:3px}
-.kr-choice .kr-mtd{display:flex;align-items:center;justify-content:space-between;font-size:15px;width:100%;color:var(--blue)}.kr-mtd span{font-size:13px}
 .kr-settings .kr-hero{gap:10px;min-height:126px}.kr-settings .kr-hero strong{font-size:20px}.kr-settings .kr-hero p{font-size:14px}.kr-settings .kr-hero .kr-pass{width:81px;height:100px}
 .kr-modal .kr-settings .kr-tabs{padding:4px;background:var(--bg);border-radius:15px;margin:10px 0 4px}
 .kr-modal .kr-settings .kr-tabs button{border-radius:11px;display:flex;align-items:center;justify-content:center;gap:5px;transition:background-color .16s,color .16s}
@@ -71,7 +77,7 @@ dialog.kr-modal::backdrop{background:#10203b66}
 .kr-settings [role=switch] i:after{content:'';display:block;width:25px;height:25px;border-radius:50%;background:white;transition:transform .22s}
 .kr-settings [aria-checked=true] i{background:#0875f6}.kr-settings [aria-checked=true] i:after{transform:translateX(19px)}.kr-settings .kr-renew{color:var(--blue);font-size:14px}
 @media(max-width:600px){dialog.kr-modal{border-radius:0;width:100%}dialog.kr-modal[data-sheet=true]{margin:auto auto 0;border-radius:24px 24px 0 0}.kr-modal .kr-page{height:100dvh}}
-@media(max-width:359px),(max-height:740px){.kr-modal .kr-scroll{padding:9px 11px 0}.kr-modal .kr-card{padding:11px 13px}.kr-card :is(th,td){font-size:13px;height:35px}.kr-modal .kr-hero{padding:6px 12px}.kr-modal .kr-hero strong{font-size:21px}.kr-modal .kr-hero b{font-size:13px}.kr-hero :is(.kr-note,.kr-bag){max-width:50px;max-height:66px}.kr-modal .kr-cta{min-height:46px;margin:9px 11px}.kr-modal .kr-period select,.kr-modal .kr-text p{font-size:14px}.kr-period span,.kr-modal small,.kr-modal .kr-fine,.kr-mtd span{font-size:12px}.k-home .ac-first .inktitle{font-size:14px}.k-home button.kr-bell{font-size:12px;padding:7px}.k-home .k-waits .k-heading{font-size:15px;gap:0}.kr-settings .kr-hero strong{font-size:17px}.kr-settings .kr-hero .kr-pass{width:64px;height:85px}.kr-settings .kr-hero{min-height:106px}#airport-insight-tab-briefing>span{font-size:12px;gap:1px}#airport-insight-tab-briefing .inkstar{width:16px}}
+@media(max-width:359px),(max-height:740px){.kr-modal .kr-scroll{padding:9px 11px 0}.kr-modal .kr-card{padding:11px 13px}.kr-card :is(th,td){font-size:13px;height:35px}.kr-modal .kr-hero{padding:6px 12px}.kr-modal .kr-hero strong{font-size:21px}.kr-modal .kr-hero b{font-size:13px}.kr-hero :is(.kr-note,.kr-bag){max-width:50px;max-height:66px}.kr-modal .kr-cta{min-height:46px;margin:9px 11px}.kr-modal .kr-period select,.kr-modal .kr-text p{font-size:14px}.kr-period span,.kr-modal small,.kr-modal .kr-fine{font-size:12px}.k-home .ac-first .inktitle{font-size:14px}.k-home button.kr-bell{font-size:12px;padding:7px}.k-home .k-waits .k-heading{font-size:15px;gap:0}.kr-settings .kr-hero strong{font-size:17px}.kr-settings .kr-hero .kr-pass{width:64px;height:85px}.kr-settings .kr-hero{min-height:106px}#airport-insight-tab-briefing>span{font-size:12px;gap:1px}#airport-insight-tab-briefing .inkstar{width:16px}}
 :root[data-theme=dark] dialog.kr-modal{--track:#56677f;--card:#192231;--ink:#f1f6ff;--bg:#10151d;--sky:#19324f;--sand:#382f29;--mint:#1a3839;--line:#324156;--muted:#aec1d5;--blue:#75b6ff;--red:#ff94a2}:root[data-theme=dark] .k-home button.kr-bell{background:#273648;color:#d4deec}:root[data-theme=dark] .k-home button.kr-bell[data-on=true]{background:#17335b;color:#86c0ff}
 @media(prefers-reduced-motion:no-preference){.kr-reveal,.kr-page,.kr-choice{animation:kr-in .2s ease-out}.kr-choice{animation-duration:.25s}.kr-settings [data-on=true] i{animation:kr-in .24s ease-out}@keyframes kr-in{from{opacity:.46;transform:translateY(8px)}to{opacity:1;transform:none}}}
 @media(prefers-reduced-motion:reduce){.kr-modal *,.kr-modal :after{transition:none!important}}
@@ -81,4 +87,124 @@ dialog.kr-modal::backdrop{background:#10203b66}
  .kr-scroll .kr-text p{margin:4px 0;line-height:1.45}
  .kr-scroll .kr-text .kr-line i{height:32px}
  .kr-scroll .kr-text{padding-block:9px}
+}
+
+/* Daily passenger view. Keep the comparison in the passenger unit throughout. */
+.kr-modal .kr-pax-entry{background:var(--card);border-radius:19px;display:flex;align-items:center;gap:14px;text-align:left;width:100%;margin-bottom:10px;padding:14px 17px;color:var(--ink)}
+.kr-pax-entry svg{color:var(--blue);flex:none}
+.kr-pax-entry span{display:grid;gap:3px;flex:1}
+.kr-pax-entry strong,.kr-passengers .kr-line strong{font-size:17px;font-weight:720}
+.kr-modal .kr-pax-entry small{font-size:14px;white-space:nowrap}
+.kr-passengers{font-variant-numeric:tabular-nums;padding-bottom:8px}
+.kr-base,.kr-highlights{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:10px}
+.kr-base{padding:4px;gap:3px;border-radius:15px;background:var(--card)}
+.kr-modal .kr-base button{color:var(--muted);border-radius:12px;font-size:15px;white-space:nowrap;font-weight:650;line-height:1.3}
+.kr-modal .kr-base button[aria-pressed=true]{color:#fff;background:#0863d4}
+.kr-pax-number{display:flex;align-items:baseline;gap:3px 11px;flex-wrap:wrap;margin:4px 0 2px}
+.kr-pax-number strong{font-size:30px;letter-spacing:-.05em;font-weight:760}
+.kr-pax-number b{font-size:15px;white-space:nowrap;font-weight:680}
+.kr-highlights>div{display:grid;gap:3px;border-radius:18px;background:var(--sky);padding:14px 15px}
+.kr-highlights>div+div{background:var(--card)}
+.kr-highlights strong{font-size:22px;letter-spacing:-.04em;font-weight:730}
+.kr-highlights span{font-size:15px;font-weight:650}
+.kr-modal .kr-highlights small{font-weight:620}
+.kr-highlights :is(span,strong,small){white-space:nowrap}
+.kr-modal .kr-pax-list{padding:16px 15px 9px}
+.kr-pax-list table{table-layout:auto}
+.kr-pax-list :is(th,td){font-size:14px;height:43px;font-weight:600}
+.kr-pax-list th:first-child{width:auto}
+.kr-pax-list tbody th{font-weight:590}
+.kr-pax-list tbody tr:last-child{background:none}
+.kr-pax-list tbody td:nth-child(2){font-weight:700}
+.kr-missing{font-size:14px;color:var(--muted)}
+.kr-modal .kr-missing button{color:var(--blue)}
+@media(max-width:359px){
+ .kr-modal .kr-pax-entry{padding:12px;gap:9px}.kr-modal .kr-pax-entry small{font-size:13px}
+ .kr-modal .kr-period label strong{font-size:16px}.kr-period label{padding:0 10px;gap:4px}
+ .kr-modal .kr-pax-list{padding:12px 10px 6px}.kr-modal .kr-pax-list :is(th,td){font-size:13px;height:37px}
+ .kr-modal .kr-highlights>div{padding:10px 11px}.kr-modal .kr-highlights strong{font-size:20px}
+ .kr-modal .kr-base button{font-size:13px;padding:0 2px}
+ .kr-pax-number strong{font-size:26px}.kr-pax-number b{font-size:14px}
+ .kr-pax-entry strong,.kr-passengers .kr-line strong{font-size:16px}
+}
+@media(prefers-reduced-motion:no-preference){.kr-modal .kr-base button{transition:background-color .16s,color .16s}}
+
+.kr-modal .kr-head:has(>.kr-back){display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+.kr-page>.kr-head button:first-child{justify-self:start}
+.kr-page>.kr-head button:last-child{justify-self:end}
+.kr-modal .kr-flight-value{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}
+.kr-modal .kr-flight-value strong{font-size:30px;font-weight:760;letter-spacing:-.045em;line-height:1.3}
+.kr-flight-value strong span{font-size:.74em;margin-left:2px}
+.kr-modal .kr-flight-value b{white-space:nowrap;align-self:center}
+@media(max-width:359px){.kr-modal .kr-flight-value strong{font-size:25px}.kr-modal .kr-page>.kr-head button:first-child{padding:0;font-size:14px}}
+@media(max-height:735px){
+ .kr-passengers{padding-bottom:0}
+ .kr-modal .kr-passengers .kr-card,.kr-base,.kr-highlights{margin-bottom:6px}
+ .kr-modal .kr-passengers .kr-pax-list{padding-block:9px 4px}
+ .kr-pax-list table{margin-top:3px}
+ .kr-modal .kr-pax-list :is(th,td){height:33px}
+ .kr-modal .kr-highlights>div{padding-block:9px}
+ .kr-modal .kr-pax-number{margin:0}
+ .kr-modal .kr-text .kr-zone{margin-top:5px;padding-top:5px}
+ .kr-modal .kr-scroll .kr-text .kr-metric{line-height:1.45}
+}
+
+/* A 32px mark inside a 44px hit area. Keep focus on the heading on entry. */
+.kr-modal .kr-head h2:focus{outline:none}
+.kr-modal .kr-head .kr-dismiss{display:grid;place-items:center;width:44px;min-width:44px;height:44px;border-radius:50%;padding:0;margin-right:-6px;outline:none;-webkit-tap-highlight-color:transparent}
+.kr-dismiss svg{padding:5px;border-radius:50%;background:#eff1f5;color:#526174;stroke-width:2.25}
+:root[data-theme=dark] .kr-dismiss svg{background:#303e51;color:#e4edfa}
+.kr-modal .kr-dismiss:focus-visible svg{outline:2px solid var(--blue);outline-offset:2px}
+.kr-modal .kr-dismiss:active svg{transform:scale(.9)}
+@media(hover:hover){.kr-modal .kr-dismiss:hover svg{background:var(--sky);color:var(--blue)}}
+@media(prefers-reduced-motion:no-preference){.kr-dismiss svg{transition:transform .14s,background-color .14s,color .14s}}
+.kr-modal .kr-back,.kr-modal .kr-cta{display:inline-flex;justify-content:center;align-items:center;gap:3px}
+.kr-modal .kr-back{gap:0;margin-left:-5px}
+.kr-back svg{transform:rotate(180deg)}
+.kr-choice .kr-option>svg{flex:none;color:var(--muted)}
+@media(max-width:359px){
+ .kr-choice .kr-option{gap:7px;padding-inline:10px}
+ .kr-option :is(.kr-bag,.kr-note){width:58px;height:72px}
+}
+
+.kr-hour-report{margin:10px 0;border-block:1px solid var(--line);padding-bottom:10px}
+.kr-hour-report>button,.kr-hour-report>button span,.kr-hour-total{display:flex;align-items:center}
+.kr-hour-report>button{width:100%;justify-content:space-between;min-height:44px;font-size:16px;color:var(--ink)}
+.kr-hour-report>button span{color:var(--blue);font-size:13px;font-weight:650;gap:2px}
+.kr-hour-report>button svg{transform:rotate(90deg)}
+.kr-hour-report>button[aria-expanded=true] svg{transform:rotate(-90deg)}
+.kr-hour-total{gap:3px 8px;flex-wrap:wrap;white-space:nowrap;font-size:14px;margin-bottom:8px}
+.kr-hour-total strong{font-size:19px}
+.kr-hour-total small{margin-left:auto}
+.kr-hour-report .kr-highlights{margin:0;gap:7px}
+.kr-hour-report .kr-highlights>div{padding:9px 11px;border-radius:13px;gap:1px}
+.kr-hour-report .kr-highlights>div+div{background:var(--bg)}
+.kr-hour-report .kr-highlights strong{font-size:18px}
+.kr-hour-report .kr-highlights span{font-size:14px}
+.kr-modal .kr-hour-report .kr-pax-list{padding:0}
+.kr-hour-report .kr-pax-list :is(th,td){height:32px;font-size:13px}
+@media(max-width:359px){
+ .kr-hour-report .kr-highlights>div{padding:8px 6px}
+ .kr-hour-report .kr-highlights span,.kr-passengers .kr-highlights span{font-size:13px}
+ .kr-hour-total{gap:3px 6px;font-size:13px}
+ .kr-hour-total strong{font-size:17px}
+}
+@media(prefers-reduced-motion:no-preference){.kr-hour-report>button svg{transition:transform .16s}}
+
+.kr-modal .kr-month-hours{padding-block:2px}
+.kr-month-hours .kr-hour-report{margin:0;border:0;padding-bottom:12px}
+.kr-month-hours .kr-missing{padding-block:10px}
+.kr-modal .kr-month-routes th:first-child{width:22%}
+.kr-modal .kr-month-routes td{white-space:normal;font-size:14px}
+.kr-month-routes td b,.kr-modal .kr-flight-value b{white-space:nowrap}
+.kr-modal .kr-month-routes td small,.kr-modal .kr-flight-value b small{color:inherit;font-weight:600;font-size:12px}
+.kr-modal .kr-month-routes td b{display:inline-flex;flex-wrap:wrap;justify-content:flex-end;align-items:baseline;gap:0 3px}
+.kr-modal .kr-hour-report .kr-highlights>div{min-width:0}
+.kr-modal .kr-hour-report .kr-highlights span{display:flex;flex-wrap:wrap;gap:0 3px}
+.kr-modal .kr-hour-report .kr-highlights b{white-space:nowrap}
+@media(max-width:359px){
+ .kr-modal .kr-month-routes td{font-size:13px}
+ .kr-modal .kr-month-routes td b{flex-direction:column;align-items:end;line-height:1.32}
+ .kr-modal .kr-month-routes td{height:43px}
+ .kr-modal .kr-hour-report>button{font-size:15px}
 }

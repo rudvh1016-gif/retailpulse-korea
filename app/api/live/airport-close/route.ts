@@ -1,7 +1,9 @@
 import { getDb } from '../../../../db';
 import { CONTENT_API_ROBOTS_TAG } from '../../../../lib/crawl-policy';
 import { closeClock } from '../../../../lib/airport-close';
-import { createCloseReader } from '../../../../lib/airport-close-read';
+import {closePair} from '../../../../lib/close-window';
+import {kstDayOf,shiftKstDay} from '../../../../lib/kst';
+import { cachedMonthHours, createCloseReader } from '../../../../lib/airport-close-read';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,7 +14,15 @@ export async function GET(request: Request) {
   const { day, waiting, keys, next } = closeClock(now.toISOString());
   const headers = { 'x-robots-tag': CONTENT_API_ROBOTS_TAG, 'cache-control': 'no-store' };
   try {
-    const forecast = new URL(request.url).searchParams.get('view') === 'hours';
+    const query=new URL(request.url).searchParams;
+    if(query.get('view')==='month-hours'){
+      const today=kstDayOf(now.toISOString()),month=query.get('month')??'';
+      const ends=closePair(today,month);
+      if(!ends||month<shiftKstDay(today,-100).slice(0,7))return Response.json({status:'INVALID_SELECTION'},{status:400,headers});
+      const days=await Promise.all(ends.map(end=>cachedMonthHours(end,request.url,async()=>(await getDb()).$client)));
+      return Response.json({day:ends[0],days},{headers:{...headers,'cache-control':'private, max-age=300, must-revalidate'}});
+    }
+    const forecast = query.get('view') === 'hours';
     if (waiting) return Response.json({ day, waiting: true, days: [] }, { headers });
     const { result, expires } = await read(
       forecast ? 'hours' : 'brief',

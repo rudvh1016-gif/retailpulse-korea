@@ -1,6 +1,7 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
 
+import {SheetClose} from './glance-icons';
 import {observeWait,waitMessage} from '../lib/wait-episode';
 import type {QueueHeatReading} from '../lib/airport-queue-heat';
 type Scope='all'|'T1'|'T2';
@@ -121,12 +122,12 @@ export function WaitSettings({initial,rows,now}:{initial:Scope;rows:QueueHeatRea
  const preview=active[0];
  return <>
   <button id="wait-settings" type="button" className="kr-bell" data-on={indicator==='알림 ON'} aria-haspopup="dialog"
-   onClick={()=>{panel.current?.showModal();void prepare()}}>
+   onClick={()=>{panel.current?.showModal();panel.current?.querySelector('h2')?.focus({preventScroll:true});void prepare()}}>
    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M5 10a7 7 0 0 1 14 0l2 8H3zM9 20q3 4 6 0M12 1v2"/></svg>{indicator}
   </button>
   <dialog className="kr-modal" ref={panel} aria-label="출국장 알림" onClick={e=>{if(e.target===panel.current)panel.current.close()}}>
    <div className="kr-page kr-settings">
-    <div className="kr-head"><h2 data-heading="subsection"><span className="heading-marker" aria-hidden="true"/>출국장 알림</h2><button aria-label="닫기" onClick={()=>panel.current?.close()}>×</button></div>
+    <div className="kr-head"><h2 tabIndex={-1} data-heading="subsection"><span className="heading-marker" aria-hidden="true"/>출국장 알림</h2><SheetClose onClose={()=>panel.current?.close()}/></div>
     <div className="kr-scroll">
      <section className="kr-hero" data-on={on}><i className="kr-pass"/><div><strong>{ready?on?'45분 초과 알림 ON':'대기 알림 OFF':'알림 설정'}</strong><p>한 곳이라도 45분을 넘으면 혼잡이 이어지는 동안 한 번 알려드려요.</p></div></section>
      {ready&&<>
