@@ -14,7 +14,6 @@ function handle(event){
  const gateReady=()=>dataReady()&&!schedule.gatePending&&storeResult().hasEvidence;
  const canCompare=()=>gateReady()&&!!schedule.previous&&storeResult().comparable;
  const waiting=()=>dataReady()?'탑승구 확인 중':'출발편 확인 중';
- const today={flights:schedule.late};
  function reload(){parent.postMessage('reload-commute',window.origin)}
  const checkDay=()=>{if(currentDay()!==day)reload()};
  document.addEventListener('visibilitychange',checkDay);
@@ -73,7 +72,7 @@ function render(fresh=false){
  if(activeChart6){activeChart6.destroy();activeChart6=null}
  document.documentElement.classList.toggle('light',state.tone==='light');document.documentElement.classList.toggle('dark',state.tone==='dark');document.body.dataset.page=page;document.documentElement.classList.toggle('reduce',state.slow);document.title=names[page]+' · KORETAIL';
  $('#hdr').innerHTML=`<div class="bar vbar">${go('goto:overview',ic('back',20)+'홈','gohome')}<strong>${names[page]}</strong><div>${go('settings',ic('settings',19),'icon','aria-label="출근 치트키 설정"')}${go('goto:overview',ic('close',21),'icon','aria-label="홈으로 닫기"')}</div></div>`;
- main.innerHTML=`<div class="scene ${fresh?'fresh':''}">${page==='store'?storePage():page==='day'?dayPage():otherPage()}<footer>${go('source',ic('info',15)+'자료 출처','textbtn')}<span>${storage?'이 브라우저에만 저장':'현재 화면에서만 유지'}</span></footer></div>`;
+ main.innerHTML=`<div class="scene ${fresh?'fresh':''}">${page==='store'?storePage():page==='day'?dayPage():briefPage()}${page==='brief'?'':`<footer>${go('source',ic('info',15)+'자료 출처','textbtn')}<span>${storage?'이 브라우저에만 저장':'현재 화면에서만 유지'}</span></footer>`}</div>`;
  drawCurrency();tick();if(page==='store')bindSwipe();
 }
 function sheet(title,content,back='',label=''){
@@ -94,7 +93,8 @@ document.addEventListener('click',event=>{
  else if(a==='motion'){state.slow=!state.slow;save();document.documentElement.classList.toggle('reduce',state.slow);info('settings')}
  else if(a==='reload')reload();else if(a==='reset'){sheet('기기 기록 지우기',`<p>이 브라우저에 저장한 근무 설정과 기록, 첫 출근 체크와 연습 내역을 지울까요?</p>${primary('resetOK','이 기기 기록 지우기')}${go('close','취소','wide textbtn')}`,'settings')}
  else if(a==='resetOK'){try{localStorage.removeItem('koretail-commute-v1')}catch{}reload()}
- else if(!moneyAction(a,v)&&!v3action(a,v,w,btn)&&!storeAction(a,v,w,btn)&&!dayAction(a,v,w,btn))otherAction(a,v,w);
+ else if(a==='detail')detail();
+ else if(!v3action(a,v,w,btn)&&!storeAction(a,v,w,btn))dayAction(a,v,w,btn);
 });
 function info(a){if(a==='settings'){sheet('출근 치트키 설정',`<div class="list">${page==='store'?row('pick','pin','내 근무 구역',areaName(true)+' · '+span()):''}${row('tone','compass','화면 모드', '기기 설정 · 라이트 · 다크',({auto:'기기',light:'라이트',dark:'다크'})[state.tone||'auto'])}${row('motion','spark','화면 움직임 줄이기','기기의 모션 줄이기도 적용돼요',state.slow?'켬':'끔')}${row('source','info','사용한 자료와 범위')}${row('reset','handoff','기기 기록 지우기','이 브라우저에 저장한 출근 치트키 정보만 삭제')}</div>`);return}
 sheet('자료 출처',`<h3>인천공항 출발 예정편</h3><p>오늘 이 기기에서 확인한 두 수집 시점의 배정을 비교해요. 변경 시각이나 실제 매장 방문 수를 뜻하지 않아요. 시각은 모두 한국 기준이에요.</p><p>인터넷면세점의 달러당 원화 표시값과 실제 매장 결제 금액은 다를 수 있어요.</p><p>설정과 대기 기록은 이 브라우저에만 저장합니다. 메모에는 개인 정보와 사내 기밀을 적지 마세요.</p>${link('공개 운항편','/api/live/flights?date='+day)}${link('7일 면세환율','/api/live/duty-free-exchange/recent')}${link('인천공항 입주자 가이드',guide+18)}`)}
@@ -348,55 +348,14 @@ function dayAction(a,v,w){
  sheet('현장 연습 '+(+v+1)+' / '+quiz.length,'<h3>'+t+'</h3><p>'+desc+'</p>'+opts.map((op,i)=>go('replyQ:'+v+':'+i,op,'quizOpt '+(done&&ans===i?'correct':''))).join('')+(done?'<h3>'+(ok?'맞아요':'기억해 두세요')+'</h3><p>'+why+'</p>'+link('공식 안내 원문',guide+p)+primary(ok?(+v===2?'close':'quiz:'+(+v+1)):'quiz:'+v,ok?(+v===2?'연습 마치기':'다음 상황'):'다시 풀기'):''))
  }else return false;return true
 }
-const channel='https://www.shilladfs.com/estore/kr/ko/', found={KRW:krw}, units={KRW:'원',CNY:'위안',JPY:'엔'};
-const areas=[['JP','일본'],['CN','중국 본토'],['SEA','동남아'],['AMERICAS','미주']], cats=['화장품','주류','럭셔리'], labels=[['단품','세트'],['한 병','묶음'],['기본형','다른 모델']];
-let term=state.term==='T2'?'T2':'T1',cat=[0,1,2].includes(state.cat)?state.cat:0,inputs=[['',''],['',''],['','']],region='KRW';
-const nowS=()=>({total:regional('all').length,groups:Object.fromEntries(areas.map(([key])=>[key,regional(key).length]))}), pct=(v,b)=>b?Math.round(100*v/b)+'%':'확인 중', q=n=>n.toLocaleString('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2});
-const regional=(r=region)=>today.flights.filter(a=>(term==='T1'?a[0]!=='T2':a[0]==='T2')&&(r==='all'||r===a[6]||r==='others'&&!areas.find(t=>t[0]===a[6])));
-function valid(){return dataReady()&&regional('all').length>0}
+const channel='https://www.shilladfs.com/estore/kr/ko/';
+const q=n=>n.toLocaleString('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2});
 function fxOK(){return currentDay()===day&&Number.isFinite(krw)&&krw>0}
 function tabset(opts,at,act,cl=''){return `<div class="segments ${cl}" style="--at:${at};--n:${opts.length}">${opts.map((n,i)=>go(act+':'+i,n,'','aria-pressed="'+(i===at)+'"')).join('')}</div>`}
-const termTabs=()=>tabset(['T1','T2'],term==='T1'?0:1,'ter','terms');
-const ti=()=>term==='T1'?'T1 본관·탑승동':'T2';
-function topRoutes(){
- let g=nowS().groups,arr=areas.map(([k,n])=>[n,g[k],k]).sort((a,b)=>b[1]-a[1]);return arr
+function detail(){
+ sheet('계산 기준',`<h3>할인 후 금액</h3><p>할인율을 비워 두면 판매가 그대로 계산해요. 할인한 달러 금액을 센트 단위로 반올림한 뒤 오늘의 인터넷면세점 환율을 적용해 원 단위로 반올림해요. 100달러는 입력 예시예요.</p><h3>면세환율</h3><p>‘7일 흐름’은 오늘과 선택한 날의 환율을 비교해요. ‘전날 비교’는 선택한 날과 그 전날의 환율 차이를 보여 줘요.</p>${link('인터넷면세점 원화 표시값',channel)}${link('일별 면세환율 기록','/api/live/duty-free-exchange/recent')}`)
 }
-const quoteCurrency=k=>k==='JP'?'JPY':k==='CN'?'CNY':'KRW';
-function rushHour(rows){const h=Array(24).fill(0);rows.forEach(r=>h[parseInt(r[2])]++);const max=Math.max(...h), i=h.indexOf(max);return {i,max,text:fmt(i)+'–'+fmt(i+1)+'시 '+max+'편'}}
-function opportunity(rows,k){
- if(!rows.length||k==='others')return '';
- const key=quoteCurrency(k),pk=rushHour(rows);
- return '<div class="routeLead"><div class="eyebrow">출발 예정편이 가장 많은 시간</div><h3>'+pk.text+'</h3><p>'+(found[key]?'1달러당 '+q(found[key])+units[key]+(key==='KRW'?' · 인터넷면세점 표시 기준':' · 직접 입력'):'면세환율 확인 중')+'</p>'+primary('forRegion:'+k, (key==='KRW'?'원화':key==='CNY'?'위안화':'엔화')+'로 판매가 비교하기','arrow')+'</div><p class="caption">출발 예정시각 기준이에요. 매장 방문 시각과 손님의 결제 통화는 알 수 없어요.</p>';
-}
-const converted=val=>Object.keys(units).filter(k=>found[k]>0).map(k=>[k,Math.round(Math.round(val*100)*Math.round(found[k]*100)/100)/100]);
-function outputAmount(){
- if(!fxOK())return '<p class="muted">확인 중 · 마지막 확인 '+checked+'</p>';
- let [a,b]=inputs[cat];if(!a&&!b)return '<p class="howto">달러 판매가를 입력하면 확인된 통화로 보여 드려요</p>';
- if([a,b].some(v=>v&&(!/^\d{1,7}(\.\d{1,2})?$/.test(v)||+v<=0)))return '<p class="warn">0보다 큰 금액을 소수 둘째 자리까지 입력해 주세요</p>';
- const both=!!a&&!!b, vv=both?Math.abs(b-a):Number(a||b), tag=both?'두 가격 차이':labels[cat][a?0:1]+' 환산액';
- return `<div class="moneyans"><small>${tag}　$${q(vv)}</small>${both?'<span class="priceDiff">'+labels[cat][1]+' 기준 한 건당 '+(a*1===b*1?'동일':q(vv)+'달러 '+(+b>+a?'증가':'감소'))+'</span>':''}${converted(vv).sort((a,b)=>Number(b[0]===quoteCurrency(region))-Number(a[0]===quoteCurrency(region))).map(([k,v])=>`<b>${q(v)}${units[k]}</b>`).join('')}${both?`<details><summary>각 상품의 환산액</summary>${[a,b].map((v,i)=>`<p>${labels[cat][i]}　$${q(+v)}<br>${converted(v).map(([key,val])=>q(val)+units[key]).join(' · ')}</p>`).join('')}</details>`:''}</div>`
-}
-function priceBlock(){
- return `<article class="card price" id="pricing"><div class="pricehead"><div><p class="eyebrow">판매가 비교 · ${({JP:'엔화',CN:'위안화'})[region]||'원화'} 우선</p><h2>${['세트로 사면 얼마 차이죠?','묶음과 한 병, 차이는요?','두 모델은 얼마 차이죠?'][cat]}</h2></div></div>${tabset(cats,cat,'cat')}<div class="pair">${labels[cat].map((t,i)=>`<label>${t}<span><i>$</i><input inputmode="decimal" autocomplete="off" aria-label="${t} 달러 판매가" maxlength="10" type="text" data-price="${i}" placeholder="판매가" value="${e(inputs[cat][i])}"></span></label>`).join('')}</div><div id="result" aria-live="polite">${outputAmount()}</div><div class="caption">매장 결제액은 할인과 적용 환율에 따라 달라요</div></article>`
-}
-function otherPage(){return briefPage()}
-function detail(){sheet('계산 기준',`<h3>선택한 날과 얼마가 달라졌나요?</h3><p>‘7일 흐름’은 오늘과 선택한 날을 비교해요. ‘전날 비교’에서는 선택한 날의 금액에서 바로 전날 금액을 뺍니다.</p><p>할인한 달러 금액을 센트 단위로 반올림한 뒤 날짜별 인터넷면세점 환율을 적용합니다. 100달러는 입력 예시예요. 매장 환율과 결제 수단에 따라 실제 금액은 달라질 수 있어요.</p><p>위안·엔은 공식 면세점에 표시된 1달러당 금액을 직접 입력할 때만 계산해요. 이 화면을 닫으면 지워집니다.</p>${link('인터넷면세점 원화 표시값',channel)}${link('일별 면세환율 기록','/api/live/duty-free-exchange/recent')}`)}
-function fxview(){sheet('달러 기준 면세환율',`<p>인터넷면세점의 오늘 표시값을 확인한 뒤 1달러당 금액을 적어 주세요.</p><div class="manual-fx">${['CNY','JPY'].map(k=>`<label>${k}<input inputmode="decimal" id="${k}" maxlength="10" placeholder="확인 중" value="${found[k]||''}"></label>`).join('')}</div>${link('중국어몰 면세환율 확인','https://www.shilladutyfree.cn/estore/kr/zh/')}${link('일본어몰 면세환율 확인','https://www.shilladfs.com/estore/kr/ja/')}${primary('applyRates','적용하기')}`)}
-function otherAction(a,v){if(a==='ter'){term=+v?'T2':'T1';state.term=term;save();render();main.querySelector('.grid')?.classList.add('revealed');document.querySelector('.terms [aria-pressed=true]')?.focus({preventScroll:true})}
- else if(a==='region'||a==='block'){let block=a==='block',rows=block?regional('all').filter(z=>Math.floor(+z[2].slice(0,2)/2)===+v):regional(v);sheet((block?fmt(+v*2)+'–'+fmt(+v*2+2)+'시':areas.find(d=>d[0]===v)?.[1]||'그 외')+' · '+rows.length+'편',`<div class="caption">${ti()} · ${dateLabel} 출발 예정 · ${collected} 수집</div>${block?'':opportunity(rows,v)}${flightRows(rows)}`)}
- else if(a==='cat'){cat=+v;state.cat=cat;save();render();$('.price').classList.add('revealed')}
- else if(a==='fxview')fxview();else if(a==='detail')detail();
- else if(a==='applyRates'){
- const raw=['CNY','JPY'].map(k=>$('#'+k).value.trim());
- if(raw.some(x=>x&&(!/^\d{1,5}(\.\d{1,2})?$/.test(x)||+x<=0)))return toast('0보다 큰 금액을 소수 둘째 자리까지 입력하세요');
- found.CNY=+raw[0];found.JPY=+raw[1];closeSheet();render();
- }
- else if(a==='calc'||a==='forRegion'){closeSheet();if(a==='forRegion')region=v;if(page!=='brief'){goto('brief')}else render();setTimeout(()=>{const b=$('#pricing');if(b){b.scrollIntoView({block:'center',behavior:state.slow||matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});b.querySelector('input').focus({preventScroll:true})}},90)}
-
-}
-document.addEventListener('input',ev=>{const p=ev.target;if(p.hasAttribute('data-price')){inputs[cat][+p.dataset.price]=p.value;$('#result').innerHTML=outputAmount()}});
-
-const cash=v=>Number(v).toLocaleString('ko-KR',{maximumFractionDigits:2}), won=v=>cash(v)+'원';
+const cash=v=>Number(v).toLocaleString('ko-KR',{maximumFractionDigits:2});
 let dollars='100',refDay=index;
 const ratesOK=()=>fxOK()&&days.length===7&&days.every(d=>d.krwPerUsd>0)&&days[6].krwPerUsd===krw;
 const art=i=>$('#'+['terminal','storeArt','badge'][i]).innerHTML;
@@ -437,65 +396,66 @@ function storePage(){
  ${go('handoff','교대 메모 미리보기'+arrow,'softaction')}${go('report','마감 보고 만들기'+arrow,'textbtn wide')}</article>
  </div></div>`
 }
-function routesChart(){
- const all=nowS(),rs=[...topRoutes(),['그 외',regional('others').length,'others']];
- return `<article class="card inside routebox"><div class="subhead"><h2>어디로 많이 떠날까?</h2>${termTabs()}</div><p class="tip">${ti()} · ${dateLabel} ${valid()?'출발 예정 '+all.total+'편':'확인 중'} · ${collected} 수집</p>
- ${valid()?rs.map(([name,c,k])=>go('region:'+k,`<b>${name}</b><span class="track"><i style="width:${100*c/all.total}%"></i></span><span>${c}편</span><strong>${pct(c,all.total)}</strong>${ic('next',13)}`,'regionRow')).join(''):''}
- <p class="fine">전체 출발편 중 목적지별 비중이에요. 승객 국적이나 매장 매출은 알 수 없어요.</p></article>`
-}
 function v3action(a){
  if(a==='howStore')sheet('우리 매장 사용법','<h3>출근 전 · 근처 출발편</h3><p>매장에서 가까운 탑승구 번호와 근무 시간을 고르면 해당 시간에 출발할 편만 모여요. 출발편 수로 실제 방문객 수를 예측하지 않아요.</p><h3>근무 중 · 줄 기록</h3><p>줄이 생기면 시작을, 사라지면 종료를 눌러요. 구역별로 이 기기에 저장돼요.</p><h3>교대할 때 · 메모 복사</h3><p>탑승구 변경과 대기 줄 기록을 모은 메모에 할 일을 적고 직접 복사해 다음 조에 전달해요. 자동으로 전송되지 않아요.</p>'+primary('pick','우리 매장 탑승구 고르기'))
  else return false;return true
 }
-let rebate=0,budget='150000',unitView=0,daily6=mode,activeChart6=null;
+let rebate='',budget='150000',daily6=mode,activeChart6=null;
 const validPrice=()=>/^\d{1,6}(\.\d{0,2})?$/.test(dollars)&&+dollars>0;
-const moneyCents=()=>Math.round(Math.round(+dollars*100)*(100-rebate)/100);
-const asWon=(c,r)=>Math.round(c*Math.round(r*100)/100)/100;
-const cashPrice=i=>asWon(moneyCents(),days[i].krwPerUsd);
+const validDiscount=()=>rebate===''||(/^\d{1,3}(\.\d{0,2})?$/.test(rebate)&&+rebate<=100);
+// Round to cents once, using integer basis points so half-cent prices round up.
+const moneyCents=()=>Math.round(Math.round(+dollars*100)*(10000-Math.round(+rebate*100))/10000);
 function limitText(){
  if(!fxOK())return '면세환율 확인 중';
  if(!/^\d{1,9}$/.test(budget)||+budget<=0)return '원화 예산을 입력하세요';
- const limit=Math.floor(+budget*10000/Math.round(found.KRW*100));
+ const limit=Math.floor(+budget*10000/Math.round(krw*100));
  return '환산액 기준 <b>$'+q(limit/100)+'</b>까지'
 }
-
 function briefPage(){
- return `<div class="grid moneyPage"><div><div class="card fx8card">${scene(0,dateLabel+' · 1달러',fxOK()?q(found.KRW)+'<span>원</span>':'확인 중',`<span class="same8">${ratesOK()?(days[6].krwPerUsd===days[5].krwPerUsd?'전날과 같아요':cash(Math.abs(days[6].krwPerUsd-days[5].krwPerUsd))+'원 '+(days[6].krwPerUsd>days[5].krwPerUsd?'상승':'하락')):'마지막 확인 '+checked}</span>`)}<div class="inside sixMoney">
+ const change=ratesOK()?(days[6].krwPerUsd===days[5].krwPerUsd?'전날과 같아요':cash(Math.abs(days[6].krwPerUsd-days[5].krwPerUsd))+'원 '+(days[6].krwPerUsd>days[5].krwPerUsd?'상승':'하락')):'마지막 확인 '+checked;
+ return `<div class="moneyPage">
+ <div class="card fx8card">${scene(0,dateLabel+' · 1달러',fxOK()?q(krw)+'<span>원</span>':'확인 중',`<span class="same8">${change}</span>`)}
+ <div class="inside sixMoney">
  <div class="subhead"><h2>달러 판매가</h2>${go('detail','계산 기준'+arrow,'textbtn')}</div>
- <div class="dollarInput"><label><span>USD</span><input id="amount" inputmode="decimal" maxlength="9" autocomplete="off" aria-label="할인 전 달러 판매가" value="${e(dollars)}"></label><span>달러</span></div>
- <div class="rebates">${[0,5,10,15,20].map(n=>go('saveOff:'+n,n?n+'%':'할인 없음','',`aria-pressed="${n===rebate}"`)).join('')}</div>
- <div class="sixModes">${tabset(['원화 가격','면세환율'],unitView,'unit','unitTabs')}<span>최근 7일</span></div>
- <div id="chartHost"></div>
- <div id="readNote" class="k6meta"></div></div>
+ <div class="saleFields">
+ <label><span>USD</span><input id="amount" name="amount" inputmode="decimal" autocomplete="off" aria-label="할인 전 달러 판매가" aria-describedby="quoteTotal" value="${e(dollars)}"></label>
+ <label><span>할인율</span><input id="discount" name="discount" inputmode="decimal" autocomplete="off" aria-label="할인율 퍼센트" aria-describedby="quoteTotal" placeholder="0" value="${e(rebate)}">%</label>
  </div>
-  <div class="card inside budget"><h2>예산 안에서 얼마까지?</h2><label class="budgetBox"><input inputmode="numeric" id="budget" aria-label="원화 예산" maxlength="9" value="${e(budget)}">원</label><div id="howmuch">${limitText()}</div><p class="tip">할인 후 달러 결제액 기준이에요. 실제 금액은 매장 적용 환율과 결제 수단에 따라 달라요.</p></div></div>
- <div class="right"><div class="card inside altfx"><div class="subhead"><h2>위안·엔 환산</h2>${go('fxview','면세환율 입력'+arrow,'textbtn')}</div><div id="otherFX"></div><p class="tip">직접 입력한 당일 면세환율만 적용해요</p></div>${priceBlock()}${routesChart()}</div></div>`
+ <output id="quoteTotal" for="amount discount" aria-live="polite" aria-atomic="true"></output>
+ </div></div>
+ <section class="card inside rateOnly" aria-label="최근 7일 면세환율">
+ <div class="sixModes"><h2>면세환율</h2><span>최근 7일</span></div>
+ <div id="chartHost"></div><div id="readNote" class="k6meta"></div></section>
+ <div class="card inside budget"><h2>예산 안에서 얼마까지?</h2><label class="budgetBox"><input inputmode="numeric" name="budget" autocomplete="off" id="budget" aria-label="원화 예산" maxlength="9" value="${e(budget)}">원</label><div id="howmuch">${limitText()}</div><p class="tip">할인 후 달러 결제액 기준이에요. 실제 금액은 매장 적용 환율과 결제 수단에 따라 달라요.</p></div>
+ </div>`
 }
-function drawCurrency(animate=false){
- const host=$('#chartHost');if(!host)return;
- const validInput=validPrice(),ready=validInput&&fxOK(),rate=unitView===1;
- if(activeChart6&&!host.querySelector('.kt6')){activeChart6.destroy();activeChart6=null}
- const error=!ratesOK()?'면세환율 확인 중 · 마지막 확인 '+checked:!validInput&&!rate?'달러 금액은 0보다 크게, 소수 둘째 자리까지 입력하세요':'';
- if(error){activeChart6?.destroy();activeChart6=null;host.innerHTML='<div class="k6error" role="status"> '+(ready&&!rate?won(asWon(moneyCents(),krw))+' · 7일 자료 확인 중':error)+'</div>'}
- else{
-   const opt={values:rate?days.map(d=>d.krwPerUsd):days.map((d,i)=>cashPrice(i)),rate,caption:rate?'1달러 기준':(rebate?'할인 후 ':'')+'$'+cash(moneyCents()/100),animate};
-   if(!activeChart6)activeChart6=koretailChart(host,{...opt,days,index:refDay,mode:daily6,slow:()=>state.slow,onSelect:(i,b)=>{refDay=i;daily6=b}});
-   else activeChart6.update(opt);
+function drawTotal(){
+ const out=$('#quoteTotal'),priceOK=validPrice(),discountOK=validDiscount();
+ $('#amount').setAttribute('aria-invalid',String(!priceOK));
+ $('#discount').setAttribute('aria-invalid',String(!discountOK));
+ if(!priceOK||!discountOK){
+  out.textContent=priceOK?'할인율은 0~100% 사이로 소수 둘째 자리까지 입력해 주세요':'달러 금액은 0보다 크게 소수 둘째 자리까지 입력해 주세요';
+  return;
  }
- $('#otherFX').innerHTML=ready?converted(moneyCents()/100).slice(1).map(([k,n])=>'<strong>'+q(n)+units[k]+'</strong>').join('')||'확인 중':'확인 중';
- $('#readNote').innerHTML=`<span>인터넷면세점 기준</span><span>${checked} 확인</span>`;
- if(!ratesOK())$('#readNote').innerHTML='';
+ const cents=moneyCents();
+ const won=fxOK()?cash(Math.round(cents*Math.round(krw*100)/10000))+'원':'면세환율 확인 중';
+ out.innerHTML=`<span>${+rebate?'할인 후':'판매가'} <b>$${cash(cents/100)}</b></span><strong>${won}</strong>`;
 }
-function moneyAction(a,v){
- if(a==='saveOff'){
-   rebate=+v;$$('.rebates button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.act.split(':')[1]===rebate)));if(unitView===1)moneyAction('unit','0');else drawCurrency(true);
- } else if(a==='unit'){
-  unitView=+v;$('.unitTabs').style.setProperty('--at',v);$$('.unitTabs button').forEach((b,i)=>b.setAttribute('aria-pressed',i===unitView));drawCurrency(true);
- }else return false;return true;
+function drawCurrency(){
+ const host=$('#chartHost');if(!host)return;
+ drawTotal();
+ if(!ratesOK()){
+  host.innerHTML='<div class="k6error" role="status">7일 자료 확인 중 · 마지막 확인 '+checked+'</div>';
+  return;
+ }
+ activeChart6=koretailChart(host,{values:days.map(d=>d.krwPerUsd),rate:true,caption:'1달러 기준',days,index:refDay,mode:daily6,slow:()=>state.slow,onSelect:(i,b)=>{refDay=i;daily6=b}});
+ $('#readNote').innerHTML=`<span>인터넷면세점 기준</span><span>${checked} 확인</span>`;
 }
 document.addEventListener('input',ev=>{
- if(ev.target.id==='amount'){dollars=ev.target.value;if(unitView===1)moneyAction('unit','0');else drawCurrency()}
- if(ev.target.id==='budget'){budget=ev.target.value;$('#howmuch').innerHTML=limitText()}
+ const input=ev.target,raw=input.value.trim().replace(',','.');
+ if(input.id==='amount'){dollars=raw;drawTotal()}
+ if(input.id==='discount'){rebate=raw;drawTotal()}
+ if(input.id==='budget'){budget=input.value;$('#howmuch').innerHTML=limitText()}
 });
 render(true);parent.postMessage('commute-ready',window.origin);
 function still(){return state.slow||matchMedia('(prefers-reduced-motion: reduce)').matches}
@@ -526,11 +486,10 @@ document.addEventListener('click',ev=>{
  const next=$('[data-act="'+k+':'+v+'"]')?.closest('.segments');
  if(next&&old!==+v){next.style.setProperty('--at',old);void getComputedStyle(next,'::before').transform;next.style.setProperty('--at',v)}
  }
- const sel={side:'#prep',fday:'#flightrows',lang:'.qshow',topic:'.qshow',rush:'.running, .workbar .rush',cat:'#pricing .pair',term:'.regionRow',answer:'.replycard',replyQ:'.quizOpt.correct',saveOff:'#otherFX',changes:'.sheetbody',handoff:'.memoTop',word:'.sheetbody',quiz:'.sheetbody',words:'#lex'}[k];
+ const sel={side:'#prep',fday:'#flightrows',lang:'.qshow',topic:'.qshow',rush:'.running, .workbar .rush',answer:'.replycard',replyQ:'.quizOpt.correct',changes:'.sheetbody',handoff:'.memoTop',word:'.sheetbody',quiz:'.sheetbody',words:'#lex'}[k];
  if(sel)glideIn($(sel),[{opacity:.45,transform:'translateY(5px)'},{opacity:1,transform:'none'}]);
  })
 },true);
-document.addEventListener('keydown',ev=>{if(!ev.target.closest('.unitTabs')||!['ArrowLeft','ArrowRight'].includes(ev.key))return;ev.preventDefault();$$('.unitTabs button')[(unitView+1)%2].click()})
 
 
 }
