@@ -1,5 +1,12 @@
 import { departureMap, minuteOfDay, type MapFlightRow } from './airport-departure-map';
+import positions from '../config/airport-gate-positions.v1.json' with { type: 'json' };
 import { shiftKstDay } from './kst';
+
+// Use the full official register, independent of today's departures.
+// ICN 2026-12-17 map includes T2 291, beyond the general guide's upper bound.
+const gatesOf = (building: keyof typeof positions.buildings) =>
+ Object.keys(positions.buildings[building].gates).map(Number).sort((a,b)=>a-b);
+export const commuteGates = {T1:gatesOf('T1'),T2:gatesOf('T2'),CONCOURSE:gatesOf('CONCOURSE')};
 
 export type GateRow = [string, number, string, string, string, string, string];
 export const gateKey = (row: GateRow) => JSON.stringify([row[3], row[2], row[4]]);

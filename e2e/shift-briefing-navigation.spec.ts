@@ -465,3 +465,55 @@ test('reports share exactly the preview, save on request, keep the two formats s
  })));
  expect(layout.every(row=>row.top===layout[0].top&&row.height>=44&&row.fits)).toBe(true);
 });
+
+test('store gate picker covers all buildings and filters the saved individual gates',async({page})=>{
+ await page.setViewportSize({width:320,height:690});
+ await fixtures(page);
+ await page.addInitScript(()=>localStorage.setItem('koretail:service-guide:entered','1'));
+ await page.goto('/ko?entry=glance');
+ await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
+ const frame=page.frameLocator('#kr-tools-v5 iframe');
+ const action=(key:string)=>frame.locator('[data-act="'+key+'"]').first();
+ const open=async()=>{
+  await page.locator('#kr-launch').click();
+  await page.locator('.kr-pop [data-work=store]').click();
+  await expect(frame.locator('.setArea')).toBeVisible();
+ };
+ await page.evaluate(()=>localStorage.setItem('koretail-commute-v1',JSON.stringify({
+  area:1,memory:{1:{on:0,list:[[1000,61000,390,930]]}}
+ })));
+ await open();
+ await expect(frame.locator('.setArea')).toContainText('T2 249~253번');
+ await expect(action('logs')).toContainText('기록 1건');
+ await frame.locator('.setArea').click();
+ await expect(frame.locator('#gateGrid button')).toHaveCount(79);
+ await action('gateToggle').click();
+ await action('gateJump').click();
+ await expect(action('gate:291')).toBeInViewport();
+ await action('gate:291').click();
+ await expect(action('gate:291')).toHaveAttribute('aria-pressed','true');
+ await action('building:CONCOURSE').click();
+ await expect(frame.locator('#gateGrid button')).toHaveCount(30);
+ await expect(action('savePick')).toBeDisabled();
+ await action('building:T1').click();
+ await expect(frame.locator('#gateGrid button')).toHaveCount(47);
+ await action('gate:26').click();
+ await action('gate:25').click();
+ await action('previewShift:0').click();
+ await action('savePick').click();
+ await expect(frame.locator('.setArea')).toContainText('T1 25~26번');
+ await expect(action('logs')).toContainText('기록 0건');
+ await expect(frame.locator('#shiftReview')).toContainText('근처 출발 1편');
+ await action('handoff').click();
+ await expect(frame.locator('#reportline')).toContainText('T1 25~26번');
+ await action('close').click();
+ await action('goto:overview').click();
+ await open();
+ await expect(frame.locator('.setArea')).toContainText('T1 25~26번');
+ await frame.locator('.setArea').click();
+ await action('gate:26').click();
+ await action('gate:27').click();
+ await action('savePick').click();
+ await expect(frame.locator('.setArea')).toContainText('T1 25, 27번');
+ await expect(frame.locator('#shiftReview')).toContainText('근처 출발 0편');
+});

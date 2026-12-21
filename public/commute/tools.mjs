@@ -3,7 +3,7 @@ const PT=[{"name": "뷰티 제품", "label": "뷰티", "q": ["어떤 사용감�
 function handle(event){
  if(event.source!==parent||event.origin!==window.origin||!event.data?.entry)return;
  window.removeEventListener('message',handle);
- const {day,schedule,presets,days,entry,krw,verifiedAt,index,mode}=event.data;
+ const {day,schedule,gateNumbers,presets,days,entry,krw,verifiedAt,index,mode}=event.data;
  const dateLabel=day.slice(5).replace('-','/');
  const currentDay=()=>new Date(Date.now()+32400000).toISOString().slice(0,10);
  const stamp=iso=>iso?new Date(Date.parse(iso)+32400000).toISOString().slice(5,16).replace('T',' ').replace('-','/'):'확인 중';
@@ -63,7 +63,7 @@ for(const k of ['checks','quiz'])if(!Array.isArray(state[k]))state[k]=[];
 let tmo;
 function toast(s){const t=$('#toasts');if(D.open){D.append(t);t.style.bottom='20px'}else{document.body.append(t);t.style.bottom=''}clearTimeout(tmo);t.textContent=s;t.classList.add('show');tmo=setTimeout(()=>t.classList.remove('show'),2450)}
 const fmt=n=>String(n).padStart(2,'0'),time=ms=>new Date(ms).toLocaleTimeString('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}),span=(s=state)=>hm(s.start)+'–'+hm(s.end);
-const areaName=()=>zones[state.area].name, section=(t,body,action='')=>`<section><div class="sectitle"><h2>${t}</h2>${action}</div><div class="list">${body}</div></section>`;
+const section=(t,body,action='')=>`<section><div class="sectitle"><h2>${t}</h2>${action}</div><div class="list">${body}</div></section>`;
 
 function exitPage(){parent.postMessage('return-home',window.origin)}
 function goto(to){closeSheet();if(to==='overview'){exitPage();return}page=to;render(true);window.scrollTo(0,0);main.focus({preventScroll:true})}
@@ -96,17 +96,43 @@ document.addEventListener('click',event=>{
  else if(a==='resetOK'){try{localStorage.removeItem('koretail-commute-v1')}catch{}reload()}
  else if(!moneyAction(a,v)&&!v3action(a,v,w,btn)&&!storeAction(a,v,w,btn)&&!dayAction(a,v,w,btn))otherAction(a,v,w);
 });
-function info(a){if(a==='settings'){sheet('출근 치트키 설정',`<div class="list">${page==='store'?row('pick','pin','내 근무 구역',areaName()+' · '+span()):''}${row('tone','compass','화면 모드', '기기 설정 · 라이트 · 다크',({auto:'기기',light:'라이트',dark:'다크'})[state.tone||'auto'])}${row('motion','spark','화면 움직임 줄이기','기기의 모션 줄이기도 적용돼요',state.slow?'켬':'끔')}${row('source','info','사용한 자료와 범위')}${row('reset','handoff','기기 기록 지우기','이 브라우저에 저장한 출근 치트키 정보만 삭제')}</div>`);return}
+function info(a){if(a==='settings'){sheet('출근 치트키 설정',`<div class="list">${page==='store'?row('pick','pin','내 근무 구역',areaName(true)+' · '+span()):''}${row('tone','compass','화면 모드', '기기 설정 · 라이트 · 다크',({auto:'기기',light:'라이트',dark:'다크'})[state.tone||'auto'])}${row('motion','spark','화면 움직임 줄이기','기기의 모션 줄이기도 적용돼요',state.slow?'켬':'끔')}${row('source','info','사용한 자료와 범위')}${row('reset','handoff','기기 기록 지우기','이 브라우저에 저장한 출근 치트키 정보만 삭제')}</div>`);return}
 sheet('자료 출처',`<h3>인천공항 출발 예정편</h3><p>오늘 이 기기에서 확인한 두 수집 시점의 배정을 비교해요. 변경 시각이나 실제 매장 방문 수를 뜻하지 않아요. 시각은 모두 한국 기준이에요.</p><p>인터넷면세점의 달러당 원화 표시값과 실제 매장 결제 금액은 다를 수 있어요.</p><p>설정과 대기 기록은 이 브라우저에만 저장합니다. 메모에는 개인 정보와 사내 기밀을 적지 마세요.</p>${link('공개 운항편','/api/live/flights?date='+day)}${link('7일 면세환율','/api/live/duty-free-exchange/recent')}${link('인천공항 입주자 가이드',guide+18)}`)}
 const flightKey=r=>r[3]+'|'+r[2]+'|'+r[4],priorGates=new Map(schedule.early.map(r=>[flightKey(r),Number(r[1])||0]));
-const zones=[['T2',208,211],['T2',249,253],['T2',220,224],['T1',14,18],['T1',8,12],['CONCOURSE',105,110]].map(([t,lo,hi])=>({t,lo,hi,name:(t==='CONCOURSE'?'탑승동':t)+' '+lo+'~'+hi+'번'}));
+// Numeric keys were used by the six old presets and their queue logs.
+const legacyAreas=['T2:208,209,210,211','T2:249,250,251,252,253','T2:220,221,222,223','T1:14,15,16,17,18','T1:8,9,10,11,12','CONCOURSE:105,106,107,108,109,110'];
+const buildings={T1:'T1',T2:'T2',CONCOURSE:'탑승동'};
+function readArea(key){
+ const [building,raw='']=String(key).split(':');
+ if(!Object.hasOwn(buildings,building))return null;
+ const chosen=new Set(raw.split(',').map(Number));
+ const gates=gateNumbers[building].filter(n=>chosen.has(n));
+ return gates.length?{building,gates}:null;
+}
+const areaKey=({building,gates})=>building+':'+gates.join(',');
+function describeGates(gates){
+ const runs=[];
+ for(let i=0;i<gates.length;i++){
+  const first=gates[i];
+  while(gates[i+1]===gates[i]+1)i++;
+  runs.push(first===gates[i]?first:first+'~'+gates[i]);
+ }
+ return runs.join(', ')+'번';
+}
+function areaName(short=false){
+ const {building,gates}=selection,name=buildings[building];
+ const label=describeGates(gates);
+ if(gates.length===gateNumbers[building].length)return name+' 전체';
+ return name+' '+(short&&label.length>10?gates[0]+'번 외 '+(gates.length-1)+'개':label);
+}
 const minute=s=>{const [h,m]=s.split(':').map(Number);return 60*h+m};
 const shifts=presets.map(([name,a,b])=>({name,start:minute(a),end:minute(b)}));
 const hm=n=>fmt(Math.floor(n/60))+':'+fmt(n%60);
 const shiftId=s=>shifts.findIndex(p=>p.start===s.start&&p.end===s.end);
 const shiftName=s=>shifts[shiftId(s)]?.name||'직접 지정';
 const validShift=s=>Number.isInteger(s.start)&&Number.isInteger(s.end)&&s.start>=0&&s.start<s.end&&s.end<=1440&&s.start%30===0&&s.end%30===0;
-if(!Number.isInteger(state.area)||!zones[state.area])state.area=0;
+let selection=readArea(Number.isInteger(state.area)?legacyAreas[state.area]:state.area)??readArea(legacyAreas[0]);
+state.area=areaKey(selection);
 if(!validShift(state)){state.start=shifts[2].start;state.end=shifts[2].end}
 function slots(s,action){
  return `<div role="group" class="segments shift7" aria-label="근무 시간대" style="--at:${shiftId(s)};--n:3" data-manual="${shiftId(s)===-1}">${shifts.map((p,j)=>go(action+':'+j,p.name,'',`aria-pressed="${shiftId(s)===j}" aria-label="${p.name} ${span(p)}"`)).join('')}</div>`
@@ -119,7 +145,7 @@ function inShift(v){const m=minuteOfFlight.get(v)??minute(v[2]);return m>=state.
 let storeCache=null;
 function storeResult(){
  const key=[state.area,state.start,state.end].join('-');if(storeCache?.key===key)return storeCache;
- const z=zones[state.area],near=n=>n>=z.lo&&n<=z.hi,all=v=>v[0]===z.t&&inShift(v);
+ const chosen=new Set(selection.gates),near=n=>chosen.has(n),all=v=>v[0]===selection.building&&inShift(v);
  const early=schedule.early.filter(v=>all(v)&&near(v[1])),later=schedule.late.filter(all),late=later.filter(v=>near(v[1]));
  const delta=later.filter(v=>priorGates.has(flightKey(v))&&v[1]!==prevGate(v)&&(near(v[1])||near(prevGate(v))));
  const unassigned=later.some(v=>!v[1]);
@@ -136,8 +162,49 @@ function updateStore(i){
  $('#shiftReview').innerHTML=storeSummary();
  glideIn($('.storeTitle'),[{opacity:.5,transform:'translateY(3px)'},{opacity:1,transform:'none'}],190)
 }
+function syncGateChoice(){
+ const {building,gates}=draft;
+ const all=gates.length===gateNumbers[building].length;
+ const label=!gates.length?'탑승구를 골라 주세요':all?'전체 선택':describeGates(gates);
+ $('#gateSelection').textContent=label.length>19?gates.length+'개 선택':label;
+ $('#gateToggle').textContent=gates.length?'선택 해제':'전체 선택';
+ $('[data-act="savePick"]').disabled=!gates.length;
+ for(const b of $$('#gateGrid button'))b.setAttribute('aria-pressed',String(gates.includes(Number(b.value))));
+}
+window.addEventListener('resize',()=>{if(D.open&&$('#gateGrid'))syncGateJump()});
+function syncGateJump(){
+ const grid=$('#gateGrid'),jump=$('#gateJump');
+ const remaining=grid.scrollHeight-grid.clientHeight;
+ jump.hidden=remaining<=1;
+ const atEnd=grid.scrollTop>=remaining-2;
+ const list=gateNumbers[draft.building];
+ const label=atEnd?list[0]+'번으로 ↑':list.at(-1)+'번으로 ↓';
+ if(jump.textContent===label)return;
+ jump.textContent=label;
+ jump.value=atEnd?'first':'last';
+}
+function showGateGrid(){
+ const {building,gates}=draft;
+ for(const tab of $$('.gateBuildings button'))tab.setAttribute('aria-pressed',String(tab.value===building));
+ const grid=$('#gateGrid');
+ grid.setAttribute('aria-label',buildings[building]+' 탑승구 여러 개 선택');
+ grid.innerHTML=gateNumbers[building].map(n=>go('gate:'+n,n,'',`value="${n}" aria-label="${n}번 탑승구"`)).join('');
+ grid.scrollTop=0;
+ syncGateChoice();
+ if(gates.length&&gates.length<gateNumbers[building].length){
+  const first=grid.querySelector('[aria-pressed=true]');
+  if(first&&first.offsetTop+first.offsetHeight>grid.clientHeight)grid.scrollTop=first.offsetTop-first.offsetHeight;
+ }
+ grid.onscroll=syncGateJump;
+ syncGateJump();
+}
 function picker(){
- sheet('근무 구역과 시간',`<div class="eyebrow">매장 근처 탑승구</div><div class="options">${zones.map((z,i)=>go('z:'+i,z.name+(i===draft.area?ic('check',17):''),i===draft.area?'selected':'')).join('')}</div>${slots(draft,'previewShift')}<div class="pair">${['start','end'].map((k,i)=>`<label>${i?'종료':'시작'}<select id="${k}">${Array.from({length:48},(_,j)=>(j+i)*30).map(n=>`<option value="${n}" ${draft[k]===n?'selected':''}>${hm(n)}</option>`).join('')}</select></label>`).join('')}</div><p>직접 지정할 땐 30분 단위로 바꿀 수 있어요. 종료 시각에 출발하는 편은 제외해요.</p>${primary('savePick','이 구역으로 보기','check')}`);
+ sheet('근무 구역과 시간',`<div class="gateBuildings" role="group" aria-label="근무 건물">${Object.entries(buildings).map(([id,name])=>go('building:'+id,name,'',`value="${id}"`)).join('')}</div>
+ <div class="gateStatus"><strong id="gateSelection" aria-live="polite"></strong>${go('gateToggle','','textbtn','id="gateToggle"')}</div>
+ <div id="gateGrid" role="group"></div>
+ <div class="gateHint">매장 근처 탑승구 · 여러 개 선택${go('gateJump','','textbtn','id="gateJump"')}</div>
+${slots(draft,'previewShift')}<div class="pair">${['start','end'].map((k,i)=>`<label>${i?'종료':'시작'}<select id="${k}">${Array.from({length:48},(_,j)=>(j+i)*30).map(n=>`<option value="${n}" ${draft[k]===n?'selected':''}>${hm(n)}</option>`).join('')}</select></label>`).join('')}</div><p>종료 시각에 출발하는 편은 제외해요.</p>${primary('savePick','이 구역으로 보기','check')}`,'','gatePicker');
+ showGateGrid();
  for(const k of ['start','end'])$('#'+k).onchange=ev=>{draft[k]=Number(ev.target.value);syncSlots(draft,D.querySelector('.shift7'))}
 }
 function pickShift(i){
@@ -149,7 +216,7 @@ function pickShift(i){
 const prevGate=v=>priorGates.get(flightKey(v)),gateLabel=g=>g?g+'번':'미배정';
 function flightRows(rows){return `<div class="entries">${rows.length?rows.map(v=>`<div class="fline"><b>${v[2]}</b><span class="txt"><b>${e(v[4])}</b><small>${e(v[3])}</small></span><span class="token">${gateLabel(v[1])}</span></div>`).join(''):'<p class="muted">선택한 시간과 구역에 배정된 출발 예정편이 없어요</p>'}</div>`}
 
-function mem(){let key=String(state.area);return state.memory[key]??(state.memory[key]={on:0,list:[]})}
+function mem(){const old=legacyAreas.indexOf(state.area),key=old<0?state.area:String(old);return state.memory[key]??(state.memory[key]={on:0,list:[]})}
 function clockStr(s){return fmt(Math.floor(s/60))+':'+fmt(s%60)}
 function tick(){let x=$('#timer');if(x&&mem().on)x.textContent=clockStr(Math.max(0,Math.floor((Date.now()-mem().on)/1000)))}
 let timerJob;function startTicks(){clearInterval(timerJob);if(page==='store'&&!document.hidden&&mem().on){tick();timerJob=setInterval(tick,1000)}}
@@ -168,9 +235,39 @@ function storeAction(a,v){
  if(a==='shift7')updateStore(+v);
  else if(a==='previewShift')pickShift(+v);
  else if(a==='changes')changesSheet();
- else if(a==='pick'){draft={area:state.area,start:state.start,end:state.end};picker()}
- else if(a==='z'){draft={area:+v,start:+$('#start').value,end:+$('#end').value};picker()}
- else if(a==='savePick'){draft.start=+$('#start').value;draft.end=+$('#end').value;if(!validShift(draft)){toast('종료 시각을 시작보다 늦게 골라 주세요');return true}if(state.area!==draft.area&&mem().on){toast('다른 구역으로 바꾸기 전에 기록을 종료해 주세요');return true}Object.assign(state,draft);save();closeSheet();render(true);startTicks();if(page!=='store')goto('store')}
+ else if(a==='pick'){
+  draft={building:selection.building,gates:[...selection.gates],start:state.start,end:state.end,choices:{}};
+  picker();
+ }
+ else if(a==='building'){
+  if(v!==draft.building&&Object.hasOwn(buildings,v)){
+   draft.choices[draft.building]=draft.gates;
+   draft.building=v;draft.gates=draft.choices[v]??[];
+   showGateGrid();
+  }
+ }
+ else if(a==='gateJump'){
+  const grid=$('#gateGrid'),end=$('#gateJump').value==='last';
+  grid.scrollTop=end?grid.scrollHeight:0;
+  (end?grid.lastElementChild:grid.firstElementChild)?.focus({preventScroll:true});
+  syncGateJump();
+ }
+ else if(a==='gate'||a==='gateToggle'){
+  const ordered=gateNumbers[draft.building];
+  if(a==='gateToggle')draft.gates=draft.gates.length?[]:[...ordered];
+  else draft.gates=ordered.filter(n=>draft.gates.includes(n)!==(n===Number(v)));
+  syncGateChoice();
+ }
+ else if(a==='savePick'){
+  if(!draft.gates.length)return true;
+  draft.start=+$('#start').value;draft.end=+$('#end').value;
+  if(!validShift(draft)){toast('종료 시각을 시작보다 늦게 골라 주세요');return true}
+  const key=areaKey(draft);
+  if(state.area!==key&&mem().on){toast('다른 구역으로 바꾸기 전에 기록을 종료해 주세요');return true}
+  selection={building:draft.building,gates:draft.gates};
+  state.area=key;state.start=draft.start;state.end=draft.end;
+  save();closeSheet();render(true);startTicks();if(page!=='store')goto('store');
+ }
  else if(a==='rush'){let m=mem(),t=Date.now();if(m.on){m.list.unshift([m.on,t,m.shiftStart,m.shiftEnd]);m.list=m.list.slice(0,100);m.on=0;toast('바빴던 시간을 기록했어요')}else{m.on=t;m.shiftStart=state.start;m.shiftEnd=state.end;toast('지금부터 시간을 기록해요')}save();closeSheet();render();startTicks();$('.rush')?.classList.add('revealed')}
  else if(a==='logs')logSheet();
  else if(a==='undoLog'){mem().list.shift();save();render();logSheet()}
@@ -326,7 +423,7 @@ function storePage(){
  const m=mem(),busy=m.on;
  return head('우리 매장','howStore','사용법')+`<div class="grid storegrid"><div>
  <article class="card">${scene(1,'근무 시작 전','바뀐 탑승구를<br>다음 조에 알려요',go('pick','탑승구 고르기'+arrow,'artlink'))}
- <div class="inside storeCore">${go('pick',ic('pin',18)+areaName()+'<span>'+span()+'</span>'+ic('down',15),'setArea')}
+ <div class="inside storeCore">${go('pick',ic('pin',18)+'<b>'+areaName(true)+'</b><span>'+span()+'</span>'+ic('down',15),'setArea')}
  ${slots(state,'shift7')}
  <div class="workbar">${go('listflights',ic('plane',21)+'출발편 보기')}${go('rush',ic(busy?'stop':'clock',21)+(busy?'기록 종료':'대기 줄 기록'),'rush')}${go('handoff',ic('note',21)+'교대 메모')}</div>
  ${busy?'<div class="running">'+shiftName({start:m.shiftStart,end:m.shiftEnd})+' · 대기 줄 기록 중 <b id="timer">00:00</b></div>':''}
@@ -429,7 +526,7 @@ document.addEventListener('click',ev=>{
  const next=$('[data-act="'+k+':'+v+'"]')?.closest('.segments');
  if(next&&old!==+v){next.style.setProperty('--at',old);void getComputedStyle(next,'::before').transform;next.style.setProperty('--at',v)}
  }
- const sel={side:'#prep',fday:'#flightrows',lang:'.qshow',topic:'.qshow',rush:'.running, .workbar .rush',cat:'#pricing .pair',term:'.regionRow',answer:'.replycard',replyQ:'.quizOpt.correct',z:'.options .selected',saveOff:'#otherFX',changes:'.sheetbody',handoff:'.memoTop',word:'.sheetbody',quiz:'.sheetbody',words:'#lex'}[k];
+ const sel={side:'#prep',fday:'#flightrows',lang:'.qshow',topic:'.qshow',rush:'.running, .workbar .rush',cat:'#pricing .pair',term:'.regionRow',answer:'.replycard',replyQ:'.quizOpt.correct',saveOff:'#otherFX',changes:'.sheetbody',handoff:'.memoTop',word:'.sheetbody',quiz:'.sheetbody',words:'#lex'}[k];
  if(sel)glideIn($(sel),[{opacity:.45,transform:'translateY(5px)'},{opacity:1,transform:'none'}]);
  })
 },true);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {gateSnapshot} from '../lib/commute-data';
+import {gateSnapshot,commuteGates} from '../lib/commute-data';
 import {commutePresets} from '../lib/shift-presets';
 
 const day='2026-01-01';
@@ -44,4 +44,11 @@ test('A timetable with incidental gate fields can inform route shares but not ga
  const records=gateSnapshot(day,{...load('211',2),basis:'COLLECTED_FLIGHT_RECORDS'},storage);
  assert.equal(records.previous,'');
  assert.equal(records.early.length,0);
+});
+
+test('The store picker uses every mapped gate, including unassigned gates and the T2 291 exception',()=>{
+ const expected=(lo:number,hi:number,skip:number[])=>Array.from({length:hi-lo+1},(_,i)=>lo+i).filter(n=>!skip.includes(n));
+ assert.deepEqual(commuteGates.T1,expected(1,50,[4,13,44]));
+ assert.deepEqual(commuteGates.T2,expected(208,291,[228,229,244,271,272]));
+ assert.deepEqual(commuteGates.CONCOURSE,expected(101,132,[116,120]));
 });
