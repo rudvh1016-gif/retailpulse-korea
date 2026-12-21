@@ -165,6 +165,55 @@ function Lead({ home }: { home: ReturnType<typeof flightLines> }) {
 }
 type PassengerBase='prior'|'week';
 const people=(n:number|null)=>n===null?'확인 중':count(Math.round(n))+'명';
+type PassengerData=ReturnType<typeof passengerBreakdown>;
+function PassengerHighlights({data,prior}:{data:PassengerData;prior:boolean}){
+ const {peak,biggest,total}=data;
+ return <div className="kr-highlights">
+   <div><small>시간당 여객 최다</small><strong>{peak?.label??(total.now===0?'해당 없음':'확인 중')}</strong>
+    {peak&&<span>{people(peak.average)} {peak.delta.pct&&<b data-tone={peak.delta.tone}>({peak.delta.pct})</b>}</span>}</div>
+   <div><small>{prior?'전일':'전주'} 대비 최대 변화</small>
+    <strong>{!biggest?'확인 중':biggest.delta.value?biggest.label:'변동 없음'}</strong>
+    {biggest&&!!biggest.delta.value&&<span data-tone={biggest.delta.tone}>{passengerChange(biggest.delta)}</span>}
+   </div>
+  </div>;
+}
+function PassengerTable({rows,prior}:{rows:PassengerData['rows'];prior:boolean}){
+ return <table aria-label="시간대별 출국 예상 여객과 증감">
+    <thead><tr><th>시간대</th><th>예상 여객</th><th>{prior?'전일':'전주'} 대비</th><th>증감률</th></tr></thead>
+    <tbody>{rows.map(({label,now,delta:d})=><tr key={label}>
+     <th scope="row">{label}</th><td>{now===null?'—':people(now)}</td>
+     <td data-tone={d.tone} aria-label={d.value===null?'확인 중':people(Math.abs(d.value))+' '+d.verb}>{d.value===null?'—':d.signed+'명'}</td>
+     <td data-tone={d.tone}>{d.pct??'—'}</td>
+    </tr>)}</tbody>
+   </table>;
+}
+const passengerChange=(d:PassengerData['delta'])=>d.value===null?'비교 확인 중':d.signed+'명'+(d.pct?' ('+d.pct+')':'');
+function passengerText(data:PassengerData|null,expanded:boolean){
+ if(!data||data.total.now===null)return '시간대별 출국 예상 여객 확인 중';
+ const {total,delta,peak,biggest,rows}=data;
+ const join=(...parts:string[])=>parts.map(v=>v.replaceAll(' ','\u00a0')).join(' · ');
+ return [
+  '출국 예상 여객 (환승 제외)',
+  join('하루 '+people(total.now),'전일 대비 '+passengerChange(delta)),
+  peak&&join('시간당 최다 '+peak.label,'평균 '+people(peak.average)+(peak.delta.pct?' ('+peak.delta.pct+')':'')),
+  !biggest?'시간대별 증감 확인 중':biggest.delta.value?join('전일 대비 최대 변화 '+biggest.label,passengerChange(biggest.delta)):'전 시간대 변동 없음',
+  ...(expanded?rows.map(r=>join(r.label+' '+people(r.now),passengerChange(r.delta))):[]),
+ ].filter(Boolean).join('\n');
+}
+function PassengerReport({data,expanded,toggle,retry,failed}:{data:PassengerData|null;expanded:boolean;toggle:()=>void;retry:()=>void;failed:boolean}){
+ if(!data||data.total.now===null)return <div className="kr-missing" role="status">시간대별 출국 예상 여객 확인 중 {(failed||data)&&<button onClick={retry}>다시 확인</button>}</div>;
+ const {total,delta,rows}=data;
+ return <section className="kr-hour-report" aria-label="시간대별 출국 예상 여객">
+  <button type="button" aria-expanded={expanded} onClick={toggle}>
+   <strong>시간대별 예상 여객</strong><span>{expanded?'접기':'6개 구간 보기'}<GlanceIcon name="right" size={16}/></span>
+  </button>
+  <div className="kr-hour-total"><strong>{people(total.now)}</strong>
+   <b data-tone={delta.tone}>{passengerChange(delta)}</b><small>환승 제외</small>
+  </div>
+  <PassengerHighlights data={data} prior/>
+  {expanded&&<div className="kr-pax-list"><PassengerTable rows={rows} prior/></div>}
+ </section>;
+}
 function PassengerView({forecast,scope,base,setBase,failed,retry}:{
  forecast:Forecast|null;scope:CloseScope;base:PassengerBase;setBase:(base:PassengerBase)=>void;failed:boolean;retry:()=>void;
 }){
@@ -172,7 +221,8 @@ function PassengerView({forecast,scope,base,setBase,failed,retry}:{
   {failed?'시간대별 여객 자료를 불러오지 못했어요.':'출국 예상 여객 확인 중'}
   {failed&&<button onClick={retry}>다시 확인</button>}
  </div>;
- const {rows,total,peak,biggest,delta}=passengerBreakdown(forecast,scope,base);
+ const data=passengerBreakdown(forecast,scope,base);
+ const {rows,total,delta}=data;
  const prior=base==='prior';
  const missing=total.now===null||total[base]===null;
  const compared=shortDate(shiftKstDay(forecast.day,prior?-1:-7));
@@ -184,28 +234,14 @@ function PassengerView({forecast,scope,base,setBase,failed,retry}:{
   <section className="kr-card kr-pax-total" aria-label="출국 예상 여객">
    <div className="kr-line"><strong>{longDate(forecast.day)} 출국 예상</strong><small>환승 제외</small></div>
    <div className="kr-pax-number"><strong>{people(total.now)}</strong>
-    {delta.value!==null&&<b data-tone={delta.tone}>{delta.signed}명 {delta.pct&&' ('+delta.pct+')'}</b>}
+    {delta.value!==null&&<b data-tone={delta.tone}>{passengerChange(delta)}</b>}
    </div>
    <small>{compared} 출국 예상 {people(total[base])}</small>
   </section>
-  <div className="kr-highlights">
-   <div><small>시간당 여객 최다</small><strong>{peak?.label??(total.now===0?'해당 없음':'확인 중')}</strong>
-    <span>{peak&&'평균 '+people(peak.average)}</span></div>
-   <div><small>{prior?'전일':'전주'} 대비 최대 변화</small>
-    <strong>{!biggest?'확인 중':biggest.delta.value?biggest.label:'변동 없음'}</strong>
-    {biggest&&!!biggest.delta.value&&<span data-tone={biggest.delta.tone}>{people(Math.abs(biggest.delta.value))} {biggest.delta.verb}</span>}
-   </div>
-  </div>
+  <PassengerHighlights data={data} prior={prior}/>
   <section className="kr-card kr-pax-list">
    <div className="kr-line"><strong>시간대별 예상 여객</strong><small>구간 합계</small></div>
-   <table aria-label="시간대별 출국 예상 여객과 증감">
-    <thead><tr><th>시간대</th><th>예상 여객</th><th>{prior?'전일':'전주'} 대비</th><th>증감률</th></tr></thead>
-    <tbody>{rows.map(({label,now,delta:d})=><tr key={label}>
-     <th scope="row">{label}</th><td>{now===null?'—':people(now)}</td>
-     <td data-tone={d.tone} aria-label={d.value===null?'확인 중':people(Math.abs(d.value))+' '+d.verb}>{d.value===null?'—':d.signed+'명'}</td>
-     <td data-tone={d.tone}>{d.pct??'—'}</td>
-    </tr>)}</tbody>
-   </table>
+   <PassengerTable rows={rows} prior={prior}/>
   </section>
   {missing&&<p className="kr-missing" role="status">일부 시간대의 자료를 확인 중이에요. <button onClick={retry}>다시 확인</button></p>}
  </div>;
@@ -238,6 +274,7 @@ export function AirportClose({scope,today}:{scope:CloseScope;today:string}){
  const [view,setView]=useState<'closed'|'choose'|'summary'|'report'|'passengers'>('closed');
  const [period,setPeriod]=useState('day');
  const [tab,setTab]=useState(scope);
+ const [expanded,setExpanded]=useState(false);
  const [base,setBase]=useState<PassengerBase>('prior');
  const [copied,setCopied]=useState('');
  const [manual,setManual]=useState('');
@@ -251,7 +288,8 @@ export function AirportClose({scope,today}:{scope:CloseScope;today:string}){
  const pair=closePair(today,period);
  const mtd=period===current,first=today.endsWith('-01');
  const periodTitle=daily?'':monthLabel(today,period);
- const peak=daily&&pax&&view==='summary'?passengerBreakdown(pax,tab,'prior').peak:null;
+ const hours=daily&&pax&&!passengers&&reading?passengerBreakdown(pax,tab,'prior'):null;
+ const peak=hours?.peak;
  const periods=[...new Set([...(first?[]:[current]),last,previousFlightMonth(last),...month.available.filter(k=>month.available.includes(previousFlightMonth(k))&&k<current)])].sort().reverse();
  const windows=!reading?undefined:daily?ready?.days.slice(0,2).map(d=>dayWindow(d,tab)):pair?.map(end=>monthWindow(month.reply?.data?.months.find(m=>m.month===end.slice(0,7)),end,tab));
  const stats=windows?.[0]&&windows[1]?compare(windows[0],windows[1]):null;
@@ -261,12 +299,13 @@ export function AirportClose({scope,today}:{scope:CloseScope;today:string}){
  const caption=daily?longDate(day):periodTitle+' · 일평균';
  const detail=stats&&report?reportDetail(stats):null;
  const lines=stats&&detail?closeText(stats,caption+' · '+label(tab)+' · '+reference,!daily,detail,scopeNote):[];
+ if(report&&daily)lines.splice(2,0,passengerText(hours,expanded));
  if(report&&daily&&tracking(day)&&tab==='T2'&&pax?.baseline)lines.push(pax.baseline);
  if(report&&!daily&&stats)lines.push('구역·목적지 미확인 편은 노선 비교에서 제외.');
  const text=lines.filter(Boolean).join('\n\n');
  const close=()=>setView('closed');
  const back=()=>setView(report||passengers?'summary':reading?'choose':'closed');
- function choose(p:string){setBase('prior');setPeriod(p);setView('summary');setCopied('');setManual('')}
+ function choose(p:string){setExpanded(false);setBase('prior');setPeriod(p);setView('summary');setCopied('');setManual('')}
  useEffect(()=>{
   const el=dialog.current;if(!open||!el)return;
   const saved=document.body.style.overflow;
@@ -316,6 +355,7 @@ export function AirportClose({scope,today}:{scope:CloseScope;today:string}){
      :detail?<section className="kr-card kr-text"><div className="kr-line"><strong>{caption} · {label(tab)}</strong><i className={daily?'kr-note':'kr-bag'}/></div>
       <div className="kr-summary-line"><span>{daily?reference+' · ':''}출발 {units(stats.current)}</span><span>비교 기준 {units(stats.prior)}</span></div>
       <div className="kr-result" data-tone={tint(stats.delta)}>{detail.total.value} <span>{detail.total.rate}</span></div>
+      {daily&&<PassengerReport data={hours} expanded={expanded} toggle={()=>setExpanded(!expanded)} failed={paxFailed} retry={retryHours}/>}
       {detail.highlight&&<div className="kr-highlight">{detail.highlight}</div>}
       {detail.zones.map(({total,rows})=><div className="kr-zone" key={total.name}>
        {[total,...rows].map(r=><div key={r.name} className="kr-metric"><span>{r.name}</span><span data-tone={tint(r.n)}>{r.value}</span><span data-tone={tint(r.n)}>{r.rate}</span></div>)}
@@ -338,7 +378,7 @@ export function AirportClose({scope,today}:{scope:CloseScope;today:string}){
      {stats&&!passengers&&<p className="kr-fine">{scopeNote}{!daily&&' · 구역이나 목적지 미확인 편 제외'}</p>}
      </div>
     </div>
-    {!passengers&&<button disabled={!stats} className="kr-cta" onClick={()=>report?void copy():setView('report')}>{report?copied===text?'복사했어요':'보고 문구 복사':'보고 문구 보기'}{!report&&<GlanceIcon name="right" size={18}/>}</button>}
+    {!passengers&&<button disabled={!stats} className="kr-cta" onClick={()=>report?void copy():setView('report')}>{report?copied===text?'복사했어요':daily&&expanded&&hours?.total.now!=null?'6개 구간 포함해 복사':'보고 문구 복사':'보고 문구 보기'}{!report&&<GlanceIcon name="right" size={18}/>}</button>}
    </div>}
   </dialog>
  </>

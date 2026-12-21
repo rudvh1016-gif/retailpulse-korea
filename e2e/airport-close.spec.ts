@@ -23,7 +23,7 @@ test('a full-day airport close leads with terminal movement and loads passengers
   await page.route('**/api/live/airport-close*', (route) => {
     if (new URL(route.request().url()).searchParams.get('view') === 'hours') {
       hourReads++;
-      const hours = dates.map(() => ({ T1: [1, 2, 3, 4, 5, 6], T2: [6, 5, 4, 3, 2, 1] }));
+      const hours = dates.map((_,i) => ({ T1: [1, 2, 3, 4, 5, 6], T2: [6, 5, 4, 3, i===1?5:2, 1] }));
       return route.fulfill({ json: { day: dates[0], days: hours } });
     }
     return route.fulfill({ json: { day: dates[0], waiting: false, days } });
@@ -93,8 +93,31 @@ test('a full-day airport close leads with terminal movement and loads passengers
   await dialog.locator('.kr-cta').click();
   await expect(dialog.locator('.kr-zone')).toHaveCount(2);
   await expect(dialog.locator('.kr-text')).toContainText('43편');
+  const hours=dialog.locator('.kr-hour-report');
+  await expect(hours).toContainText('42명');
+  await expect(hours).toContainText('16–21시');
+  await expect(hours).toContainText('30%');
+  await expect(hours.locator('table')).toHaveCount(0);
+  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+    writeText:async(text:string)=>{document.body.dataset.reportCopy=text.replaceAll('\u00a0',' ');},
+  }}));
+  await dialog.locator('.kr-cta').click();
+  await expect(page.locator('body')).toHaveAttribute('data-report-copy',/16–21시 · △ 3명 \(△ 30%\)/);
+  expect(await page.locator('body').getAttribute('data-report-copy')).not.toContain('00–06시');
+  await hours.getByRole('button').click();
+  await expect(hours.locator('tbody tr')).toHaveCount(6);
+  await expect(hours.locator('tbody tr').nth(4)).toContainText('30%');
+  await expect(dialog.locator('.kr-cta')).toContainText('6개 구간 포함해 복사');
+  await dialog.locator('.kr-cta').click();
+  await expect(page.locator('body')).toHaveAttribute('data-report-copy',/16–21시 7명 · △ 3명 \(△ 30%\)/);
   for (const width of [320, 390]) {
     await page.setViewportSize({width, height: 844});
+    expect(await hours.locator('td,th,.kr-highlights span,.kr-highlights small').evaluateAll(nodes=>nodes.every(el=>{
+      const range=document.createRange();
+      range.selectNodeContents(el);
+      const rect=range.getBoundingClientRect();
+      return rect.height<parseFloat(getComputedStyle(el).fontSize)*1.6 && el.scrollWidth<=el.clientWidth+1;
+    }))).toBe(true);
     const metrics = dialog.locator('.kr-zone .kr-metric');
     await expect(metrics).toHaveCount(12);
     expect(await metrics.evaluateAll(items => items.every(item => {
@@ -108,6 +131,9 @@ test('a full-day airport close leads with terminal movement and loads passengers
   }
   await dialog.getByRole('button',{name:'T1',exact:true}).click();
   await expect(dialog.locator('.kr-text')).toContainText('18편');
+  await expect(hours).toContainText('21명');
+  await expect(hours).toContainText('변동 없음');
+  expect(hourReads).toBe(1);
   await page.keyboard.press('Escape');
   await expect(dialog.locator('.kr-hero')).toBeVisible();
   await page.keyboard.press('Escape');

@@ -166,3 +166,27 @@ dialog.kr-modal::backdrop{background:#10203b66}
  .kr-choice .kr-option{gap:7px;padding-inline:10px}
  .kr-option :is(.kr-bag,.kr-note){width:58px;height:72px}
 }
+
+.kr-hour-report{margin:10px 0;border-block:1px solid var(--line);padding-bottom:10px}
+.kr-hour-report>button,.kr-hour-report>button span,.kr-hour-total{display:flex;align-items:center}
+.kr-hour-report>button{width:100%;justify-content:space-between;min-height:44px;font-size:16px;color:var(--ink)}
+.kr-hour-report>button span{color:var(--blue);font-size:13px;font-weight:650;gap:2px}
+.kr-hour-report>button svg{transform:rotate(90deg)}
+.kr-hour-report>button[aria-expanded=true] svg{transform:rotate(-90deg)}
+.kr-hour-total{gap:3px 8px;flex-wrap:wrap;white-space:nowrap;font-size:14px;margin-bottom:8px}
+.kr-hour-total strong{font-size:19px}
+.kr-hour-total small{margin-left:auto}
+.kr-hour-report .kr-highlights{margin:0;gap:7px}
+.kr-hour-report .kr-highlights>div{padding:9px 11px;border-radius:13px;gap:1px}
+.kr-hour-report .kr-highlights>div+div{background:var(--bg)}
+.kr-hour-report .kr-highlights strong{font-size:18px}
+.kr-hour-report .kr-highlights span{font-size:14px}
+.kr-modal .kr-hour-report .kr-pax-list{padding:0}
+.kr-hour-report .kr-pax-list :is(th,td){height:32px;font-size:13px}
+@media(max-width:359px){
+ .kr-hour-report .kr-highlights>div{padding:8px 6px}
+ .kr-hour-report .kr-highlights span,.kr-passengers .kr-highlights span{font-size:13px}
+ .kr-hour-total{gap:3px 6px;font-size:13px}
+ .kr-hour-total strong{font-size:17px}
+}
+@media(prefers-reduced-motion:no-preference){.kr-hour-report>button svg{transition:transform .16s}}
