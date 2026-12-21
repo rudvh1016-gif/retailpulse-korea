@@ -3,7 +3,7 @@ import {CommuteMenu} from './commute';
 import {useFeatureTime} from './use-feature-time';
 import {useBusinessPreferences} from './business-preferences';
 import {AirportWeather} from './airport-weather';
-import {GlanceIcon} from './glance-icons';
+import {InkStar} from './ink-star';
 import {GlanceStage,GlanceSlots} from './glance-slots';
 import {useContext,useEffect,useLayoutEffect,useRef,useState,useSyncExternalStore,type ReactNode,type KeyboardEvent} from 'react';
 import dynamic from 'next/dynamic';
@@ -24,7 +24,7 @@ function ShiftEntry(){
  const {saved,preferences}=useBusinessPreferences();
  const {terminal,hours}=preferences;
  const schedule=hours&&hours.open!==hours.close?hours.open+'–'+hours.close:'하루 전체';
- return <><span><GlanceIcon name="tasks" size={18}/>내 근무 브리핑</span>
+ return <><span><InkStar/>내 근무 브리핑</span>
   <small>{saved&&preferences.place==='airport'?terminal+' · '+schedule:'내 시간대 출발편 확인'}</small></>;
 }
 type View='rhythm'|'weekday'|'terminal'|'holiday'|'country';

@@ -3,7 +3,6 @@ import {useEffect,useRef} from 'react';
 import type {LiveSummary} from './live-signals';
 import type {Lang} from './retailpulse-data';
 import type {AirportScope} from '../lib/airport-scope-preference';
-import { WaitSettings } from './wait-settings';
 import AirportCheckpointDeferred from './airport-checkpoint-deferred';
 import {rankCurrentDepartureHallCheckpoints} from '../lib/airport-today-summary';
 import {animateChoice} from './use-choice-motion';
@@ -51,7 +50,7 @@ export function HomeCheckpointDetails({summary,now,lang,scope='all'}:{summary:Li
     <p className="home-checkpoint-note">{text.note}{lang!=='ko'&&<> {checkpointMethodCopy(lang)} {checkpointTimingCopy(lang)}</>}</p>
     {charts}
   </details>}
-  {lang==='ko'&&<WaitSettings initial={scope==='CONCOURSE'?'T1':scope}/>}
+
   {fallbacks.map(({terminal,observedAt})=><p key={terminal} className="home-checkpoint-note" role="status" data-testid="home-checkpoint-official-fallback"><strong>{terminal}</strong>{' · '}{observedAt?<>{fallbackCopy.prior} <time dateTime={observedAt}>{kstStamp(observedAt)} KST</time></>:fallbackCopy.missing}{' · '}<a href={CHECKPOINT_OFFICIAL_WAIT_URLS[terminal]} target="_blank" rel="noopener noreferrer">{terminal} {fallbackCopy.link} ↗</a></p>)}
  </div>;
 }

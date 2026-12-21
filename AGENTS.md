@@ -128,3 +128,6 @@ Use the original signed value for increase/decrease color and accessible wording
 - Weather direction: retain only latest useful today/tomorrow forecasts and last-known-good fallback; stop unbounded snapshot accumulation. Historical weather cleanup is a staged implementation goal, not blanket authorization to remove prediction inputs, recovery evidence or shared dependencies.
 - Preserve airport seller-facing features, historical date search, comparisons, official statistics, immutable predictions and outcomes. No destructive migration before reader parity, recovery and quota verification. Never repurpose an unverified database or another project's storage.
 - Follow [free D1 implementation plan](docs/FREE_D1_ROLE_PLAN.md). Record actual inventory, tests, PR/CI and measured results in GitHub; distinguish proposals from live changes. Production rollout and destructive cutover remain gated by verified safety and explicit scope approval.
+
+## 코리테일 수치 표기
+코리테일 화면·시안·보고 문구 작업에는 `koretail-inline-metrics` 스킬 규칙을 적용한다. 노선과 수치·단위(동남아행 7편)는 한 줄로 유지하고, 줄바꿈은 항목 사이에서만 허용한다. 복사 문구도 동일하다. 320px·390px에서 항목별 줄 수와 가로 넘침을 `e2e/airport-close.spec.ts`로 검사한다. 선택 상태는 라이트·다크에서 배경 대비와 글자·표시로 구분한다.

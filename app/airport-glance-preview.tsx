@@ -39,6 +39,7 @@ import {GlanceIcon} from './glance-icons';
 import './airport-glance-preview.css';
 import './t2-integration.css';
 import './airport-close.css';
+import './close-window.css';
 interface MonthReply{status:string;month:string;data:AirportMonthlyRollups|null;calculatedAt:string|null}
 /** On a page that opens on the glance, the two reads the glance makes once the summary names the day
  * (that day's flights and its month records) start while the page's scripts are still arriving,

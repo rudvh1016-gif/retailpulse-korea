@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   change,
   closeClock,
@@ -8,20 +8,19 @@ import {
   flightLines,
   forecastLines,
   longDate,
-  reportFor,
-  zoneNotes,
-  monthNotes,
   scopes,
   shortDate,
   type Brief,
-  type CloseArtwork,
   type Forecast,
   type CloseScope,
   type Line,
 } from '../lib/airport-close';
+import { closePair,dayWindow,monthWindow,compare,closeText,reportDetail,display,locations,units } from '../lib/close-window';
+import { previousFlightMonth,type AirportFlightMonth } from '../lib/airport-monthly-metrics';
+
+import { InkStar } from './ink-star';
+import { tracking } from '../lib/close-zones';
 import { shiftKstDay } from '../lib/kst';
-import { reducedMotion, REVEAL_MS } from '../lib/motion';
-import { animateChoice } from './use-choice-motion';
 
 const label = (scope: CloseScope) => (scope === 'all' ? '전체' : scope);
 const endpoint = '/api/live/airport-close';
@@ -253,40 +252,6 @@ function Lead({ home }: { home: ReturnType<typeof flightLines> }) {
     </>
   );
 }
-// Decorative only. Keep the data, scroll position and clipboard independent of motion.
-function CloseArt({ kind }: { kind: CloseArtwork }) {
-  const art = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    const node = art.current;
-    if (!node || reducedMotion() || !window.IntersectionObserver) return;
-    // Observe the stationary divider, never the moving artwork inside it.
-    const divider = node.closest<HTMLElement>('.ac-report .ac-scene');
-    if (divider) divider.dataset.reveal = 'waiting';
-    let stop: (() => void) | undefined;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting || entry.intersectionRatio < 0.35 || stop) return;
-      observer.disconnect();
-      if (divider) {
-        divider.dataset.reveal = 'shown';
-        return;
-      }
-      const start = 'translateY(4px)';
-      stop = animateChoice(node, [{ opacity: 0.35, transform: start }, { opacity: 1, transform: 'none' }], REVEAL_MS);
-    }, { root: node.closest('.ac-content'), threshold: 0.35 });
-    observer.observe(divider ?? node);
-    return () => {
-      observer.disconnect();
-      if (divider) delete divider.dataset.reveal;
-      stop?.();
-    };
-  }, [kind]);
-  return (
-    <span className="ac-scene" aria-hidden="true">
-      <span className="ac-art" data-art={kind} ref={art} />
-    </span>
-  );
-}
-
 function ForecastBlock({
   forecast,
   scope,
@@ -306,7 +271,6 @@ function ForecastBlock({
     <section>
       <h3 className="ac-topic">
         <span>출국 예상 여객 <small>환승 제외</small></span>
-        <CloseArt kind="passengers" />
       </h3>
       {forecast ? (
         <>
@@ -332,290 +296,112 @@ function ForecastBlock({
     </section>
   );
 }
-const readKey = (scope: CloseScope) => 'kt:close:read:' + scope;
-function wasRead(scope: CloseScope, day: string) {
-  try {
-    return localStorage.getItem(readKey(scope)) === day;
-  } catch {
-    return false;
-  }
+
+type MonthReply={month:string;months:string[];data?:{months:AirportFlightMonth[]};calculatedAt?:string;lastPreparedAt?:string};
+function useMonths(today:string,month:string|null){
+ const [reply,set]=useState<MonthReply>();
+ const [attempt,retry]=useState(0);
+ const [failed,setFailed]=useState('');
+ const key=today+'/'+month+'/'+attempt;
+ useEffect(()=>{
+  if(!month)return;
+  const ac=new AbortController();
+  const timer=setTimeout(()=>ac.abort('timeout'),12000);
+  fetch('/api/live/airport-months?month='+month,{signal:ac.signal})
+   .then(r=>{if(!r.ok)throw Error();return r.json() as Promise<MonthReply>})
+   .then(r=>{if(!ac.signal.aborted&&r.month===month)set(r)})
+   .catch(()=>{if(!ac.signal.aborted||ac.signal.reason==='timeout')setFailed(key)})
+   .finally(()=>clearTimeout(timer));
+  return ()=>{ac.abort();clearTimeout(timer)};
+ },[month,key]);
+ return {reply:reply?.month===month?reply:undefined,available:reply?.months??[],error:failed===key,retry:()=>retry(n=>n+1)};
 }
-
-function subscribeRead(notify: () => void) {
-  window.addEventListener('storage', notify);
-  window.addEventListener('kt-close-read', notify);
-  return () => {
-    window.removeEventListener('storage', notify);
-    window.removeEventListener('kt-close-read', notify);
-  };
+const pretty=(ym:string)=>ym.slice(0,4)+'년 '+Number(ym.slice(5))+'월';
+const tint=(n:number)=>n>0?'up':n<0?'down':'flat';
+function Movement({n}:{n:number}){
+ return <b data-tone={tint(n)} aria-label={n===0?'변동 없음':display(n)+' '+(n>0?'증가':'감소')}>{display(n)}</b>;
 }
-export function AirportClose({ scope, today }: { scope: CloseScope; today: string }) {
-  const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<CloseScope>(scope);
-  const [mode, setMode] = useState<'diff' | 'base' | 'rate'>('diff');
-  const [page, setPage] = useState<'summary' | 'report'>('summary');
-
-  const [copyStatus, setCopyStatus] = useState<{ text: string; result: 'ok' | 'manual' } | null>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
-  const title = useRef<HTMLHeadingElement>(null);
-  const copyField = useRef<HTMLTextAreaElement>(null);
-  const { data, pax, failed, paxFailed, reload, retryHours } = useBrief(today, open);
-  const day = shiftKstDay(today, -1);
-  const ready = data && !data.waiting && data.days.length === 3 ? data : null;
-  const home = ready ? flightLines(ready, scope) : null;
-  const selection = open && ready ? (tab === scope ? home : flightLines(ready, tab)) : null;
-  const complete = !!selection?.complete;
-  const report = open && page === 'report' && ready ? reportFor(ready, tab, pax) : [];
-  const reportText = report.map((line) => line.map((piece) => piece.text).join('')).join('\n\n');
-  const monthly=open&&ready?monthNotes(day,tab,pax):[];
-  const showingReport = page === 'report' && !!report.length;
-  const paxTotal = pax ? forecastLines(pax, tab)[0] : null;
-  const paxReady = !!paxTotal && ![paxTotal.now, paxTotal.prior, paxTotal.week].includes(null);
-  const homeComplete = home?.complete;
-  const awaitingHours = complete && !pax && !paxFailed;
-  const read = useSyncExternalStore(
-    subscribeRead,
-    () => wasRead(scope, day),
-    () => false,
-  );
-  const copied = copyStatus?.text === reportText ? copyStatus.result : null;
-  useEffect(() => {
-    if (!open || !complete) return;
-    try {
-      localStorage.setItem(readKey(tab), day);
-    } catch {
-      /* Storage may be disabled. */
-    }
-    window.dispatchEvent(new Event('kt-close-read'));
-  }, [open, complete, tab, scope, day]);
-  useEffect(() => {
-    const element = dialog.current;
-    if (!element || !open) return;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    element.showModal();
-    return () => {
-      element.close();
-      document.body.style.overflow = previous;
-    };
-  }, [open]);
-  useEffect(() => {
-    if (open) {
-      panel.current?.scrollTo(0, 0);
-      title.current?.focus({ preventScroll: true });
-    }
-  }, [open, tab, page, day]);
-
-  useEffect(() => {
-    if (copied === 'manual') {
-      copyField.current?.focus();
-      copyField.current?.select();
-    }
-  }, [copied]);
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(reportText);
-      setCopyStatus({ text: reportText, result: 'ok' });
-    } catch {
-      setCopyStatus({ text: reportText, result: 'manual' });
-    }
-  }
-  function back() {
-    if (showingReport) setPage('summary');
-    else setOpen(false);
-  }
-  const noticeTitle = failed
-    ? '마감 자료를 불러오지 못했어요'
-    : data?.waiting
-      ? '오전 3시에 요약본이 열립니다'
-      : !ready
-        ? '마감 자료를 확인하고 있어요'
-        : null;
-  const summaryLabel = homeComplete ? '요약본 확인하기' : '집계 현황 보기';
-  const notice = (
-    <>
-      <span className="ac-first">
-        <span>
-          어제 공항은 <b>{label(scope)}</b>
-          {homeComplete && !read && <em>NEW</em>}
-        </span>
-        <span className="ac-action">{failed ? '다시 시도' : ready ? summaryLabel + ' 〉' : ''}</span>
-      </span>
-      <span className="ac-summary" key={scope}>
-        {noticeTitle ?? (home && <Lead home={home} />)}
-      </span>
-      <span className="ac-meta">
-        <span>{longDate(day)}</span>
-        {home?.result.now != null && home.result.prior != null && <span>총 {count(home.result.now)}편</span>}
-        {scope === 'T1' && home && <span>탑승구는 본관 기준</span>}
-        {ready && !homeComplete && <span>일부 집계 중</span>}
-      </span>
-    </>
-  );
-  return (
-    <>
-      <button
-        type="button"
-        className="ac-notice"
-        aria-haspopup={ready ? 'dialog' : undefined}
-        disabled={!ready && !failed}
-        onClick={() => {
-          if (failed) {
-            reload();
-            return;
-          }
-          setCopyStatus(null);
-          setTab(scope);
-          setMode('diff');
-          setPage('summary');
-          setOpen(true);
-        }}
-      >
-        {notice}
-      </button>
-      <dialog
-        className="ac-dialog"
-        ref={dialog}
-        aria-labelledby="ac-title"
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') {
-            e.preventDefault();
-            e.stopPropagation();
-            back();
-          }
-        }}
-        onCancel={(e) => {
-          e.preventDefault();
-          if (e.cancelable) back();
-          else setOpen(false);
-        }}
-        onClick={(e) => {
-          if (e.target === dialog.current) setOpen(false);
-        }}
-      >
-        {open && (
-          <div className="ac-body">
-            <div className="ac-top">
-              <button aria-label={showingReport ? '요약본으로 돌아가기' : '한눈에로 돌아가기'} onClick={back}>
-                〈 {showingReport ? '요약본' : '한눈에'}
-              </button>
-              <h2 ref={title} tabIndex={-1} id="ac-title" data-heading="subsection"><span className="heading-marker" aria-hidden="true" />
-                {showingReport ? '보고용 문구' : '어제 공항은'}
-              </h2>
-              <button aria-label="닫기" onClick={() => setOpen(false)}>
-                닫기
-              </button>
-            </div>
-            <div
-              className="ac-tabs"
-              role="group"
-              aria-label="요약 터미널"
-              style={{ '--index': scopes.indexOf(tab) } as CSSProperties}
-            >
-              {scopes.map((key) => (
-                <button
-                  key={key}
-                  data-tab={key}
-                  aria-pressed={tab === key}
-                  onClick={() => {
-                    setCopyStatus(null);
-                    setTab(key);
-                  }}
-                >
-                  {label(key)}
-                </button>
-              ))}
-            </div>
-            <div
-              className="ac-content"
-              ref={panel}
-              tabIndex={0}
-              aria-label={showingReport ? '보고 내용' : '마감 내역'}
-              role="region"
-            >
-              <div key={day + tab + page} className="ac-in">
-                <div className="ac-date">
-                  <strong>{longDate(day)}</strong>
-                  <span>{ready ? (complete ? '하루 마감' : '잠정 집계') : '확인 중'}</span>
-                </div>
-                <p className="ac-sub">
-                  00–24시 기준　전일 {shortDate(shiftKstDay(day, -1))}　전주 동요일{' '}
-                  {shortDate(shiftKstDay(day, -7))}
-                </p>
-                {ready && selection ? (
-                  <>
-                    {showingReport ? (
-                      <div className="ac-report">
-                        {report.map((line, i) => (
-                          <p key={i}>
-                            {line.map(({ text, tone, art, amount }, j) => {
-                              if (art) {
-                                return (
-                                  <span key={j} className="ac-lead">
-                                    <CloseArt kind={art} />
-                                    {art === 'gates' ? <span>{text.trimEnd()}</span> : <>
-                                      <span>{art === 'routes' ? '하루 출발편' : '출국 예상 여객'}</span>
-                                      <strong>{amount}</strong>
-                                      {art === 'passengers' && <small>환승 제외</small>}
-                                    </>}
-                                  </span>
-                                );
-                              }
-                              const end = tone ? text.indexOf(')') + 1 : 0;
-                              return (
-                                <span key={j} data-tone={tone}>
-                                  {end > 0 && <span className="ac-move">{text.slice(0, end)}</span>}
-                                  {text.slice(end)}
-                                </span>
-                              );
-                            })}
-                          </p>
-                        ))}
-                        {copied === 'manual' && (
-                          <>
-                            <label htmlFor="ac-copy">선택된 문장을 길게 눌러 복사해 주세요</label>
-                            <textarea readOnly id="ac-copy" ref={copyField} value={reportText} />
-                          </>
-                        )}
-                      </div>
-                    ) : (
-                      <>
-                        <div className="ac-hero">
-                          <div className="ac-hlabel">
-                            <strong>출발편</strong>
-                            <span>{tab === 'T2' ? 'T2' : tab === 'T1' ? 'T1 본관과 탑승동' : 'T1과 T2 합산'}</span>
-                          </div>
-                          <div className="ac-total">
-                            {selection.result.now !== null ? (
-                              <>
-                                {count(selection.result.now)}
-                                <small>편</small>
-                              </>
-                            ) : (
-                              '집계 중'
-                            )}
-                          </div>
-                          <div className="ac-compare">
-                            <div>
-                              전일 대비 <Delta row={selection.result} base="prior" percent unit="편" />
-                            </div>
-                            <div>
-                              전주 대비 <Delta row={selection.result} base="week" percent unit="편" />
-                            </div>
-                          </div>
-                        </div>
-                        {monthly.length>0&&<section className="ac-zones">
-                          <h3 className="ac-topic">전월 마감</h3>
-                          {monthly.map((line,i)=><p key={i}>{line}</p>)}
-                        </section>}
-                        {!complete && (
-                          <div className="ac-tip">
-                            확인된 항목만 표시합니다. 집계가 끝나면 보고 문구가 열립니다.{' '}
-                            <button onClick={reload}>다시 확인</button>
-                          </div>
-                        )}
-                        <div className="ac-switch" role="group" aria-label="비교표 표시 방식">
+export function AirportClose({scope,today}:{scope:CloseScope;today:string}){
+ const [view,setView]=useState<'closed'|'choose'|'summary'|'report'>('closed');
+ const [period,setPeriod]=useState('day');
+ const [tab,setTab]=useState(scope);
+ const [mode,setMode]=useState<'diff'|'base'|'rate'>('diff');
+ const [copied,setCopied]=useState('');
+ const [manual,setManual]=useState('');
+ const dialog=useRef<HTMLDialogElement>(null);
+ const open=view!=='closed',report=view==='report',daily=period==='day',reading=report||view==='summary';
+ const day=shiftKstDay(today,-1),current=today.slice(0,7),last=previousFlightMonth(current);
+ const {data,pax,failed,paxFailed,reload,retryHours}=useBrief(today,reading&&daily);
+ const ready=data&&!data.waiting&&data.days.length===3?data:null;
+ const home=ready?flightLines(ready,scope):null;
+ const selection=ready&&reading&&daily?flightLines(ready,tab):null;
+ const month=useMonths(today,reading&&!daily?period:null);
+ const pair=closePair(today,period);
+ const mtd=period===current;
+ const periods=[...new Set([...(today.endsWith('-01')?[]:[current]),last,previousFlightMonth(last),...month.available.filter(k=>month.available.includes(previousFlightMonth(k))&&k<current)])].sort().reverse();
+ const windows=!reading?undefined:daily?ready?.days.slice(0,2).map(d=>dayWindow(d,tab)):pair?.map(end=>monthWindow(month.reply?.data?.months.find(m=>m.month===end.slice(0,7)),end,tab));
+ const stats=windows?.[0]&&windows[1]?compare(windows[0],windows[1]):null;
+ const asOf=month.reply?.calculatedAt??month.reply?.lastPreparedAt;
+ const reference=daily?shortDate(shiftKstDay(day,-1))+' 대비':pretty(previousFlightMonth(period))+' 마감 대비';
+ const caption=daily?longDate(day):(mtd?shortDate(day)+' MTD':Number(period.slice(5))+'월 마감')+' · 일평균';
+ const detail=stats&&report?reportDetail(stats):null;
+ const lines=stats&&detail?closeText(stats,(daily?caption:period.slice(0,4)+'년 '+caption)+' · '+label(tab)+' · '+reference,!daily,detail):[];
+ if(daily&&tracking(day)&&tab==='T2'&&pax?.baseline)lines.push(pax.baseline);
+ if(!daily&&stats)lines.push('구역·목적지 미확인 편은 노선 비교에서 제외.');
+ const text=lines.filter(Boolean).join('\n\n');
+ const close=()=>setView('closed');
+ const back=()=>setView(report?'summary':reading?'choose':'closed');
+ function choose(p:string){setPeriod(p);setView('summary');setCopied('');setManual('')}
+ useEffect(()=>{
+  const el=dialog.current;if(!open||!el)return;
+  const saved=document.body.style.overflow;
+  document.body.style.overflow='hidden';el.showModal();
+  return ()=>{el.close();document.body.style.overflow=saved};
+ },[open]);
+ useEffect(()=>{dialog.current?.querySelector('.kr-scroll')?.scrollTo(0,0)},[period,tab,view]);
+ async function copy(){
+  try{await navigator.clipboard.writeText(text);setCopied(text)}catch{setManual(text)}
+ }
+ return <>
+  <button type="button" className="ac-notice" aria-haspopup="dialog" onClick={()=>{setTab(scope);setView('choose')}}>
+   <span className="ac-first"><span className="inktitle"><InkStar/>공항 마감 리포트</span><span className="ac-action">전일·전월 보기 〉</span></span>
+   <span className="ac-summary" key={scope}>{home?<Lead home={home}/>:data?.waiting?'전일 마감은 오전 3시에 열려요':'전일 마감 확인 중'}</span>
+   <span className="ac-meta"><span>{longDate(day)} · {label(scope)}</span>{home?.result.now!=null&&<span>총 {count(home.result.now)}편</span>}</span>
+  </button>
+  <dialog className="kr-modal" ref={dialog} data-sheet={view==='choose'} aria-label="공항 마감 리포트" onCancel={e=>{e.preventDefault();back()}} onClick={e=>{if(e.target===dialog.current)close()}}>
+   {view==='choose'?<div className="kr-choice">
+    <div className="kr-head"><h2 data-heading="subsection"><span className="heading-marker" aria-hidden="true"/>공항 마감 리포트</h2><button onClick={close} aria-label="닫기">×</button></div>
+    <button className="kr-option" onClick={()=>choose('day')}><i className="kr-note"/><span>전일 마감<small>{longDate(day)}</small></span>〉</button>
+    <button className="kr-option sand" onClick={()=>choose(last)}><i className="kr-bag"/><span>전월 마감<small>{pretty(last)} 마감 · 월 선택</small></span>〉</button>
+    {!today.endsWith('-01')&&<button className="kr-mtd" onClick={()=>choose(current)}>이번 달 MTD <span>{shortDate(day)}까지 · 전월 일평균 비교 〉</span></button>}
+   </div>:reading&&<div className="kr-page">
+    <div className="kr-head"><button onClick={back}>〈 {report?'요약':'목록'}</button><h2 data-heading="subsection"><span className="heading-marker" aria-hidden="true"/>{report?'보고 문구':daily?'전일 마감':mtd?'이번 달 MTD':'월별 마감'}</h2><button onClick={close} aria-label="닫기">×</button></div>
+    <div className="kr-tabs" style={{'--i':scopes.indexOf(tab)} as CSSProperties}>{scopes.map(k=><button key={k} aria-pressed={k===tab} onClick={()=>setTab(k)}>{label(k)}</button>)}</div>
+    <div className="kr-scroll">
+     {!daily&&<div className="kr-period"><select aria-label="마감 월 선택" value={period} onChange={e=>setPeriod(e.target.value)}>{periods.map(k=><option value={k} key={k}>{k===current?shortDate(day)+' MTD':pretty(k)+' 마감'}</option>)}</select><span>{reference}</span></div>}
+     <div key={tab+view+period} className="kr-reveal">
+     {!stats?<section className="kr-card" role="status">{daily&&data?.waiting?'오전 3시부터 전일 마감을 확인할 수 있어요.':'마감 자료 확인 중'}
+      <p>{daily?'전일과 비교일의 집계가 완료되면 표시해요.':(mtd?'어제까지':'월말까지')+' 빠진 날짜가 있으면 비교를 보류해요.'}</p>
+      {asOf&&<p>마지막 집계 {new Date(asOf).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})}</p>}
+      {(daily?failed||ready:month.error||month.reply)&&<button onClick={daily?reload:month.retry}>다시 확인</button>}</section>
+     :detail?<section className="kr-card kr-text"><div className="kr-line"><strong>{caption} · {label(tab)}</strong><i className={daily?'kr-note':'kr-bag'}/></div>
+      <div className="kr-summary-line"><span>{daily?reference+' · ':''}출발 {units(stats.current)}</span><span>비교 기준 {units(stats.prior)}</span></div>
+      <div className="kr-result" data-tone={tint(stats.delta)}>{detail.total.value} <span>{detail.total.rate}</span></div>
+      {detail.highlight&&<div className="kr-highlight">{detail.highlight}</div>}
+      {detail.zones.map(({total,rows})=><div className="kr-zone" key={total.name}>
+       {[total,...rows].map(r=><div key={r.name} className="kr-metric"><span>{r.name}</span><span data-tone={tint(r.n)}>{r.value}</span><span data-tone={tint(r.n)}>{r.rate}</span></div>)}
+      </div>)}
+      {daily&&tab==='T2'&&tracking(day)&&<p>{pax?.baseline??'통합 전 4주 같은 요일 평균 확인 중'}</p>}
+      {manual===text&&<textarea readOnly aria-label="복사할 보고 문구" value={text} onFocus={e=>e.target.select()}/>}</section>
+     :<>
+      <section className={'kr-hero '+(daily?'':'sand')}><div><small>{daily?longDate(day)+' · '+reference:mtd?shortDate(day)+' MTD · 일평균':windows?.[0]?.days+'일 마감 일평균'}</small>
+       <div>출발 <strong>{units(stats.current)}</strong> <Movement n={stats.delta}/></div>
+       {!daily&&<small>{Number(previousFlightMonth(period).slice(5))}월 일평균 {units(stats.prior)} · {windows?.[1]?.days}일 기준</small>}</div><i className={daily?'kr-note':'kr-bag'}/></section>
+      <section className="kr-card"><div className="kr-line"><strong>목적지별 {daily?'':'일평균 '}증감</strong><small>{tab==='all'?'T1 + T2 합산':tab}</small></div>
+       <table><thead><tr><th>출발 노선</th>{locations.map(z=><th key={z}>{z}</th>)}</tr></thead>
+       <tbody>{[...stats.rows,{name:'전체 노선',values:stats.area}].map(r=><tr key={r.name}><th>{r.name}</th>{r.values.map((n,i)=><td key={i}><Movement n={n}/></td>)}</tr>)}</tbody></table></section>
+      {daily&&selection&&ready&&<details className="kr-more"><summary>시간대·여객 상세 보기</summary>
+      <div className="ac-switch" role="group" aria-label="비교표 표시 방식">
                           {(['diff', 'rate', 'base'] as const).map((m, i) => (
                             <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)}>
                               {['증감 수', '증감률', '날짜별 수치'][i]}
@@ -634,7 +420,6 @@ export function AirportClose({ scope, today }: { scope: CloseScope; today: strin
                         <section>
                           <h3 className="ac-topic">
                             <span>주요 목적지 <small>출발편</small></span>
-                            <CloseArt kind="routes" />
                           </h3>
                           {selection.routes.length ? (
                             <Grid rows={selection.routes} heading="국가" day={day} mode={mode} />
@@ -645,7 +430,6 @@ export function AirportClose({ scope, today }: { scope: CloseScope; today: strin
                         <section>
                           <h3 className="ac-topic">
                             <span>탑승구 배정 <small>출발편</small></span>
-                            <CloseArt kind="gates" />
                           </h3>
                           {selection.areas.map(({ key, rows }) => (
                             <div className="ac-zones" key={key}>
@@ -655,7 +439,7 @@ export function AirportClose({ scope, today }: { scope: CloseScope; today: strin
                               day={day}
                               mode={mode}
                             />
-                            {zoneNotes(ready,key,pax).map((line,i)=><p key={i}>{line}</p>)}
+
                             </div>
                           ))}
                           <p className="ac-tip">중앙은 양쪽에 포함돼 두 수치를 합산하지 않습니다.</p>
@@ -669,46 +453,14 @@ export function AirportClose({ scope, today }: { scope: CloseScope; today: strin
                             retry={retryHours}
                           />
                         )}
-                        <p className="ac-fine">
-                          한국시간 출발 예정시각 기준입니다. 결항은 제외하고 공동운항은 한 편으로 집계합니다.
-                          여객은 환승을 제외한 예측치입니다.
-                        </p>
-                      </>
-                    )}
-                  </>
-                ) : (
-                  <div className="ac-tip">
-                    {noticeTitle} {failed && <button onClick={reload}>다시 확인</button>}
-                  </div>
-                )}
-              </div>
-            </div>
-            <div className="ac-bottom">
-              {showingReport && !paxReady && !awaitingHours && (
-                <div className="ac-tip">여객 집계 확인 전에는 출발편과 탑승구만 포함됩니다.</div>
-              )}
-              <button
-                disabled={!complete || (showingReport && awaitingHours)}
-                className="ac-primary"
-                onClick={() => (showingReport ? copy() : setPage('report'))}
-                aria-live="polite"
-              >
-                {!complete
-                  ? '마감 자료 확인 중'
-                  : showingReport && awaitingHours
-                    ? '예상 여객 확인 중'
-                    : showingReport
-                      ? copied === 'ok'
-                        ? '보고 문구 복사 완료'
-                        : copied === 'manual'
-                          ? '다시 복사'
-                          : '보고 문구 복사'
-                      : '보고 문구 보기'}
-              </button>
-            </div>
-          </div>
-        )}
-      </dialog>
-    </>
-  );
+
+      </details>}
+     </>}
+     {stats&&<p className="kr-fine">중앙은 양쪽에 포함돼요. T1 구역은 본관 기준이에요.{!daily&&' 구역·목적지 미확인 편은 노선 비교에서 제외해요.'}</p>}
+     </div>
+    </div>
+    <button disabled={!stats} className="kr-cta" onClick={()=>report?void copy():setView('report')}>{report?copied===text?'복사했어요':'보고 문구 복사':'보고 문구 보기 〉'}</button>
+   </div>}
+  </dialog>
+ </>
 }

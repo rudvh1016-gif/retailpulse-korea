@@ -111,10 +111,15 @@ export class WaitAlerts {
   try{
    await crypto.subtle.importKey('raw',new Uint8Array(Buffer.from(sub.keys.p256dh,'base64url')),{name:'ECDH',namedCurve:'P-256'},false,[]);
   }catch{return reply({},400);}
-  if(!row&&Number(this.sql.exec('SELECT count(*) AS n FROM devices').one().n)>=limit)return reply({},503);
+  if(!row){
+   this.sql.exec('DELETE FROM devices WHERE expires<=?',now);
+   if(Number(this.sql.exec('SELECT count(*) AS n FROM devices').one().n)>=limit)return reply({},503);
+  }
   this.sql.exec(`INSERT INTO devices(id,sub,scope,expires) VALUES(?,?,?,?)
    ON CONFLICT(id) DO UPDATE SET scope=excluded.scope,expires=excluded.expires`,id,data,scope,now+lease);
-  if(await this.state.storage.getAlarm()===null)await this.state.storage.setAlarm(now+1500);
+  const next=await this.state.storage.getAlarm();
+  if(next===null||next>now+tick||!row||row.scope!==scope||row.expires<=now)
+   await this.state.storage.setAlarm(Math.min(next??Infinity,now+1500));
   return reply({scope,expires:now+lease});
  }
  async alarm(){
@@ -123,7 +128,7 @@ export class WaitAlerts {
   this.sql.exec('DELETE FROM devices WHERE expires<=?',now);
   if(!this.sql.exec('SELECT 1 FROM devices LIMIT 1').toArray().length){
    await storage.delete(['T1','T2']);
-   await storage.deleteAlarm();
+   if(!this.sql.exec('SELECT 1 FROM devices LIMIT 1').toArray().length)await storage.deleteAlarm();
    return;
   }
   let more=false;
@@ -132,7 +137,9 @@ export class WaitAlerts {
    const previous=await storage.get<Episode>(t);
    const event=observeWait(t,rows,now,previous);
    if(event===previous) {
-    if(!event||!rows.length||!rows.some(r=>Date.parse(r.observedAt)===event.at))continue;
+    // Replaying a pending delivery requires a still-valid, unambiguous snapshot.
+    const check=observeWait(t,rows,now);
+    if(!event||check?.at!==event.at||check.zone!==event.zone||check.wait!==event.wait)continue;
    }else if(event)await storage.put(t,event);
    else await storage.delete(t);
    if(!event||now-event.at>20*60000||event.at>now)continue;

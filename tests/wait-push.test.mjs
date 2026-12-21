@@ -4,18 +4,18 @@ import {buildSync} from 'esbuild';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createECDH,randomBytes} from 'node:crypto';
-test('local workerd signs and sends only to the test interceptor, including from a background alarm',async t=>{
+for(const host of ['web.push.apple.com','fcm.googleapis.com'])test('local workerd signs and sends only to the test interceptor, including from a background alarm '+host,async t=>{
 const js=buildSync({stdin:{contents:"import {waitRoute} from './worker/wait-alerts';export {WaitAlerts} from './worker/wait-alerts';export default {fetch(req,env){return waitRoute(req,env.WAIT_ALERTS)}}",resolveDir:process.cwd()},format:'esm',bundle:true,platform:'node',write:false,external:['node:*','cloudflare:*']}).outputFiles[0].text;
 const origin='https://koretaildata.com';
 let count=0;
 const mf=new Miniflare({modules:true,script:js,compatibilityDate:'2026-08-24',compatibilityFlags:['nodejs_compat'],durableObjects:{WAIT_ALERTS:{className:'WaitAlerts',useSQLite:true}},d1Databases:['DB'],outboundService:async request=>{
- assert.equal(new URL(request.url).hostname,'web.push.apple.com');
+ assert.equal(new URL(request.url).hostname,host);
  assert.ok(request.headers.get('authorization').startsWith('vapid t='));
  assert.ok((await request.arrayBuffer()).byteLength>100);
  count++;return new Response(null,{status:201});
 }});
 t.after(()=>mf.dispose());
-const device={endpoint:'https://web.push.apple.com/test-not-real',keys:{auth:randomBytes(16).toString('base64url'),p256dh:createECDH('prime256v1').generateKeys().toString('base64url')}};
+const device={endpoint:'https://'+host+'/test-not-real',keys:{auth:randomBytes(16).toString('base64url'),p256dh:createECDH('prime256v1').generateKeys().toString('base64url')}};
 async function run(action,scope='T2'){
  const body=JSON.stringify({device,action,scope});
  const res=await mf.dispatchFetch(origin+'/api/wait-alerts',action?{method:'POST',headers:{origin,'content-type':'application/json','content-length':String(body.length)},body}:{});assert.ok(res.ok);return res.json();

@@ -10,6 +10,7 @@ test('a full-day airport close leads with terminal movement and loads passengers
     total,
     east: total - 5,
     west: 6,
+    zones: { routes: { JP: [total-6,5,1], US: [0,0,0] } },
     countries: { US: 5, JP: total - 5, CN: 0, VN: 0, TW: 0, TH: 0, HK: 0, SG: 0, AU: 0, CA: 0, PH: 0, MY: 0 },
   });
   const days = dates.map((day, i) => ({
@@ -30,6 +31,10 @@ test('a full-day airport close leads with terminal movement and loads passengers
   await page.goto('/ko?terminal=T2&date=2026-08-31');
   await expect(page.locator('.app')).toHaveAttribute('data-hydrated', 'true');
   await page.locator('.k-home .k-tabs').getByRole('button', { name: 'T2', exact: true }).click();
+  await page.emulateMedia({colorScheme:'dark'});
+  await page.locator('#kr-launch').click();
+  await expect(page.locator('dialog.kr-pop[open]')).toHaveCSS('background-color','rgb(255, 255, 255)');
+  await page.keyboard.press('Escape');
   const notice = page.locator('.k-home .ac-notice');
   await expect(notice).toContainText('전일 대비 출발편 6편 증가');
   await expect(notice).toContainText('동편과 중앙 6편 증가');
@@ -38,68 +43,67 @@ test('a full-day airport close leads with terminal movement and loads passengers
   await expect(notice).not.toContainText('03시부터 조회');
   expect(hourReads).toBe(0);
   await notice.click();
-  const dialog = page.locator('dialog.ac-dialog');
+  const dialog = page.locator('dialog.kr-modal[open]');
   await expect(dialog).toBeVisible();
-  const poses = [/^0(?:%|px) 50%$/, '50% 50%', '100% 50%'];
-  const mascots = dialog.locator('.ac-topic .ac-art');
-  await expect(mascots).toHaveCount(3);
-  for (const [i, pose] of poses.entries()) {
-    await expect(mascots.nth(i)).toHaveCSS('background-position', pose);
+  await expect(dialog.getByRole('button',{name:/전월 마감/})).toBeVisible();
+  await expect(dialog.locator('table')).toHaveCount(0);
+  expect(hourReads).toBe(0);
+  await dialog.locator('.kr-option').first().click();
+  await expect(dialog.locator('.kr-hero')).toContainText('25편');
+  await expect(dialog.locator('.kr-card table')).toContainText('미국행');
+  await expect(dialog.locator('.kr-card table')).toContainText('유럽행');
+  await expect(dialog.locator('.kr-text')).toHaveCount(0);
+  await dialog.getByRole('button',{name:'전체',exact:true}).click();
+  await expect(dialog.locator('.kr-hero')).toContainText('43편');
+  await dialog.locator('summary').click();
+  await expect(dialog.locator('.ac-table').first()).toBeVisible();
+  await expect.poll(()=>hourReads).toBe(1);
+  await dialog.locator('.kr-cta').click();
+  await expect(dialog.locator('.kr-zone')).toHaveCount(2);
+  await expect(dialog.locator('.kr-text')).toContainText('43편');
+  for (const width of [320, 390]) {
+    await page.setViewportSize({width, height: 844});
+    const metrics = dialog.locator('.kr-zone .kr-metric');
+    await expect(metrics).toHaveCount(12);
+    expect(await metrics.evaluateAll(items => items.every(item => {
+      const range = document.createRange();
+      range.selectNodeContents(item);
+      const row = item.parentElement!.getBoundingClientRect();
+      const rect = range.getBoundingClientRect();
+      return rect.height < parseFloat(getComputedStyle(item).lineHeight) * 1.5 &&
+        rect.left >= row.left - 1 && rect.right <= row.right + 1;
+    }))).toBe(true);
   }
-  await page.evaluate(async () => {
-    const img = new Image();
-    img.src = '/visuals/kori/close-poses.webp';
-    await img.decode();
-  });
-  await expect(dialog.getByText('하루 합계', { exact: true })).toBeVisible();
-  await dialog.getByRole('button', { name: '전체', exact: true }).click();
-  await expect(dialog.locator('.ac-total')).toContainText('43편');
-  for (const mode of ['증감률', '날짜별 수치', '증감 수']) {
-    await dialog.getByRole('button', { name: mode, exact: true }).click();
-    const changes = dialog.locator('.ac-compare [data-tone], .ac-table [data-tone]');
-    for (const [tone,color] of Object.entries({up:'rgb(7, 87, 199)',down:'rgb(189, 36, 59)',flat:'rgb(89, 99, 110)'})) {
-      const colors = await changes.evaluateAll((nodes,key) => nodes.filter(n=>n.getAttribute('data-tone')===key).map(n=>getComputedStyle(n).color),tone);
-      if (mode !== '날짜별 수치') expect(colors.length).toBeGreaterThan(0);
-      expect(colors.every(value=>value===color)).toBe(true);
-    }
-  }
-  await dialog.getByRole('button', { name: '보고 문구 보기' }).click();
-  await expect(dialog.locator('.ac-report p').first()).toHaveText('8월 30일(일) 인천공항 전체 출발편 동향 보고');
-  await expect(dialog.locator('.ac-report')).toContainText('42명');
-  const reportBody = dialog.locator('.ac-report p').nth(1);
-  await expect(reportBody).toHaveCSS('font-size', '14px');
-  await expect(reportBody).toHaveCSS('font-family', /KORETAIL Report/);
-  await expect(reportBody.locator('[data-tone]').first()).toHaveCSS('font-family', /KORETAIL Report/);
-  await expect(dialog.locator('.ac-primary')).not.toHaveCSS('font-family', /KORETAIL Report/);
-  expect(await page.evaluate(async () =>
-    (await document.fonts.load('14px "KORETAIL Report"', '전일 대비 7편 증가')).length,
-  )).toBeGreaterThan(0);
-  const dividers = dialog.locator('.ac-report .ac-scene[aria-hidden="true"]');
-  await expect(dividers).toHaveCount(3);
-  for (const [index, topic] of ['routes', 'gates', 'passengers'].entries()) {
-    const divider = dividers.nth(index);
-    await divider.scrollIntoViewIfNeeded();
-    await expect(divider).toHaveCSS('float', 'none');
-    await expect(divider).toHaveAttribute('data-reveal', 'shown');
-    await expect(divider.locator('.ac-art')).toHaveAttribute('data-art', topic);
-    await expect(divider.locator('.ac-art')).toHaveCSS('transform', 'none');
-    await expect(divider.locator('.ac-art')).toHaveCSS('opacity', '1');
-    await expect(divider.locator('svg')).toHaveCount(0);
-    await expect(divider.locator('.ac-art')).toHaveCSS('background-image', /kori\/close-poses\.webp/);
-    await expect(divider.locator('.ac-art')).toHaveCSS('background-position', poses[index]);
-    expect(await divider.evaluate((el) => {
-      const paragraph = el.parentElement!.getBoundingClientRect();
-      const image = el.querySelector('.ac-art')!.getBoundingClientRect();
-      const text = el.nextElementSibling!.getBoundingClientRect();
-      return image.right <= paragraph.right && image.left >= text.right && image.top < text.bottom;
-    })).toBe(true);
-  }
-  await expect(dialog.locator('.ac-lead strong')).toHaveText(['43편', '42명']);
-  expect(await reportBody.evaluate(p => [...p.querySelectorAll('[data-tone]')].every(n => getComputedStyle(n).color === getComputedStyle(p).color))).toBe(true);
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await dialog.getByRole('button', { name: 'T2', exact: true }).click();
-  await expect(dividers).toHaveCount(3);
-  await expect(dividers.first().locator('.ac-art')).toHaveCSS('animation-name', 'none');
-  await expect(dividers.first()).toHaveCSS('opacity', '1');
-  expect(hourReads).toBe(1);
+  await dialog.getByRole('button',{name:'T1',exact:true}).click();
+  await expect(dialog.locator('.kr-text')).toContainText('18편');
+  await page.keyboard.press('Escape');
+  await expect(dialog.locator('.kr-hero')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog.locator('.kr-option')).toHaveCount(2);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+});
+
+test('More persists an explicit palette and follows the device only in system mode',async({page})=>{
+ await page.setViewportSize({width:320,height:700});
+ await page.emulateMedia({colorScheme:'dark'});
+ await page.route('**/api/**',route=>route.fulfill({json:{status:'UNAVAILABLE'}}));
+ await page.goto('/ko/more?place=airport');
+ const mode=page.locator('.kt-appearance');
+ const html=page.locator('html');
+ await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
+ await expect(html).toHaveAttribute('data-theme','light');
+ await mode.getByRole('button',{name:'기기 설정'}).click();
+ await expect(html).toHaveAttribute('data-theme','dark');
+ await mode.getByRole('button',{name:'라이트'}).click();
+ await expect(html).toHaveAttribute('data-theme','light');
+ await page.reload();
+ await expect(mode.getByRole('button',{name:'라이트'})).toHaveAttribute('aria-pressed','true');
+ await mode.getByRole('button',{name:'다크'}).click();
+ await page.emulateMedia({colorScheme:'light'});
+ await expect(html).toHaveAttribute('data-theme','dark');
+ await mode.getByRole('button',{name:'기기 설정'}).click();
+ await expect(html).toHaveAttribute('data-theme','light');
+ await page.emulateMedia({colorScheme:'dark'});
+ await expect(html).toHaveAttribute('data-theme','dark');
 });

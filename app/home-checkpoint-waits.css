@@ -58,7 +58,7 @@
 .app .wait-settings .wait-scopes button[aria-pressed=true] {border-bottom-color:currentColor;color:var(--k-blue)}
 .app .wait-settings button:disabled {opacity:.58}
 .app .wait-settings [role=status]:empty {display:none}
-@media(prefers-color-scheme:dark) {
+:root[data-theme=dark] {
  .app .home-checkpoint-details .wait-settings[open] {
   --k-sub:#bfccdc;--k-blue:#8bbdff;color:#f3f6fc;background:#1b2533;
   border-color:#324257;border-radius:14px;padding:6px 12px;
