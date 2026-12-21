@@ -1,4 +1,5 @@
 "use client";
+import {Appearance} from './appearance';
 import Link from 'next/link';
 import {trackAction} from '../lib/personal-analytics';
 import {createPortal} from 'react-dom';
@@ -1023,6 +1024,7 @@ function MoreView({
   return (
     <section className="view-section more-view">
       <InstallAppButton lang={lang} prompt={installPrompt} more />
+      <Appearance lang={lang} />
       <SiteShare key={lang} lang={lang} />
       <div className="view-intro">
         <div>

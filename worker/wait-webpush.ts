@@ -6,7 +6,8 @@ export function knownProvider(value:string) {
  try {
   const u=new URL(value);
   return value.length<=2048 && u.protocol==='https:' && !u.username && !u.password && !u.port && !u.hash &&
-   ['fcm.googleapis.com','updates.push.services.mozilla.com','web.push.apple.com'].includes(u.hostname) &&
+   (['fcm.googleapis.com','updates.push.services.mozilla.com'].includes(u.hostname) ||
+     /^(?:[a-z0-9-]+\.)+push\.apple\.com$/.test(u.hostname)) &&
    u.pathname.length>8 && !u.search && u.href===value;
  } catch { return false; }
 }

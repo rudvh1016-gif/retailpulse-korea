@@ -4,6 +4,8 @@ import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import {buildRevision} from '../lib/build-revision';
 import "./globals.css";
+import "./appearance.css";
+import { appearanceScript } from "./appearance-boot";
 import "./heading-hierarchy.css";
 import "./disclosure-hierarchy.css";
 import "./change-rate.css";
@@ -69,6 +71,7 @@ export default async function RootLayout({
   return (
     <html lang={documentLanguage} suppressHydrationWarning>
       <body>
+        <script dangerouslySetInnerHTML={{__html:appearanceScript}} />
         {children}
         <UpdateNotice lang={documentLanguage} />
         <PageAnalytics />

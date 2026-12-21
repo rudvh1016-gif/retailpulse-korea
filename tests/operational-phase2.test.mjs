@@ -466,6 +466,15 @@ approvedCanonicalPatches["app/layout.tsx"].unshift([
   "    other: {\n      ...(process.env.NAVER_SITE_VERIFICATION?.trim() ? { 'naver-site-verification': process.env.NAVER_SITE_VERIFICATION.trim() } : {}),\n      ...(!isStagingDeployment && siteOrigin === \"https://koretaildata.com\" ? { 'msvalidate.01': \"7B1CE6B3985F4C6019AEB672BA70197F\" } : {}),\n    },",
   "    ...(process.env.NAVER_SITE_VERIFICATION?.trim() ? { other: { 'naver-site-verification': process.env.NAVER_SITE_VERIFICATION.trim() } } : {}),"
 ]);
+// Owner-approved More appearance switch and pre-paint palette. Preserve the original digest for every other byte.
+approvedCanonicalPatches["app/layout.tsx"].unshift(
+  ["import \"./appearance.css\";\nimport { appearanceScript } from \"./appearance-boot\";\n", ""],
+  ["        <script dangerouslySetInnerHTML={{__html:appearanceScript}} />\n", ""],
+);
+approvedCanonicalPatches["app/retailpulse-app.tsx"].unshift(
+  ["import {Appearance} from './appearance';\n", ""],
+  ["      <Appearance lang={lang} />\n", ""],
+);
 function protectedUiBytes(file){
  const bytes=readFileSync(file);if(!approvedCanonicalPatches[file])return bytes;
  let source=bytes.toString('utf8');

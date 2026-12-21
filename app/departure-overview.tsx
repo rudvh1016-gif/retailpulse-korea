@@ -8,6 +8,7 @@ import {CountryFlag} from './airport-country-flag';
 import {type ReactNode,type PointerEvent as ReactPointerEvent,useContext, useEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 import {GlanceSlots} from './glance-slots';
+import {WaitSettings} from './wait-settings';
 import {GlanceIcon as Icon} from './glance-icons';
 import {GlanceSearch, homeText, countryName} from './glance-search';
 import type {MapFlight} from '../lib/airport-departure-map';
@@ -220,8 +221,8 @@ export function DepartureOverview(props:Props) {
           <button onClick={brief}><i><Icon name="tasks" size={24}/></i>{prepare}</button>
         </nav>
         <div className="k-side">
-        <section className="k-panel k-waits" aria-label={minuteLabel}>
-          <div className="k-between"><a href={waitHref} className="k-heading">{minuteLabel}<Icon name="right" size={17}/></a><a href={waitHref} className="k-link">{allLink}</a></div>
+        <section className="k-panel k-waits" id="kt-checkpoints" aria-label={minuteLabel}>
+          <div className="k-between"><a href={waitHref} className="k-heading">{minuteLabel}<Icon name="right" size={17}/></a>{lang==='ko'&&isToday&&<WaitSettings rows={queues} now={now} initial={scope==='CONCOURSE'?'T1':scope}/>}<a href={waitHref} className="k-link">{allLink}</a></div>
           <CheckpointRanking rows={queues} now={now} scope={scope} lang={lang} day={day}
             empty={pending||isToday?missing:t('오늘 관측한 대기 시간만 제공합니다.','Wait times are only available today.','仅提供今日观测的等候时间。','待ち時間は本日のみです。')}/>
           {props.checkpointDetails}

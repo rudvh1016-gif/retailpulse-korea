@@ -70,7 +70,8 @@ document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&!D.open){ev.preve
 function render(fresh=false){
  if(page!=='store')clearInterval(timerJob);
  if(activeChart6){activeChart6.destroy();activeChart6=null}
- document.documentElement.classList.toggle('light',state.tone==='light');document.documentElement.classList.toggle('dark',state.tone==='dark');document.body.dataset.page=page;document.documentElement.classList.toggle('reduce',state.slow);document.title=names[page]+' · KORETAIL';
+ const tone=window.parent===window?state.tone:parent.document.documentElement.dataset.theme;
+ document.documentElement.classList.toggle('light',tone==='light');document.documentElement.classList.toggle('dark',tone==='dark');document.body.dataset.page=page;document.documentElement.classList.toggle('reduce',state.slow);document.title=names[page]+' · KORETAIL';
  $('#hdr').innerHTML=`<div class="bar vbar">${go('goto:overview',ic('back',20)+'홈','gohome')}<strong>${names[page]}</strong><div>${go('settings',ic('settings',19),'icon','aria-label="출근 치트키 설정"')}${go('goto:overview',ic('close',21),'icon','aria-label="홈으로 닫기"')}</div></div>`;
  main.innerHTML=`<div class="scene ${fresh?'fresh':''}">${page==='store'?storePage():page==='day'?dayPage():briefPage()}${page==='brief'?'':`<footer>${go('source',ic('info',15)+'자료 출처','textbtn')}<span>${storage?'이 브라우저에만 저장':'현재 화면에서만 유지'}</span></footer>`}</div>`;
  drawCurrency();tick();if(page==='store')bindSwipe();
@@ -89,14 +90,19 @@ async function copyText(str){try{await navigator.clipboard.writeText(str);toast(
 document.addEventListener('click',event=>{
  const btn=event.target.closest('[data-act]');if(!btn)return;const [a,v,w]=btn.dataset.act.split(':');
  if(a==='goto')goto(v);else if(a==='close')closeSheet(true);else if(a==='settings'||a==='source')info(a);
- else if(a==='tone'){state.tone=state.tone==='dark'?'light':state.tone==='light'?'auto':'dark';save();render();info('settings')}
+ else if(a==='tone'){
+  const mode=parent===window?state.tone:parent.document.documentElement.dataset.appearance;
+  state.tone=mode==='dark'?'light':mode==='light'?'auto':'dark';
+  if(parent!==window)parent.dispatchEvent(new CustomEvent('kt-appearance',{detail:state.tone==='auto'?'system':state.tone}));
+  save();render();info('settings')
+ }
  else if(a==='motion'){state.slow=!state.slow;save();document.documentElement.classList.toggle('reduce',state.slow);info('settings')}
  else if(a==='reload')reload();else if(a==='reset'){sheet('기기 기록 지우기',`<p>이 브라우저에 저장한 근무 설정과 기록, 첫 출근 체크와 연습 내역을 지울까요?</p>${primary('resetOK','이 기기 기록 지우기')}${go('close','취소','wide textbtn')}`,'settings')}
  else if(a==='resetOK'){try{localStorage.removeItem('koretail-commute-v1')}catch{}reload()}
  else if(a==='detail')detail();
  else if(!v3action(a,v,w,btn)&&!storeAction(a,v,w,btn))dayAction(a,v,w,btn);
 });
-function info(a){if(a==='settings'){sheet('출근 치트키 설정',`<div class="list">${page==='store'?row('pick','pin','내 근무 구역',areaName(true)+' · '+span()):''}${row('tone','compass','화면 모드', '기기 설정 · 라이트 · 다크',({auto:'기기',light:'라이트',dark:'다크'})[state.tone||'auto'])}${row('motion','spark','화면 움직임 줄이기','기기의 모션 줄이기도 적용돼요',state.slow?'켬':'끔')}${row('source','info','사용한 자료와 범위')}${row('reset','handoff','기기 기록 지우기','이 브라우저에 저장한 출근 치트키 정보만 삭제')}</div>`);return}
+function info(a){if(a==='settings'){sheet('출근 치트키 설정',`<div class="list">${page==='store'?row('pick','pin','내 근무 구역',areaName(true)+' · '+span()):''}${row('tone','compass','화면 모드', '기기 설정 · 라이트 · 다크',({auto:'기기',system:'기기',light:'라이트',dark:'다크'})[parent===window?state.tone||'auto':parent.document.documentElement.dataset.appearance])}${row('motion','spark','화면 움직임 줄이기','기기의 모션 줄이기도 적용돼요',state.slow?'켬':'끔')}${row('source','info','사용한 자료와 범위')}${row('reset','handoff','기기 기록 지우기','이 브라우저에 저장한 출근 치트키 정보만 삭제')}</div>`);return}
 sheet('자료 출처',`<h3>인천공항 출발 예정편</h3><p>오늘 이 기기에서 확인한 두 수집 시점의 배정을 비교해요. 변경 시각이나 실제 매장 방문 수를 뜻하지 않아요. 시각은 모두 한국 기준이에요.</p><p>인터넷면세점의 달러당 원화 표시값과 실제 매장 결제 금액은 다를 수 있어요.</p><p>설정과 대기 기록은 이 브라우저에만 저장합니다. 메모에는 개인 정보와 사내 기밀을 적지 마세요.</p>${link('공개 운항편','/api/live/flights?date='+day)}${link('7일 면세환율','/api/live/duty-free-exchange/recent')}${link('인천공항 입주자 가이드',guide+18)}`)}
 const flightKey=r=>r[3]+'|'+r[2]+'|'+r[4],priorGates=new Map(schedule.early.map(r=>[flightKey(r),Number(r[1])||0]));
 // Numeric keys were used by the six old presets and their queue logs.
