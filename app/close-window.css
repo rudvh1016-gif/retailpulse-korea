@@ -7,7 +7,7 @@
 .kr-bell:before{content:'';position:absolute;inset:-5px 0}
 .k-home button.kr-bell[data-on=true]{color:#065fce;background:#e1efff}
 dialog.kr-modal{--sky:#e8f3ff;--sand:#fff2e2;--card:#fff;--ink:#13243b;--muted:#53667e;--bg:#f5f6f8;--line:#e7ebf1;--blue:#0664dd;--red:#be3046;--mint:#def6ef;--track:#b9c5d4;position:fixed;inset:0;margin:auto;border:none;border-radius:23px;color:var(--ink);padding:0;width:min(100%,460px);max-width:100%;max-height:100dvh;overflow:hidden;background:var(--bg);font:inherit;font-variant-numeric:tabular-nums;text-align:left;letter-spacing:-.035em;word-break:keep-all;white-space:normal}
-dialog.kr-modal::backdrop{background:#10203b66;backdrop-filter:blur(3px)}
+dialog.kr-modal::backdrop{background:#10203b66}
 .kr-modal *{box-sizing:border-box}
 .kr-modal :is(h2,strong,p,button,table,td,th,select,summary){margin:0;letter-spacing:inherit;color:inherit;line-height:1.4}
 .kr-modal button,.kr-modal select{border:0;background:none;cursor:pointer;font:inherit;font-weight:650;min-height:44px;padding:0 5px;transition:transform .16s,color .18s}
