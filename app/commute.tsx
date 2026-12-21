@@ -13,7 +13,7 @@ const tools = [
 ] as const;
 type Tool = typeof tools[number][0];
 type Comparison = {index:number;mode:boolean;recent:DutyFreeRecent};
-const assets = ["/commute/tools.css?v=8","/commute/tools.mjs?v=8","/commute/chart.mjs"];
+const assets = ["/commute/tools.css?v=9","/commute/tools.mjs?v=8","/commute/chart.mjs"];
 const scene = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="${assets[0]}"><title>출근 치트키</title></head><body>
 <a class="skip" href="#main">본문으로</a><header id="hdr"></header><main id="main" tabindex="-1"></main><nav id="navbar" aria-label="하단 메뉴"></nav><dialog id="dialog" aria-labelledby="sheetTitle"></dialog><div id="toasts" aria-live="polite"></div>

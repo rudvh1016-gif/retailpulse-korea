@@ -7,7 +7,7 @@ export const appearanceScript=`(()=>{
   root.dataset.appearance=mode;
   root.dataset.theme=theme;
   const bar=document.querySelector('meta[name="theme-color"]');
-  if(bar)bar.content=theme==='dark'?'#10151d':'#ffffff';
+  if(bar)bar.content=theme==='dark'?'#192230':'#ffffff';
  }
  function read(){try{apply(localStorage.getItem(key))}catch{apply('light')}}
  read();
