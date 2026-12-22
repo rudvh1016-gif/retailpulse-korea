@@ -8,7 +8,7 @@ import { shiftKstDay } from './kst';
 import { MONTH_SCOPES, nextFlightMonth, type MonthScope, type MonthCounts, type AirportFlightMonth } from './airport-monthly-metrics';
 
 export * from './airport-monthly-metrics';
-export const AIRPORT_MONTH_VERSION = 2;
+
 export type MonthFlightRow = ProfileRow & AirlineRankingFlightRow;
 const empty=():MonthCounts=>({total:0,sides:{EAST:0,WEST:0,CENTER:0,UNVERIFIED:0},airlines:{},registrationCountries:{},destinationCountries:{},destinationSides:{}});
 const increment=(map:Record<string,number>,key:string|null|undefined)=>{const k=key||'UNKNOWN';map[k]=(map[k]??0)+1;};

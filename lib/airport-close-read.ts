@@ -5,7 +5,7 @@ import { bands, type Brief, type Building, type CloseDay, type Flights, type For
 import { DESTINATIONS_VERSION } from './airport-destinations';
 import {integrationDates,monthWindow,type WindowData,type IntegrationReply} from './close-window';
 import {nextFlightMonth,type AirportMonthlyRollups} from './airport-monthly-metrics';
-import {AIRPORT_MONTH_VERSION} from './airport-monthly-flights';
+import {AIRPORT_MONTH_VERSION} from './airport-monthly-metrics';
 import { launchDay } from './t2-integration';
 import { combine, cohortReview, tracking, closesMonth, monthLines, type Matrix, type Zones, type MonthReview } from './close-zones';
 import { kstDayBounds, shiftKstDay } from './kst';
@@ -116,10 +116,20 @@ export const monthHoursSQL=`SELECT target_date,terminal,target_start_at,target_e
  FROM airport_passenger_forecast INDEXED BY airport_passenger_forecast_month_idx
  WHERE direction='departure' AND is_aggregate=1 AND target_date>=? AND target_date<=?
  ORDER BY target_date,terminal,target_start_at LIMIT 1489`;
-export async function readMonthHours(db:Reader,end:string,start=end.slice(0,8)+'01'){
+// The existing covering index has target_date before terminal. Equality
+// probes keep unrelated terminal rows out of the integration comparison.
+export function integrationHoursSQL(days:number){
+ if(!Number.isInteger(days)||days<1||days>31)throw Error('INVALID_DAYS');
+ return `SELECT target_date,terminal,target_start_at,target_end_at,expected_passengers
+ FROM airport_passenger_forecast INDEXED BY airport_passenger_forecast_month_idx
+ WHERE direction='departure' AND is_aggregate=1 AND target_date IN (`+Array(days).fill('?').join(',')+`) AND terminal='T2'
+ ORDER BY target_date,terminal,target_start_at LIMIT 745`;
+}
+export async function readMonthHours(db:Reader,end:string,start=end.slice(0,8)+'01',t2Only=false){
  const days=Number(end.slice(-2))-Number(start.slice(-2))+1;
- const data=await db.prepare(monthHoursSQL).bind(start,end).all<Hour>();
- if(!data.success||!data.results||data.results.length>1488)throw Error('MONTH_HOURS_UNAVAILABLE');
+ const stmt=t2Only?db.prepare(integrationHoursSQL(days)).bind(...Array.from({length:days},(_,i)=>shiftKstDay(start,i))):db.prepare(monthHoursSQL).bind(start,end);
+ const data=await stmt.all<Hour>();
+ if(!data.success||!data.results||data.results.length>days*(t2Only?24:48))throw Error('MONTH_HOURS_UNAVAILABLE');
  const byDate=new Map<string,Hour[]>();
  for(const row of data.results){
   const list=byDate.get(row.target_date)??[];
@@ -134,7 +144,7 @@ export async function readMonthHours(db:Reader,end:string,start=end.slice(0,8)+'
   }
   return totals.map(n=>n/days);
  }
- return {T1:means('T1'),T2:means('T2')};
+ return {T1:t2Only?null:means('T1'),T2:means('T2')};
 }
 type Means=Awaited<ReturnType<typeof readMonthHours>>;
 const savedMonths=new Map<string,{values:Means;expires:number}>();
@@ -275,7 +285,10 @@ async function segment(db:Reader,start:string,end:string,url?:string):Promise<Se
  const cached=await cache?.match(key).catch(()=>undefined);
  if(cached)return cached.json() as Promise<Segment>;
  const days=Number(end.slice(-2))-Number(start.slice(-2))+1;
- const result=await db.prepare(integrationSQL).bind(start,end).all<ZoneRow & {stamp:string}>();
+ const [result,hours]=await Promise.all([
+  db.prepare(integrationSQL).bind(start,end).all<ZoneRow & {stamp:string}>(),
+  readMonthHours(db,end,start,true).catch(()=>null),
+ ]);
  const rows=result.results??[];
  const zones=rows.map((row,i)=>row.day===shiftKstDay(start,i)?fromRow(row,'T2'):undefined);
  const s:Segment={days,window:null,hours:null,stamp:rows.map(r=>r.stamp).filter(Boolean).sort().at(-1)};
@@ -293,7 +306,7 @@ async function segment(db:Reader,start:string,end:string,url?:string):Promise<Se
    if(before)s.window=subtract(whole,before);
   }
  }
- s.hours=(await readMonthHours(db,end,start).catch(()=>null))?.T2??null;
+ s.hours=hours?.T2??null;
  if(cache)await cache.put(key,Response.json(s,{headers:{'cache-control':'public,max-age='+(s.window&&s.hours?21600:600)}})).catch(()=>{});
  return s;
 }
@@ -301,12 +314,17 @@ export async function readIntegration(db:Reader,today:string,url?:string):Promis
  const dates=integrationDates(today);
  if(!dates)return null;
  const {start,before,launch,end}=dates;
- const base=await segment(db,start,before,url);
- const parts:Segment[]=[];
+ const ranges:[string,string][]=[];
  for(let from=launch;from<=end;){
   const next=nextFlightMonth(from.slice(0,7))+'-01';
-  parts.push(await segment(db,from,next>end?end:shiftKstDay(next,-1),url));
+  ranges.push([from,next>end?end:shiftKstDay(next,-1)]);
   from=next;
+ }
+ // Keep at most two month segments in flight on cold starts.
+ const [base,first]=await Promise.all([segment(db,start,before,url),segment(db,...ranges[0],url)]);
+ const parts=[first];
+ for(let i=1;i<ranges.length;i+=2){
+  parts.push(...await Promise.all(ranges.slice(i,i+2).map(range=>segment(db,...range,url))));
  }
  // Some older days have unassigned gates and no preserved 16th snapshot.
  // A complete December rollup minus a verified remainder is still exact.

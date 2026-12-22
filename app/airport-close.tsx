@@ -36,6 +36,7 @@ function useBrief(today: string, open: boolean) {
   const [failed, setFailed] = useState(false);
   const [paxFailed, setPaxFailed] = useState(false);
   const [version, setVersion] = useState(0);
+  const recentHours=useRef({key:'',expires:0});
   const [hoursVersion, setHoursVersion] = useState(0);
   const day = shiftKstDay(today, -1);
   const reload = () => setVersion((v) => v + 1);
@@ -113,6 +114,8 @@ function useBrief(today: string, open: boolean) {
   const needsHours = !!(open && active?.days[0]?.flights);
   useEffect(() => {
     if (!needsHours) return;
+    const key=day+'/'+hoursVersion+'/'+version;
+    if(recentHours.current.key===key&&recentHours.current.expires>Date.now())return;
     const controller = new AbortController();
     queueMicrotask(() => {
       if (!controller.signal.aborted) {
@@ -127,7 +130,10 @@ function useBrief(today: string, open: boolean) {
     controller.signal.addEventListener('abort', () => window.clearTimeout(timeout), { once: true });
     load<Forecast>(endpoint + '?view=hours', day, controller.signal)
       .then((result) => {
-        if (!controller.signal.aborted) setPax(result);
+        if (!controller.signal.aborted){
+          setPax(result);
+          if(result.days.every(d=>d.T1&&d.T2))recentHours.current={key,expires:Date.now()+60000};
+        }
       })
       .catch(() => {
         if (!controller.signal.aborted) {
@@ -251,7 +257,8 @@ function PassengerView({forecast,scope,base,setBase,failed,retry}:{
 
 type MonthReply={month:string;months:string[];data?:{months:AirportFlightMonth[]};calculatedAt?:string;lastPreparedAt?:string};
 function useMonths(today:string,month:string|null){
- const [reply,set]=useState<MonthReply>();
+ const [reply,set]=useState<MonthReply & {forDay:string}>();
+ const recent=useRef({key:'',expires:0});
  const [review,setReview]=useState<IntegrationReply>();
  const [forecast,setForecast]=useState<Forecast>();
  const [hoursFailed,setHoursFailed]=useState('');
@@ -260,6 +267,8 @@ function useMonths(today:string,month:string|null){
  const key=today+'/'+month+'/'+attempt;
  useEffect(()=>{
   if(!month)return;
+  // Reopen only a complete, still mounted result. Manual retry always has a new key.
+  if(recent.current.key===key&&recent.current.expires>Date.now())return;
   const ac=new AbortController();
   const timer=setTimeout(()=>ac.abort('timeout'),12000);
   if(month==='integration'){
@@ -267,11 +276,15 @@ function useMonths(today:string,month:string|null){
    void readStoredJson<IntegrationReply>('/api/live/airport-close?view=t2-integration&end='+end,{signal:ac.signal},11000)
     .then(data=>{
      if(data.day!==end||data.windows?.length!==2||data.forecast?.day!==end)throw Error();
-     if(!ac.signal.aborted)setReview(data);
+     if(!ac.signal.aborted){
+      setReview(data);
+      if(data.windows.every(Boolean)&&data.forecast.days.every(d=>d.T2))recent.current={key,expires:Date.now()+60000};
+     }
     }).catch(()=>{if(!ac.signal.aborted||ac.signal.reason==='timeout')setFailed(key)})
     .finally(()=>clearTimeout(timer));
    return ()=>{ac.abort();clearTimeout(timer)};
   }
+  // The two monthly values must belong to the same selection before reuse.
   const end=closePair(today,month)?.[0];
   if(end)void readStoredJson<Forecast>('/api/live/airport-close?view=month-hours&month='+month+'&end='+end,{signal:ac.signal},8500)
    .then(data=>{
@@ -280,12 +293,15 @@ function useMonths(today:string,month:string|null){
    }).catch(()=>{if(!ac.signal.aborted||ac.signal.reason==='timeout')setHoursFailed(key)});
   fetch('/api/live/airport-months?month='+month,{signal:ac.signal})
    .then(r=>{if(!r.ok)throw Error();return r.json() as Promise<MonthReply>})
-   .then(r=>{if(!ac.signal.aborted&&r.month===month)set(r)})
+   .then(r=>{
+    if(r.month!==month)throw Error();
+    if(!ac.signal.aborted)set({...r,forDay:today});
+   })
    .catch(()=>{if(!ac.signal.aborted||ac.signal.reason==='timeout')setFailed(key)})
    .finally(()=>clearTimeout(timer));
   return ()=>{ac.abort();clearTimeout(timer)};
  },[month,key,today]);
- return {review:month==='integration'&&review?.day===shiftKstDay(today,-1)?review:undefined,forecast,hoursFailed:hoursFailed===key,reply:reply?.month===month?reply:undefined,available:reply?.months??[],error:failed===key,retry:()=>retry(n=>n+1)};
+ return {review:month==='integration'&&review?.day===shiftKstDay(today,-1)?review:undefined,forecast,hoursFailed:hoursFailed===key,reply:reply?.month===month&&reply.forDay===today?reply:undefined,available:reply?.months??[],error:failed===key,retry:()=>retry(n=>n+1)};
 }
 const tint=(n:number)=>n>0?'up':n<0?'down':'flat';
 function Movement({n,prior}:{n:number;prior?:number}){

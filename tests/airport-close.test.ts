@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import { change, closeClock, closeHeadline, flightLines, forecastLines, reportFor, type Brief } from '../lib/airport-close';
-import { readIntegration,integrationSQL,readMonthHours,monthHoursSQL,createCloseReader, closeSQL, hoursSQL, readBrief, readForecast } from '../lib/airport-close-read';
+import { integrationHoursSQL,readIntegration,integrationSQL,readMonthHours,monthHoursSQL,createCloseReader, closeSQL, hoursSQL, readBrief, readForecast } from '../lib/airport-close-read';
 import { AIRPORT_MONTH_VERSION } from '../lib/airport-monthly-flights';
 import { dailyFlightProfile } from '../lib/airport-day-profile';
 import { dedupePhysicalFlights } from '../lib/airport-flight-dedupe';
@@ -421,6 +421,8 @@ test('T2 launch windows count complete KST days, retain the baseline and weight 
   }
  }
  assert.equal(await readIntegration(client,'2026-12-17'),null);
+ const rangePlan=db.prepare('EXPLAIN QUERY PLAN '+integrationHoursSQL(2)).all('2026-12-01','2026-12-02');
+ assert.match(JSON.stringify(rangePlan),/COVERING INDEX airport_passenger_forecast_month_idx.*target_date=.*terminal=/);
  const first=await readIntegration(client,'2026-12-18');
  assert.equal(first?.windows[0]?.days,1);
  const result=await readIntegration(client,'2026-12-22');

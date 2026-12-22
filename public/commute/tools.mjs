@@ -490,10 +490,12 @@ document.addEventListener('input',ev=>{
 if(loadingData){
  const stop=setTimeout(()=>finish(null),8000);
  function finish(value){
-  clearTimeout(stop);window.removeEventListener('message',refresh);loadingData=false;
+  clearTimeout(stop);loadingData=false;
+  // A slow response can still arrive after the retry button appears.
+  if(value)window.removeEventListener('message',refresh);
   if(!value){
    if(page==='store')$('#shiftReview').innerHTML=storeSummary();
-   else drawCurrency();
+   else if(page==='brief')drawCurrency();
    return;
   }
   if(entry==='store'){

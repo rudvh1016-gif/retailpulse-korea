@@ -244,6 +244,10 @@ test('yesterday MTD and T2 integration share the report without leaking scope or
  expect(text).not.toMatch(/전월 대비|T1|전주 대비/);
  expect(reads).toBe(1);
  await dialog.locator('.kr-back').click();await dialog.locator('.kr-back').click();
+ await dialog.locator('.kr-integration').click();
+ await expect(dialog.locator('.kr-hero')).toContainText('12편');
+ await dialog.locator('.kr-back').click();
+ expect(reads).toBe(1);
  await dialog.locator('.sand').click();
  await expect(dialog.locator('.kr-period strong')).toHaveText('12월 21일 MTD');
  await expect(dialog.locator('.kr-period span')).toHaveText('11월 마감 대비');
