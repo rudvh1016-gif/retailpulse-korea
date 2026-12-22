@@ -226,7 +226,7 @@ for(const width of [390,1440])test(`tomorrow shows only comparable terminal fore
  await expect(card.getByRole('heading',{name:'내일 근무 브리핑',exact:true})).toBeVisible();
  await expect(card).toContainText('11:00–12:00');await expect(card).toContainText('13:00–14:00');
  await expect(card).toContainText('12:00–13:00');await expect(card).not.toContainText('10:00–11:00');await expect(card).not.toContainText('15:00–16:00');await expect(card).toContainText('매장 방문객 예측 아님');
- await expect(card.getByText('한산한 시간에는 재고 확인과 진열 정리를 준비하세요',{exact:true})).toBeVisible();
+ await expect(card.getByText('예상 출국객이 적은 시간에 재고를 확인하고 진열을 정리하세요',{exact:true})).toBeVisible();
  await page.getByTestId('shift-briefing').getByRole('button',{name:'설정 변경',exact:true}).click();
  await page.getByTestId('shift-settings').getByRole('combobox',{name:'터미널',exact:true}).selectOption('T1');
  await page.getByTestId('shift-settings').getByRole('button',{name:'저장하고 보기',exact:true}).click();

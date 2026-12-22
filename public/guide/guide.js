@@ -95,7 +95,7 @@ function showHour(index) {
   $("#when").textContent = span;
   $("#people").textContent = fmt(count) + "명";
   $("#hour-diff").textContent = note;
-  $("#busiest").textContent = index === peak ? "가장 붐비는 시간" : "가장 붐비는 " + peak + "시로 이동";
+  $("#busiest").textContent = index === peak ? "출국객 최다 시간" : "출국객 최다 " + peak + "시로 이동";
   $("#busiest").disabled = index === peak;
   $("#earlier").disabled = index === 0;
   $("#later").disabled = index === 23;
@@ -119,7 +119,7 @@ function select(n) {
   let r = times[n],
     m = Math.max(...r),
     i = r.indexOf(m);
-  $("#area").textContent = ["공항 전체", "T1 (탑승동 포함)", "T2"][n] + " · 예상 피크";
+  $("#area").textContent = ["공항 전체", "T1 (탑승동 포함)", "T2"][n] + " · 예상 최다 시간";
   $("#hour").textContent = time(i) + " – " + time(i + 1);
   $("#count").textContent = fmt(m) + "명";
   bars($(".large"), n);

@@ -935,7 +935,7 @@ function InsightsView({ lang, selected, setSelected }: { lang: Lang; selected: A
           what={localText(lang, { ko: "인천공항 과거 출국 여객 통계에서 각 터미널이 차지한 비율입니다.", en: "The share of all Incheon departures handled by each terminal.", zh: "各航站楼在仁川机场全部出境旅客中所占的比例。", ja: "仁川空港の全出国者のうち各ターミナルが占める割合です。" })}
           high={localText(lang, { ko: "그 터미널로 출국 수요가 더 몰렸다는 뜻입니다.", en: "More departure demand was concentrated at that terminal.", zh: "表示出境需求更集中于该航站楼。", ja: "その ターミナルに出国需要がより集中したことを意味します。" })}
           source={localText(lang, { ko: "인천국제공항공사 공식 월별 통계", en: "Incheon International Airport Corporation monthly statistics", zh: "仁川国际机场公社官方月度统计", ja: "仁川国際空港公社 公式月次統計" })}
-          why={localText(lang, { ko: "이용할 터미널이 최근 더 붐비는 쪽인지 미리 가늠할 수 있습니다.", en: "It tells you in advance whether your terminal is the busier one lately.", zh: "可提前判断您将使用的航站楼近期是否更为繁忙。", ja: "利用するターミナルが最近混んでいる側かを事前に把握できます。" })}
+          why={localText(lang, { ko: "최근 터미널별 출국객 비율을 비교할 수 있습니다.", en: "Compare recent departure shares by terminal.", zh: "可比较近期各航站楼的出境旅客占比。", ja: "最近のターミナル別の出国者の割合を比較できます。" })}
         />
         <div className="compare-bars">
           <div><span>T1</span><i style={{ width: `${100 - recentT2Share}%` }} /><b>{formatDisplayInteger(100 - recentT2Share, lang)}%</b></div>

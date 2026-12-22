@@ -127,5 +127,5 @@ export function CommuteChart({recent}:{recent:DutyFreeRecent}){
   document.head.append(script);
   return ()=>{stopped=true;script.remove();chart?.destroy();};
  },[recent]);
- return <div className="home6"><div ref={target}/><button type="button" className="kr-link" onClick={()=>openTool('brief',{...pick.current,recent})}>달러 계산기 열기<GlanceIcon name="right" size={16}/></button></div>;
+ return <div className="home6" role="group" aria-label={`${recent.start.replaceAll("-", "/")} ~ ${recent.end.replaceAll("-", "/")} KST · KRW / USD`}><div ref={target}/><button type="button" className="kr-link" onClick={()=>openTool('brief',{...pick.current,recent})}>달러 계산기 열기<GlanceIcon name="right" size={16}/></button></div>;
 }

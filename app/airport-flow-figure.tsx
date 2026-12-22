@@ -13,7 +13,7 @@ import { AirportSceneModel } from './airport-scene-model';
 const copy = {
   past: { ko: "지난 시간대", en: "Elapsed hours", zh: "已过时段", ja: "経過した時間帯" },
   ahead: { ko: "남은 시간대", en: "Hours ahead", zh: "剩余时段", ja: "残りの時間帯" },
-  peak: { ko: "피크", en: "Peak", zh: "高峰", ja: "ピーク" },
+  peak: { ko: "최다", en: "Peak", zh: "高峰", ja: "ピーク" },
   unit: { ko: "명", en: "", zh: "人", ja: "人" },
   concept: { ko: "공항 그림은 개념 모형이며 막대 높이는 공식 예상 승객 수입니다.", en: "The airport image is conceptual; bar heights show official forecast passengers.", zh: "机场图像是概念模型；柱高表示官方预测旅客数。", ja: "空港の図は概念模型です。柱の高さは公式予測旅客数です。" },
 } as const;
