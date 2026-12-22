@@ -203,3 +203,21 @@ test('A1 accepts only the exact private glance evidence attached by the producer
   await f.check();
   assert.deepEqual(await f.open(),[]);
 });
+
+test('standby must match the entire independently published aggregate while the official schedule stays selected',async t=>{
+ const f=await fixture(t);
+ const a=f.summary.airport;
+ const expected=structuredClone(a.scheduledBriefing);
+ a.scheduledBriefing.basis='OFFICIAL_DEPARTURE_SCHEDULE';
+ a.scheduled[0].flights=45;
+ for(const bad of [{serviceDateKst:'2026-12-15'},{capped:true},{scheduled:[]},{ranking:{}},{basis:'OFFICIAL_DEPARTURE_SCHEDULE'}]){
+  a.standbySchedule={...expected,...bad};
+  assert.equal((await f.check()).remaining,1);
+  assert.deepEqual(await f.open(),[schedule]);
+ }
+ a.standbySchedule=expected;
+ assert.equal((await f.check()).remaining,0);
+ assert.equal(a.scheduled[0].flights,45);
+ assert.equal((await f.check()).remaining,0);
+ assert.equal(f.db.raw.prepare('SELECT count(*) n FROM operational_incident_events').get().n,14);
+});

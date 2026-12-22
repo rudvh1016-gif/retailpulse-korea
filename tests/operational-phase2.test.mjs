@@ -496,6 +496,11 @@ approvedCanonicalPatches["app/airport-live-signals.tsx"].unshift(
   ["ko: \"출국객 최다\", en", "ko: \"오늘 피크\", en"],
   ["ko: \"출국객 최다 · 공식", "ko: \"오늘 피크 · 공식"],
 );
+// Only two insertions for the owner's standby recovery check. Keep all original hashes.
+approvedCanonicalPatches['app/api/live/summary/route.ts'].unshift(
+  ["  // Keep the standby aggregate independently verifiable without replacing the official display.\n  const standby = dayRelation === 'TODAY' && hasOfficialSchedule && partialSchedule.length > 0 && partialSchedule.length <= 2000\n    ? summarizeScheduledBriefing(partialSchedule, serviceDate, lookupAirline) : null;\n", ''],
+  ["      ...(standby?.scheduled.length ? { standbySchedule: standby } : {}),\n", ''],
+);
 function protectedUiBytes(file){
  const bytes=readFileSync(file);if(!approvedCanonicalPatches[file])return bytes;
  let source=bytes.toString('utf8');
