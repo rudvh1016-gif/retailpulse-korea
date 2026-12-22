@@ -78,12 +78,21 @@ export class WaitAlerts {
  private remove(id:string,sub:string){
   this.sql.exec('DELETE FROM devices WHERE id=? AND sub=?',id,sub);
  }
+ // Fixed one-minute windows stay in insertion order. Evict on the next
+ // request or existing alarm, including on an otherwise idle object.
+ private expireLimits(now:number){
+  for(const [key,record] of this.recent){
+   if(record.until>now)break;
+   this.recent.delete(key);
+  }
+ }
  private async deliver(sub:Device,message:string){
   try{return await sendPush(sub,message,this.keys);}catch{return 503;}
  }
  async fetch(request:Request){
-  if(request.method==='GET')return reply({key:this.keys.publicKey});
   const now=Date.now();
+  this.expireLimits(now);
+  if(request.method==='GET')return reply({key:this.keys.publicKey});
   const client=hash(request.headers.get('cf-connecting-ip')??'local');
   const rate=this.recent.get(client);
   if(rate&&now<rate.until){if(++rate.n>50)return reply({},429);}
@@ -124,6 +133,7 @@ export class WaitAlerts {
  }
  async alarm(){
   const storage=this.state.storage,now=Date.now();
+  this.expireLimits(now);
   await storage.setAlarm(now+tick);
   this.sql.exec('DELETE FROM devices WHERE expires<=?',now);
   if(!this.sql.exec('SELECT 1 FROM devices LIMIT 1').toArray().length){
