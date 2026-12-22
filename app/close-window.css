@@ -78,7 +78,7 @@ dialog.kr-modal::backdrop{background:#10203b66}
 .kr-settings [aria-checked=true] i{background:#0875f6}.kr-settings [aria-checked=true] i:after{transform:translateX(19px)}.kr-settings .kr-renew{color:var(--blue);font-size:14px}
 @media(max-width:600px){dialog.kr-modal{border-radius:0;width:100%}dialog.kr-modal[data-sheet=true]{margin:auto auto 0;border-radius:24px 24px 0 0}.kr-modal .kr-page{height:100dvh}}
 @media(max-width:359px),(max-height:740px){.kr-modal .kr-scroll{padding:9px 11px 0}.kr-modal .kr-card{padding:11px 13px}.kr-card :is(th,td){font-size:13px;height:35px}.kr-modal .kr-hero{padding:6px 12px}.kr-modal .kr-hero strong{font-size:21px}.kr-modal .kr-hero b{font-size:13px}.kr-hero :is(.kr-note,.kr-bag){max-width:50px;max-height:66px}.kr-modal .kr-cta{min-height:46px;margin:9px 11px}.kr-modal .kr-period select,.kr-modal .kr-text p{font-size:14px}.kr-period span,.kr-modal small,.kr-modal .kr-fine{font-size:12px}.k-home .ac-first .inktitle{font-size:14px}.k-home button.kr-bell{font-size:12px;padding:7px}.k-home .k-waits .k-heading{font-size:15px;gap:0}.kr-settings .kr-hero strong{font-size:17px}.kr-settings .kr-hero .kr-pass{width:64px;height:85px}.kr-settings .kr-hero{min-height:106px}#airport-insight-tab-briefing>span{font-size:12px;gap:1px}#airport-insight-tab-briefing .inkstar{width:16px}}
-:root[data-theme=dark] dialog.kr-modal{--track:#56677f;--card:#192231;--ink:#f1f6ff;--bg:#10151d;--sky:#19324f;--sand:#382f29;--mint:#1a3839;--line:#324156;--muted:#aec1d5;--blue:#75b6ff;--red:#ff94a2}:root[data-theme=dark] .k-home button.kr-bell{background:#273648;color:#d4deec}:root[data-theme=dark] .k-home button.kr-bell[data-on=true]{background:#17335b;color:#86c0ff}
+:root[data-theme=dark] dialog.kr-modal{--track:#56677f;--card:#222f42;--ink:var(--kt-text);--bg:var(--kt-surface);--sky:#19324f;--sand:#382f29;--mint:#1a3839;--line:var(--kt-rule);--muted:var(--kt-dim);--blue:var(--kt-link);--red:var(--kt-red)}:root[data-theme=dark] .k-home button.kr-bell{background:#273648;color:#d4deec}:root[data-theme=dark] .k-home button.kr-bell[data-on=true]{background:#17335b;color:#86c0ff}
 @media(prefers-reduced-motion:no-preference){.kr-reveal,.kr-page,.kr-choice{animation:kr-in .2s ease-out}.kr-choice{animation-duration:.25s}.kr-settings [data-on=true] i{animation:kr-in .24s ease-out}@keyframes kr-in{from{opacity:.46;transform:translateY(8px)}to{opacity:1;transform:none}}}
 @media(prefers-reduced-motion:reduce){.kr-modal *,.kr-modal :after{transition:none!important}}
 
@@ -208,3 +208,16 @@ dialog.kr-modal::backdrop{background:#10203b66}
  .kr-modal .kr-month-routes td{height:43px}
  .kr-modal .kr-hour-report>button{font-size:15px}
 }
+
+.kr-modal .kr-integration{background:var(--mint)}
+.kr-choice .kr-integration span{font-size:clamp(14px,4vw,17px);font-weight:700;word-break:keep-all;line-height:1.35}
+.kr-choice .kr-integration small{font-size:clamp(11px,3.1vw,14px);font-weight:550;white-space:nowrap}
+.kr-choice:has(.kr-integration) .kr-option{gap:6px;padding:6px 12px}
+.kr-choice:has(.kr-integration) .kr-option i{height:74px;width:56px}
+.kr-compare-dates{display:flex;justify-content:space-around;gap:8px;background:var(--card);padding:2px 12px 12px;color:var(--muted);font-size:13px}
+.kr-compare-dates span{flex:1;text-align:center;border-radius:12px;padding:6px;background:var(--bg)}
+.kr-compare-dates span:last-child{background:var(--mint)}
+.kr-compare-dates b{display:block;font-size:16px;color:var(--ink);white-space:nowrap}
+.kr-cohort small{display:block;color:var(--muted)}
+.kr-cohort p{font-size:14px;line-height:1.55;word-break:keep-all;margin:8px 0 0}
+@media(max-width:359px){.kr-choice:has(.kr-integration){padding-inline:10px}.kr-choice:has(.kr-integration) .kr-option i{width:42px;height:64px}}

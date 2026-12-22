@@ -92,7 +92,7 @@ export default async function RootLayout({
             name: "KORETAIL",
             alternateName: "코리테일",
             url: siteOrigin,
-            logo: { "@type": "ImageObject", url: socialImage.url, width: socialImage.width, height: socialImage.height },
+            logo: { "@type": "ImageObject", url: `${siteOrigin}/icon-512-20261216.png`, width: 512, height: 512 },
           },
           inLanguage: ["ko-KR", "en", "zh-CN", "ja-JP"],
           description: shareDescription,

@@ -3,7 +3,7 @@ import { CONTENT_API_ROBOTS_TAG } from '../../../../lib/crawl-policy';
 import { closeClock } from '../../../../lib/airport-close';
 import {closePair} from '../../../../lib/close-window';
 import {kstDayOf,shiftKstDay} from '../../../../lib/kst';
-import { cachedMonthHours, createCloseReader } from '../../../../lib/airport-close-read';
+import { readIntegration, cachedMonthHours, createCloseReader } from '../../../../lib/airport-close-read';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,6 +15,11 @@ export async function GET(request: Request) {
   const headers = { 'x-robots-tag': CONTENT_API_ROBOTS_TAG, 'cache-control': 'no-store' };
   try {
     const query=new URL(request.url).searchParams;
+    if(query.get('view')==='t2-integration'){
+      const reply=await readIntegration((await getDb()).$client,kstDayOf(now.toISOString()),request.url);
+      if(!reply)return Response.json({status:'UNAVAILABLE'},{status:400,headers});
+      return Response.json(reply,{headers:{...headers,'cache-control':'private, max-age=300, must-revalidate'}});
+    }
     if(query.get('view')==='month-hours'){
       const today=kstDayOf(now.toISOString()),month=query.get('month')??'';
       const ends=closePair(today,month);

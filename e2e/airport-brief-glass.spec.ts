@@ -43,3 +43,23 @@ for(const width of [390,1440])test(`number-first today/week report stays opaque 
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
 
+test('dark ranking edges and toolbar share a canvas even on light devices',async({page})=>{
+ await page.emulateMedia({colorScheme:'light',reducedMotion:'reduce'});
+ await page.addInitScript(()=>localStorage.setItem('koretail:appearance:v1','dark'));
+ await page.route('**/api/**',route=>route.fulfill({json:{status:'UNAVAILABLE'}}));
+ for(const [path,json] of [['summary',summary],['flights',flights],['airport-months',months],['airport-passenger-stats',passengerStats]] as const)
+  await page.route(`**/api/live/${path}*`,r=>r.fulfill({json}));
+ await page.setViewportSize({width:390,height:844});
+ await page.goto('/ko?date=2026-10-19',{waitUntil:'domcontentloaded'});
+ await page.locator('.kt-compare-evidence>summary').click();
+ const ranking=page.locator('.glance-ranking').first();
+ await expect(ranking).toBeVisible();
+ const canvas=await page.locator('html').evaluate(el=>getComputedStyle(el).backgroundColor);
+ await expect(page.locator('meta[name="theme-color"]').first()).toHaveAttribute('content','#192230');
+ for(const width of [390,320,1280]){
+  await page.setViewportSize({width,height:844});
+  for(const selector of ['body','.page-shell','.glance-stage','.site-header'])await expect(page.locator(selector).first()).toHaveCSS('background-color',canvas);
+  await expect(ranking).toHaveCSS('background-color',canvas);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ }
+});

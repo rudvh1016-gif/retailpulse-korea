@@ -1,12 +1,12 @@
 :root{color-scheme:light;--kt-control:#f1f4f8}
 :root[data-theme=dark]{
  color-scheme:dark;
- --kt-page:#10151d;--kt-surface:#192230;--kt-fill:#273446;--kt-rule:#3a4a60;
- --kt-text:#f1f5fc;--kt-dim:#bccbdd;--kt-link:#85bcff;--kt-red:#ff98a4;--kt-green:#66dec0;--kt-amber:#ffcd7d;
+ --kt-surface:#192230;--kt-page:#121c29;--kt-fill:#31435a;--kt-rule:#485c76;
+ --kt-text:#f6f9ff;--kt-dim:#cbd8e9;--kt-link:#99cbff;--kt-red:#ffa5b1;--kt-green:#66dec0;--kt-amber:#ffcd7d;
  --kt-sky:#203956;--kt-rose:#482936;--kt-mint:#163c36;--kt-sand:#413427;--kt-glass:rgba(23,32,46,.96);
- background:var(--kt-page);color:var(--kt-text);
+ background:var(--kt-surface);color:var(--kt-text);
 }
-:root[data-theme=dark] body{background:var(--kt-page);color:var(--kt-text)}
+:root[data-theme=dark] body{background:var(--kt-surface);color:var(--kt-text)}
 :root[data-theme=dark] :is(input,select,textarea,.app nav.bottom-nav.glass-nav){color-scheme:dark}
 :root[data-theme=dark] ::placeholder{opacity:1;color:var(--kt-dim)}
 .app .kt-appearance{border:1px solid var(--kt-rule,#e4eaf1);background:var(--kt-surface,white);border-radius:19px;padding:16px;color:var(--kt-text,#152337);font-size:17px;line-height:1.4}
@@ -16,7 +16,7 @@
 @media(max-width:420px){.app .kt-appearance button{font-size:14px;flex-direction:column;min-height:58px;gap:3px}}
 @media(prefers-reduced-motion:no-preference){.app .kt-appearance button{transition:background-color .16s,color .16s,transform .16s}.app .kt-appearance button:active{transform:scale(.97)}}
 
-:root[data-theme=dark]{--kt-action:#095dca}
+:root[data-theme=dark]{--kt-action:#095dca;--kt-bar:#74afff;--kt-peak:#e3f3ff}
 :root[data-theme=dark] .focus-country-filter .preparation-country-glass{background:var(--kt-glass)}
 :root[data-theme=dark] .app .k-home .k-hero{background:linear-gradient(125deg,#162e4b,#23476d)}
 :root[data-theme=dark] .app .k-home .k-hero::before{background:none}
@@ -28,3 +28,17 @@
  :root[data-theme=dark] .app nav.glass-nav .glass-nav-indicator{background:#214572;box-shadow:inset 0 0 0 1px #416895}
  :root[data-theme=dark] .app nav.glass-nav a.active{color:#c9e6ff}
 }
+
+/* Match the edge-to-edge canvas to the white sections in the light layout.
+   Reserve the recessed colour for control tracks, never the viewport. */
+:root[data-theme=dark] .app :is(.airport-view,.airport-country-insights,.glance-stage,.more-view,.page-shell){background-color:var(--kt-surface)}
+:root[data-theme=dark] .app.lang-ko :is(.airport-view>.airport-context-nav,.airport-country-insights .country-tabs,.airport-insight-tab-nav,.kt-appearance>div){background:var(--kt-page)}
+:root[data-theme=dark] .app.lang-ko :is(.airport-context-nav,.country-tabs,#airport-glance-tabs) button:is(.active,[aria-selected=true],[aria-pressed=true]){
+ background:#204977;color:#f6faff;box-shadow:inset 0 0 0 1px #6698ca
+}
+:root[data-theme=dark] .app .airport-view [data-testid=airport-customs-news-entry]{background:var(--kt-surface);color:var(--kt-link)}
+:root[data-theme=dark] .app .more-view .install-app-button .install-action{background:var(--kt-action);color:white}
+:root[data-theme=dark] .app nav.glass-nav a:not(.active){color:var(--kt-dim)}
+:root[data-theme=dark] .app nav.glass-nav a.active{color:#eff7ff}
+:root[data-theme=dark] .app :is(.flow-meter i,.airport-rank-row .rank-meter>span,.departure-bars i){background-color:var(--kt-bar)}
+:root[data-theme=dark] .app .departure-bars button:is(:hover,[aria-pressed=true]) i{background-color:var(--kt-peak)}

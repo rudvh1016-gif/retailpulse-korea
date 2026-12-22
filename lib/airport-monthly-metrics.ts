@@ -1,4 +1,5 @@
 /** Reading prepared monthly totals must not import the collector’s airline registry. */
+export const AIRPORT_MONTH_VERSION = 2;
 export const MONTH_SCOPES = ['ALL', 'T1', 'T2', 'CONCOURSE', 'UNKNOWN'] as const;
 export type MonthScope = typeof MONTH_SCOPES[number];
 export interface MonthCounts {

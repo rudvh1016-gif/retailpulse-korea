@@ -14,11 +14,11 @@ export async function loadCommute(kind:string,recent?:DutyFreeRecent,localOnly=f
   localOnly||kind!=='store'?undefined:loadFlights(day).catch(()=>undefined),
   kind!=='brief'?null:recent??(localOnly?null:readStoredJson<unknown>('/api/live/duty-free-exchange/recent',{cache:'no-store'},7000).catch(()=>null))
  ]);
- const schedule=gateSnapshot(day,flights?.status==='OK'?flights.payload:undefined,storage);
+ const schedule=gateSnapshot(day,flights?.status==='OK'?flights.payload:undefined,kind==='store'?storage:undefined);
  const days=validDutyFreeRecent(rates)&&rates.asOfDateKst===day?rates.days:[];
  let krw=days[6]?.krwPerUsd??null,verifiedAt=days[6]?.verifiedAt??'';
  try{
-  const cache=JSON.parse(storage?.getItem(DUTY_FREE_CACHE_KEY)||'null');
+  const cache=kind==='brief'?JSON.parse(storage?.getItem(DUTY_FREE_CACHE_KEY)||'null'):null;
   if(validDutyFreeSnapshot(cache)){
    const row=dutyFreeDatedPresentation(cache,Date.now()).at(-1);
    if(row&&(!verifiedAt||Date.parse(row.verifiedAt)>Date.parse(verifiedAt))){
