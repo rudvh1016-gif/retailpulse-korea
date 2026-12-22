@@ -171,7 +171,7 @@ export function robotsAllows(robotsTxt: string, path: string, agent = "googlebot
 const INTERNAL_API_PROBES = ["/api/beta-signups", "/api/health"] as const;
 
 const TIMEOUT_MS = 20_000;
-const SHARE_LOGO_PATH = "/icon-512-20261216.png";
+const SHARE_LOGO_PATH = "/og-kori-20261222.png";
 
 export interface Check {
   name: string;
@@ -252,7 +252,7 @@ async function checkRobots(context: Context): Promise<void> {
   );
   const agents = ["Googlebot", "Yeti", "bingbot", "OAI-SearchBot", "PerplexityBot", "Claude-SearchBot",
     "facebookexternalhit", "meta-externalfetcher", "Twitterbot"];
-  const logos = [SHARE_LOGO_PATH, "/icon-192-20261216.png", "/favicon-20261216.ico", "/favicon-20261216.svg", "/favicon.ico"];
+  const logos = [SHARE_LOGO_PATH, "/icon-512-20261216.png", "/icon-192-20261216.png", "/favicon-20261216.ico", "/favicon-20261216.svg", "/favicon.ico"];
   const paths = ["/", ...expectedPaths(), ...logos];
   for (const agent of agents) {
     const blocked = paths.filter(path => !robotsAllows(body, path, agent));
@@ -403,7 +403,7 @@ function checkServiceGuide(context: Context, response: Response, head: string): 
 function checkShareTags(context: Context, path: string, head: string): void {
   const logo = context.origin + SHARE_LOGO_PATH;
   const expected = {
-    "og:image": logo, "og:image:width": "512", "og:image:height": "512",
+    "og:image": logo, "og:image:width": "1200", "og:image:height": "600",
     "twitter:image": logo, "twitter:card": "summary",
   };
   const tags = (head.match(/<meta\b[^>]*>/gi) ?? []).map(tag => ({
@@ -536,8 +536,8 @@ async function checkShareLogo(context: Context): Promise<void> {
   const png = bytes.length > 45 && bytes.subarray(0, 16).toString("hex") === "89504e470d0a1a0a0000000d49484452"
     && bytes.subarray(-12).toString("hex") === "0000000049454e44ae426082";
   const size = png ? `${bytes.readUInt32BE(16)}x${bytes.readUInt32BE(20)}` : "invalid PNG";
-  check(context, "the official logo loads as a 512x512 PNG",
-    response.status === 200 && type === "image/png" && size === "512x512",
+  check(context, "the official logo loads as a 1200x600 PNG",
+    response.status === 200 && type === "image/png" && size === "1200x600",
     `${response.status}; ${type}; ${bytes.length}B; ${size}`);
 }
 

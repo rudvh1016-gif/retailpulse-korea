@@ -30,7 +30,7 @@ const { airportTravelGuidePaths, seoLocales, seoPath, standaloneSeoSlugs, pageTi
 // builds against its isolated localhost verification origin, so hardcoding the production host
 // here would make the fixture disagree with the sitemap it is checking.
 const ORIGIN = siteOrigin;
-const logoPath = "/icon-512-20261216.png";
+const logoPath = "/og-kori-20261222.png";
 const logoBytes = readFileSync(new URL("../public" + logoPath, import.meta.url));
 
 const { DOCUMENT_LANGUAGE, HREFLANG_TAG, decodeHtmlText, robotsAllows } = await import("../lib/discoverability.ts");
@@ -76,8 +76,8 @@ function previewTags(overrides = {}) {
   return [
     `<meta property="og:image" content="${overrides.image ?? ORIGIN + logoPath}"/>`,
     '<meta property="og:image:type" content="image/png"/>',
-    `<meta property="og:image:width" content="${overrides.width ?? 512}"/>`,
-    '<meta property="og:image:height" content="512"/>',
+    `<meta property="og:image:width" content="${overrides.width ?? 1200}"/>`,
+    '<meta property="og:image:height" content="600"/>',
     `<meta name="twitter:image" content="${overrides.twitterImage ?? ORIGIN + logoPath}"/>`,
     `<meta name="twitter:card" content="${overrides.card ?? "summary"}"/>`,
     overrides.extra ?? "",
@@ -228,7 +228,7 @@ test("each sitemap page shares just the approved square logo, including static a
   for (const [target, overrides] of [
     ["/ko", { image: logoPath }], ["/ja", { twitterImage: "https://example.org" + logoPath }],
     ["/shopping-report/", { card: "summary_large_image" }],
-    [airportTravelGuidePaths[0], { width: 1200 }],
+    [airportTravelGuidePaths[0], { width: 512 }],
     ["/zh/about", { extra: '<meta property="og:image" content="/legacy.jpg"/>' }],
     ["/en/airport", { extra: "<meta property='og:image:secure_url' content='/legacy.jpg'/>" }],
   ]) {
@@ -237,16 +237,16 @@ test("each sitemap page shares just the approved square logo, including static a
   }
 });
 
-test("the logo must be a direct 200 PNG with a 512 by 512 pixel header", async () => {
+test("the logo must be a direct 200 PNG with a 1200 by 600 pixel header", async () => {
   const wrongWidth = Buffer.from(logoBytes), wrongHeight = Buffer.from(logoBytes), wrongSignature = Buffer.from(logoBytes);
-  wrongWidth.writeUInt32BE(1200, 16);
+  wrongWidth.writeUInt32BE(512, 16);
   wrongHeight.writeUInt32BE(630, 20);
   wrongSignature[0] = 0;
   for (const fault of [
     { logoStatus: 302 }, { logoType: "image/jpeg" }, { bytes: "PNGDATA" },
     { bytes: logoBytes.subarray(0, 24) }, { bytes: wrongSignature }, { bytes: wrongWidth }, { bytes: wrongHeight },
   ]) {
-    assert.ok(failing(await run(fault)).some(name => name.includes("512")));
+    assert.ok(failing(await run(fault)).some(name => name.includes("1200")));
   }
 });
 

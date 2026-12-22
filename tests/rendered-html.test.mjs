@@ -1074,7 +1074,7 @@ test("search icons and publisher identity use the single Kori logo in rendered H
   const data = Array.from(html.matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g), m=>JSON.parse(m[1]));
   const site = data.find(entry=>entry["@type"] === "WebSite");
   const url = origin + "/icon-512-20261216.png";
-  assert.equal(site.image, url);
+  assert.equal(site.image, origin + "/og-kori-20261222.png");
   assert.deepEqual(site.publisher.logo, {"@type":"ImageObject",url,width:512,height:512});
   assert.equal(site.publisher.name, "KORETAIL");
   assert.equal(site.publisher.alternateName, "코리테일");
@@ -1099,7 +1099,7 @@ for (const locale of ["ko", "en", "zh", "ja"]) {
     for (const key of ["og:image", "twitter:image"]) {
       const url = new URL(meta(key));
       assert.equal(url.origin, process.env.NEXT_PUBLIC_SITE_ORIGIN ?? "http://localhost:3000");
-      assert.equal(url.pathname, "/icon-512-20261216.png");
+      assert.equal(url.pathname, "/og-kori-20261222.png");
     }
   });
 }
@@ -1244,7 +1244,7 @@ test('Korean travel guides include canonical metadata, one H1 and FAQ answers wi
   for(const network of ['og','twitter']){
    assert.deepEqual(meta(network+':title'),[title+' | KORETAIL']);
    assert.deepEqual(meta(network+':description'),meta('description'));
-   assert.deepEqual(meta(network+':image'),[origin+'/icon-512-20261216.png']);
+   assert.deepEqual(meta(network+':image'),[origin+'/og-kori-20261222.png']);
   }
  }
  assert.equal((await renderPath('/en/airport-guides/departure-wait','en')).status,404);

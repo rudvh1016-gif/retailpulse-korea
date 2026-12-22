@@ -429,11 +429,11 @@ for(const file of ['app/layout.tsx','app/seo-config.ts']){
  approvedCanonicalPatches[file].unshift(['twitter: { card: "summary",','twitter: { card: "summary_large_image",']);
 }
 approvedCanonicalPatches['app/seo-config.ts'].unshift([
- '/icon-512-20261216.png`, width: 512, height: 512, type: "image/png"',
+ '/og-kori-20261222.png`, width: 1200, height: 600, type: "image/png"',
  '/og-kori-20261216.jpg`, width: 1200, height: 630, type: "image/jpeg"',
 ]);
 approvedCanonicalPatches['app/layout.tsx'].unshift([
- "          image: socialImage.url,\n          publisher: {\n            \"@type\": \"Organization\",\n            \"@id\": `${siteOrigin}/#publisher`,\n            name: \"KORETAIL\",\n            alternateName: \"코리테일\",\n            url: siteOrigin,\n            logo: { \"@type\": \"ImageObject\", url: socialImage.url, width: socialImage.width, height: socialImage.height },\n          },\n", '',
+ "          image: socialImage.url,\n          publisher: {\n            \"@type\": \"Organization\",\n            \"@id\": `${siteOrigin}/#publisher`,\n            name: \"KORETAIL\",\n            alternateName: \"코리테일\",\n            url: siteOrigin,\n            logo: { \"@type\": \"ImageObject\", url: `${siteOrigin}/icon-512-20261216.png`, width: 512, height: 512 },\n          },\n", '',
 ]);
 // Google and AI discovery: reverse only the exact brand, source links and structured identity edits.
 approvedCanonicalPatches["app/seo-config.ts"].unshift(

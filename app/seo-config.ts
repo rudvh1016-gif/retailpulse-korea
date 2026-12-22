@@ -24,7 +24,7 @@ export const siteOrigin = normalizeOrigin(configuredOrigin);
  * The Kori share image has a versioned URL so social
  * crawlers can fetch the new card without reusing the previous image cache.
  */
-export const socialImage = { url: `${siteOrigin}/icon-512-20261216.png`, width: 512, height: 512, type: "image/png", alt: "KORETAIL" } as const;
+export const socialImage = { url: `${siteOrigin}/og-kori-20261222.png`, width: 1200, height: 600, type: "image/png", alt: "KORETAIL" } as const;
 // Owner-approved service description for search and shared links
 export const shareDescription = "인천공항 시간대별 예상 여객과 출발편 집중시간, 국가별 여객 흐름, 주요 휴일과 도착국 면세한도를 확인하세요. 날짜·터미널별로 비교하며 공식 출처와 자료 기준일을 함께 봅니다.";
 export const seoLocales = ["ko", "en", "zh", "ja"] as const;
