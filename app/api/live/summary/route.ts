@@ -752,6 +752,9 @@ export async function summarizeLiveSummary(client: SummaryClient, clock: Summary
   const partialSchedule = dayRelation !== 'PAST' && serviceDate <= shiftKstDay(kstToday, 1) ? scheduledRows as unknown as ScheduledBriefingRow[] : [];
   const scheduledBriefing = summarizeScheduledBriefing(hasSidesSchedule ? sidesSchedule : partialSchedule, serviceDate, lookupAirline,
     hasSidesSchedule ? 'OFFICIAL_DEPARTURE_SCHEDULE' : 'PARTIAL_SCHEDULE');
+  // Keep the standby aggregate independently verifiable without replacing the official display.
+  const standby = dayRelation === 'TODAY' && hasOfficialSchedule && partialSchedule.length > 0 && partialSchedule.length <= 2000
+    ? summarizeScheduledBriefing(partialSchedule, serviceDate, lookupAirline) : null;
   const periodComparisons = Object.fromEntries(["all", "T1", "T2"].map((scope) => [scope,
     Object.fromEntries(([7, 28] as const).map((days) => {
       const baselineDate = shiftKstDay(serviceDate, -days);
@@ -961,6 +964,7 @@ export async function summarizeLiveSummary(client: SummaryClient, clock: Summary
       },
       scheduled: scheduledBriefing.scheduled,
       scheduledBriefing,
+      ...(standby?.scheduled.length ? { standbySchedule: standby } : {}),
       // FORECAST/EXPECTED passengers — semantically separate from
       // `congestion` (CURRENT/OBSERVED). Never merge these two arrays.
       passengerForecast: upcomingForecast,

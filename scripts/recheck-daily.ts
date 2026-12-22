@@ -95,8 +95,14 @@ async function matchSubway(db:D1Database, day:string, summary:PublicSummary, det
 }
 
 async function matchSchedule(db:D1Database, day:string, summary:PublicSummary) {
-  // A higher-priority official schedule is not proof that the fallback was published.
-  if ((summary.airport?.scheduledBriefing as Row)?.basis!=='PARTIAL_SCHEDULE') return false;
+  // Never use primary figures as evidence of a standby schedule.
+  const primary=summary.airport?.scheduledBriefing as Row;
+  const standby=primary?.basis==='OFFICIAL_DEPARTURE_SCHEDULE';
+  const published=standby ? summary.airport?.standbySchedule as Row : primary;
+  if (published?.basis!=='PARTIAL_SCHEDULE') return false;
+  if (standby && (primary.serviceDateKst!==day || primary.capped!==false ||
+      !Array.isArray(primary.scheduled) || !primary.scheduled.length ||
+      !isDeepStrictEqual(primary.scheduled,summary.airport?.scheduled))) return false;
   const result=await db.prepare(`SELECT terminal,COALESCE(master_flight_number,flight_number) AS operatingFlight,
     scheduled_time AS scheduledTime,weekdays,valid_from AS validFrom,valid_to AS validTo,retrieved_at AS retrievedAt,
     schema_version,quality_status,source_id FROM airport_scheduled_flights WHERE valid_from<=? AND valid_to>=?
@@ -106,8 +112,8 @@ async function matchSchedule(db:D1Database, day:string, summary:PublicSummary) {
       ['VALID','PARTIAL'].includes(String(row.quality_status)) && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(row.scheduledTime) &&
       Array.isArray(JSON.parse(row.weekdays)) && time(row.retrievedAt)<=time(summary.generatedAt))) return false;
   const expected=summarizeScheduledBriefing(result.results,day,lookupAirline);
-  return expected.scheduled.length>0 && isDeepStrictEqual(summary.airport?.scheduledBriefing,expected)
-    && isDeepStrictEqual(summary.airport?.scheduled,expected.scheduled);
+  return expected.scheduled.length>0 && isDeepStrictEqual(published,expected)
+    && (standby || isDeepStrictEqual(summary.airport?.scheduled,expected.scheduled));
 }
 
 // Re-read admission at the event INSERT. A newer failure or competing run must
@@ -201,7 +207,7 @@ export async function recheckDaily(db:D1Database, now:string, body:unknown, usag
         if(id===enrich) results[id]='ENRICHMENT_UNVERIFIED';
         if(id===enrich && (!m.storageValid || !a1.sample.some(row=>typeof row.a2_source_hash==='string' && /^[a-f0-9]{64}$/.test(row.a2_source_hash)))) continue;
       } else if (id===schedule) {
-        if ((summary.airport?.scheduledBriefing as Row)?.basis==='OFFICIAL_DEPARTURE_SCHEDULE') {
+        if ((summary.airport?.scheduledBriefing as Row)?.basis==='OFFICIAL_DEPARTURE_SCHEDULE' && !summary.airport?.standbySchedule) {
           results[id]='FALLBACK_NOT_PUBLISHED';
           continue;
         }
