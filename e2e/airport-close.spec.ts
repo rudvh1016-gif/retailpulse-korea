@@ -67,8 +67,7 @@ test('a full-day airport close leads with terminal movement and loads passengers
   await page.setViewportSize({width:320,height:680});
   const period = dialog.locator('.kr-option.sand small');
   await expect(dialog.locator('.kr-choice > button')).toHaveCount(2);
-  await expect(dialog.locator('.kr-choice')).not.toContainText('MTD');
-  await expect(period).toHaveText('7월 마감 대비 · 월 선택');
+  await expect(period).toHaveText('8/30 MTD · 월 선택');
   expect(await period.evaluate(el=>el.scrollWidth<=el.clientWidth && el.clientHeight<=parseFloat(getComputedStyle(el).lineHeight)+1)).toBe(true);
   await page.setViewportSize({width:390,height:844});
   await dialog.locator('.kr-option').first().click();
@@ -207,4 +206,45 @@ test('commute tools open without waiting for the flight and FX transports',async
    await expect(page.locator('#kr-tools-v5')).toHaveCount(0);
   }
  }finally{release()}
+});
+
+test('yesterday MTD and T2 integration share the report without leaking scope or labels',async({page})=>{
+ await page.setViewportSize({width:320,height:680});
+ await page.clock.setFixedTime(new Date('2026-12-22T10:00:00+09:00'));
+ await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async(s:string)=>document.body.dataset.copied=s}}));
+ let reads=0;
+ await page.route('**/api/**',r=>{
+  const u=new URL(r.request().url());
+  if(u.pathname.endsWith('/summary'))return r.fulfill({json:{...SUMMARY_FIXTURE,todayKst:'2026-12-22',serviceDateKst:'2026-12-22',generatedAt:'2026-12-22T01:00:00.000Z'}});
+  if(u.searchParams.get('view')==='t2-integration'){
+   reads++;
+   const w=(days:number,n:number)=>({total:days*n,days,area:[days*n,0],routes:{CN:[days*n,0,0]}});
+   return r.fulfill({json:{day:'2026-12-21',windows:[w(5,12),w(16,10)],cohort:null,
+    forecast:{day:'2026-12-21',days:[{T2:[12,6,6,6,6,6]},{T2:[10,6,6,6,6,6]}]}}});
+  }
+  return r.fulfill({json:{status:'UNAVAILABLE'}});
+ });
+ await page.goto('/ko?date=2026-12-22');
+ await page.locator('.k-home .ac-notice').first().click();
+ const dialog=page.locator('dialog.kr-modal[open]');
+ await expect(dialog.locator('.sand small')).toHaveText('12/21 MTD · 월 선택');
+ expect(reads).toBe(0);
+ await dialog.locator('.kr-integration').click();
+ await expect(dialog.locator('.kr-hero')).toContainText('12편');
+ await expect(dialog.locator('.kr-hero')).toContainText('+20.0%');
+ await expect(dialog.locator('.kr-compare-dates')).toContainText('12/17~12/21');
+ await expect(dialog.locator('.kr-tabs')).toHaveCount(0);
+ await dialog.locator('.kr-hour-report button').click();
+ await expect(dialog.locator('.kr-hour-report tbody tr')).toHaveCount(6);
+ await dialog.locator('.kr-cta').click();
+ await dialog.locator('.kr-cta').click();
+ const text=(await page.locator('body').getAttribute('data-copied'))?.replaceAll('\u00a0',' ');
+ expect(text).toContain('12/1~12/16 대비');
+ expect(text).toContain('통합 전 대비');
+ expect(text).not.toMatch(/전월 대비|T1|전주 대비/);
+ expect(reads).toBe(1);
+ await dialog.locator('.kr-back').click();await dialog.locator('.kr-back').click();
+ await dialog.locator('.sand').click();
+ await expect(dialog.locator('.kr-period strong')).toHaveText('12월 21일 MTD');
+ await expect(dialog.locator('.kr-period span')).toHaveText('11월 마감 대비');
 });

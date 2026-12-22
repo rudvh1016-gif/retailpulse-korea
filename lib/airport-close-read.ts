@@ -3,6 +3,9 @@ import { countryDayObservations } from './airport-country-day-history';
 import { AIRPORT_SIDES_VERSION } from './airport-sides';
 import { bands, type Brief, type Building, type CloseDay, type Flights, type Forecast } from './airport-close';
 import { DESTINATIONS_VERSION } from './airport-destinations';
+import {integrationDates,monthWindow,type WindowData,type IntegrationReply} from './close-window';
+import {nextFlightMonth,type AirportMonthlyRollups} from './airport-monthly-metrics';
+import {AIRPORT_MONTH_VERSION} from './airport-monthly-flights';
 import { launchDay } from './t2-integration';
 import { combine, cohortReview, tracking, closesMonth, monthLines, type Matrix, type Zones, type MonthReview } from './close-zones';
 import { kstDayBounds, shiftKstDay } from './kst';
@@ -113,8 +116,8 @@ export const monthHoursSQL=`SELECT target_date,terminal,target_start_at,target_e
  FROM airport_passenger_forecast INDEXED BY airport_passenger_forecast_month_idx
  WHERE direction='departure' AND is_aggregate=1 AND target_date>=? AND target_date<=?
  ORDER BY target_date,terminal,target_start_at LIMIT 1489`;
-export async function readMonthHours(db:Reader,end:string){
- const start=end.slice(0,8)+'01',days=Number(end.slice(-2));
+export async function readMonthHours(db:Reader,end:string,start=end.slice(0,8)+'01'){
+ const days=Number(end.slice(-2))-Number(start.slice(-2))+1;
  const data=await db.prepare(monthHoursSQL).bind(start,end).all<Hour>();
  if(!data.success||!data.results||data.results.length>1488)throw Error('MONTH_HOURS_UNAVAILABLE');
  const byDate=new Map<string,Hour[]>();
@@ -236,4 +239,90 @@ export async function readPreIntegration(db:Reader,day:string){
  const periods=keys.map(k=>dates.get(k));
  if(!periods.every((v):v is Zones=>!!v))return;
  return '통합 전 4주 같은 요일 평균 대비 · 통합 항공편\n'+cohortReview(periods[0],combine(periods.slice(1)),1,4);
+}
+
+// Each comparison segment is at most one calendar month. Only compact profiles
+// and a bounded pair of existing month snapshots are read, never raw flights.
+export const integrationSQL=`SELECT day,json_extract(payload,'$.profile') AS profile,calculated_at AS stamp
+ FROM airport_daily_composition WHERE day>=? AND day<=? ORDER BY day LIMIT 32`;
+type Segment={window:WindowData|null;hours:number[]|null;integrated?:Matrix;stamp?:string;days:number};
+async function snapshot(db:Reader,end:string){
+ const data=await db.prepare(`SELECT json_extract(payload,'$.monthlyRollups') AS value FROM airport_daily_composition
+ WHERE day IN (?,?) LIMIT 2`).bind(shiftKstDay(end,1),end).all<{value:string}>();
+ for(const row of data.results??[]){
+  try{
+   const r=JSON.parse(row.value) as AirportMonthlyRollups;
+   if(r?.version!==AIRPORT_MONTH_VERSION||r.sidesVersion!==AIRPORT_SIDES_VERSION||r.destinationsVersion!==DESTINATIONS_VERSION)continue;
+   const w=monthWindow(r.months.find(m=>m.through===end),end,'T2');
+   if(w)return w;
+  }catch{ /* Older snapshots may not contain a cross-tabulation. */ }
+ }
+ return null;
+}
+function subtract(a:WindowData,b:WindowData):WindowData|null{
+ const routes:Matrix={};
+ for(const code of new Set([...Object.keys(a.routes),...Object.keys(b.routes)])){
+  const values=[0,1,2].map(i=>(a.routes[code]?.[i]??0)-(b.routes[code]?.[i]??0));
+  if(!values.every(valid))return null;
+  routes[code]=[values[0],values[1],values[2]];
+ }
+ const total=a.total-b.total,area=a.area.map((n,i)=>n-b.area[i]);
+ return total>0&&area.every(valid)?{total,area,days:a.days-b.days,routes}:null;
+}
+async function segment(db:Reader,start:string,end:string,url?:string):Promise<Segment>{
+ const cache=url&&typeof caches!=='undefined'?(caches as CacheStorage & {default?:Cache}).default:undefined;
+ const key=new Request(new URL('/__koretail/t2-comparison-v1/'+start+'/'+end,url??'https://localhost'));
+ const cached=await cache?.match(key).catch(()=>undefined);
+ if(cached)return cached.json() as Promise<Segment>;
+ const days=Number(end.slice(-2))-Number(start.slice(-2))+1;
+ const result=await db.prepare(integrationSQL).bind(start,end).all<ZoneRow & {stamp:string}>();
+ const rows=result.results??[];
+ const zones=rows.map((row,i)=>row.day===shiftKstDay(start,i)?fromRow(row,'T2'):undefined);
+ const s:Segment={days,window:null,hours:null,stamp:rows.map(r=>r.stamp).filter(Boolean).sort().at(-1)};
+ if(result.success&&rows.length===days&&zones.every((z):z is Zones=>!!z)){
+  const {routes,integrated}=combine(zones);
+  const counts=Object.values(routes);
+  s.window={days,routes,total:sum(counts.map(sum)),area:[0,1].map(i=>sum(counts.map(v=>v[i]+v[2])))};
+  s.integrated=integrated;
+ }else{
+  // The monthly rollup retains confirmed gates even on days with unassigned flights.
+  const whole=await snapshot(db,end);
+  if(start.endsWith('-01'))s.window=whole;
+  else if(whole){
+   const before=await snapshot(db,shiftKstDay(start,-1));
+   if(before)s.window=subtract(whole,before);
+  }
+ }
+ s.hours=(await readMonthHours(db,end,start).catch(()=>null))?.T2??null;
+ if(cache)await cache.put(key,Response.json(s,{headers:{'cache-control':'public,max-age='+(s.window&&s.hours?21600:600)}})).catch(()=>{});
+ return s;
+}
+export async function readIntegration(db:Reader,today:string,url?:string):Promise<IntegrationReply|null>{
+ const dates=integrationDates(today);
+ if(!dates)return null;
+ const {start,before,launch,end}=dates;
+ const base=await segment(db,start,before,url);
+ const parts:Segment[]=[];
+ for(let from=launch;from<=end;){
+  const next=nextFlightMonth(from.slice(0,7))+'-01';
+  parts.push(await segment(db,from,next>end?end:shiftKstDay(next,-1),url));
+  from=next;
+ }
+ // Some older days have unassigned gates and no preserved 16th snapshot.
+ // A complete December rollup minus a verified remainder is still exact.
+ if(!base.window&&parts[0].window){
+  const dec=await snapshot(db,end<='2026-12-31'?end:'2026-12-31');
+  if(dec)base.window=subtract(dec,parts[0].window);
+ }
+ const days=sum(parts.map(s=>s.days));
+ const windows=parts.map(s=>s.window);
+ const current=windows.every((w):w is WindowData=>!!w)?{
+  days,total:sum(windows.map(w=>w.total)),area:[0,1].map(i=>sum(windows.map(w=>w.area[i]))),
+  routes:combine(windows).routes,
+ }:null;
+ const hours=parts.every(s=>s.hours)?bands.slice(1).map((_,i)=>sum(parts.map(s=>s.hours![i]*s.days))/days):null;
+ const cohort=base.integrated&&parts.every(s=>s.integrated)
+  ?cohortReview(combine(parts.map(s=>({routes:{},integrated:s.integrated}))),{routes:{},integrated:base.integrated},days,base.days):null;
+ return {day:end,windows:[current,base.window],forecast:{day:end,days:[{T1:null,T2:hours},{T1:null,T2:base.hours}]},
+  cohort,asOf:parts.at(-1)?.stamp};
 }

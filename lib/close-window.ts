@@ -2,10 +2,19 @@ import {formatCountChange} from './change-rate';
 import {shiftKstDay} from './kst';
 import {nextFlightMonth, type AirportFlightMonth} from './airport-monthly-metrics';
 import {bands, change, forecastLines, type Forecast, type CloseScope, type CloseDay} from './airport-close';
+import {launchDay} from './t2-integration';
+import {tracking} from './close-zones';
 import type {Matrix} from './close-zones';
 import destinations from '../config/airport-destinations.v1.json' with {type:'json'};
 
 export type WindowData={total:number;days:number;area:number[];routes:Matrix};
+export type IntegrationReply={day:string;windows:(WindowData|null)[];forecast:Forecast;cohort:string|null;asOf?:string};
+export function integrationDates(today:string){
+ const end=shiftKstDay(today,-1);
+ if(!tracking(end))return null;
+ const before=shiftKstDay(launchDay,-1);
+ return {start:launchDay.slice(0,8)+'01',before,launch:launchDay,end};
+}
 const groups:Record<string,string>=destinations.groupOf;
 const routes=[['CN','중국행'],['JP','일본행'],['US','미국행'],['EUROPE','유럽행'],['SEA','동남아행']] as const;
 export const locations=['동편·중앙','서편·중앙'];
@@ -17,7 +26,7 @@ export function monthLabel(today:string,month:string){
  const year=month.slice(0,4);
  return (year===today.slice(0,4)?'':year+'년 ')+Number(month.slice(5))+'월 마감';
 }
-export function passengerBreakdown(data:Forecast,scope:CloseScope,base:'prior'|'week',monthly=false){
+export function passengerBreakdown(data:Forecast,scope:CloseScope,base:'prior'|'week',monthly=false,integration=false){
  const [total,...intervals]=forecastLines(data,scope);
  function movement(now:number|null,before:number|null){
   const d=change(now,before);
@@ -33,7 +42,7 @@ export function passengerBreakdown(data:Forecast,scope:CloseScope,base:'prior'|'
   ?rows.reduce((a,b)=>Number(a.average)>=Number(b.average)?a:b):null;
  const biggest=rows.every(r=>r.delta.value!==null)
   ?rows.reduce((a,b)=>Math.abs(Number(a.delta.value))>=Math.abs(Number(b.delta.value))?a:b):null;
- return {rows,total,peak,biggest,delta:movement(total.now,total[base]),monthly};
+ return {rows,total,peak,biggest,delta:movement(total.now,total[base]),monthly,integration};
 }
 export function closePair(today:string,month:string){
  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)||month+'-01'>=today)return null;
@@ -100,6 +109,7 @@ export function changeLabel(n:number){
 }
 export function percent(n:number,prior:number){
  if(!(prior>0))return '—';
+ if(n===0)return '0%';
  return formatCountChange(n/prior*100,v=>v.toFixed(1)+'%');
 }
 export function reportDetail(data:ReturnType<typeof compare>){

@@ -208,3 +208,16 @@ dialog.kr-modal::backdrop{background:#10203b66}
  .kr-modal .kr-month-routes td{height:43px}
  .kr-modal .kr-hour-report>button{font-size:15px}
 }
+
+.kr-modal .kr-integration{background:var(--mint)}
+.kr-choice .kr-integration span{font-size:clamp(14px,4vw,17px);font-weight:700;word-break:keep-all;line-height:1.35}
+.kr-choice .kr-integration small{font-size:clamp(11px,3.1vw,14px);font-weight:550;white-space:nowrap}
+.kr-choice:has(.kr-integration) .kr-option{gap:6px;padding:6px 12px}
+.kr-choice:has(.kr-integration) .kr-option i{height:74px;width:56px}
+.kr-compare-dates{display:flex;justify-content:space-around;gap:8px;background:var(--card);padding:2px 12px 12px;color:var(--muted);font-size:13px}
+.kr-compare-dates span{flex:1;text-align:center;border-radius:12px;padding:6px;background:var(--bg)}
+.kr-compare-dates span:last-child{background:var(--mint)}
+.kr-compare-dates b{display:block;font-size:16px;color:var(--ink);white-space:nowrap}
+.kr-cohort small{display:block;color:var(--muted)}
+.kr-cohort p{font-size:14px;line-height:1.55;word-break:keep-all;margin:8px 0 0}
+@media(max-width:359px){.kr-choice:has(.kr-integration){padding-inline:10px}.kr-choice:has(.kr-integration) .kr-option i{width:42px;height:64px}}
