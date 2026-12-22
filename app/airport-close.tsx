@@ -409,7 +409,7 @@ export function AirportClose({scope,today}:{scope:CloseScope;today:string}){
       </button>}
      </>}
      {stats&&integration&&<section className="kr-card kr-cohort"><strong>대한항공·아시아나 운항편</strong><small>통합 전 대비 일평균 증감</small>
-      {cohort.split('\n').map((line,i)=><p key={i}>{line.replace(/([가-힣·]+) (△ )?([+\d.]+편)/g,(_,name,sign,n)=>name+'\u00a0'+(sign?'△\u00a0':'')+n)}</p>)}</section>}
+      {cohort.split('\n').map((line,i)=><p key={i}>{line.replace(/([\p{Script=Hangul}·]+) (△ )?([+\d.]+편)/gu,(_,name,sign,n)=>name+'\u00a0'+(sign?'△\u00a0':'')+n)}</p>)}</section>}
      {stats&&!passengers&&<p className="kr-fine">{integration&&<>출발편과 여객은 T2 전체 기준이에요. 기간 차이가 통합 효과만을 뜻하지는 않아요.<br/></>}{scopeNote}{!daily&&' · 구역이나 목적지 미확인 편 제외'}</p>}
      </div>
     </div>
