@@ -20,7 +20,7 @@ import type { ForecastBand } from './live-signals';
 import type { Lang } from './retailpulse-data';
 
 const labels = {
-  ko: { passengers: '출국장 예상 승객', excludes: '환승 제외', collected: '수집', people: '명', peak: '예상 피크', wait: '출국장 최장 대기', minute: '분', observed: '관측', checking: '자료 확인 중' },
+  ko: { passengers: '출국장 예상 승객', excludes: '환승 제외', collected: '수집', people: '명', peak: '예상 최다 시간', wait: '출국장 최장 대기', minute: '분', observed: '관측', checking: '자료 확인 중' },
   en: { passengers: 'Departure forecast', excludes: 'Excludes transfers', collected: 'collected', people: ' passengers', peak: 'Peak hour', wait: 'Longest waits by terminal', minute: ' min', observed: 'observed', checking: 'Checking data' },
   zh: { passengers: '出境大厅预计旅客', excludes: '不含中转', collected: '采集', people: '人', peak: '预计高峰', wait: '出境大厅最长等候', minute: '分钟', observed: '观测', checking: '数据确认中' },
   ja: { passengers: '出国場の予想旅客数', excludes: '乗継客を除く', collected: '取得', people: '人', peak: '予想ピーク', wait: '出国場の最長待ち時間', minute: '分', observed: '観測', checking: 'データ確認中' },

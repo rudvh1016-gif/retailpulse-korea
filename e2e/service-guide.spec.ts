@@ -245,7 +245,7 @@ test('the first chart compares individual hours and changes the terminal peak', 
   await chart.getByRole('button',{name:'한 시간 후'}).click();
   await expect(count).toHaveText('8,421명');
   await expect(chart.locator('#hour-diff')).toHaveText('07시보다 742명 적어요');
-  await chart.getByRole('button',{name:/가장 붐비는 7시/}).click();
+  await chart.getByRole('button',{name:/출국객 최다 7시/}).click();
   await expect(count).toHaveText('9,163명');
   await chart.getByRole('button',{name:'T1과 탑승동 예보'}).click();
   await expect(count).toHaveText('5,223명');

@@ -378,10 +378,10 @@ function usePreviousCheck(key:string,signature:string|null){
 }
 
 const tomorrowCopy={
- ko:{title:'내일 근무 브리핑',high:'가장 붐빌 시간',low:'가장 한산할 시간',pending:'예보 확인 중',empty:'비교할 공식 예보 없음',people:'명',basis:'공식 예상 출국객 · 근무 안의 1시간 단위 · 매장 방문객 예측 아님',action:'한산한 시간에는 재고 확인과 진열 정리를 준비하세요'},
- en:{title:'Tomorrow’s shift briefing',high:'Busiest hours',low:'Quietest hours',pending:'Checking forecast',empty:'No comparable official forecast',people:' people',basis:'Official departures forecast · whole hours within shift · not a store visitor forecast',action:'Plan stock checks and display tidying for quieter hours'},
- zh:{title:'明日工作简报',high:'最繁忙时段',low:'最空闲时段',pending:'正在确认预报',empty:'暂无可比较的官方预报',people:'人',basis:'官方出境旅客预测 · 班次内的整小时 · 非门店客流预测',action:'请在较空闲的时段安排检查库存和整理陈列'},
- ja:{title:'明日の勤務ブリーフィング',high:'最も混む時間帯',low:'最も空く時間帯',pending:'予報を確認中',empty:'比較できる公式予報なし',people:'人',basis:'公式の出国者数予報・勤務内の1時間単位・店舗来客数予測ではありません',action:'空いている時間帯に在庫確認と陳列の整理を準備してください'},
+ ko:{title:'내일 근무 브리핑',high:'예상 출국객 최다',low:'예상 출국객 최소',pending:'예보 확인 중',empty:'비교할 공식 예보 없음',people:'명',basis:'공식 예상 출국객 · 근무 안의 1시간 단위 · 매장 방문객 예측 아님',action:'예상 출국객이 적은 시간에 재고를 확인하고 진열을 정리하세요'},
+ en:{title:'Tomorrow’s shift briefing',high:'Most expected departures',low:'Fewest expected departures',pending:'Checking forecast',empty:'No comparable official forecast',people:' people',basis:'Official departures forecast · whole hours within shift · not a store visitor forecast',action:'Plan stock checks and display tidying when fewer passengers are expected'},
+ zh:{title:'明日工作简报',high:'预计出境人数最多',low:'预计出境人数最少',pending:'正在确认预报',empty:'暂无可比较的官方预报',people:'人',basis:'官方出境旅客预测 · 班次内的整小时 · 非门店客流预测',action:'请在预计出境人数较少的时段安排检查库存和整理陈列'},
+ ja:{title:'明日の勤務ブリーフィング',high:'予想出国者数が最多',low:'予想出国者数が最少',pending:'予報を確認中',empty:'比較できる公式予報なし',people:'人',basis:'公式の出国者数予報・勤務内の1時間単位・店舗来客数予測ではありません',action:'予想出国者数の少ない時間帯に在庫確認と陳列の整理を準備してください'},
 } satisfies Record<Lang,Record<string,string>>;
 
 function TomorrowShiftBriefing({lang,day,terminal,hours,nowIso,ownsSelectedDate,selectedSummary}:{lang:Lang;day:string;terminal:PrepTerminal;hours:BusinessHours;nowIso:string;ownsSelectedDate:boolean;selectedSummary?:LiveSummary|null}){

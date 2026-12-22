@@ -518,7 +518,7 @@ test("A5 arrival forecast replaces Seoul departure rows with compact, coverage-s
   for (const phrase of [
     "오늘 예상 입국객", "Expected arrivals today", "今日预计入境旅客", "今日の予想入国者数",
     "다음 시간대 예상 입국객", "Next-band expected arrivals", "下一时段预计入境旅客", "次の時間帯の予想入国者数",
-    "오늘 예상 입국 피크", "Expected arrival peak today", "今日预计入境高峰", "今日の予想入国ピーク",
+    "오늘 예상 입국객 최다 시간", "Expected arrival peak today", "今日预计入境高峰", "今日の予想入国ピーク",
     "서울의 특정 지역과 직접 연결되지 않는 배경 참고", "실제 서울 방문객 수 아님",
   ]) assert.match(signals, new RegExp(phrase));
   assert.doesNotMatch(`${signals}\n${airportSignals}`, /서울 소비 수요의 선행 참고 신호/);
@@ -536,7 +536,7 @@ test("airport detail UI uses editorial rows, friendly checkpoints and honest par
   assert.match(checkpoints, /friendlyCheckpointName\(row\.zone,\s*lang\)/);
   assert.match(checkpoints, /terminalRows\.map/);
   assert.match(airportSignals, /rankCurrentDepartureHallCheckpoints/);
-  assert.match(signals, /일부 시간대가 누락되어 하루 전체 합계와 피크는 표시하지 않습니다/);
+  assert.match(signals, /일부 시간대가 누락되어 하루 전체 합계와 최다 시간은 표시하지 않습니다/);
   assert.match(await read("../app/airport-gate-pillars.tsx"), /data-testid="gate-pillar-model"/);
   assert.match(css, /\.airport-composition-panel/);
   assert.match(css, /\.airport-gate-row/);

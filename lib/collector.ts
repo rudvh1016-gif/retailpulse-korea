@@ -398,7 +398,7 @@ export async function collectAirportFlightEnrichment(env: CollectorEnv): Promise
   const url = buildDataGoKrUrl(
     "https://apis.data.go.kr/B551177/statusOfAPaxFlt4DutyFree/getAPaxFlt4DutyFreeDepartures",
     env.DATA_GO_KR_SERVICE_KEY,
-    { type: "json", numOfRows: "100", pageNo: "1", searchdtCode: "S", searchDate },
+    { type: "json", numOfRows: "100", pageNo: "1", searchdtCode: "S", searchDate, searchFrom: "0000", searchTo: "2400" },
   );
   try {
     const payload = await fetchOfficialJson(url, DATA_GO_KR_LOW_CALL_POLICY);
@@ -408,6 +408,7 @@ export async function collectAirportFlightEnrichment(env: CollectorEnv): Promise
     if (!items.length) throw new Error("airport_a2_no_data");
     const retrievedAt = nowIso();
     const normalized = await Promise.all(items.map((item) => normalizeAirportFlight(item, "departure", retrievedAt, sourceId)));
+    if (normalized.some(row => kstDayOf(row.scheduledAt).replaceAll("-", "") !== searchDate)) throw new Error("airport_a2_date_mismatch");
     const statements = normalized.map((record) => env.DB?.prepare(`UPDATE airport_flights SET
         upstream_fid = COALESCE(upstream_fid, ?),
         master_flight_number = COALESCE(master_flight_number, ?),

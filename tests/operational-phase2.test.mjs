@@ -475,6 +475,27 @@ approvedCanonicalPatches["app/retailpulse-app.tsx"].unshift(
   ["import {Appearance} from './appearance';\n", ""],
   ["      <Appearance lang={lang} />\n", ""],
 );
+// Only the approved forecast wording may differ from the locked screens.
+approvedCanonicalPatches["app/live-signals.tsx"].unshift(
+  ["예상 입국객 최다 시간\", en", "예상 입국 피크\", en"],
+  [" \"예상 최다 시간\", en", " \"예상 피크\", en"],
+  [" 합계와 최다 시간은 표시하지", " 합계와 피크는 표시하지"],
+  [" \"…가 출국객 최다입니다 (", " \"…가 오늘 피크입니다 ("],
+  ["ame \"출국객 최다 07:0", "ame \"오늘 피크 07:0"],
+  ["· 오늘 최다 예상 인원의 ${s", "· 오늘 피크의 ${s"],
+  ["ko: `출국객 최다 ${ba", "ko: `오늘 피크 ${ba"],
+  ["누락 · 최다 시간 미표시\", en", "누락 · 피크 판단 안 함\", en"],
+);
+approvedCanonicalPatches["app/retailpulse-app.tsx"].unshift(
+  ["ko: \"최근 터미널별 출국객 비율을 비교할 수 있습니다.\", en: \"Compare recent departure shares by terminal.\", zh: \"可比较近期各航站楼的出境旅客占比。\", ja: \"最近のターミナル別の出国者の割合を比較できます。", "ko: \"이용할 터미널이 최근 더 붐비는 쪽인지 미리 가늠할 수 있습니다.\", en: \"It tells you in advance whether your terminal is the busier one lately.\", zh: \"可提前判断您将使用的航站楼近期是否更为繁忙。\", ja: \"利用するターミナルが最近混んでいる側かを事前に把握できます。"],
+);
+approvedCanonicalPatches["app/seo-config.ts"].unshift(
+  ["출국객과 출국객 최다 시간, 실제 ", "출국객과 피크, 실제 "],
+);
+approvedCanonicalPatches["app/airport-live-signals.tsx"].unshift(
+  ["ko: \"출국객 최다\", en", "ko: \"오늘 피크\", en"],
+  ["ko: \"출국객 최다 · 공식", "ko: \"오늘 피크 · 공식"],
+);
 function protectedUiBytes(file){
  const bytes=readFileSync(file);if(!approvedCanonicalPatches[file])return bytes;
  let source=bytes.toString('utf8');

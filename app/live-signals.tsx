@@ -456,7 +456,7 @@ const text = {
   },
   arrivalToday: { ko: "오늘 예상 입국객", en: "Expected arrivals today", zh: "今日预计入境旅客", ja: "今日の予想入国者数" },
   arrivalNext: { ko: "다음 시간대 예상 입국객", en: "Next-band expected arrivals", zh: "下一时段预计入境旅客", ja: "次の時間帯の予想入国者数" },
-  arrivalPeak: { ko: "오늘 예상 입국 피크", en: "Expected arrival peak today", zh: "今日预计入境高峰", ja: "今日の予想入国ピーク" },
+  arrivalPeak: { ko: "오늘 예상 입국객 최다 시간", en: "Expected arrival peak today", zh: "今日预计入境高峰", ja: "今日の予想入国ピーク" },
   arrivalUnit: { ko: "명", en: " people", zh: "人", ja: "人" },
   arrivalSource: {
     ko: "인천공항 공식 입국 예보 · 서울의 특정 지역과 직접 연결되지 않는 배경 참고 · 실제 서울 방문객 수 아님",
@@ -551,7 +551,7 @@ export const airportTodayText = {
   },
   flights: { ko: "출발 운항", en: "Departing flights", zh: "出发航班", ja: "出発便" },
   flightsNote: { ko: "실제 운항편 기준 · 승객 수 아님", en: "Physical flights · not passengers", zh: "实际航班口径 · 非旅客人数", ja: "実運航便基準 · 旅客数ではありません" },
-  peak: { ko: "예상 피크", en: "Expected peak", zh: "预计高峰", ja: "予想ピーク" },
+  peak: { ko: "예상 최다 시간", en: "Expected peak", zh: "预计高峰", ja: "予想ピーク" },
   peakNote: { ko: "출국장 공식 예상 승객 시간대", en: "Official expected departure band", zh: "官方预计出境时段", ja: "公式予想出国時間帯" },
   unavailable: { ko: "확인 불가", en: "Unavailable", zh: "暂无法确认", ja: "確認不可" },
   // A5 daily total/peak honesty gate: shown only in place of a number when the
@@ -587,7 +587,7 @@ export const airportTodayText = {
   showAllCheckpoints: { ko: "전체 출국장 보기", en: "Show all checkpoints", zh: "查看全部出境检查口", ja: "すべての出国場を表示" },
   showLongestOnly: { ko: "가장 긴 대기만 보기", en: "Show longest wait only", zh: "仅显示最长等候", ja: "最も長い待ちのみ表示" },
   forecastTitle: { ko: "출국장 공식 예상 승객 흐름", en: "Official departure-hall passenger flow", zh: "出境大厅官方预计客流", ja: "出国場公式予想旅客の流れ" },
-  partialBody: { ko: "공식 예상 데이터의 일부 시간대가 누락되어 하루 전체 합계와 피크는 표시하지 않습니다.", en: "Some official time bands are missing, so the full-day total and peak are not shown.", zh: "部分官方时段数据缺失，因此不显示全天合计与高峰。", ja: "公式予測の一部時間帯が欠けているため、1日全体の合計とピークは表示しません。" },
+  partialBody: { ko: "공식 예상 데이터의 일부 시간대가 누락되어 하루 전체 합계와 최다 시간은 표시하지 않습니다.", en: "Some official time bands are missing, so the full-day total and peak are not shown.", zh: "部分官方时段数据缺失，因此不显示全天合计与高峰。", ja: "公式予測の一部時間帯が欠けているため、1日全体の合計とピークは表示しません。" },
   unavailableBody: { ko: "이 날짜의 공식 예상 시간대가 없습니다. 실제 출발 운항과 현재 출국장 정보는 계속 확인할 수 있습니다.", en: "No official forecast bands exist for this date. Physical departures and current checkpoints remain available.", zh: "该日期没有官方预计时段数据，仍可查看实际出发航班和当前出境区信息。", ja: "この日付の公式予測時間帯はありません。実出発便と現在の出国場情報は引き続き確認できます。" },
   rankLabel: { ko: "순위", en: "Rank", zh: "排名", ja: "順位" },
   gateColumn: { ko: "게이트", en: "Gate", zh: "登机口", ja: "ゲート" },
@@ -780,8 +780,8 @@ function localizeAirportBrief(
    * lines sit under (2026-09-13), where it is the largest thing on the
    * screen after the day's total. The queue stays a short supporting line.
    *
-   * Every line is trimmed to what it asserts. "…가 오늘 피크입니다 (4,675명)"
-   * became "오늘 피크 07:00–08:00 · 4,675명": same facts, no sentence to read
+   * Every line is trimmed to what it asserts. "…가 출국객 최다입니다 (4,675명)"
+   * became "출국객 최다 07:00–08:00 · 4,675명": same facts, no sentence to read
    * through. Nothing was removed except words — no figure, and no basis.
    *
    * Nothing here restates a grid cell. The line that used to open this list
@@ -808,7 +808,7 @@ function localizeAirportBrief(
     const nextPeople = next === null ? null : next.toLocaleString(locale, {maximumFractionDigits:0});
     const nextBand = now.nextTargetStartAt && now.nextTargetEndAt ? formatKstBand(now.nextTargetStartAt, now.nextTargetEndAt).replace(" KST", "") : null;
     const sharePart = share === null ? null : {
-      ko: `현재 시간대 · 오늘 피크의 ${share}%`, en: `This hour · ${share}% of today's peak`,
+      ko: `현재 시간대 · 오늘 최다 예상 인원의 ${share}%`, en: `This hour · ${share}% of today's peak`,
       zh: `当前时段 · 为今日高峰的${share}%`, ja: `現在の時間帯 · 本日ピークの${share}%`,
     }[lang];
     const nextPart = nextPeople === null
@@ -822,14 +822,14 @@ function localizeAirportBrief(
       const band = formatKstBand(brief.peak.targetStartAt, brief.peak.targetEndAt).replace(" KST", "");
       const people = Math.round(brief.peak.expectedPassengers).toLocaleString(locale);
       return {
-        ko: `오늘 피크 ${band} · 출국장 공식 예상 승객 ${people}명`,
+        ko: `출국객 최다 ${band} · 출국장 공식 예상 승객 ${people}명`,
         en: `Today's peak ${band} · ${people} officially expected`,
         zh: `今日高峰 ${band} · 官方预计${people}人`,
         ja: `本日ピーク ${band} · 公式予想${people}人`,
       }[lang];
     }
     if (brief.forecastCoverage === "PARTIAL") {
-      return { ko: "공식 예상 승객 일부 누락 · 피크 판단 안 함", en: "Some official bands missing · no peak inferred", zh: "部分官方时段缺失 · 不判断高峰", ja: "公式予想の一部が欠落 · ピークは判断しません" }[lang];
+      return { ko: "공식 예상 승객 일부 누락 · 최다 시간 미표시", en: "Some official bands missing · no peak inferred", zh: "部分官方时段缺失 · 不判断高峰", ja: "公式予想の一部が欠落 · ピークは判断しません" }[lang];
     }
     // Stale collection is named as KORETAIL's lag, never as the provider's
     // silence — the same distinction lib/source-period.ts draws elsewhere.

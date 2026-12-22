@@ -103,6 +103,22 @@ export function koretailChart(el,cfg){
   else if(b.hasAttribute('data-hi'))choose(+b.dataset.to);
 
  });
+ // Preview a stored rate without changing the user's selected comparison.
+ if(cfg.home && rate){
+  const tip=document.createElement('span');
+  tip.setAttribute('role','tooltip');
+  tip.style.cssText='position:absolute;top:0;max-width:100%;box-sizing:border-box;padding:4px 8px;border-radius:6px;background:var(--k6ink);color:var(--k6bg);font-size:12px;pointer-events:none;z-index:4';
+  stage.addEventListener('pointermove',ev=>{
+   if(gesture||ev.pointerType!=='mouse'||ev.buttons!==0)return;
+   const rect=stage.getBoundingClientRect(),x=ev.clientX-rect.left;
+   const i=Math.max(0,Math.min(6,Math.floor(x/rect.width*7)));
+   tip.textContent=cfg.days[i].date.replaceAll('-','/')+' · '+mark(false,i)+' KRW / USD';
+   if(!tip.isConnected)stage.append(tip);
+   const width=tip.getBoundingClientRect().width;
+   tip.style.left=Math.max(0,Math.min(rect.width-width,x-width/2))+'px';
+  });
+  for(const event of ['pointerleave','pointerdown','pointercancel','keydown'])stage.addEventListener(event,()=>tip.remove());
+ }
  function pickFrom(ev){const rect=gesture.rect;choose(Math.floor((ev.clientX-rect.left)/rect.width*7))}
  stage.addEventListener('pointerdown',ev=>{
   if(!ev.isPrimary||ev.button!==0)return;

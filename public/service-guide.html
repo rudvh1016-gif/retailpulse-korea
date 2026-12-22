@@ -122,7 +122,7 @@
           <h1>
             오늘 인천공항
             <br />
-            언제 붐빌까요?
+            출국객은 몇 명?
           </h1>
           <p>
             코리테일에서 출국장 대기시간과
@@ -189,7 +189,7 @@
                 <svg class="ic back"><use href="#arrow" /></svg>
               </button>
               <div>
-                <button id="busiest">가장 붐비는 시간</button>
+                <button id="busiest">출국객 최다 시간</button>
                 <span id="hour-diff">06시보다 1,242명 많아요</span>
               </div>
               <button id="later" aria-label="한 시간 후">
@@ -354,7 +354,7 @@
         <div class="pin stage">
           <div>
             <div class="label">터미널별 출국장 예보</div>
-            <h2>내 터미널은 언제 가장 붐빌까요?</h2>
+            <h2>내 터미널의 출국객 최다 시간은?</h2>
           </div>
           <div class="board" data-nosnippet>
             <div class="line">
@@ -367,7 +367,7 @@
             </div>
             <div class="chartbody">
               <div aria-live="polite" aria-atomic="true">
-                <small id="area">공항 전체 · 예상 피크</small>
+                <small id="area">공항 전체 · 예상 최다 시간</small>
                 <strong id="hour">07:00 – 08:00</strong>
                 <b id="count">9,163명</b>
               </div>
@@ -522,7 +522,7 @@
             <h2>
               내 근무 시간엔
               <br />
-              얼마나 붐빌까요?
+              몇 명이 출국할까요?
             </h2>
             <div class="end-actions">
               <a class="go" href="/ko?insight=briefing">
@@ -554,7 +554,7 @@
                   </h3>
                   <p>
                     터미널과 근무 시간을 저장해 두세요<br />
-                    내일 예보가 나오면 근무 중 출국객이 가장 많은 시간과 한산한 시간을 볼 수 있어요
+                    내일 예보가 나오면 근무 중 예상 출국객이 가장 많은 시간과 적은 시간을 볼 수 있어요
                   </p>
                 </div>
                 <div hidden>
@@ -612,10 +612,10 @@
                   <div id="shift-graph" aria-hidden="true"></div>
                   <div class="shift-data" aria-live="polite">
                     <div>
-                      <span>가장 붐빌 시간</span><strong id="high-time"></strong><b id="high-num"></b>
+                      <span>예상 출국객 최다</span><strong id="high-time"></strong><b id="high-num"></b>
                     </div>
                     <div>
-                      <span>가장 한산할 시간</span><strong id="low-time"></strong><b id="low-num"></b>
+                      <span>예상 출국객 최소</span><strong id="low-time"></strong><b id="low-num"></b>
                     </div>
                   </div>
                   <small class="shift-info">시간대별 예상 출국객 · 환승객 제외</small>
