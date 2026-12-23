@@ -28,6 +28,7 @@ import { CloudflareD1RestDatabase } from "../lib/d1-rest";
 import {
   attentionNotices,
   hasProductionSourceFailure,
+  dailyFlightFallback,
   PRODUCTION_SOURCE_NAMES,
   runSelectedProductionSources,
   type ProductionSourceName,
@@ -156,14 +157,16 @@ for (const result of results) {
 // Only delegate classified failures to a required successor. Keep the failed
 // attempt in D1 and the structured logs. Context and maintenance errors still fail.
 const output = process.env.GITHUB_OUTPUT;
-const handoff = output && collectionHandoff(mode, results, attempt);
+const outcomes = mode === 'daily' && attempt === 1
+  ? await dailyFlightFallback(results, env.DB, collectionNow) : results;
+const handoff = output && collectionHandoff(mode, outcomes, attempt);
 if (handoff && output) {
   const target = mode === "weather" ? issuance : kstDate(collectionNow);
   appendFileSync(output, `handoff=${handoff}\ntarget=${target}\n`);
-} else if (hasProductionSourceFailure(results)) {
+} else if (hasProductionSourceFailure(outcomes)) {
   process.exitCode = 1;
 }
-for (const notice of attentionNotices(results)) {
+for (const notice of attentionNotices(outcomes)) {
   annotate(handoff ? "warning" : notice.level, notice.title,
     handoff ? `${notice.message} — retry pending on a fresh runner` : notice.message);
 }
