@@ -234,7 +234,7 @@ test("KST target date is computed independently of runner timezone", () => {
   assert.equal(kstDate(new Date("2026-08-29T15:01:00.000Z")), "2026-08-30");
 });
 
-test("A1 request budget counts every attempt, retries a page once, and aborts before exceeding the budget", async () => {
+test("A1 request budget counts every attempt, retries the same page, and aborts before exceeding the budget", async () => {
   const good = [flight({ flightId: "KE100", scheduleDatetime: "202608300900" })];
   let calls = 0;
   const flaky = async () => {
@@ -257,13 +257,13 @@ test("A1 request budget counts every attempt, retries a page once, and aborts be
   );
   assert.equal(calls, 2);
 
-  // A page that fails twice is a real failure, not a third attempt.
+  // Three retries after the initial call exhaust the page limit.
   calls = 0;
   await assert.rejects(
     fetchA1DeparturesForDate("fixture-key", "2026-08-30", async () => { calls += 1; throw new Error("NETWORK_UND_ERR_CONNECT_TIMEOUT"); }, { sleep: noSleep }),
-    /NETWORK_UND_ERR_CONNECT_TIMEOUT/,
+    error => error.attempts === 4 && error.retryExhausted,
   );
-  assert.equal(calls, 2);
+  assert.equal(calls, 4);
 });
 
 
@@ -281,15 +281,17 @@ test("A1 does not retry permanent HTTP failures and records failure without touc
   assert.ok(writes.some(x => x.values.some(v => typeof v === "string" && v.includes("httpStatus=401"))));
 });
 
-test("A1 transient recovery waits twenty seconds without increasing its two-attempt bound", async () => {
+test("A1 transient recovery uses bounded exponential backoff", async () => {
   const { SourceFetchError } = await import("../lib/source-adapters.ts");
   const delays = []; let calls = 0;
   const result = await fetchA1DeparturesForDate("fixture-key", "2026-08-30", async () => {
-    if (++calls === 1) throw new SourceFetchError("NETWORK", undefined, "UND_ERR_CONNECT_TIMEOUT");
+    if (++calls === 1) throw new SourceFetchError("NETWORK", undefined, "UND_ERR_SOCKET");
+    if (calls === 2) throw new SourceFetchError("TIMEOUT");
+    if (calls === 3) throw new SourceFetchError("HTTP", 503);
     return pagePayload([flight({ flightId: "KE100", scheduleDatetime: "202608300900" })], 1);
   }, { sleep: async ms => { delays.push(ms); } });
-  assert.equal(result.requestsIssued, 2);
-  assert.deepEqual(delays, [20000]);
+  assert.equal(result.requestsIssued, 4);
+  assert.deepEqual(delays, [5000, 10000, 20000]);
 });
 
 test('an externally unpublished current day preserves good records and independently retains next-day schedules',async()=>{
