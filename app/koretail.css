@@ -516,6 +516,27 @@
 }
 .k-search-input { margin:16px 0; color:var(--k-ink); background:#f4f7fb; border:1px solid var(--k-line); border-radius:13px; font:inherit; font-size:16px; width:100%; padding:13px 14px; }
 .k-search-input:focus { outline:2px solid var(--k-blue); outline-offset:1px; }
+.k-lookup-date { position:relative; min-width:0; margin:16px 0 8px; }
+.k-lookup-date > svg { display:none; }
+.k-lookup-date input[type=date] {
+  box-sizing:border-box;
+  display:block;
+  min-width:0;
+  max-width:100%;
+  min-height:52px;
+  margin:0;
+  box-shadow:none;
+  font-weight:600;
+  font-variant-numeric:tabular-nums;
+}
+/* Keep the native picker and its hit area under the calendar icon. */
+@supports (-webkit-appearance:none) and (not (-moz-appearance:none)) {
+  .k-lookup-date input[type=date] { position:relative; -webkit-appearance:none; appearance:none; padding-right:48px; }
+  .k-lookup-date input::-webkit-date-and-time-value { text-align:left; margin:0; }
+  .k-lookup-date input::-webkit-datetime-edit { padding:0; }
+  .k-lookup-date input::-webkit-calendar-picker-indicator { position:absolute; right:0; width:44px; height:100%; margin:0; padding:0; opacity:0; cursor:pointer; }
+  .k-lookup-date > svg { display:block; position:absolute; right:15px; top:50%; transform:translateY(-50%); color:var(--k-blue); pointer-events:none; }
+}
 .k-results { max-height:44dvh; overflow:auto; overscroll-behavior:contain; }
 .k-sheet .k-flight {
   display:grid;

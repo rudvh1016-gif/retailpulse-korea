@@ -13,12 +13,20 @@ for(const [lang,width] of [['ko',360],['ko',390],['ko',430],['ko',1440],['en',39
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);expect(errors).toEqual([]);
 });
 
-for(const width of [390,1440])test(`airport glance keeps shared date URL and history ${width}`,async({page})=>{
+for(const width of [320,390,1440])test(`airport glance keeps shared date URL and history ${width}`,async({page})=>{
  await page.setViewportSize({width,height:900});await page.route('**/api/live/summary*',routeSummary(SUMMARY_FIXTURE));await page.goto('/ko/airport-glance?date=2026-10-01');await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
  const day=page.locator('.k-date');
  await expect(day).toHaveAttribute('data-day','2026-10-01');
  await day.click();const picker=page.locator('dialog[open] input[type=date]');
  await expect(picker).toHaveValue('2026-10-01');
+ const layout=await picker.evaluate(input=>{
+   const sheet=input.closest('dialog')!;
+   const field=input.getBoundingClientRect();
+   const row=sheet.querySelector('.k-option')!.getBoundingClientRect();
+   return {offset:Math.max(Math.abs(field.left-row.left),Math.abs(field.right-row.right)),overflow:sheet.scrollWidth-sheet.clientWidth};
+ });
+ expect(layout.offset).toBeLessThanOrEqual(1);
+ expect(layout.overflow).toBe(0);
  await picker.fill('2026-10-02');await expect(page).toHaveURL(/date=2026-10-02/);
  await expect(day).toHaveAttribute('data-day','2026-10-02');
  await page.goBack();await expect(day).toHaveAttribute('data-day','2026-10-01');
