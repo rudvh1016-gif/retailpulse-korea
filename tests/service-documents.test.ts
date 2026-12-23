@@ -163,3 +163,11 @@ test('interim facts distinguish host logs, analytics and mail without third part
   assert.doesNotMatch(await (await serviceDocument('privacy',null,'test@example.org')).text(),/Gmail/);
   assert.doesNotMatch(await (await serviceDocument('privacy',JSON.stringify(approved))).text(),/확정하지 못했습니다/);
 });
+
+test('transfer caveats anywhere in the policy keep the entire draft private',async()=>{
+  for(const field of ['processing','rights','retention','providers','overseas','logs']){
+    const html=await (await serviceDocument('privacy',JSON.stringify({...approved,[field]:'TBD'}))).text();
+    assert.match(html,/data-policy="information"/);
+    assert.doesNotMatch(html,/desk@koretail.test/);
+  }
+});
