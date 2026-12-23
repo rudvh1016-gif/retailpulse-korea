@@ -392,13 +392,14 @@ export async function collectAirportFlightEnrichment(env: CollectorEnv): Promise
     await writeSourceHealth(env.DB, sourceId, "MISSING", "DATA_GO_KR_SERVICE_KEY is not configured");
     return { status: "NEEDS_KEY", records: 0 };
   }
-  // 15134279 otherwise starts the first page three days before today.
-  // Keep one page and match A1 by scheduled departure in Korea.
+  // 15134279 returns D-3 through D+6. Its date-filtered endpoint returned
+  // successful but empty envelopes. Read one bounded window, then select
+  // today locally. Only 100 candidates may reach the existing A1 updates.
   const searchDate = kstDayOf(nowIso()).replaceAll("-", "");
   const url = buildDataGoKrUrl(
     "https://apis.data.go.kr/B551177/statusOfAPaxFlt4DutyFree/getAPaxFlt4DutyFreeDepartures",
     env.DATA_GO_KR_SERVICE_KEY,
-    { type: "json", numOfRows: "100", pageNo: "1", searchdtCode: "S", searchDate, searchFrom: "0000", searchTo: "2400" },
+    { type: "json", numOfRows: "6000", pageNo: "1" },
   );
   try {
     const payload = await fetchOfficialJson(url, DATA_GO_KR_LOW_CALL_POLICY);
@@ -407,7 +408,15 @@ export async function collectAirportFlightEnrichment(env: CollectorEnv): Promise
     const items = dataGoKrItems(root?.response?.body);
     if (!items.length) throw new Error("airport_a2_no_data");
     const retrievedAt = nowIso();
-    const normalized = await Promise.all(items.map((item) => normalizeAirportFlight(item, "departure", retrievedAt, sourceId)));
+    if (items.length > 6000 || kstDayOf(retrievedAt).replaceAll("-", "") !== searchDate) throw new Error("airport_a2_date_mismatch");
+    const today = items.filter(item => {
+      if (!item || typeof item !== "object") return false;
+      const row = item as Record<string, unknown>;
+      const stamp = row.scheduleDateTime ?? row.scheduleDatetime ?? row.scheduledAt;
+      return typeof stamp === "string" && stamp.replace(/\D/g, "").startsWith(searchDate);
+    }).slice(0, 100);
+    if (!today.length) throw new Error("airport_a2_date_mismatch");
+    const normalized = await Promise.all(today.map((item) => normalizeAirportFlight(item, "departure", retrievedAt, sourceId)));
     if (normalized.some(row => kstDayOf(row.scheduledAt).replaceAll("-", "") !== searchDate)) throw new Error("airport_a2_date_mismatch");
     const statements = normalized.map((record) => env.DB?.prepare(`UPDATE airport_flights SET
         upstream_fid = COALESCE(upstream_fid, ?),
@@ -421,6 +430,16 @@ export async function collectAirportFlightEnrichment(env: CollectorEnv): Promise
       .bind(record.upstreamFid, record.masterFlightNumber, record.codeshare, record.airlineCode, record.airportCode, record.terminal, record.sourceHash, record.physicalFlightId, record.sourceHash))
       .filter((statement): statement is D1PreparedStatement => Boolean(statement));
     const matched = env.DB && statements.length ? await runBatches(env.DB, statements) : NO_D1_WRITES;
+    if (env.DB && matched.changedRows === 0) {
+      // An unchanged match is legitimate. A page unrelated to A1 is not.
+      const pairs = normalized.map(row => [row.physicalFlightId, row.sourceHash]);
+      const existing = await env.DB.prepare(`SELECT 1 AS found FROM json_each(?) AS candidate
+        CROSS JOIN airport_flights AS flight
+        WHERE flight.physical_flight_id = json_extract(candidate.value, '$[0]')
+          AND flight.a2_source_hash = json_extract(candidate.value, '$[1]') LIMIT 1`)
+        .bind(JSON.stringify(pairs)).first();
+      if (!existing) throw new Error("airport_a2_no_match");
+    }
     const detail = `A1_PRIMARY_A2_ENRICHMENT; compared ${normalized.length}; ${describeWrites(matched)}`;
     await writeCollectorStatus(env.DB, sourceId, "SUCCESS", detail, normalized.length, matched.changedRows);
     await writeSourceHealth(env.DB, sourceId, "LIVE", detail, { retrievedAt, schemaVersion: "airport-a2-enrichment-v1" });

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {collectAirportFlightEnrichment} from '../lib/collector';
 
 
-test('A2 requests the KST scheduled day with one bounded page',async t=>{
+test('A2 requests one bounded default window and rejects empty success',async t=>{
  const calls:URL[]=[];
  t.mock.method(globalThis,'fetch',async (url:URL|string)=>{
    calls.push(new URL(String(url)));
@@ -13,12 +13,9 @@ test('A2 requests the KST scheduled day with one bounded page',async t=>{
  const result=await collectAirportFlightEnrichment({DATA_GO_KR_SERVICE_KEY:'fixture'});
  assert.equal(result.status,'ERROR');
  assert.equal(calls.length,1);
- assert.equal(calls[0].searchParams.get('searchDate'),'20270101');
- assert.equal(calls[0].searchParams.get('searchdtCode'),'S');
- assert.equal(calls[0].searchParams.get('searchFrom'),'0000');
- assert.equal(calls[0].searchParams.get('searchTo'),'2400');
+ for(const key of ['searchDate','searchdtCode','searchFrom','searchTo'])assert.equal(calls[0].searchParams.has(key),false);
  assert.equal(calls[0].searchParams.get('pageNo'),'1');
- assert.equal(calls[0].searchParams.get('numOfRows'),'100');
+ assert.equal(calls[0].searchParams.get('numOfRows'),'6000');
 });
 
 for(const [date,status] of [['20270101','SUCCESS'],['20261231','ERROR']] as const){
