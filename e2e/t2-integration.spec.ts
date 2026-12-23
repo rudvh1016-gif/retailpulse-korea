@@ -37,7 +37,9 @@ for (const width of [320,390,430,1440]) {
     await expect(toggle).toHaveAttribute('aria-haspopup','dialog');
     await toggle.press('Enter');
     await expect(box).toBeVisible();
-    await expect(box.getByRole('button',{name:'닫기'})).toBeFocused();
+    const close=box.getByRole('button',{name:'닫기'});
+    await expect(close).toBeFocused();
+    await expect(close).toHaveCSS('outline-style','none');
     await expect(box).toContainText('2번 출국장 05:00');
     await expect(box.locator('.t2-flights')).toHaveJSProperty('open',false);
     await box.locator('.t2-flights summary').click();
