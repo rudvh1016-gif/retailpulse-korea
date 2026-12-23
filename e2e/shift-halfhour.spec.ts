@@ -62,3 +62,26 @@ for(const width of [390,1440]){
   await expect(main.getByTestId('shift-comparison-week')).toHaveAttribute('data-status','READY');await expect(main.getByTestId('shift-comparison-week')).toHaveAttribute('data-baseline','4');await expect(page.getByTestId('shift-count').locator('strong')).toHaveText('5');
  });
 }
+
+test('a missing scan witness recovers without reloading, then switches from saved to live',async({page})=>{
+ await page.clock.install({time:new Date(now)});
+ await fixtures(page,true);
+ let phase:'missing'|'saved'|'live'='missing';
+ const totals={all:6,T1:0,T2:6,CONCOURSE:0},snapshot={day,retrievedAt,provisional:true};
+ await page.route('**/api/live/glance-week-reference*',route=>route.fulfill({json:{status:'READY',month:'2026-11',
+   data:{day,previousDay:'2026-10-28',passengers:{all:null,T1:null,T2:null},flights:null,selectedFlights:null,
+     ...(phase==='saved'?{retainedCardSnapshot:{...snapshot,totals}}:phase==='live'?{selectedFlights:totals,selectedFlightSnapshot:snapshot}:{})}}}));
+ await page.goto(`/ko?insight=briefing&date=${day}&terminal=T2`);
+ const brief=page.getByTestId('shift-briefing');
+ await expect(brief.getByText('자동으로 다시 조회하고 있어요')).toBeVisible();
+ await expect(brief).not.toContainText('선택일 전체 자료 확인 전');
+ phase='saved';
+ await page.clock.fastForward(121000);
+ await expect(brief.getByTestId('shift-retained')).toContainText('00:24 KST');
+ const week=brief.locator('.shift-comparisons').getByTestId('shift-comparison-week');
+ await expect(week).toHaveAttribute('data-delta','1');
+ phase='live';
+ await page.clock.fastForward(121000);
+ await expect(brief.getByTestId('shift-retained')).toHaveCount(0);
+ await expect(week).toHaveAttribute('data-delta','1');
+});

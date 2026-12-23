@@ -350,3 +350,24 @@ test('previous shift excludes other times, cancelled flights and codeshares; mis
   assert.deepEqual([...previousDestinations(prior,['JP','CN','US'])],[['JP',1],['CN',1],['US',0]]);
   assert.equal(previousDestinations({...prior,flights:{...prior.flights!,flights:[a]}},['JP']).size,0);
 });
+
+test('a failed refresh recovers the exact saved shift only with every matching departure', () => {
+  const value=input();
+  const reference=value.weekReference!;
+  reference.retainedCardSnapshot={...reference.selectedFlightSnapshot!,totals:reference.selectedFlights!};
+  reference.selectedFlights=null;
+  delete reference.selectedFlightSnapshot;
+  const saved=buildShiftBriefing(value);
+  assert.equal(saved.current.retained,true);
+  assert.equal(saved.current.total,2);
+  assert.equal(saved.comparisons.week.delta,0);
+  assert.equal(saved.comparisons.month.delta,0);
+  for (const flights of [[row('a','07:00')],[row('a','07:00'),row('b','08:00','T1','2')],
+    [row('a','07:00'),row('b','08:00','T2','250',{retrievedAt:now})]]) {
+    const changed=buildShiftBriefing({...value,flights:{...value.flights!,flights}});
+    assert.equal(changed.current.total,null);
+    assert.equal(changed.comparisons.week.delta,null);
+  }
+  reference.retainedCardSnapshot.retrievedAt=now;
+  assert.equal(buildShiftBriefing(value).current.total,null);
+});

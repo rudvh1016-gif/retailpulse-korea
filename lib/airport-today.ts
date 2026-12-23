@@ -54,6 +54,7 @@ interface AirportTodayEnv {
   A1_SHARED_REQUEST_BUDGET?: boolean;
   /** One window a day rescans even when today is already recorded; see production-runner. */
   A1_RESCAN_TODAY?: boolean;
+  A1_REFRESH_RETRY?: boolean;
 }
 
 interface A1Body {
@@ -442,7 +443,7 @@ export async function collectAirportFlightsToday(
   const maxRequests=env.A1_SHARED_REQUEST_BUDGET?Math.min(125,env.A1_MAX_REQUESTS??125):env.A1_MAX_REQUESTS;
   const reservationId=crypto.randomUUID();let issued=0;
   if(env.A1_SHARED_REQUEST_BUDGET){
-    let reserved=false;try{reserved=!!env.DB&&await reserveAirportRequestBudget(env.DB,now.toISOString(),maxRequests!,reservationId);}catch{/* Unknown budget never permits a provider request. */}
+    let reserved=false;try{reserved=!!env.DB&&await reserveAirportRequestBudget(env.DB,now.toISOString(),maxRequests!,reservationId,env.A1_REFRESH_RETRY);}catch{/* Unknown budget never permits a provider request. */}
     if(!reserved)return {status:'SKIPPED_REQUEST_BUDGET',records:0,trackedToday:0,pagesFetched:0,providerRequests:0,detail:'A1 rolling-24h reservation unavailable; providerRequests=0; last-good rows preserved'};
   }
   let failureStage: 'FETCH' | 'STORE' = 'FETCH';

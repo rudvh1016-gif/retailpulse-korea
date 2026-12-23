@@ -1,3 +1,4 @@
+import {airportRefreshDue} from './airport-refresh-retry';
 import { SEOUL_ENABLED, isSeoulOnlySource, SEOUL_DISABLED_RESULT } from "./product-scope";
 /**
  * Safe, explicitly selectable Production collection runner.
@@ -114,7 +115,12 @@ const DEFAULT_RUNNERS = {
     }
     // Native early/daily may have failed with auth/429 while this fallback waited.
     // Recheck at execution time; the shared concurrency group alone cannot stop that retry.
-    if (env.A1_EXPECTED_TARGET_DATE && await airportMidnightSourceBlocked(env.DB))
+    if (env.A1_REFRESH_RETRY) {
+      // Re-read inside production-collector after queueing. Never replay a resolved failure.
+      if (!env.DB || !env.A1_SHARED_REQUEST_BUDGET || env.A1_MAX_REQUESTS !== 125
+        || env.A1_EXPECTED_TARGET_DATE !== targetDate || !await airportRefreshDue(env.DB,now.toISOString()))
+        return { status: 'SKIPPED_RECOVERY_SOURCE_PROTECTED', records: 0, providerRequests: 0 };
+    } else if (env.A1_EXPECTED_TARGET_DATE && await airportMidnightSourceBlocked(env.DB))
       return { status: 'SKIPPED_RECOVERY_SOURCE_PROTECTED', records: 0, providerRequests: 0 };
     return collectAirportFlightsToday(env, now);
   },

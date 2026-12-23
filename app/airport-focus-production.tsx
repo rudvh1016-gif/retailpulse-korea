@@ -31,7 +31,8 @@ export function AirportFocusGlance(props:ComponentProps<typeof AirportGlance>){
  const clock=usePresentationClock(summary?.generatedAt??'1970-01-01T00:00:00Z');
  // The overview stays mounted across tabs. Share its comparison read so opening
  // a briefing does not create a second week-reference request or a second cache.
- const weekReference=usePreparedMonth<{status:string;month:string;data:GlanceWeekReference|null}>(day,`/api/live/glance-week-reference?date=${encodeURIComponent(day)}`,loaded!==undefined?day.slice(0,7):'',`${day}:${payload?.generatedAt??''}:${payload?.basis??''}`);
+ // Each completed flight read renews its witness, even when the cached timestamp is unchanged.
+ const weekReference=usePreparedMonth<{status:string;month:string;data:GlanceWeekReference|null}>(day,`/api/live/glance-week-reference?date=${encodeURIComponent(day)}`,loaded!==undefined?day.slice(0,7):'',loaded);
  const rawReference=weekReference.reply?.data;
  const safeReference=rawReference?.selectedFlightSnapshot&&payload?.basis!=='COLLECTED_FLIGHT_RECORDS'?{...rawReference,selectedFlights:null,selectedFlightSnapshot:undefined}:rawReference;
  const [preferredTerminal,setPreferredTerminal]=useState<'T1'|'T2'|'all'>('all');
