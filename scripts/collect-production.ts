@@ -88,6 +88,7 @@ const env = {
     : undefined,
   // The one window a day that refreshes today's scan rather than skipping it,
   // so gate assignments published after the early run still reach the screen.
+  A1_REFRESH_RETRY: process.env.RPK_A1_REFRESH_RETRY === "true",
   A1_RESCAN_TODAY: process.env.RPK_A1_RESCAN_TODAY === "true",
   A1_EXPECTED_TARGET_DATE: process.env.RPK_A1_EXPECTED_TARGET_DATE || undefined,
   // Only the serialized primary realtime cycle opts in to connection handoff.
@@ -197,7 +198,7 @@ if ((now.getUTCHours() + 9) % 24 === 3) {
 }
 
 // Additional user-authorized context stays in the existing runner; no duplicate scheduler.
-if (requested.includes("airport_recent") && !(mode === "daily" && attempt > 1)) {
+if (!env.A1_REFRESH_RETRY && requested.includes("airport_recent") && !(mode === "daily" && attempt > 1)) {
   try { console.log(JSON.stringify({context:'commercial_months',...await refreshCommercialMonths(env.DB)})); }
   catch { console.error(JSON.stringify({context:'commercial_months',status:'ERROR',lastGoodPreserved:true})); process.exitCode=1; }
   try { console.log(JSON.stringify({context:'airport_composition',...await collectAirportComposition(env.DB)})); }

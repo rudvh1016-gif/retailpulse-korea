@@ -1,4 +1,5 @@
 /** Existing realtime trigger, bounded SELECTs only. No provider, writes or recovery. */
+import { airportRefreshDue } from '../lib/airport-refresh-retry';
 import { failureText } from '../lib/airport-midnight-direct-recovery';
 import { CloudflareD1RestDatabase } from '../lib/d1-rest';
 import { readAirportTodayCoverage } from '../lib/airport-today-coverage';
@@ -19,6 +20,8 @@ try {
   console.log(JSON.stringify({ airportMidnightCandidate: candidate, providerRequests: 0, writes: 0 }));
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT,
     `a1_recovery_eligible=${candidate.eligible}\na1_target_date=${candidate.targetDate}\n`);
+  if (!candidate.eligible && process.env.GITHUB_OUTPUT && await airportRefreshDue(db as unknown as D1Database, nowIso))
+    appendFileSync(process.env.GITHUB_OUTPUT, `a1_refresh_date=${coverage.today}\n`);
   // A stale receipt is an operator clue only, not a verified terminal result.
   if (candidate.reason === 'INFLIGHT_LOCK' || candidate.reason === 'DAILY_ATTEMPT_ALREADY_SPENT') {
     const airportA1LockObservation = await observeAirportA1Locks(new OperationalMemory(db as unknown as D1Database), nowIso);

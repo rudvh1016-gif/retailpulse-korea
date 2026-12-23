@@ -66,6 +66,7 @@ export interface ShiftCurrent {
   basis: 'COLLECTED_FLIGHT_RECORDS' | 'OFFICIAL_DEPARTURE_SCHEDULE' | null;
   provisional: boolean;
   /** A matching complete-scan witness is required for historical comparisons. */
+  retained?: true;
   comparisonEligible: boolean;
 }
 export interface ShiftComparison {
@@ -180,6 +181,19 @@ function fullScanMatches(input: ShiftBriefingInput, rows: readonly MapFlightRow[
     && Date.parse(snapshot.retrievedAt) === at;
 }
 
+/** A failed refresh can leave a complete earlier scan intact. Its totals alone
+ * cannot certify a shift. Require every original departure from that exact run. */
+function retainedScanMatches(input: ShiftBriefingInput, rows: readonly MapFlightRow[], at: number, now: number) {
+  const {day, flights, weekReference: ref} = input;
+  const saved = ref?.retainedCardSnapshot;
+  if (!saved || !ref || !flights || ref.selectedFlights || ref.selectedCardSnapshot || ref.selectedFlightSnapshot
+    || ref.previousDay !== shiftKstDay(day, -7) || day !== kstDayOf(input.nowIso)
+    || !rows.length || rows.length > 1200 || rows.length !== flights.flights.length
+    || rows.some(row => row.retrievedAt !== saved.retrievedAt || boardingAreaOf(row) === 'UNKNOWN')) return false;
+  return fullScanMatches({...input, weekReference: {...ref, selectedFlights: saved.totals,
+    selectedFlightSnapshot: saved}}, rows, at, now);
+}
+
 /** The exact scan certifies all-day terminal totals, not retained rows, time bins or gates. */
 function witnessedWholeTerminalTotal(input: ShiftBriefingInput, window: ShiftWindow, at: number, now: number) {
   const { day, terminal, weekReference: reference } = input;
@@ -208,7 +222,8 @@ function currentShift(input: ShiftBriefingInput, window: ShiftWindow | null): Sh
   if (input.day >= kstDayOf(input.nowIso) && now - checked > FRESH_MS) return unavailableCurrent('STALE_RECORDS');
   const rows = flightRows(payload, input.day);
   if (!rows) return unavailableCurrent('INVALID_RECORDS');
-  const witnessed = fullScanMatches(input, rows, at, now);
+  const retained = retainedScanMatches(input, rows, at, now);
+  const witnessed = retained || fullScanMatches(input, rows, at, now);
   if (!rows.length && !witnessed) return unavailableCurrent('MISSING_RECORDS');
   const start = Date.parse(window.startAt), end = Date.parse(window.endAt);
   const selected: MapFlightRow[] = [];
@@ -245,6 +260,7 @@ function currentShift(input: ShiftBriefingInput, window: ShiftWindow | null): Sh
     count: maximum, ties: peakHours.length,
   } : null;
   return { status: complete ? 'READY' : 'PARTIAL', reason: complete || aggregateOnly ? null : unverified || unknownBuilding ? 'UNVERIFIED_LOCATION' : 'CURRENT_UNVERIFIED',
+    ...(retained ? {retained: true as const} : {}),
     total, confirmed: exactTotal ?? selected.length,
     ...(exact ? { airportDetailDifference: rows.length - exact.all } : {}), unverified, unknownBuilding, peak,
     destinations: aggregateOnly && exactTotal !== selected.length ? null : destinationCounts(selected, complete),
@@ -324,7 +340,7 @@ export function serializeShiftBriefing(value: ShiftBriefing): string { return JS
 export function shiftBriefingSignature(value: ShiftBriefing): string {
   const current = value.current;
   return JSON.stringify({ day: value.day, scope: value.scope, window: value.window,
-    current: { status: current.status, reason: current.reason, total: current.total,
+    current: { retained: current.retained, status: current.status, reason: current.reason, total: current.total,
       confirmed: current.confirmed, airportDetailDifference: current.airportDetailDifference, unverified: current.unverified, unknownBuilding: current.unknownBuilding,
       peak: current.peak, destinations: current.destinations, basis: current.basis, provisional: current.provisional,
       comparisonEligible: current.comparisonEligible },

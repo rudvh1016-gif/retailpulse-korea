@@ -135,7 +135,7 @@ export function shouldRecheckAirportPublication(log: string, now = new Date()): 
     && detail[1] === local.toISOString().slice(0,10) && Number(detail[2]) >= 1 && Number(detail[2]) <= 125;
 }
 
-function classifiedTransientFailure(result: ResultLine | undefined): boolean {
+export function classifiedTransientFailure(result: ResultLine | undefined): boolean {
   if (result?.status !== "ERROR" || !result.detail
     || result.detail.includes("retryDeferred=true") || result.detail.includes("row:")) return false;
   const failures = [...result.detail.matchAll(/failureClass=([A-Za-z0-9_]+)(.*?)(?=failureClass=|$)/g)];

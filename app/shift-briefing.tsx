@@ -87,7 +87,8 @@ const copy={
  detailMissing:row('공항 전체 상세 목록 {n}편 부족','Airport-wide detailed list: {n} flights missing','机场详细列表少 {n} 班','空港全体の詳細一覧：{n}便不足'),
  detailExtra:row('공항 전체 상세 목록에 {n}편 더 있음','Airport-wide detailed list: {n} extra flights','机场详细列表多 {n} 班','空港全体の詳細一覧：{n}便多い'),
  aggregateOnly:row('하루 전체 편수는 확인됐어요. 시간대별 집중 구간은 확인 전이에요','Whole-day total verified; peak hours are not yet verified','全天总航班数已确认，繁忙时段尚未确认','全日の総便数は確認済み、混雑時間帯は未確認です'),
- currentUnverified:row('선택일 전체 자료 확인 전','Selected-day coverage unverified','所选日期完整资料未确认','選択日の全体資料が未確認'),
+ retained:row('마지막으로 확인된 운항 자료','Last verified schedule','最近核实的航班数据','最終確認済みの運航情報'),
+ retrying:row('자동으로 다시 조회하고 있어요','Rechecking automatically','正在自动重试','自動で再取得しています'),
  minuteBasis:row('확인된 30분 단위 과거 자료가 없어 정확한 비교를 보류합니다.','Exact comparison is withheld without verified half-hour history.','尚无已确认的半小时历史资料，暂不进行精确比较。','確認できた30分単位の履歴がないため、正確な比較は保留します。'),
  baseline:row('비교 기준','Baseline','比较基准','比較基準'),
  included:row('포함일','Included days','计入日期','集計日数'),
@@ -126,7 +127,7 @@ function hoursText(preferences:BusinessPreferences,lang:Lang){const h=preference
 function reasonText(reason:ShiftReason|null|undefined,lang:Lang){
  return reason==='UNSUPPORTED_OVERNIGHT'?copy.overnight[lang]:reason==='UNSUPPORTED_MINUTE_HISTORY'?copy.minutes[lang]
   :reason==='MINUTE_HISTORY_MISSING'?copy.minuteMissing[lang]:reason==='BASELINE_MISSING'?copy.baselineMissing[lang]
-  :reason==='BASELINE_INVALID'?copy.baselineInvalid[lang]:reason==='PENDING'?copy.loading[lang]:copy.currentUnverified[lang];
+  :reason==='BASELINE_INVALID'?copy.baselineInvalid[lang]:reason==='PENDING'?copy.loading[lang]:copy.noComparison[lang];
 }
 
 function ShiftSettings({chooseTerminal,lang,preferences,industry,configured,onSave,onCancel,preview=false}:{chooseTerminal?:boolean;lang:Lang;preferences:BusinessPreferences;industry:IndustryId|null;configured:boolean;onSave:(preferences:BusinessPreferences,industry:IndustryId|null,slot?:ShiftSlot|null)=>void;onCancel:()=>void;preview?:boolean}){
@@ -246,6 +247,8 @@ export function ShiftBriefingView({priorCounts,chooseTerminal,lang,day,resources
  const resultRef=useRef<HTMLParagraphElement>(null);
  const difference=current?.airportDetailDifference??0;
  const detailNote=difference===0?null:(difference<0?copy.detailMissing[lang]:copy.detailExtra[lang]).replace('{n}',format(Math.abs(difference)));
+ const savedNote=current?.retained ? copy.retained[lang]+' · '+time(current.retrievedAt)+' KST' : null;
+ const retrying=current?.reason&&['CURRENT_UNVERIFIED','READ_FAILED','MISSING_RECORDS','TRUNCATED_RECORDS','STALE_RECORDS','INVALID_RECORDS'].includes(current.reason);
  const partialNote=current?.status==='PARTIAL'&&current.total!==null?copy.aggregateOnly[lang]:copy.partial[lang];
  const lastUnchanged=previousCheck?.unchanged===true&&current?.status==='READY';
  const condition=`${scopeLabel(preferences,lang)} · ${hoursText(preferences,lang)} · ${industry?industryLabels[industry][lang]:copy.unselected[lang]}`;
@@ -267,10 +270,10 @@ export function ShiftBriefingView({priorCounts,chooseTerminal,lang,day,resources
  ];
  };
  const destinationRows=routeLines(6);
- const comparisonRows:ShareDocument['lines']=[
+ const comparisonRows:ShareDocument['lines']=current?.comparisonEligible?[
   {kind:'heading',text:copy.compare[lang]},
   ...([['week',copy.week[lang]],['month',result?.comparisons.month.status==='PARTIAL'?copy.partialMonthLabel[lang]:copy.month[lang]]] as const).map(([key,label])=>{const comp=result?.comparisons[key];return {kind:'item' as const,text:`${label}: ${comp?.delta!==null&&comp?.delta!==undefined&&comp.baseline!==null?`${comp.delta>0?'+':comp.delta<0?'△ ':''}${format(Math.abs(comp.delta))}${copy.flights[lang]}${comp.percent!==null?` (${formatChangeRate(comp.percent)})`:''} · ${copy.baseline[lang]} ${format(comp.baseline)}${copy.flights[lang]} · ${comp.start}${key==='month'?`–${comp.end} · ${copy.included[lang]} ${comp.includedDates.length}/${comp.expectedDays}${copy.days[lang]}`:''}`:reasonText(comp?.reason,lang)}`};}),
- ];
+ ]:[];
  const actionRows:ShareDocument['lines']=[
   {kind:'heading',text:copy.prepare[lang]},...actions.map(action=>({kind:'item' as const,text:`${action.title}: ${action.summary}`})),
   {kind:'note',text:copy.preparationBasis[lang]},
@@ -284,6 +287,7 @@ export function ShiftBriefingView({priorCounts,chooseTerminal,lang,day,resources
   ...(current?.status==='PARTIAL'?[{kind:'note' as const,text:detailNote?`${partialNote} · ${detailNote}`:partialNote}]:[]),
   ...(lastUnchanged?[{kind:'note' as const,text:copy.unchanged[lang]}]:[]),
   ...destinationRows,...comparisonRows,...actionRows,
+  ...(savedNote?[{kind:'note' as const,text:savedNote}]:[]),
   ...sourceLines(kstMinute(current?.retrievedAt),kstMinute(current?.checkedAt),lang),
   {kind:'note',text:copy.limits[lang]},{kind:'note',text:copy.savedCopy[lang]},
   ...(preview?[]:[briefingLink(lang)]),
@@ -310,7 +314,7 @@ export function ShiftBriefingView({priorCounts,chooseTerminal,lang,day,resources
    hours:[{kind:'text',text:condition}],link:sections.link,
   },
   basis:[...sections.basis,{kind:'note',text:copy.limits.ko}],
-  warning:current?.status==='PARTIAL'?[{kind:'note',text:current.total===null?'일부 자료만 확인돼 전체 편수와 최다 시간은 미집계':partialNote},...(detailNote?[{kind:'note' as const,text:detailNote}]:[])]:[]
+  warning:savedNote?[{kind:'note',text:savedNote}]:current?.status==='PARTIAL'?[{kind:'note',text:current.total===null?'일부 자료만 확인돼 전체 편수와 최다 시간은 미집계':partialNote},...(detailNote?[{kind:'note' as const,text:detailNote}]:[])]:[]
  }:undefined;
  return <section className="shift-briefing" lang={lang} aria-labelledby={`${id}-title`} data-testid="shift-briefing" data-configured={configured}>
   <div className="shift-heading"><h2 id={`${id}-title`} data-heading="section" className="shift-title"><span className="heading-marker" aria-hidden="true"/>{copy.title[lang]}</h2>{configured&&<button type="button" className="shift-edit" onClick={()=>{setEditing(value=>!value);setSaved(false);}} aria-expanded={editing}>{editing?copy.cancel[lang]:copy.edit[lang]}</button>}</div>
@@ -331,11 +335,14 @@ export function ShiftBriefingView({priorCounts,chooseTerminal,lang,day,resources
      <p ref={resultRef} className="shift-count" data-testid="shift-count" data-empty={count===null}>{count===null?<span className="shift-no-value">{current?.status==='LOADING'||!result?copy.loading[lang]:copy.unavailable[lang]}</span>:<><strong>{format(count)}</strong><span>{copy.flights[lang]}</span></>}</p>
      <small>{copy.scheduled[lang]}{preferences.terminal==='T1'?` · ${copy.t1[lang]}`:''}</small>
      {preferences.side&&<p className="shift-data-note" data-testid="shift-area-inline">{preferences.side==='WEST'?copy.westArea[lang]:copy.eastArea[lang]} · {areaCount===null?areaReference?.current.status==='LOADING'?copy.loading[lang]:copy.unavailable[lang]:<>{areaReference?.current.status==='PARTIAL'?copy.confirmed[lang]:copy.current[lang]} <b>{format(areaCount)}{copy.flights[lang]}</b></>}</p>}
+     {savedNote&&<p className="shift-data-note" data-testid="shift-retained">{savedNote}</p>}
      {current?.status==='PARTIAL'&&<p className="shift-data-note" data-testid="shift-coverage-note">{partialNote}{detailNote&&<> · {detailNote}</>}{current.unknownBuilding>0&&<> {copy.unplaced[lang]} <b>{current.unknownBuilding}{copy.flights[lang]}</b></>}</p>}
      {current?.reason==='UNSUPPORTED_OVERNIGHT'&&<p className="shift-data-note">{copy.overnight[lang]}</p>}
      {peak&&<div className="shift-peak"><p>{copy.peak[lang]}</p><strong><span>{time(peak.startAt)}–{time(peak.endAt)}</span><span className="shift-peak-count">· {peak.count}{copy.flights[lang]}</span></strong>{peak.ties>1&&<small>{copy.tie[lang]}</small>}</div>}
     </div>
-    <div className="shift-comparisons"><h3>{copy.compare[lang]}</h3>{result?<div className="shift-comparison-pair"><ComparisonLine comparison={result.comparisons.week} lang={lang}/><ComparisonLine comparison={result.comparisons.month} lang={lang}/></div>:<p className="shift-data-note">{copy.loading[lang]}</p>}</div>
+    {retrying
+     ? <p className="shift-data-note" role="status">{copy.retrying[lang]}</p>
+     : <div className="shift-comparisons"><h3>{copy.compare[lang]}</h3>{result?<div className="shift-comparison-pair"><ComparisonLine comparison={result.comparisons.week} lang={lang}/><ComparisonLine comparison={result.comparisons.month} lang={lang}/></div>:<p className="shift-data-note">{copy.loading[lang]}</p>}</div>}
    </div>
    <section className="shift-destinations" aria-labelledby={`${id}-destinations`} data-testid="shift-destinations">
     <div className="shift-section-heading"><h3 id={`${id}-destinations`}>{copy.destinations[lang]}</h3>{leading.length===6&&<small>{copy.topSix[lang]}</small>}</div>
