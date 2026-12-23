@@ -153,6 +153,7 @@ test('airport collection outage shows the confirmed schedule and baseline withou
  const flight=page.locator('.focus-flight-metric');
  await expect(flight.locator('.focus-metric-label')).toHaveText('공식 사전 출발 일정');
  await expect(flight.locator('.focus-metric-total')).toHaveText('257편');
+ await expect(page.locator('.kt-hero-comparison > table tbody td').nth(1)).toHaveText('기준 258편');
  await expect(flight.locator('.focus-week-comparison')).toContainText('① 258편');
  await expect(flight.locator('.focus-week-basis')).toHaveAttribute('data-comparison-state','reference');
  await expect(flight.locator('.change-rate')).toHaveCount(0);
@@ -164,6 +165,24 @@ test('airport collection outage shows the confirmed schedule and baseline withou
  await expect(page.getByText('오늘 출발편의 비교 기준을 확인하지 못했습니다.',{exact:true})).toHaveCount(0);
 });
 
+
+for(const width of [320,390])test('verified same-day totals survive failed refresh at '+width,async({page})=>{
+ const retrievedAt='2026-10-19T00:45:00.000Z';
+ await page.setViewportSize({width,height:900});
+ await page.clock.setFixedTime(new Date('2026-10-19T01:00:00Z'));
+ await fixtures(page);
+ await page.route('**/api/live/summary*',route=>route.fulfill({json:{...summary,todayKst:day,dayRelation:'TODAY',
+  sources:[{sourceId:'INCHEON_FLIGHT_DETAIL',status:'ERROR',retrievedAt}]}}));
+ await page.route('**/api/live/glance-week-reference*',route=>route.fulfill({json:{status:'READY',month:'2026-10',
+  data:{...reference,selectedFlights:null,retainedCardSnapshot:{day,retrievedAt,provisional:true,totals:{...selectedFlights,all:selectedFlights.all-1,T2:selectedFlights.T2-1}}}}}));
+ await page.goto('/ko?date='+day,{waitUntil:'domcontentloaded'});
+ await page.getByRole('button',{name:'T2',exact:true}).first().click();
+ const hero=page.locator('.kt-hero-comparison');
+ await expect(hero).toContainText('09:45 KST 기준');
+ await expect(hero.locator(':scope > table tbody td').nth(1)).toHaveText('△ 8편');
+ await expect(hero.locator(':scope > table tbody td').nth(3)).toHaveText(/편$/);
+ expect(await hero.evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true);
+});
 
 test('comparison geometry guard catches visible overflow and keeps clipped spoken counts separate',async({page})=>{
  await page.setContent('<style>.focus-core-metric{width:80px}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}</style><div class="focus-core-metric"><p id="fits">① <span aria-hidden="true">+2명</span><span class="sr-only">증가 2명이라는 스크린리더 전용 긴 발화문구</span></p><p id="overflows"><span style="white-space:nowrap">VISIBLE_TEXT_MUST_NOT_ESCAPE_THE_COLUMN</span></p><p id="unclipped"><span class="sr-only" style="clip:auto">incorrectly exposed spoken count</span></p></div>');

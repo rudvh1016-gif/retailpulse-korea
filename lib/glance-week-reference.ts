@@ -34,8 +34,8 @@ export function completeGlanceProfile(payload:unknown,day:string):FlightTotals {
 interface CurrentScanRow {startedAt:string;finishedAt:string|null;status:string;detail:string|null;healthStatus:string;healthRetrievedAt:string|null}
 /** SUCCESS belongs only to the verified all-page scan. Legacy first-page
  * successes, partial/failed refreshes, old clocks and incomplete storage fail closed. */
-function currentScanWitness(day:string,row:CurrentScanRow|undefined,nowIso:string){
- if(!Number.isFinite(Date.parse(nowIso))||day!==kstDayOf(nowIso)||!row||row.status!=='SUCCESS'||row.healthStatus!=='LIVE'||row.healthRetrievedAt!==row.startedAt)return null;
+function currentScanWitness(day:string,row:CurrentScanRow|undefined,nowIso:string,health:"LIVE"|"ERROR"="LIVE"){
+ if(!Number.isFinite(Date.parse(nowIso))||day!==kstDayOf(nowIso)||!row||row.status!=='SUCCESS'||row.healthStatus!==health||row.healthRetrievedAt!==row.startedAt)return null;
  const started=Date.parse(row.startedAt),finished=Date.parse(row.finishedAt??''),now=Date.parse(nowIso);
  if(!Number.isFinite(started)||!Number.isFinite(finished)||started>finished||finished>now||kstDayOf(row.startedAt)!==day)return null;
  const detail=typeof row.detail==='string'?row.detail:'',range=/^recent (\d{4}-\d{2}-\d{2})\.\.(\d{4}-\d{2}-\d{2});/.exec(detail);
@@ -70,7 +70,8 @@ export async function readGlanceWeekReference(db:Pick<D1Database,'prepare'>,day:
   isToday?Promise.resolve().then(()=>db.prepare(`SELECT c.started_at AS startedAt,c.finished_at AS finishedAt,c.status,c.detail,
    h.status AS healthStatus,h.last_retrieved_at AS healthRetrievedAt FROM collector_runs c
    JOIN source_health h ON h.source_id=c.source_id WHERE c.source_id='INCHEON_FLIGHT_DETAIL'
-   AND c.started_at>=? AND c.started_at<=? ORDER BY c.started_at DESC LIMIT 1`)
+   AND c.started_at>=? AND c.started_at<=?
+   AND (h.status!='ERROR' OR c.started_at=h.last_retrieved_at) ORDER BY c.started_at DESC LIMIT 1`)
    .bind(new Date(`${day}T00:00:00+09:00`).toISOString(),nowIso).all<CurrentScanRow>()).catch(()=>({success:false,results:[] as CurrentScanRow[]})):Promise.resolve(null),
  ]);
  if([forecasts,transfers,profiles].some(row=>row.success===false)||(forecasts.results?.length??0)>64
@@ -90,10 +91,13 @@ export async function readGlanceWeekReference(db:Pick<D1Database,'prepare'>,day:
  const selectedPayload=payload(day),completed=completeGlanceProfile(selectedPayload,day);
  const scanRow=isToday&&scan?.success!==false&&(scan?.results?.length??0)===1?scan?.results?.[0]:undefined;
  const current=currentGlanceSnapshot(selectedPayload,day,scanRow,nowIso);
- const exactWitness=currentScanWitness(day,scanRow,nowIso);
+ // A failed refresh must not promote retained records to a live manifest.
+ // Only the exact successful run named by source_health can back the historical card.
+ const retained=scanRow?.healthStatus==='ERROR';
+ const exactWitness=currentScanWitness(day,scanRow,nowIso,retained?'ERROR':'LIVE');
  const exactTotals=exactWitness?readA1CardEvidence(exactWitness.detail,exactWitness.expected):null;
  return {day,previousDay,passengers,flights:completeGlanceProfile(payload(previousDay),previousDay),
   selectedFlights:isToday?current?.totals??null:day<kstDayOf(nowIso)?completed:null,
   ...(current?{selectedFlightSnapshot:current.snapshot}:{}),
-  ...(exactTotals&&exactWitness?{selectedCardSnapshot:{...exactWitness.snapshot,totals:exactTotals}}:{})};
+  ...(exactTotals&&exactWitness?{[retained?'retainedCardSnapshot':'selectedCardSnapshot']:{...exactWitness.snapshot,totals:exactTotals}}:{})};
 }
