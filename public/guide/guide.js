@@ -1,10 +1,24 @@
-// Cached introductions may still have plain home links.
-document.querySelectorAll('a[href="/ko"]').forEach((link) => {
-  link.href = "/ko?entry=glance";
-});
 try {
   sessionStorage.setItem("koretail:service-guide:session", "1");
 } catch {}
+// A service link (including a briefing, guide or installation link) is an
+// explicit choice to enter. Scrolling or closing the tour does not count.
+document.addEventListener("click", (event) => {
+  const link = event.target.closest("a[href]");
+  if (!link || link.origin !== location.origin || !/^\/ko(?:\/|$)/.test(link.pathname)) return;
+  for (const store of ["localStorage", "sessionStorage"]) {
+    try {
+      window[store].setItem("koretail:service-guide:entered", "1");
+      if (window[store].getItem("koretail:service-guide:entered") === "1") return;
+    } catch {}
+  }
+  // No storage: retain the old one-time handoff only on activation. Plain
+  // links in the document, copied addresses and crawler URLs stay canonical.
+  if (link.getAttribute("href") === "/ko") {
+    link.href = "/ko?entry=glance";
+    setTimeout(() => { link.href = "/ko"; }, 0);
+  }
+});
 const phoneViewport = matchMedia("(max-width:780px) and (min-height:540px)");
 const motionKey = "koretail:service-guide:motion";
 let handheld = false, vivid = false, preferVivid = true;
@@ -81,7 +95,7 @@ function showHour(index) {
   $("#when").textContent = span;
   $("#people").textContent = fmt(count) + "명";
   $("#hour-diff").textContent = note;
-  $("#busiest").textContent = index === peak ? "가장 붐비는 시간" : "가장 붐비는 " + peak + "시로 이동";
+  $("#busiest").textContent = index === peak ? "출국객 최다 시간" : "출국객 최다 " + peak + "시로 이동";
   $("#busiest").disabled = index === peak;
   $("#earlier").disabled = index === 0;
   $("#later").disabled = index === 23;
@@ -105,7 +119,7 @@ function select(n) {
   let r = times[n],
     m = Math.max(...r),
     i = r.indexOf(m);
-  $("#area").textContent = ["공항 전체", "T1 (탑승동 포함)", "T2"][n] + " · 예상 피크";
+  $("#area").textContent = ["공항 전체", "T1 (탑승동 포함)", "T2"][n] + " · 예상 최다 시간";
   $("#hour").textContent = time(i) + " – " + time(i + 1);
   $("#count").textContent = fmt(m) + "명";
   bars($(".large"), n);

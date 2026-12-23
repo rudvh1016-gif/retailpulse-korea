@@ -226,7 +226,7 @@ for(const width of [390,1440])test(`tomorrow shows only comparable terminal fore
  await expect(card.getByRole('heading',{name:'내일 근무 브리핑',exact:true})).toBeVisible();
  await expect(card).toContainText('11:00–12:00');await expect(card).toContainText('13:00–14:00');
  await expect(card).toContainText('12:00–13:00');await expect(card).not.toContainText('10:00–11:00');await expect(card).not.toContainText('15:00–16:00');await expect(card).toContainText('매장 방문객 예측 아님');
- await expect(card.getByText('한산한 시간에는 재고 확인과 진열 정리를 준비하세요',{exact:true})).toBeVisible();
+ await expect(card.getByText('예상 출국객이 적은 시간에 재고를 확인하고 진열을 정리하세요',{exact:true})).toBeVisible();
  await page.getByTestId('shift-briefing').getByRole('button',{name:'설정 변경',exact:true}).click();
  await page.getByTestId('shift-settings').getByRole('combobox',{name:'터미널',exact:true}).selectOption('T1');
  await page.getByTestId('shift-settings').getByRole('button',{name:'저장하고 보기',exact:true}).click();
@@ -319,7 +319,35 @@ test('a temporary building change preserves the saved store and sharing starts w
  await expect(scope).toContainText('서편 근무');
  const message=card.getByTestId('handoff-preview');
  await expect(message).toContainText('13:00–14:00  0편 (서편·중앙 0편)');
- await expect(message).toContainText('교대 전 탑승구 변경 여부 확인');
+ await expect(message).toContainText('교대 전 변경된 탑승구가 있는지 확인해 주세요.');
+ await expect(message).toContainText('주요 출발 목적지 · 전일 대비');
+ await expect(message).toContainText('중국행 2편 · 변동 없음');
+ await card.getByLabel('간단 전달 특이사항').fill('보관 위치 확인');
+ await expect(message).toContainText('보관 위치 확인');
+ await expect(message).toContainText('근무 시간대 출발편');
+ await expect(message).toContainText('이전 탑승구와 새 탑승구');
+ await page.evaluate(()=>{
+  Object.defineProperties(navigator,{
+   maxTouchPoints:{configurable:true,value:5},
+   canShare:{configurable:true,value:()=>true},
+   share:{configurable:true,value:async({files}:{files:File[]})=>{
+    document.body.dataset.png=files[0].type+' '+(await files[0].slice(1,4).text());
+   }}
+  });
+ });
+ await card.getByRole('button',{name:'이미지 저장'}).click();
+ const image=card.getByRole('img',{name:'이미지 미리보기'});
+ await expect(image).toBeVisible();
+ await expect.poll(()=>image.evaluate(el=>(el as HTMLImageElement).naturalWidth)).toBe(1080);
+ await card.getByRole('button',{name:'이미지 공유'}).click();
+ await expect(page.locator('body')).toHaveAttribute('data-png','image/png PNG');
+ const saved=page.waitForEvent('download');
+ await card.getByRole('link',{name:'PNG 다운로드'}).click();
+ expect((await saved).suggestedFilename()).toMatch(/\.png$/);
+ await card.getByLabel('간단 전달 특이사항').fill('보관 위치 재확인');
+ await expect(image).toHaveCount(0);
+ await card.getByLabel('주요 목적지',{exact:true}).uncheck();
+ await expect(message).not.toContainText('중국행');
  await expect(message).not.toContainText(/https?:|브리핑 열기/);
  await expect(message).not.toContainText(/07:00|15:00–|terminal=|side=|매장명/);
  const copy=card.getByRole('button',{name:'문구 복사',exact:true});
@@ -351,10 +379,12 @@ test('custom slots save only the hours on request, keep handoff private and repe
  await expect(preview).toContainText('포장');
  await page.reload();
  await page.getByTestId('shift-briefing').getByRole('button',{name:'설정 변경',exact:true}).click();
- await settings.getByRole('button',{name:'미들',exact:true}).click();
- await expect(settings.getByRole('combobox',{name:'근무 시작',exact:true})).toHaveValue('');
- await settings.getByRole('button',{name:'오픈',exact:true}).click();
- await expect(settings.getByRole('combobox',{name:'근무 시작',exact:true})).toHaveValue('07:00');
+ for(const [name,start,end] of [['미들','09:00','18:00'],['마감','12:30','21:30'],['오픈','06:30','15:30']]){
+  await settings.getByRole('button',{name,exact:true}).click();
+  await expect(settings.getByRole('combobox',{name:'근무 시작',exact:true})).toHaveValue(start);
+  await expect(settings.getByRole('combobox',{name:'근무 종료',exact:true})).toHaveValue(end);
+ }
+ await expect(settings.locator('.shift-slot-note')).toContainText('07:00–15:00');
  await settings.getByRole('button',{name:'저장한 오픈 시간 삭제'}).click();
  expect(await page.evaluate(key=>localStorage.getItem(key),key)).toBeNull();
  await page.reload();
@@ -446,7 +476,7 @@ test('reports share exactly the preview, save on request, keep the two formats s
  const short=area.getByTestId('handoff-preview');
  await expect(short).not.toContainText(/인계 전용|via=team/);
  await area.locator('[name=handoff-task]').selectOption('2');
- await expect(short).toContainText('교대 전 진열대 빈자리 확인');
+ await expect(short).toContainText('진열대가 비어 있으면 창고 재고를 확인해 주세요.');
  await area.getByRole('button',{name:'공유하기'}).click();
  expect(await page.evaluate(()=>Reflect.get(window,'sharedValue'))).toEqual(await short.textContent());
  await page.setViewportSize({width:320,height:720});
@@ -456,4 +486,56 @@ test('reports share exactly the preview, save on request, keep the two formats s
   top:node.getBoundingClientRect().top,height:node.clientHeight,fits:node.scrollWidth<=node.clientWidth,
  })));
  expect(layout.every(row=>row.top===layout[0].top&&row.height>=44&&row.fits)).toBe(true);
+});
+
+test('store gate picker covers all buildings and filters the saved individual gates',async({page})=>{
+ await page.setViewportSize({width:320,height:690});
+ await fixtures(page);
+ await page.addInitScript(()=>localStorage.setItem('koretail:service-guide:entered','1'));
+ await page.goto('/ko?entry=glance');
+ await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
+ const frame=page.frameLocator('#kr-tools-v5 iframe');
+ const action=(key:string)=>frame.locator('[data-act="'+key+'"]').first();
+ const open=async()=>{
+  await page.locator('#kr-launch').click();
+  await page.locator('.kr-pop [data-work=store]').click();
+  await expect(frame.locator('.setArea')).toBeVisible();
+ };
+ await page.evaluate(()=>localStorage.setItem('koretail-commute-v1',JSON.stringify({
+  area:1,memory:{1:{on:0,list:[[1000,61000,390,930]]}}
+ })));
+ await open();
+ await expect(frame.locator('.setArea')).toContainText('T2 249~253번');
+ await expect(action('logs')).toContainText('기록 1건');
+ await frame.locator('.setArea').click();
+ await expect(frame.locator('#gateGrid button')).toHaveCount(79);
+ await action('gateToggle').click();
+ await action('gateJump').click();
+ await expect(action('gate:291')).toBeInViewport();
+ await action('gate:291').click();
+ await expect(action('gate:291')).toHaveAttribute('aria-pressed','true');
+ await action('building:CONCOURSE').click();
+ await expect(frame.locator('#gateGrid button')).toHaveCount(30);
+ await expect(action('savePick')).toBeDisabled();
+ await action('building:T1').click();
+ await expect(frame.locator('#gateGrid button')).toHaveCount(47);
+ await action('gate:26').click();
+ await action('gate:25').click();
+ await action('previewShift:0').click();
+ await action('savePick').click();
+ await expect(frame.locator('.setArea')).toContainText('T1 25~26번');
+ await expect(action('logs')).toContainText('기록 0건');
+ await expect(frame.locator('#shiftReview')).toContainText('근처 출발 1편');
+ await action('handoff').click();
+ await expect(frame.locator('#reportline')).toContainText('T1 25~26번');
+ await action('close').click();
+ await action('goto:overview').click();
+ await open();
+ await expect(frame.locator('.setArea')).toContainText('T1 25~26번');
+ await frame.locator('.setArea').click();
+ await action('gate:26').click();
+ await action('gate:27').click();
+ await action('savePick').click();
+ await expect(frame.locator('.setArea')).toContainText('T1 25, 27번');
+ await expect(frame.locator('#shiftReview')).toContainText('근처 출발 0편');
 });

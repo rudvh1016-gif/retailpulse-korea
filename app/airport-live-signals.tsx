@@ -1,4 +1,5 @@
 "use client";
+import {trackAction} from '../lib/personal-analytics';
 /**
  * Airport screens that used to live in app/live-signals.tsx: the departure and
  * arrival summaries, the facility directory, the flight board and the store
@@ -9,6 +10,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import type { Lang } from "./retailpulse-data";
 import { type TerminalFlightFallback } from "../lib/airport-flight-scope";
+import { readStoredJson } from "../lib/read-stored-json";
 import { RateText } from "./change-rate";
 import { formatChangeRate, formatCountChange } from "../lib/change-rate";
 import { airportCompositionCopy } from "../lib/airport-composition-copy";
@@ -75,7 +77,7 @@ const arrivalSectionText = {
   // A past or future date is not "today", and the departure brief has always
   // said so. The arrival one said 금일 whatever date was selected.
   selectedDayTotal: { ko: "선택일 전체 공식 예상 입국객", en: "Selected day's total official expected arrivals", zh: "所选日期全天官方预计入境旅客", ja: "選択日合計の公式予想入国旅客" },
-  peak: { ko: "오늘 피크", en: "Today's peak", zh: "今日高峰", ja: "本日のピーク" },
+  peak: { ko: "출국객 최다", en: "Today's peak", zh: "今日高峰", ja: "本日のピーク" },
   flowTitle: { ko: "시간대별 예상 입국객", en: "Expected arrivals by hour", zh: "分时段预计入境旅客", ja: "時間帯別の予想入国旅客" },
   flowOnly: { ko: "공식 예상 승객 · 실제 입국 인원 아님", en: "Official departure-hall passenger forecast · not an observed arrival count", zh: "官方预计旅客 · 非实际入境人数", ja: "公式予想旅客 · 実際の入国人数ではありません" },
   byTerminal: { ko: "터미널별 공식 예상 입국객", en: "Official expected arrivals by terminal", zh: "各航站楼官方预计入境旅客", ja: "ターミナル別の公式予想入国旅客" },
@@ -132,7 +134,7 @@ const terminalBriefText = {
   queue: { ko: "현재 가장 긴 대기 · 관측", en: "Longest wait now · observed", zh: "当前最长等候 · 观测", ja: "現在最も長い待ち · 観測" },
   queueCount: { ko: "현재 대기 인원 · 관측", en: "People waiting now · observed", zh: "当前等候人数 · 观测", ja: "現在の待機人数 · 観測" },
   next: { ko: "다음 시간대 · 공식 예상", en: "Next band · official forecast", zh: "下一时段 · 官方预计", ja: "次の時間帯 · 公式予想" },
-  peak: { ko: "오늘 피크 · 공식 예상", en: "Today's peak · official forecast", zh: "今日高峰 · 官方预计", ja: "本日のピーク · 公式予想" },
+  peak: { ko: "출국객 최다 · 공식 예상", en: "Today's peak · official forecast", zh: "今日高峰 · 官方预计", ja: "本日のピーク · 公式予想" },
   remaining: { ko: "남은 시간대 합계 · 공식 예상", en: "Rest of day · official forecast", zh: "剩余时段合计 · 官方预计", ja: "残り時間帯の合計 · 公式予想" },
   flights: { ko: "오늘 출발 운항 · 집계", en: "Departures today · counted", zh: "今日出发航班 · 统计", ja: "本日の出発便 · 集計" },
   gate: { ko: "가장 몰린 게이트", en: "Busiest gate", zh: "最集中的登机口", ja: "最も集中するゲート" },
@@ -915,9 +917,9 @@ export function FacilityDirectory({ lang, terminal }: { lang: Lang; terminal: "a
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
-    fetch(`/api/airport/facilities?${requestKey}`, { headers: { accept: "application/json" }, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]) })
-      .then(async (response) => {
-        const json = response.ok ? await response.json() as { mode?: string; facilities?: FacilityRow[]; hasMore?: boolean } : null;
+    readStoredJson<{ mode?: string; facilities?: FacilityRow[]; hasMore?: boolean }>(
+      `/api/airport/facilities?${requestKey}`, { headers: { accept: "application/json" }, signal: controller.signal })
+      .then((json) => {
         return json && json.mode === "airport-facilities" ? { facilities: json.facilities, hasMore: json.hasMore, failed: false } : { facilities: [] as FacilityRow[], hasMore: false, failed: true };
       })
       .catch(() => ({ facilities: [] as FacilityRow[], hasMore: false, failed: true }))
@@ -991,7 +993,7 @@ export function FacilityDirectory({ lang, terminal }: { lang: Lang; terminal: "a
           type="search"
           value={query}
           placeholder={facilityText.search[lang]}
-          onChange={(event) => { setQuery(event.target.value); setLimit(60); }}
+          onChange={(event) => { if (!query.trim() && event.target.value.trim()) trackAction('store_search'); setQuery(event.target.value); setLimit(60); }}
         />
       </label>
     </div>
@@ -1179,9 +1181,9 @@ export function MyStoreBriefing({ lang }: { lang: Lang }) {
     const idle = facilityId || trimmed.length < 2;
     const timer = window.setTimeout(() => {
       if (idle) { if (active) setResults(null); return; }
-      fetch(`/api/airport/facilities?q=${encodeURIComponent(trimmed)}&limit=20`, { headers: { accept: "application/json" }, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]) })
-        .then(async (response) => {
-          const json = response.ok ? await response.json() as { mode?: string; facilities?: FacilityRow[] } : null;
+      readStoredJson<{ mode?: string; facilities?: FacilityRow[] }>(
+        `/api/airport/facilities?q=${encodeURIComponent(trimmed)}&limit=20`, { headers: { accept: "application/json" }, signal: controller.signal })
+        .then((json) => {
           return json && json.mode === "airport-facilities" ? (json.facilities ?? []) : "failed" as const;
         })
         .catch(() => "failed" as const)
@@ -1197,10 +1199,11 @@ export function MyStoreBriefing({ lang }: { lang: Lang }) {
       if (!active) return;
       setOperations(null);
       if (!facilityId) return;
-      fetch(`/api/airport/facility-operations?facilityId=${encodeURIComponent(facilityId)}`, { headers: { accept: "application/json" }, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]) })
-        .then(async (response) => {
+      readStoredJson<OperationsResponse>(`/api/airport/facility-operations?facilityId=${encodeURIComponent(facilityId)}`, {
+        headers: { accept: "application/json" }, signal: controller.signal, acceptNotFound: true,
+      })
+        .then((json) => {
           // 404 with mode "facility-not-found" is a real answer (the store does not exist); anything else that is not the brief is a failed read.
-          const json = await response.json().catch(() => null) as OperationsResponse | null;
           return json && (json.mode === "facility-operations" || json.mode === "facility-not-found") ? json : "failed" as const;
         })
         .catch(() => "failed" as const)
@@ -1365,19 +1368,19 @@ export function FlightBoard({ lang, terminal, date = null }: { lang: Lang; termi
   // than the rest of the product, so it is fetched only once this tab opens.
   useEffect(() => {
     if (!requestDate) return;
-    let active = true;
+    const controller = new AbortController();
     const url = `/api/live/flights?date=${encodeURIComponent(requestDate)}`;
-    fetch(url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(15_000) })
-      .then(async (response) => (response.ok ? await response.json() as { mode?: string; serviceDateKst?: string; flights?: LiveFlightRow[]; truncated?: boolean; basis?: string; retrievedAt?: string | null; terminalFallbacks?:Record<string,TerminalFlightFallback<LiveFlightRow>> } : null))
+    readStoredJson<{ mode?: string; serviceDateKst?: string; flights?: LiveFlightRow[]; truncated?: boolean; basis?: string; retrievedAt?: string | null; terminalFallbacks?:Record<string,TerminalFlightFallback<LiveFlightRow>> }>(
+      url, { headers: { accept: "application/json" }, signal: controller.signal })
       .catch(() => null)
       .then((payload) => {
-        if (!active) return;
+        if (controller.signal.aborted) return;
         const failed = !payload || payload.mode !== 'live-flights' || (payload.serviceDateKst && payload.serviceDateKst !== requestDate);
         setLoaded(previous => failed && previous?.date === requestDate && !previous.failed
           ? previous
           : { date: requestDate, rows: failed ? [] : payload?.flights ?? [], failed: Boolean(failed), truncated: payload?.truncated ?? false, basis: payload?.basis, retrievedAt: payload?.retrievedAt, terminalFallbacks:payload?.terminalFallbacks });
       });
-    return () => { active = false; };
+    return () => controller.abort();
   }, [requestDate, summary?.generatedAt]);
   const scoped = useMemo(() => {
     const needle = query.trim().toUpperCase();
@@ -1430,7 +1433,7 @@ export function FlightBoard({ lang, terminal, date = null }: { lang: Lang; termi
     <div className="flight-board-controls">
       <label className="flight-search-field">
         <span>{flightBoardText.search[lang]}</span>
-        <input type="search" value={query} placeholder={flightBoardText.hint[lang]} onChange={(event) => { setQuery(event.target.value); setVisibleCount(10); }} />
+        <input type="search" value={query} placeholder={flightBoardText.hint[lang]} onChange={(event) => { if (!query.trim() && event.target.value.trim()) trackAction('flight_search'); setQuery(event.target.value); setVisibleCount(10); }} />
       </label>
     </div>
     {!flights.length ? <p className="airport-empty-line">{flightBoardText.empty[lang]}</p>

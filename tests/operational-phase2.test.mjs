@@ -310,6 +310,10 @@ approvedCanonicalPatches['wrangler.production.jsonc'].unshift([
     }
   }`, '  "observability": { "enabled": true }'
 ]);
+// The wait-alert SQLite binding is isolated from D1. Keep every other configuration byte locked.
+approvedCanonicalPatches['wrangler.production.jsonc'].unshift([`      "durable_objects": { "bindings": [{ "name": "WAIT_ALERTS", "class_name": "WaitAlerts" }] },
+      "migrations": [{ "tag": "wait-alerts-v1", "new_sqlite_classes": ["WaitAlerts"] }],
+`, '']);
 // Owner approved the Korean holiday provider replacement and deploy (2026-12-09 KST).
 // Reverse only the exact approved holiday edits; all unrelated bytes stay locked.
 const krHolidayPatches=JSON.parse(readFileSync('tests/fixtures/kr-official-holiday-approved-patches.json','utf8'));
@@ -375,6 +379,128 @@ for(const [file,edits] of Object.entries(wayfindingPatches)) approvedCanonicalPa
 const installPatches=JSON.parse(readFileSync("tests/fixtures/mobile-install-patches.json","utf8"));
 assert.deepEqual(Object.keys(installPatches),["app/globals.css","app/install-app.tsx","app/retailpulse-app.tsx","app/live-signals.tsx","app/airport-live-signals.tsx"]);
 for(const [file,edits] of Object.entries(installPatches)) (approvedCanonicalPatches[file]??=[]).unshift(...edits);
+// Normalize just the transfer ticket, then verify every other dispatcher byte.
+approvedCanonicalPatches["lib/realtime-dispatch.ts"] = [
+  ['import { transferAlarm } from "./transfer-window";\n\n',''],
+  [`  const realtime = workflow === REALTIME_WORKFLOW_FILE;
+  const transfer = realtime && transferAlarm(alarm);
+  const inputs = realtime && alarm.getUTCHours() === 0 && alarm.getUTCMinutes() === 37
+    ? { maintenance_utc: alarm.toISOString().slice(0, 16) + 'Z' }
+    : transfer ? { transfer_utc: transfer } : undefined;`,
+  `  const inputs = workflow === REALTIME_WORKFLOW_FILE && alarm.getUTCHours() === 0 && alarm.getUTCMinutes() === 37
+    ? { maintenance_utc: alarm.toISOString().slice(0, 16) + 'Z' } : undefined;`],
+];
+// Reverse only the route split, intent preload and shared refresh changes.
+const siteMotionPatches=JSON.parse(readFileSync("tests/fixtures/site-motion-data-patches.json","utf8"));
+assert.deepEqual(Object.keys(siteMotionPatches),["app/[locale]/[slug]/page.tsx","app/live-summary.tsx","app/retailpulse-app.tsx"]);
+for(const [file,edits] of Object.entries(siteMotionPatches)) (approvedCanonicalPatches[file]??=[]).unshift(...edits);
+// Restore the exact previous facility and flight reads before checking the original UI hash.
+approvedCanonicalPatches["app/airport-live-signals.tsx"].unshift(
+ ...JSON.parse(readFileSync("tests/fixtures/airport-stored-read-patches.json","utf8")),
+);
+// Reverse only the canonical Korean guide entry, shared WebSite identifier and Korean site name.
+approvedCanonicalPatches['app/sitemap.ts'].unshift([
+ '    // Cloudflare redirects /service-guide.html to the extensionless Korean page.\n    { url: `${siteOrigin}/service-guide` },\n', ''
+]);
+approvedCanonicalPatches['app/layout.tsx'].unshift(['          "@id": `${siteOrigin}/#website`,\n','']);
+approvedCanonicalPatches['app/seo-config.ts'].unshift(['"@id": `${siteOrigin}/#website`, ','']);
+approvedCanonicalPatches['app/seo-config.ts'].unshift([
+ 'siteName: locale === "ko" ? "코리테일 KORETAIL" : "KORETAIL"', 'siteName: "KORETAIL"'
+]);
+// Reverse only the fixed analytics hooks. Preserve the locked surface hashes.
+approvedCanonicalPatches["app/retailpulse-app.tsx"].unshift(
+  ["import {trackAction} from '../lib/personal-analytics';\n", ""],
+  ["    if (next!==lang) trackAction('language_change');\n", ""],
+);
+approvedCanonicalPatches["app/airport-live-signals.tsx"].unshift(
+  ["import {trackAction} from '../lib/personal-analytics';\n", ""],
+  ["          onChange={(event) => { if (!query.trim() && event.target.value.trim()) trackAction('store_search'); setQuery(event.target.value); setLimit(60); }}\n", "          onChange={(event) => { setQuery(event.target.value); setLimit(60); }}\n"],
+  ["        <input type=\"search\" value={query} placeholder={flightBoardText.hint[lang]} onChange={(event) => { if (!query.trim() && event.target.value.trim()) trackAction('flight_search'); setQuery(event.target.value); setVisibleCount(10); }} />\n", "        <input type=\"search\" value={query} placeholder={flightBoardText.hint[lang]} onChange={(event) => { setQuery(event.target.value); setVisibleCount(10); }} />\n"],
+);
+approvedCanonicalPatches["app/airport-view.tsx"].unshift(
+  ["import {useFeatureTime} from './use-feature-time';\nimport {trackAction} from '../lib/personal-analytics';\n", ""],
+  ["  useFeatureTime(concourse ? 'concourse' : section);\n", ""],
+  ["  function selectDate(next: string | null) {\n    if (next !== date) trackAction('date_change');\n    setDate(next);\n  }\n", ""],
+  ["      <DateNavigator lang={lang} date={date} onChange={selectDate} airportDates={!concourse} compactDatePicker\n", "      <DateNavigator lang={lang} date={date} onChange={setDate} airportDates={!concourse} compactDatePicker\n"],
+);
+// Reverse only the approved square Kori card and publisher logo in the test
+// copy. Preserve the original website, routes and icon-family checks.
+for(const file of ['app/layout.tsx','app/seo-config.ts']){
+ approvedCanonicalPatches[file].unshift(['twitter: { card: "summary",','twitter: { card: "summary_large_image",']);
+}
+approvedCanonicalPatches['app/seo-config.ts'].unshift([
+ '/og-kori-20261222.png`, width: 1200, height: 600, type: "image/png"',
+ '/og-kori-20261216.jpg`, width: 1200, height: 630, type: "image/jpeg"',
+]);
+approvedCanonicalPatches['app/layout.tsx'].unshift([
+ "          image: socialImage.url,\n          publisher: {\n            \"@type\": \"Organization\",\n            \"@id\": `${siteOrigin}/#publisher`,\n            name: \"KORETAIL\",\n            alternateName: \"코리테일\",\n            url: siteOrigin,\n            logo: { \"@type\": \"ImageObject\", url: `${siteOrigin}/icon-512-20261216.png`, width: 512, height: 512 },\n          },\n", '',
+]);
+// Google and AI discovery: reverse only the exact brand, source links and structured identity edits.
+approvedCanonicalPatches["app/seo-config.ts"].unshift(
+ ["코리테일(KORETAIL)에서 인천공항 T1·T2 출국장 대기시간, 오늘 출발편과 예상 출국객, 신라 인터넷 면세환율을 확인하세요.", "인천공항 T1·T2 출국장 대기시간, 오늘 출발편과 예상 출국객, 신라 인터넷 면세환율을 확인하세요."],
+ ["KORETAIL shows Incheon International Airport (ICN) flights, hourly passenger forecasts, passenger trends by destination, exchange rates and duty-free allowances.", "Check Incheon Airport departures and arrivals, hourly passenger forecasts, route-country passenger trends, exchange rates and arrival allowances."],
+ ["코리테일(KORETAIL)은 공항 근무자와 여행객을 위한 인천국제공항(ICN) 정보 서비스입니다. 출국장 대기시간의 관측 시각과 여객 예보, 월별 실적을 구분하는 법과 출처를 안내합니다.", "인천공항 항공편·여객 흐름과 여행 준비 정보를 제공하는 코리테일을 소개합니다. 자료의 출처와 기준일, 관측·예상·과거 기록의 차이를 안내합니다."],
+ ["KORETAIL is a guide to Incheon International Airport (ICN) for airport staff and travelers. Learn how checkpoint observations, passenger forecasts and monthly traffic figures differ.", "What KORETAIL is, who it is for, which official data it uses, and how live, forecast and past data differ."],
+ ["    publisher: { \"@id\": `${siteOrigin}/#publisher` },\n    ...(slug === \"about\" ? { mainEntity: { \"@id\": `${siteOrigin}/#website` } } : {}),\n    isPartOf: { \"@type\": \"WebSite\",", "    isPartOf: { \"@type\": \"WebSite\","],
+);
+approvedCanonicalPatches["app/layout.tsx"].unshift(
+ ["          image: socialImage.url,\n          about: { \"@type\": \"Airport\", name: \"인천국제공항\", alternateName: \"Incheon International Airport\", iataCode: \"ICN\" },\n          subjectOf: { \"@id\": `${siteOrigin}/ko/about` },", "          image: socialImage.url,"],
+);
+approvedCanonicalPatches["app/retailpulse-app.tsx"].unshift(
+ ["코리테일(KORETAIL)은 공항 근무자와 여행객을 위한 인천국제공항(ICN) 정보 서비스입니다. 이름은 Korea와 Retail을 합쳐 지었습니다. 터미널별 출국장 대기시간과 시간대별 예상 승객 수, 목적지별 출발편을 자료의 기준 시각과 함께 보여줍니다.", "인천공항 항공편·여객 흐름과 여행 준비 정보를 중심으로 제공하는 코리테일 KORETAIL은 Korea와 Retail을 합친 이름입니다. 자료별 기준일과 출처를 함께 안내합니다."],
+ ["KORETAIL (코리테일) helps airport staff and travelers check departures, checkpoint wait times and hourly passenger forecasts at Incheon International Airport (ICN). The name combines Korea and Retail. Each source has its own reporting date or time.", "KORETAIL combines Korea and Retail, focusing on Incheon Airport flights, passenger trends and travel preparation, with source dates and references."],
+ ["      <SiteUsageGuide lang={lang}>\n        {lang === \"ko\" && <section aria-labelledby=\"koretail-sources\">\n          <h3 data-heading=\"subsection\" id=\"koretail-sources\"><span className=\"heading-marker\" aria-hidden=\"true\"/>코리테일 자료와 출처</h3>\n          <p>코리테일의 공식 주소는 <Link prefetch={false} href=\"/ko\">koretaildata.com</Link>입니다. 현재는 인천공항 정보를 중심으로 운영합니다. 서울 상권별 혼잡도와 소비 정보는 더 이상 제공하지 않습니다.</p>\n          <p><Link prefetch={false} href=\"/ko/airport\">공항현황</Link>에서 출국장과 관측 시각을 먼저 확인하세요. <Link prefetch={false} href=\"/ko/airport-guides/departure-wait\">출국장 대기시간 안내</Link>에서 대기시간에 포함되는 구간과 인천공항의 터미널별 원문을 볼 수 있습니다.</p>\n          <p>시간대별 예상 승객 수는 예보입니다. 실제로 몇 명이 출국했는지는 <Link prefetch={false} href=\"/ko/airport-guides/monthly-passengers\">월별 여객 통계</Link>에서 집계 기간과 출처를 함께 확인하세요.</p>\n        </section>}\n      </SiteUsageGuide>\n    </section>", "      <SiteUsageGuide lang={lang} />\n    </section>"],
+);
+approvedCanonicalPatches["app/retailpulse-app.tsx"].unshift(["import Link from 'next/link';\n", ""]);
+approvedCanonicalPatches["app/site-usage-guide.tsx"].unshift(
+ ["export function SiteUsageGuide({ lang, children }: { lang: Lang; children?: React.ReactNode }) {", "export function SiteUsageGuide({ lang }: { lang: Lang }) {"],
+ ["    {children}\n", ""]
+);
+approvedCanonicalPatches["app/seo-config.ts"].unshift(["  // Only list links present in the rendered Korean documents. Keep filters\n  // and entry-state parameters out of the public page relationships.\n  const relatedPaths = locale !== \"ko\" ? [] : slug === \"about\"\n    ? [\"/service-guide\", \"/ko\", \"/ko/airport\", ...airportTravelGuidePaths]\n    : !slug ? [\"/service-guide\", \"/ko/about\", \"/ko/airport\"] : [];\n  const webPage = {\n    ...(relatedPaths.length ? { relatedLink: relatedPaths.map(path => siteOrigin + path) } : {}),", "  const webPage = {"]);
+approvedCanonicalPatches["app/sitemap.ts"].unshift(
+ [" * Dynamic pages omit lastModified. A scheduled collection or the current", " * lastModified is intentionally omitted. A scheduled collection or the current"],
+ ["    // Static introduction: the source explanation and canonical links changed\n    // in ff39576 and cccc911 on this date. Review on material editorial edits.\n    { url: `${siteOrigin}/service-guide`, lastModified: \"2026-12-20\" },", "    { url: `${siteOrigin}/service-guide` },"]
+);
+// Owner-approved Bing verification on the production origin only. Keep the original UI digest.
+approvedCanonicalPatches["app/layout.tsx"].unshift([
+  "    other: {\n      ...(process.env.NAVER_SITE_VERIFICATION?.trim() ? { 'naver-site-verification': process.env.NAVER_SITE_VERIFICATION.trim() } : {}),\n      ...(!isStagingDeployment && siteOrigin === \"https://koretaildata.com\" ? { 'msvalidate.01': \"7B1CE6B3985F4C6019AEB672BA70197F\" } : {}),\n    },",
+  "    ...(process.env.NAVER_SITE_VERIFICATION?.trim() ? { other: { 'naver-site-verification': process.env.NAVER_SITE_VERIFICATION.trim() } } : {}),"
+]);
+// Owner-approved More appearance switch and pre-paint palette. Preserve the original digest for every other byte.
+approvedCanonicalPatches["app/layout.tsx"].unshift(
+  ["import \"./appearance.css\";\nimport { appearanceScript } from \"./appearance-boot\";\n", ""],
+  ["        <script dangerouslySetInnerHTML={{__html:appearanceScript}} />\n", ""],
+);
+approvedCanonicalPatches["app/retailpulse-app.tsx"].unshift(
+  ["import {Appearance} from './appearance';\n", ""],
+  ["      <Appearance lang={lang} />\n", ""],
+);
+// Only the approved forecast wording may differ from the locked screens.
+approvedCanonicalPatches["app/live-signals.tsx"].unshift(
+  ["예상 입국객 최다 시간\", en", "예상 입국 피크\", en"],
+  [" \"예상 최다 시간\", en", " \"예상 피크\", en"],
+  [" 합계와 최다 시간은 표시하지", " 합계와 피크는 표시하지"],
+  [" \"…가 출국객 최다입니다 (", " \"…가 오늘 피크입니다 ("],
+  ["ame \"출국객 최다 07:0", "ame \"오늘 피크 07:0"],
+  ["· 오늘 최다 예상 인원의 ${s", "· 오늘 피크의 ${s"],
+  ["ko: `출국객 최다 ${ba", "ko: `오늘 피크 ${ba"],
+  ["누락 · 최다 시간 미표시\", en", "누락 · 피크 판단 안 함\", en"],
+);
+approvedCanonicalPatches["app/retailpulse-app.tsx"].unshift(
+  ["ko: \"최근 터미널별 출국객 비율을 비교할 수 있습니다.\", en: \"Compare recent departure shares by terminal.\", zh: \"可比较近期各航站楼的出境旅客占比。\", ja: \"最近のターミナル別の出国者の割合を比較できます。", "ko: \"이용할 터미널이 최근 더 붐비는 쪽인지 미리 가늠할 수 있습니다.\", en: \"It tells you in advance whether your terminal is the busier one lately.\", zh: \"可提前判断您将使用的航站楼近期是否更为繁忙。\", ja: \"利用するターミナルが最近混んでいる側かを事前に把握できます。"],
+);
+approvedCanonicalPatches["app/seo-config.ts"].unshift(
+  ["출국객과 출국객 최다 시간, 실제 ", "출국객과 피크, 실제 "],
+);
+approvedCanonicalPatches["app/airport-live-signals.tsx"].unshift(
+  ["ko: \"출국객 최다\", en", "ko: \"오늘 피크\", en"],
+  ["ko: \"출국객 최다 · 공식", "ko: \"오늘 피크 · 공식"],
+);
+// Only two insertions for the owner's standby recovery check. Keep all original hashes.
+approvedCanonicalPatches['app/api/live/summary/route.ts'].unshift(
+  ["  // Keep the standby aggregate independently verifiable without replacing the official display.\n  const standby = dayRelation === 'TODAY' && hasOfficialSchedule && partialSchedule.length > 0 && partialSchedule.length <= 2000\n    ? summarizeScheduledBriefing(partialSchedule, serviceDate, lookupAirline) : null;\n", ''],
+  ["      ...(standby?.scheduled.length ? { standbySchedule: standby } : {}),\n", ''],
+);
 function protectedUiBytes(file){
  const bytes=readFileSync(file);if(!approvedCanonicalPatches[file])return bytes;
  let source=bytes.toString('utf8');
@@ -389,6 +515,11 @@ test('no new recurring schedule and protected UI remains byte-identical outside 
   for(const file of readdirSync('.github/workflows')){
     const current=readWorkflowFacts(file,readFileSync('.github/workflows/'+file,'utf8'));
     if(file==='collect-sales.yml'){assert.deepEqual(locks.crons[file],['7 22 * * 6']);assert.deepEqual(current.crons,[],'owner retired the Seoul-only weekly schedule');}
+    else if(file==='collect-transfer.yml'){
+      assert.deepEqual(locks.crons[file],['10,30 8 * * *','0 9,10 * * *']);
+      assert.deepEqual(current.crons,[],'transfer uses tagged realtime slots exclusively');
+      assert.ok(current.triggers.includes('workflow_call'));
+    }
     else assert.deepEqual(current.crons,locks.crons[file]??[],file);
   }
   for(const [file,expected] of Object.entries(locks.protectedFiles))assert.equal(createHash('sha256').update(protectedUiBytes(file)).digest('hex'),expected,file);

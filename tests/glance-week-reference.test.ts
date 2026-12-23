@@ -202,13 +202,41 @@ test('SQLite current-day witness seeks existing source/start and source-health i
  }finally{sqlite.close();}
 });
 
+test('a later failure reads only the same-day success pinned by source health',async()=>{
+ const {DatabaseSync}=await import('node:sqlite');
+ const {readFileSync,readdirSync}=await import('node:fs');
+ const sql=new DatabaseSync(':memory:');
+ try{
+  for(const path of readdirSync('drizzle').filter(p=>p.endsWith('.sql')).sort())sql.exec(readFileSync(`drizzle/`+path,'utf8'));
+  const run=scan(),source='INCHEON_FLIGHT_DETAIL';
+  const insert=sql.prepare('INSERT INTO collector_runs(run_id,source_id,started_at,finished_at,status,detail) VALUES(?,?,?,?,?,?)');
+  insert.run('ok',source,run.startedAt,run.finishedAt,'SUCCESS',run.detail+`; glance-v1 ${AIRPORT_SIDES_VERSION} 10,5,20,2,3 ${'a'.repeat(64)}`);
+  insert.run('fail',source,'2026-10-30T01:30:00Z','2026-10-30T01:31:00Z','ERROR','network');
+  sql.prepare("INSERT INTO source_health(source_id,status,last_retrieved_at,schema_version) VALUES(?,'ERROR',?,'v1')").run(source,run.startedAt);
+  const db={prepare:(query:string)=>({bind:(...args:string[])=>({all:async()=>({success:true,results:sql.prepare(query).all(...args)})})})};
+  const read=()=>readGlanceWeekReference(db as never,day,currentNow);
+  const result=await read();
+  assert.equal(result.retainedCardSnapshot?.totals.T2,20);
+  assert.equal(result.selectedFlights,null);
+  sql.exec("UPDATE source_health SET last_retrieved_at='2026-10-29T01:00:00Z'");
+  assert.equal((await read()).retainedCardSnapshot,undefined);
+ }finally{sql.close();}
+});
+
 test('exact card proof survives retained drift while legacy stays withheld',async()=>{
  const storage=[{day,payload:JSON.stringify(currentProfile())},{day:previousDay,payload:JSON.stringify(profile())}];
  const {glanceCardFlightSnapshot}=await import('../lib/glance-week-comparison');
  const marked={...scan(),detail:scan().detail.replace('physical 40;','physical 39;')
   +`; glance-v1 ${AIRPORT_SIDES_VERSION} 10,5,19,2,3 ${'a'.repeat(64)}`};
  const read=async(patch:Partial<ReturnType<typeof scan>>={})=>readGlanceWeekReference(mockDb({profiles:storage,scans:[{...marked,...patch}]}) as never,day,currentNow);
+ const retained=await read({healthStatus:'ERROR'});
+ assert.equal(retained.selectedFlights,null);
+ assert.equal(retained.selectedCardSnapshot,undefined);
+ assert.equal(retained.retainedCardSnapshot?.totals.T2,19);
+ for(const patch of [{status:'ERROR'},{healthRetrievedAt:'2026-10-30T01:01:00Z'},{detail:marked.detail.slice(0,-2)},{finishedAt:'2026-10-30T03:00:00Z'}])
+  assert.equal((await read({...patch,healthStatus:'ERROR'})).retainedCardSnapshot,undefined);
  const result=await read();
+ assert.equal(result.retainedCardSnapshot,undefined);
  assert.equal(result.selectedFlights,null);
  const card=glanceCardFlightSnapshot(day,result,'T2',currentNow);
  assert.equal(card?.total,19);

@@ -13,7 +13,7 @@ import { AirportSceneModel } from './airport-scene-model';
 const copy = {
   past: { ko: "지난 시간대", en: "Elapsed hours", zh: "已过时段", ja: "経過した時間帯" },
   ahead: { ko: "남은 시간대", en: "Hours ahead", zh: "剩余时段", ja: "残りの時間帯" },
-  peak: { ko: "피크", en: "Peak", zh: "高峰", ja: "ピーク" },
+  peak: { ko: "최다", en: "Peak", zh: "高峰", ja: "ピーク" },
   unit: { ko: "명", en: "", zh: "人", ja: "人" },
   concept: { ko: "공항 그림은 개념 모형이며 막대 높이는 공식 예상 승객 수입니다.", en: "The airport image is conceptual; bar heights show official forecast passengers.", zh: "机场图像是概念模型；柱高表示官方预测旅客数。", ja: "空港の図は概念模型です。柱の高さは公式予測旅客数です。" },
 } as const;
@@ -140,7 +140,7 @@ export function AirportFlowFigure({ chartId, timeline, layers = null, lang = "ko
           const finish = band.now ? "now" : layout.now && band.x >= layout.now.x ? "ahead" : "elapsed";
           const lower = layout.stacked ? layout.layers[0].values[index] / layout.maxBand * (base - top) : 0;
           return barHeight > 0 && <g className="chart-fill-y-svg" key={`${band.start}-${barHeight}-${lower}`} data-start={band.start} data-value={band.value} data-height={barHeight} data-finish={finish}>
-            <rect x={x} y={y} width={w} height={barHeight} rx={Math.min(1.5,barHeight/2)} data-active={active===band||undefined} style={{fill:departures?(active===band||band.peak?'#074cc9':'#4483ee'):finish==='now'?'#80b2a4':finish==='ahead'?'#aec5d8':'#43617f'}}/>
+            <rect x={x} y={y} width={w} height={barHeight} rx={Math.min(1.5,barHeight/2)} data-active={active===band||undefined} style={{fill:departures?(active===band||band.peak?'var(--kt-peak,#074cc9)':'var(--kt-bar,#4483ee)'):finish==='now'?'#80b2a4':finish==='ahead'?'#aec5d8':'#43617f'}}/>
             {!departures&&lower>0&&<rect x={x} y={base-lower} width={w} height={lower} style={{fill:band.now?'#b8d6ca':'#7194b2'}}/>}
           </g>;
         })}

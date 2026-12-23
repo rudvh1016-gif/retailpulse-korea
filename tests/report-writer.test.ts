@@ -57,3 +57,10 @@ test('blocked device storage keeps the draft in memory and does not claim a save
  const result=persistDraft('team',scope,draft);
  assert.equal(result.saved,false);assert.match(result.message,/저장하지 못/);assert.equal(result.fixed,'임시');
 });
+test('handover leads with requests and completed work before flight figures',()=>{
+ const draft=newDraft('team');
+ draft.entry={request:'인도 시간 확인',action:'재고 보충 완료',situation:'포장 대기'};
+ const doc=buildReport('team',draft,{...facts,groups:{...facts.groups,destinations:[{kind:'item',text:'일본행 20편 · +3편(+18%)'}]}});
+ assert.deepEqual(doc.lines.filter(l=>l.kind==='text').slice(1,4).map(l=>l.text),['인도 시간 확인','재고 보충 완료','포장 대기']);
+ assert.match(shareText(doc),/일본행 20편 · \+3편\(\+18%\)/);
+});

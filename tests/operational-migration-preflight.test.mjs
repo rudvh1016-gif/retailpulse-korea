@@ -95,3 +95,15 @@ test('deployment retains protected ordering, postcheck gate, existing secrets an
   const block=workflow.split(`- name: ${name}`)[1].split('\n      - ')[0];assert.doesNotMatch(block,/continue-on-error/);assert.match(block,/secrets\.CLOUDFLARE_API_TOKEN/);
  }
 });
+
+test('only the post-deploy usage read receives the account analytics credential',()=>{
+ const workflow=readFileSync('.github/workflows/deploy-cloudflare.yml','utf8');
+ const step=workflow.split('- name: Record post-deployment operational evidence')[1].split('\n      - ')[0];
+ assert.equal(workflow.match(/RPK_D1_USAGE_TOKEN:/g)?.length,1);
+ assert.ok(step.includes('RPK_D1_USAGE_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}'));
+ assert.ok(step.includes('CLOUDFLARE_D1_WRITE_TOKEN: ${{ secrets.CLOUDFLARE_D1_WRITE_TOKEN }}'));
+ assert.doesNotMatch(step,/\sCLOUDFLARE_API_TOKEN:/);
+ const script=readFileSync('scripts/operational-memory.ts','utf8');
+ assert.ok(script.includes('accountUsage(checkedAt.slice(0,10),usageToken?{...config,apiToken:usageToken}:config)'));
+ assert.equal(script.split('\n').filter(line=>line.includes('usageToken')).length,2);
+});

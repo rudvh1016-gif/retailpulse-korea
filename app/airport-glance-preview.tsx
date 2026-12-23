@@ -1,4 +1,6 @@
 'use client';
+import {trackAction} from '../lib/personal-analytics';
+import {terminalActions} from '../lib/feature-catalog';
 import {HolidayFlights} from './airport-focus-data';
 import {isLongWait} from '../lib/airport-queue-representatives';
 import {CountryFlag} from './airport-country-flag';
@@ -22,7 +24,7 @@ import {airportMonthPeriodLabel} from '../lib/airport-month-labels';
 import {ChangeRate,CountChange} from './change-rate';
 import {glanceComparableCountries,glanceCountryDeclines,glanceDestinationIncrease,glanceFutureWindow,glanceFlights,glanceDayComparison,glanceCountryRanking,glanceLongestWait,glanceUpcoming,sameDailyChange,type GlanceScope} from '../lib/airport-glance';
 import {mainBuildingMonth} from '../lib/airport-monthly-building';
-import {previousFlightMonth,type AirportMonthlyRollups} from '../lib/airport-monthly-flights';
+import {previousFlightMonth,type AirportMonthlyRollups} from '../lib/airport-monthly-metrics';
 import {selectedZoneShares} from '../lib/airport-zone-shares';
 import {kstDayOf} from '../lib/kst';
 import {passengerReferenceSum,tomorrowTransferStatus,transferForecastTotal} from '../lib/passenger-reference-sum';
@@ -36,6 +38,8 @@ import type {IndustryId} from '../lib/industry-ids';
 import {GlanceIcon} from './glance-icons';
 import './airport-glance-preview.css';
 import './t2-integration.css';
+import './airport-close.css';
+import './close-window.css';
 interface MonthReply{status:string;month:string;data:AirportMonthlyRollups|null;calculatedAt:string|null}
 /** On a page that opens on the glance, the two reads the glance makes once the summary names the day
  * (that day's flights and its month records) start while the page's scripts are still arriving,
@@ -92,7 +96,7 @@ const flightFallbackCopy={
  zh:{title:'出境厅实时等候时间',action:'查看机场官方页面',source:'仁川国际机场',partial:'基于已采集的出发航班',destinations:'出发目的地',seeDestinations:'查看各目的地航班'},
  ja:{title:'出国場のリアルタイム待ち時間',action:'空港の公式案内を見る',source:'仁川国際空港',partial:'収集済みの出発便に基づく',destinations:'出発便の目的地',seeDestinations:'目的地別の出発便を見る'},
 } as const;
-export interface GlanceOverviewContext {placement?:'hero'|'planning';exactFlightScan?:boolean;interruptedFlights?:{retrievedAt:string|null;referenceMean:number|null;referenceBasis?:string};comparisonPending?:boolean;weekPending?:boolean;weekReference?:GlanceWeekReference|null;eventFlights?:EventFlightContext;passengerBaseline?:PassengerReferenceMonth|null;selectedCountryChanges?:Array<{country:string;label:string;count:number;mean:number;delta:number;percent:number|null;month:string;days:number;basis?:string}>;day:string;scope:GlanceScope;flights:number|null;passengers:number|null;transferPassengers:number|null;tomorrowTransferStatus?:ReturnType<typeof tomorrowTransferStatus>;referenceSum:number|null;flightComparison:{mean:number;delta:number;percent:number}|null;flightBaseline:{mean:number;delta:number;percent:number|null;days:number;start:string;end:string;previous:boolean;basis?:string;evidence?:ComparisonBasis}|null}
+export interface GlanceOverviewContext {placement?:'hero'|'planning';exactFlightScan?:boolean;retainedFlightAt?:string;interruptedFlights?:{retrievedAt:string|null;referenceMean:number|null;referenceBasis?:string};comparisonPending?:boolean;weekPending?:boolean;weekReference?:GlanceWeekReference|null;eventFlights?:EventFlightContext;passengerBaseline?:PassengerReferenceMonth|null;selectedCountryChanges?:Array<{country:string;label:string;count:number;mean:number;delta:number;percent:number|null;month:string;days:number;basis?:string}>;day:string;scope:GlanceScope;flights:number|null;passengers:number|null;transferPassengers:number|null;tomorrowTransferStatus?:ReturnType<typeof tomorrowTransferStatus>;referenceSum:number|null;flightComparison:{mean:number;delta:number;percent:number}|null;flightBaseline:{mean:number;delta:number;percent:number|null;days:number;start:string;end:string;previous:boolean;basis?:string;evidence?:ComparisonBasis}|null}
 export default function AirportGlancePreview({lang,artworkSrc=null,published=false,selectedDate=null,onDateChange,overviewHeading,overviewExtras,hideTitle=false,hideRepeatedFlightSummary=false,hideRepeatedPassengerSummary=false,artworkSrcSet,artworkSizes,artworkNote,onScopeChange,sharedWeekReference}:{lang:Lang;hideTitle?:boolean;artworkSrc?:string|null;published?:boolean;selectedDate?:string|null;onDateChange?:(date:string|null)=>void;overviewHeading?:(context:GlanceOverviewContext)=>ReactNode;overviewExtras?:ReactNode;hideRepeatedFlightSummary?:boolean;hideRepeatedPassengerSummary?:boolean;artworkSrcSet?:string;artworkSizes?:string;artworkNote?:string;industry?:IndustryId|null;onIndustryChange?:(id:IndustryId|null)=>void;onScopeChange?:(scope:GlanceScope)=>void;sharedWeekReference?:{reply?:{data:GlanceWeekReference|null}|null;pending:boolean}}){
  const c=copy[lang],ui=interfaceCopy[lang],dc=destinationCopy[lang],ic=insightCopy[lang];
  const stage=useContext(GlanceStage);
@@ -115,12 +119,15 @@ export default function AirportGlancePreview({lang,artworkSrc=null,published=fal
   restore();window.addEventListener('popstate',restore);
   return ()=>window.removeEventListener('popstate',restore);
  },[]);
- const chooseScope=(next:GlanceScope)=>{setScope(next);saveAirportScope(next);onScopeChange?.(next);};
+ const chooseScope=(next:GlanceScope)=>{if(next!==scope)trackAction(terminalActions[next]);setScope(next);saveAirportScope(next);onScopeChange?.(next);};
  const motionRoot=useRef<HTMLElement>(null);
  useChoiceMotion(motionRoot,scope,'.glance-controls button[aria-pressed=true] .glance-selection-rule, .glance-building[data-selected=true] .glance-building-label',180);
  useChoiceMotion(motionRoot,String(futureHours),'.glance-zone-leaders, .glance-destination-growth',220);
  const date=published?selectedDate:previewDate;
- const setDate=(next:string|null)=>published&&onDateChange?onDateChange(next):setPreviewDate(next);
+ const setDate=(next:string|null)=>{
+  if (next!==date) trackAction('date_change');
+  if (published&&onDateChange) onDateChange(next); else setPreviewDate(next);
+ };
  const summary=useLiveSummary(date),day=date??summary?.serviceDateKst??'';
  const loaded=useFlights(day||null),clock=usePresentationClock(summary?.generatedAt??'1970-01-01T00:00:00Z');
  const isToday=Number.isFinite(clock)&&kstDayOf(new Date(clock).toISOString())===day&&summary?.dayRelation==='TODAY';
@@ -145,18 +152,23 @@ export default function AirportGlancePreview({lang,artworkSrc=null,published=fal
   &&payload.basis==='COLLECTED_FLIGHT_RECORDS'&&payload.serviceDateKst===day
   &&detailHealth?.status==='LIVE'&&detailHealth.retrievedAt===safeWeekReference?.selectedCardSnapshot?.retrievedAt
   ?glanceCardFlightSnapshot(day,safeWeekReference,scope,new Date(clock).toISOString()):null;
+ const saved=safeWeekReference?.retainedCardSnapshot;
+ const retainedScan=overviewHeading&&isToday&&!settling&&detailHealth?.status==='ERROR'
+  &&saved&&saved.retrievedAt===detailHealth.retrievedAt&&safeWeekReference&&!safeWeekReference.selectedCardSnapshot
+  ?glanceCardFlightSnapshot(day,{...safeWeekReference,selectedCardSnapshot:saved},scope,new Date(clock).toISOString()):null;
  const interruptedFlights=Boolean(overviewHeading&&isToday&&!settling&&detailHealth?.status==='ERROR'
   &&!cardScan&&!safeWeekReference?.selectedFlights);
+ const referenceOnly=interruptedFlights&&!retainedScan;
  const schedule=summary?.airport.scheduledBriefing;
- const heldSchedule=interruptedFlights&&schedule?.serviceDateKst===day
+ const heldSchedule=referenceOnly&&schedule?.serviceDateKst===day
   &&schedule.basis==='OFFICIAL_DEPARTURE_SCHEDULE'&&schedule.capped===false
   ?scope==='all'?{flights:schedule.ranking.all.totalFlights,retrievedAt:schedule.ranking.all.retrievedAt}
    :schedule.scheduled.find(row=>row.terminal===scope):null;
  const validHeldSchedule=heldSchedule&&Number.isSafeInteger(heldSchedule.flights)&&heldSchedule.flights>0&&heldSchedule.retrievedAt
   &&Number.isFinite(Date.parse(heldSchedule.retrievedAt))&&Date.parse(heldSchedule.retrievedAt)<=clock?heldSchedule:null;
- const cardTotal=cardScan?.total??(interruptedFlights?validHeldSchedule?.flights??null:data?.total??null);
+ const cardTotal=cardScan?.total??retainedScan?.total??(interruptedFlights?validHeldSchedule?.flights??null:data?.total??null);
  const rejectedCardScan=isToday&&safeWeekReference?.selectedCardSnapshot&&!cardScan;
- const cardReference=cardScan?.reference??(rejectedCardScan?{...safeWeekReference,selectedFlights:null,selectedFlightSnapshot:undefined}:safeWeekReference);
+ const cardReference=cardScan?.reference??retainedScan?.reference??(rejectedCardScan?{...safeWeekReference,selectedFlights:null,selectedFlightSnapshot:undefined}:safeWeekReference);
  const storedCurrent=monthRequest.reply?.data?.months.find(row=>row.month===month),storedPrevious=monthRequest.reply?.data?.months.find(row=>row.month===previousMonth);
  const current=scope==='T1'?mainBuildingMonth(storedCurrent):storedCurrent,previous=scope==='T1'?mainBuildingMonth(storedPrevious):storedPrevious;
  const monthScope=scope==='all'?'ALL':scope;
@@ -174,7 +186,7 @@ export default function AirportGlancePreview({lang,artworkSrc=null,published=fal
  const overviewMonth=previous?.includedDays.length?previous:current;
  const overviewDays=overviewMonth?.includedDays??[];
  const overviewMean=overviewDays.length&&overviewDays.every(value=>value<day)?overviewMonth!.scopes[scope==='all'?'ALL':scope].total/overviewDays.length:null;
- const flightBaseline=!interruptedFlights&&cardTotal!==null&&overviewMean!==null?{mean:overviewMean,delta:cardTotal-overviewMean,percent:overviewMean>0?(cardTotal/overviewMean-1)*100:null,days:overviewDays.length,start:[...overviewDays].sort()[0],end:[...overviewDays].sort().at(-1)!,previous:overviewMonth===previous,evidence:{month:overviewMonth!.month,includedDays:overviewDays,through:overviewMonth!.through,excludedDays:overviewMonth!.excludedDays.map(row=>row.day),expectedDays:overviewMonth!.eligibleDays,provenance:'collected' as const},basis:airportMonthPeriodLabel(overviewMonth,overviewMonth!.month,lang)}:null;
+ const flightBaseline=!referenceOnly&&cardTotal!==null&&overviewMean!==null?{mean:overviewMean,delta:cardTotal-overviewMean,percent:overviewMean>0?(cardTotal/overviewMean-1)*100:null,days:overviewDays.length,start:[...overviewDays].sort()[0],end:[...overviewDays].sort().at(-1)!,previous:overviewMonth===previous,evidence:{month:overviewMonth!.month,includedDays:overviewDays,through:overviewMonth!.through,excludedDays:overviewMonth!.excludedDays.map(row=>row.day),expectedDays:overviewMonth!.eligibleDays,provenance:'collected' as const},basis:airportMonthPeriodLabel(overviewMonth,overviewMonth!.month,lang)}:null;
  const dailyCopy={ko:{today:'오늘 출발편',selected:'선택일 출발편',versus:'전월 일평균 대비',missing:'비교 불가',basis:'하루 전체 출발 예정편 · 전월 포함일 기준',mean:'전월 일평균'},en:{today:'Today’s departures',selected:'Selected-day departures',versus:'vs previous-month daily mean',missing:'Comparison unavailable',basis:'Whole-day scheduled departures · included dates of previous month',mean:'Previous-month daily mean'},zh:{today:'今日出发航班',selected:'所选日出发航班',versus:'较上月日均',missing:'无法比较',basis:'全天计划出发航班 · 按上月计入日期',mean:'上月日均'},ja:{today:'今日の出発便',selected:'選択日の出発便',versus:'前月の日平均比',missing:'比較不可',basis:'終日の出発予定便 · 前月の集計対象日基準',mean:'前月の日平均'}}[lang];
  const names=new Intl.DisplayNames([lang],{type:'region'}),fmt=new Intl.NumberFormat(lang,{maximumFractionDigits:1}),integer=new Intl.NumberFormat(lang,{maximumFractionDigits:0});
  // The summary already validates whole-day coverage and aggregate intervals. Never sum hourly/remaining snapshots here.
@@ -262,7 +274,7 @@ export default function AirportGlancePreview({lang,artworkSrc=null,published=fal
  // the resting caption follows KST even when the browser uses US date order.
  const dateCaption=published&&lang==='ko'&&day&&Number.isFinite(Date.parse(day))
   ?new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',weekday:'short'}).format(new Date(day)):null;
- const overviewContext:GlanceOverviewContext={exactFlightScan:!!cardScan,interruptedFlights:interruptedFlights?{retrievedAt:validHeldSchedule?.retrievedAt??null,referenceMean:overviewMean,referenceBasis:overviewMonth?airportMonthPeriodLabel(overviewMonth,overviewMonth.month,lang):undefined}:undefined,comparisonPending:settling||referenceMonth.pending||monthRequest.pending,weekPending:weekReference.pending||settling,weekReference:cardReference?.day===day?cardReference:null,eventFlights,passengerBaseline:referenceMonth.reply?.data?.[scope==='all'?'all':forecastTerminal]??null,selectedCountryChanges,day,scope,flights:cardTotal,passengers:forecastPassengers,transferPassengers,tomorrowTransferStatus:lang==='ko'?tomorrowTransferStatus(day,clock,transferPassengers,summary!==undefined):null,referenceSum:referenceSum?.total??null,flightComparison:dailyComparison,flightBaseline};
+ const overviewContext:GlanceOverviewContext={exactFlightScan:!!cardScan||!!retainedScan,retainedFlightAt:retainedScan&&saved?new Date(saved.retrievedAt).toLocaleTimeString('en-GB',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit'}):undefined,interruptedFlights:referenceOnly?{retrievedAt:validHeldSchedule?.retrievedAt??null,referenceMean:overviewMonth===previous?overviewMean:null,referenceBasis:overviewMonth?airportMonthPeriodLabel(overviewMonth,overviewMonth.month,lang):undefined}:undefined,comparisonPending:settling||referenceMonth.pending||monthRequest.pending,weekPending:weekReference.pending||settling,weekReference:cardReference?.day===day?cardReference:null,eventFlights,passengerBaseline:referenceMonth.reply?.data?.[scope==='all'?'all':forecastTerminal]??null,selectedCountryChanges,day,scope,flights:cardTotal,passengers:forecastPassengers,transferPassengers,tomorrowTransferStatus:lang==='ko'?tomorrowTransferStatus(day,clock,transferPassengers,summary!==undefined):null,referenceSum:referenceSum?.total??null,flightComparison:dailyComparison,flightBaseline};
  const visibleGrowth=increase.status!=='READY'?[]:compactHome?
    increase.rows.filter(row=>row.country!=='KR'&&row.delta>0).slice(0,3):increase.leaders;
  const destinationsPanel=<section className="glance-destinations" aria-label={dc.title}>{!hideRepeatedFlightSummary&&<div className="glance-day-comparison" data-testid="glance-day-comparison"><strong>{todayLabel?dailyCopy.today:dailyCopy.selected} {totalText} {c.unit}</strong><p>{airportMonthPeriodLabel(previous,previousMonth,lang)} {lang==='ko'?'대비':lang==='en'?'comparison':lang==='zh'?'相比':'比'} {dailyComparison?<><b><CountChange delta={dailyComparison.delta} format={fmt.format} lang={lang} unit={` ${c.unit}`}/></b> (<ChangeRate value={dailyComparison.percent} lang={lang}/>)</>:pendingText??dailyCopy.missing}</p><small>{dayText} KST · {scopeName} · {dailyCopy.basis}<br/>{previousMonthText} · {ui.days} {daysText(previous)} {ui.dayUnit}{dailyComparison?` · ${dailyCopy.mean} ${fmt.format(dailyComparison.mean)} ${c.unit}`:pendingText?hold(` · ${dailyCopy.mean} 000.0 ${c.unit}`,''):''}</small></div>}<div className="glance-section-head"><h2 data-heading="section"><span className="heading-marker" aria-hidden="true"/>{dc.title}</h2><span>{dayText}</span></div><p>{dc.basis}</p>{data?<><ul>{knownCountries.map(row=>countryRow(row,!leadingCountries.includes(row)))}{unknownCountry&&countryRow(unknownCountry)}</ul>{data.total===0&&<p>0 {c.unit}</p>}</>:<p role="status">{pendingText??c.missing}</p>}<a className="glance-detail-link" href={targets.countries}>{dc.more}{data?` (${knownCountries.length})`:''} ↗</a></section>;
@@ -321,7 +333,7 @@ export default function AirportGlancePreview({lang,artworkSrc=null,published=fal
   {terminalFigure}
   {!compactHome&&briefData}
   <section className="glance-future" data-testid="glance-future">
-   <div className="glance-future-heading">{compactHome&&<h2 data-heading="section"><span className="heading-marker" aria-hidden="true"/>시간대별 출발편</h2>}<div role="group" aria-label={fc.title}>{([1,3,6] as const).map(hours=><button key={hours} aria-pressed={futureHours===hours} onClick={()=>setFutureHours(hours)}>{fc.ahead} {hours} {fc.hours}</button>)}</div></div>
+   <div className="glance-future-heading">{compactHome&&<h2 data-heading="section"><span className="heading-marker" aria-hidden="true"/>시간대별 출발편</h2>}<div role="group" aria-label={fc.title}>{([1,3,6] as const).map(hours=><button key={hours} aria-pressed={futureHours===hours} onClick={()=>{if(hours!==futureHours)trackAction(`ahead_${hours}`);setFutureHours(hours);}}>{fc.ahead} {hours} {fc.hours}</button>)}</div></div>
    {published&&lang==='ko'&&<GateDisclosure initialOpen key={day+scope} scope={scope} flights={data?.departures} period={day+' · 하루 전체'}/>}
    <div className="glance-future-cards">
     <article data-testid="glance-future-zones"><h2 data-heading="section"><span className="heading-marker" aria-hidden="true"/>{compactHome?'출발편이 가장 많은 구역':fc.zones}</h2>{future&&<p className="glance-window-time" data-testid="glance-zone-period"><span>{compactHome?'선택 시간':windowLabel} <b>{windowTime(future.start,future.end)}</b> <small>{compactHome?'KST':'(KST)'}</small></span></p>}{!future?<p>{pendingText??ic.unavailable}</p>:future.total===0?<p>{fc.none}</p>:<>

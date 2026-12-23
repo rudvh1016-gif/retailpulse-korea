@@ -16,3 +16,9 @@ export function GlanceIcon({name,size=20}:{name:keyof typeof paths;size?:number}
     <path d={paths[name]}/>
   </svg>;
 }
+
+export function SheetClose({onClose}:{onClose:()=>void}){
+ return <button className="kr-dismiss" type="button" aria-label="닫기" onClick={onClose}>
+  <GlanceIcon name="close" size={32}/>
+ </button>;
+}

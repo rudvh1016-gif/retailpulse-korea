@@ -37,7 +37,10 @@ if(mode==='recover') {
         {providerRequests:null,rowsRead:null,rowsWritten:null},'MANUAL_INSPECTION');
     }
     const checkedAt=new Date().toISOString();
-    const usage=await accountUsage(checkedAt.slice(0,10),config);
+    // Dedicated D1 credentials do not necessarily include account analytics.
+    // Keep the original config for every database operation.
+    const usageToken=process.env.RPK_D1_USAGE_TOKEN?.trim();
+    const usage=await accountUsage(checkedAt.slice(0,10),usageToken?{...config,apiToken:usageToken}:config);
     const dailyRecheck=await recheckDaily(db,checkedAt,publicBody.today,usage);
     console.log(JSON.stringify({dailyRecheck}));
     const after=database.usageSnapshot();

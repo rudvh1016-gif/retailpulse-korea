@@ -599,3 +599,36 @@ test("regional history saves both baselines and past MTD, never the selected day
     assert.equal(entries.size,0);
   } finally {database.close();unlinkSync(databasePath);}
 });
+
+test('standby publication reuses the same bounded query and never replaces official flights',async()=>{
+  const {database,databasePath}=openDatabase('standby-summary');
+  try {
+    seed(database);
+    const read=async()=>{
+      const client=new LocalD1Database(database);
+      const response=await (await summarizeLiveSummary(client,clockFor())).json();
+      assert.equal(client.trips.length,1);
+      return response.airport;
+    };
+    const day=clockFor().serviceDate, at='2026-09-04T04:00:00Z';
+    database.prepare('INSERT INTO airport_departure_schedule VALUES (?,?,?)').run(day,
+      JSON.stringify([{physicalFlightId:'KE1',terminal:'T2',operatingFlight:'KE1',scheduledTime:'08:00'}]),at);
+    const before=await read();
+    assert.equal(before.scheduledBriefing.basis,'OFFICIAL_DEPARTURE_SCHEDULE');
+    assert.equal(before.standbySchedule,undefined);
+    database.prepare(`INSERT INTO airport_scheduled_flights
+      (physical_schedule_id,source_id,season,valid_from,valid_to,weekdays,flight_number,terminal,scheduled_time,
+       retrieved_at,schema_version,quality_status,source_hash)
+      VALUES ('partial','INCHEON_SCHEDULED_DUTY_FREE','summer',?,?,'["FRI"]','OZ123','T1','09:15',?,'airport-schedule-v1','VALID',?)`)
+      .run(day,day,at,'a'.repeat(64));
+    const after=await read();
+    assert.deepEqual(after.scheduledBriefing,before.scheduledBriefing);
+    assert.deepEqual(after.scheduled,before.scheduled);
+    assert.equal(after.standbySchedule.scheduled[0].firstTime,'09:15');
+    assert.equal(after.standbySchedule.scheduled[0].terminal,'T1');
+    database.prepare('DELETE FROM airport_departure_schedule WHERE service_date=?').run(day);
+    const fallback=await read();
+    assert.equal(fallback.standbySchedule,undefined);
+    assert.deepEqual(fallback.scheduledBriefing,after.standbySchedule);
+  } finally {database.close();unlinkSync(databasePath);}
+});

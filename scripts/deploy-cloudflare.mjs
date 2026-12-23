@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { readCloudflareConfig } from "./validate-cloudflare-environment.mjs";
+import { IndexNowFailure, prepareIndexNow, submitRelease } from "./release-indexnow.mjs";
 
 const stage = process.env.RPK_DEPLOYMENT_STAGE?.trim();
 if (stage !== "staging" && stage !== "production") {
@@ -30,6 +31,26 @@ if (stage === "production" && config.env.production.d1_databases.some(entry => e
   run("npx", ["--no-install", "wrangler", "d1", "execute", ...standby,
     "--command", "SELECT EXISTS(SELECT 1 FROM a4_generation LIMIT 1) AS has_generation", "--json"]);
 }
+let notification;
+try {
+  notification = prepareIndexNow(process.env);
+  if (notification) console.log("IndexNow proof prepared in the static asset directory.");
+} catch {
+  console.warn("::warning::IndexNow preparation failed. No notification will be sent.");
+}
 run("npx", ["--no-install", "wrangler", "deploy", "--config", "wrangler.production.jsonc", "--env", stage], {
   CLOUDFLARE_ENV: stage,
 });
+if (notification) {
+  try {
+    const status = await submitRelease(notification, fetch, {
+      report: message => console.log(`IndexNow ${message}`),
+    });
+    const prefix = [200, 202].includes(status) ? "" : "::warning::";
+    console.log(`${prefix}IndexNow HTTP ${status} for ${notification.paths.length} URLs. Indexing unverified.`);
+  } catch (error) {
+    // Avoid logging request URLs or response bodies that may carry the key.
+    const detail = error instanceof IndexNowFailure ? error.message : "Unexpected error. Receipt unconfirmed.";
+    console.warn(`::warning::IndexNow ${detail}`);
+  }
+}

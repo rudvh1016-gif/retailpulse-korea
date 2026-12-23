@@ -3,6 +3,7 @@ import {chineseText} from '../lib/chinese-ui';
 test.use({storageState:{cookies:[],origins:[]}});
 // Notices may arrive after navigation; dismiss through the real UI before an obstructed action.
 test.beforeEach(async({page})=>{
+ await page.addLocatorHandler(page.locator('#koretail-arrival dialog[open]'),async intro=>{await intro.getByRole('button').click();});
  await page.addLocatorHandler(page.locator('dialog.update-notice[open]'),async dialog=>{await dialog.locator('.update-notice-close').click();});
 });
 test('Japan reviewed numeric update is shown with notice, but minor alcohol/tobacco restrictions remain',async({page})=>{

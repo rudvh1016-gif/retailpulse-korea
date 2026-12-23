@@ -1,7 +1,9 @@
 'use client';
+import {trackAction} from '../lib/personal-analytics';
 import {chineseText} from '../lib/chinese-ui';
 import type {Lang} from './retailpulse-data';
 import {useEffect,useState} from 'react';
+import {readStoredJson} from '../lib/read-stored-json';
 import {ArrivalReviewedOverview} from './arrival-reviewed-overview';
 import {arrivalManualReviewLabel,arrivalReviewSentence} from '../lib/arrival-review-date';
 import {evaluateArrival,updateArrivalAnswer,arrivalCheckSummary,arrivalCheckExplanation,type ArrivalCountry,type ArrivalCheck} from '../lib/arrival-allowance-guidance';
@@ -28,7 +30,12 @@ export default function ArrivalAllowancesPreview({scrollOnMount=false,lang='ko'}
   return()=>{active=false;stop();window.removeEventListener('hashchange',arm);window.removeEventListener('popstate',arm);window.removeEventListener('pageshow',arm);for(const event of ['wheel','touchstart','pointerdown','keydown'])window.removeEventListener(event,stop);};
  },[scrollOnMount]);
  const [checks,setChecks]=useState<CheckStatus|null>(null);
- useEffect(()=>{const controller=new AbortController();fetch('/api/airport/allowance-status',{signal:AbortSignal.any([controller.signal,AbortSignal.timeout(15000)])}).then(response=>response.ok?response.json():null).then(value=>{if(!controller.signal.aborted&&value&&Array.isArray(value.countries))setChecks(value);}).catch(()=>{});return()=>controller.abort();},[]);
+ useEffect(()=>{
+  const controller=new AbortController();
+  readStoredJson<CheckStatus>('/api/airport/allowance-status',{signal:controller.signal})
+   .then(value=>{if(!controller.signal.aborted&&Array.isArray(value?.countries))setChecks(value);}).catch(()=>{});
+  return()=>controller.abort();
+ },[]);
  const [countryId,setCountryId]=useState(''),[answers,setAnswers]=useState<Record<string,string>>({});
  const original=data.countries.find(item=>item.id===countryId);
  const country=original?.id==='JP'&&checks?.japan?applyJapanValues(original,checks.japan):original;
@@ -41,7 +48,7 @@ export default function ArrivalAllowancesPreview({scrollOnMount=false,lang='ko'}
  const alcoholNotes=country&&result?arrivalAlcoholNotes(country.id,result.notes):[];
  return <section className="arrival-allowances" id="arrival-allowances" lang={lang==='ja'?'ko':lang} aria-labelledby="arrival-allowances-title">
   <div className="focus-section-heading"><div><h2 data-heading="section" id="arrival-allowances-title"><span className="heading-marker" aria-hidden="true"/>{chineseText(lang,"도착국 반입 면세한도")}</h2><p>{chineseText(lang,"구매 한도가 아닌, 도착지 입국 시 적용되는 기준입니다.")}</p></div></div>
-  <label className="arrival-filter">{chineseText(lang,"도착 국가·지역")}<select aria-label={chineseText(lang,"도착 국가·지역")} value={countryId} onChange={event=>{setCountryId(event.target.value);setAnswers({});}}><option value="">{chineseText(lang,"선택하세요")}</option>{data.countries.map(item=><option key={item.id} value={item.id}>{chineseText(lang,item.name)}</option>)}</select></label>
+  <label className="arrival-filter">{chineseText(lang,"도착 국가·지역")}<select aria-label={chineseText(lang,"도착 국가·지역")} value={countryId} onChange={event=>{if(event.target.value)trackAction('allowance_lookup');setCountryId(event.target.value);setAnswers({});}}><option value="">{chineseText(lang,"선택하세요")}</option>{data.countries.map(item=><option key={item.id} value={item.id}>{chineseText(lang,item.name)}</option>)}</select></label>
   {!country&&<ArrivalReviewedOverview lang={lang} countries={data.countries}/>}
   {country&&<>
    {chineseText(lang,country.id==='JP'&&checks?.japan?.changedAt&&<p className="focus-source" role="status">{chineseText(lang,"[공지] 일본 세관 현행 안내 수치 업데이트: ")}{chineseText(lang,japanChangeText(checks.japan))}{chineseText(lang,". 확인 ")}{chineseText(lang,checks.japan.changedAt.slice(0,10))}{chineseText(lang," · 시행일은 원문에서 별도 확인하세요.")}</p>)}

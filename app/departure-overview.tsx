@@ -1,3 +1,4 @@
+import {AirportClose} from './airport-close';
 import {displayDate} from '../lib/display-date';
 import { T2Integration, T2Notice } from './t2-integration';
 import { integrationDay } from '../lib/t2-integration';
@@ -7,6 +8,7 @@ import {CountryFlag} from './airport-country-flag';
 import {type ReactNode,type PointerEvent as ReactPointerEvent,useContext, useEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 import {GlanceSlots} from './glance-slots';
+import {WaitSettings} from './wait-settings';
 import {GlanceIcon as Icon} from './glance-icons';
 import {GlanceSearch, homeText, countryName} from './glance-search';
 import type {MapFlight} from '../lib/airport-departure-map';
@@ -18,7 +20,7 @@ import type { ForecastBand } from './live-signals';
 import type { Lang } from './retailpulse-data';
 
 const labels = {
-  ko: { passengers: '출국장 예상 승객', excludes: '환승 제외', collected: '수집', people: '명', peak: '예상 피크', wait: '출국장 최장 대기', minute: '분', observed: '관측', checking: '자료 확인 중' },
+  ko: { passengers: '출국장 예상 승객', excludes: '환승 제외', collected: '수집', people: '명', peak: '예상 최다 시간', wait: '출국장 최장 대기', minute: '분', observed: '관측', checking: '자료 확인 중' },
   en: { passengers: 'Departure forecast', excludes: 'Excludes transfers', collected: 'collected', people: ' passengers', peak: 'Peak hour', wait: 'Longest waits by terminal', minute: ' min', observed: 'observed', checking: 'Checking data' },
   zh: { passengers: '出境大厅预计旅客', excludes: '不含中转', collected: '采集', people: '人', peak: '预计高峰', wait: '出境大厅最长等候', minute: '分钟', observed: '观测', checking: '数据确认中' },
   ja: { passengers: '出国場の予想旅客数', excludes: '乗継客を除く', collected: '取得', people: '人', peak: '予想ピーク', wait: '出国場の最長待ち時間', minute: '分', observed: '観測', checking: 'データ確認中' },
@@ -196,6 +198,7 @@ export function DepartureOverview(props:Props) {
         {searchButton}
       </div>
       {props.scopeNote&&scope==='CONCOURSE'&&<p className="k-scope-hint" data-testid="glance-shared-processing">{props.scopeNote}</p>}
+      {props.scopeNote&&lang==='ko'&&props.isToday&&<AirportClose scope={scope==='CONCOURSE'?'T1':scope} today={day}/>}
       <div className="k-grid">
         <div className="k-hero">
           <div className="k-mascot" aria-hidden="true"/>
@@ -218,8 +221,8 @@ export function DepartureOverview(props:Props) {
           <button onClick={brief}><i><Icon name="tasks" size={24}/></i>{prepare}</button>
         </nav>
         <div className="k-side">
-        <section className="k-panel k-waits" aria-label={minuteLabel}>
-          <div className="k-between"><a href={waitHref} className="k-heading">{minuteLabel}<Icon name="right" size={17}/></a><a href={waitHref} className="k-link">{allLink}</a></div>
+        <section className="k-panel k-waits" id="kt-checkpoints" aria-label={minuteLabel}>
+          <div className="k-between"><a href={waitHref} className="k-heading">{minuteLabel}<Icon name="right" size={17}/></a>{lang==='ko'&&isToday&&<WaitSettings rows={queues} now={now} initial={scope==='CONCOURSE'?'T1':scope}/>}<a href={waitHref} className="k-link">{allLink}</a></div>
           <CheckpointRanking rows={queues} now={now} scope={scope} lang={lang} day={day}
             empty={pending||isToday?missing:t('오늘 관측한 대기 시간만 제공합니다.','Wait times are only available today.','仅提供今日观测的等候时间。','待ち時間は本日のみです。')}/>
           {props.checkpointDetails}

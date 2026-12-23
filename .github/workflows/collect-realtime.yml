@@ -47,6 +47,11 @@ name: Collect Realtime Signals
 on:
   workflow_dispatch:
     inputs:
+      transfer_utc:
+        description: Optional UTC transfer forecast slot from the existing production Worker
+        required: false
+        default: ""
+        type: string
       maintenance_utc:
         description: Optional UTC alarm time supplied by the existing production Worker
         required: false
@@ -57,6 +62,15 @@ permissions:
   contents: read
 
 jobs:
+  # No dependency on realtime, maintenance or their locks. Four tagged alarms per day.
+  transfer_forecast:
+    if: vars.ENABLE_PRODUCTION_COLLECTOR == 'true' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && inputs.transfer_utc != ''
+    uses: ./.github/workflows/collect-transfer.yml
+    with:
+      transfer_utc: ${{ inputs.transfer_utc }}
+    secrets:
+      CLOUDFLARE_D1_WRITE_TOKEN: ${{ secrets.CLOUDFLARE_D1_WRITE_TOKEN }}
+
   observe_schedules:
     # Same existing trigger, independent of all collector/recovery jobs. Neither
     # direction has a needs edge; a metadata timeout cannot hold their locks.

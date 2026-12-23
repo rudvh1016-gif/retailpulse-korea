@@ -54,7 +54,11 @@ function summaryRecheckDelay(value: LiveSummary | null): number {
 
 async function loadSummary(date: string | null, month: string | undefined, key: string): Promise<LiveSummary | null> {
   const cached = summaryCache.get(key);
-  if (cached && cached.recheckAt > Date.now()) return cached.value;
+  if (cached) {
+    summaryCache.delete(key);
+    summaryCache.set(key, cached);
+    if (cached.recheckAt > Date.now()) return cached.value;
+  }
   let pending = summaryPending.get(key);
   if (!pending) {
     const query = new URLSearchParams();
@@ -104,10 +108,94 @@ async function loadSummary(date: string | null, month: string | undefined, key: 
       // Malformed 200s, timeout/body failures and synchronous loader errors
       // must never poison the shared pending slot and permanently stop retries.
       summaryPending.delete(key);
+      trimSummaryCache();
     });
     summaryPending.set(key, pending);
   }
   return pending;
+}
+
+type SummaryState = { key: string; value: LiveSummary | null | undefined };
+type SummaryListener = (state: SummaryState) => void;
+const watchers = new Map<string, { listeners: Set<SummaryListener>; stop: () => void }>();
+const MAX_IDLE_SUMMARIES = 8;
+
+function trimSummaryCache() {
+  // Keep recent selections for back navigation. Never evict a mounted card's
+  // last good data or a snapshot being refreshed.
+  if (summaryCache.size <= MAX_IDLE_SUMMARIES) return;
+  const idle = [...summaryCache.keys()].filter(key => !watchers.has(key) && !summaryPending.has(key));
+  for (const key of idle.slice(0, -MAX_IDLE_SUMMARIES)) summaryCache.delete(key);
+}
+
+// All cards on a given date share one timer and one set of resume listeners.
+function watchSummary(date: string | null, availabilityMonth: string | undefined, key: string, listener: SummaryListener) {
+  const unsubscribe = () => {
+    const watcher = watchers.get(key);
+    if (!watcher || !watcher.listeners.delete(listener) || watcher.listeners.size) return;
+    watcher.stop();
+    watchers.delete(key);
+    trimSummaryCache();
+  };
+  const existing = watchers.get(key);
+  if (existing) {
+    existing.listeners.add(listener);
+    listener({key, value: summaryCache.get(key)?.value});
+    return unsubscribe;
+  }
+  const listeners = new Set([listener]);
+  const notify = (state: SummaryState) => { for (const receive of listeners) receive(state); };
+  let active = true;
+  let refreshing = false;
+  let retryNotBefore = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const refresh = () => {
+    clearTimeout(timer);
+    if (!active || refreshing || document.visibilityState === "hidden") return;
+    if (retryNotBefore > Date.now()) {
+      timer = setTimeout(refresh, retryNotBefore - Date.now());
+      return;
+    }
+    const currentKey = summaryKey(date, availabilityMonth);
+    if (currentKey !== key) {
+      notify({ key: currentKey, value: summaryCache.get(currentKey)?.value });
+      return;
+    }
+    refreshing = true;
+    void loadSummary(date, availabilityMonth, key).then(value => {
+      retryNotBefore = 0;
+      if (!active) return;
+      const latestKey = summaryKey(date, availabilityMonth);
+      // A response started before midnight or a date switch must never
+      // replace the new selection, even if that older response arrives last.
+      if (latestKey !== key) {
+        notify({ key: latestKey, value: summaryCache.get(latestKey)?.value });
+        return;
+      }
+      notify({ key, value });
+    }).catch(() => {
+      // Defensive boundary: even an unexpected cache/policy exception must
+      // release this hook's in-flight guard and leave a future retry possible.
+      retryNotBefore = Date.now() + SUMMARY_RECHECK_MS.normal;
+    }).finally(() => {
+      refreshing = false;
+      if (active && document.visibilityState !== "hidden") {
+        timer = setTimeout(refresh, Math.max(1, retryNotBefore - Date.now(), (summaryCache.get(key)?.recheckAt ?? Date.now() + SUMMARY_RECHECK_MS.empty) - Date.now()));
+      }
+    });
+  };
+  document.addEventListener("visibilitychange", refresh);
+  window.addEventListener("online", refresh);
+  window.addEventListener("pageshow", refresh);
+  watchers.set(key, { listeners, stop() {
+    active = false;
+    clearTimeout(timer);
+    document.removeEventListener("visibilitychange", refresh);
+    window.removeEventListener("online", refresh);
+    window.removeEventListener("pageshow", refresh);
+  } });
+  refresh();
+  return unsubscribe;
 }
 
 /**
@@ -118,63 +206,14 @@ async function loadSummary(date: string | null, month: string | undefined, key: 
  */
 export function useLiveSummary(date: string | null = null, availabilityMonth?: string): LiveSummary | null | undefined {
   const key = summaryKey(date, availabilityMonth);
-  const [state, setState] = useState<{ key: string; value: LiveSummary | null | undefined }>(() => ({ key, value: summaryCache.get(key)?.value }));
+  const [state, setState] = useState<SummaryState>(() => ({ key, value: summaryCache.get(key)?.value }));
   // Switching dates must not leave the previous day's numbers on screen for a
   // frame. The state is adjusted during render rather than in an effect, which
   // React handles without a second pass and without cascading renders.
   if (state.key !== key) setState({ key, value: summaryCache.get(key)?.value });
-  useEffect(() => {
-    let active = true;
-    let refreshing = false;
-    let retryNotBefore = 0;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const refresh = () => {
-      clearTimeout(timer);
-      if (!active || refreshing || document.visibilityState === "hidden") return;
-      if (retryNotBefore > Date.now()) {
-        timer = setTimeout(refresh, retryNotBefore - Date.now());
-        return;
-      }
-      const currentKey = summaryKey(date, availabilityMonth);
-      if (currentKey !== key) {
-        setState({ key: currentKey, value: summaryCache.get(currentKey)?.value });
-        return;
-      }
-      refreshing = true;
-      void loadSummary(date, availabilityMonth, key).then(value => {
-        retryNotBefore = 0;
-        if (!active) return;
-        const latestKey = summaryKey(date, availabilityMonth);
-        // A response started before midnight or a date switch must never
-        // replace the new selection, even if that older response arrives last.
-        if (latestKey !== key) {
-          setState({ key: latestKey, value: summaryCache.get(latestKey)?.value });
-          return;
-        }
-        setState({ key, value });
-      }).catch(() => {
-        // Defensive boundary: even an unexpected cache/policy exception must
-        // release this hook's in-flight guard and leave a future retry possible.
-        retryNotBefore = Date.now() + SUMMARY_RECHECK_MS.normal;
-      }).finally(() => {
-        refreshing = false;
-        if (active && document.visibilityState !== "hidden") {
-          timer = setTimeout(refresh, Math.max(1, retryNotBefore - Date.now(), (summaryCache.get(key)?.recheckAt ?? Date.now() + SUMMARY_RECHECK_MS.empty) - Date.now()));
-        }
-      });
-    };
-    refresh();
-    document.addEventListener("visibilitychange", refresh);
-    window.addEventListener("online", refresh);
-    window.addEventListener("pageshow", refresh);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-      document.removeEventListener("visibilitychange", refresh);
-      window.removeEventListener("online", refresh);
-      window.removeEventListener("pageshow", refresh);
-    };
-  }, [date, availabilityMonth, key]);
+  useEffect(() => watchSummary(date, availabilityMonth, key, next => {
+    setState(previous => previous.key === next.key && previous.value === next.value ? previous : next);
+  }), [date, availabilityMonth, key]);
   return state.key === key ? state.value : undefined;
 }
 

@@ -1,0 +1,63 @@
+/* Keep the data, hit areas, sticky controls and scroll positions stationary.
+   CSS also covers server-rendered views before the first interaction. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  @keyframes kt-surface-in {
+    from { opacity: .65 }
+    to { opacity: 1 }
+  }
+  @keyframes kt-art-in {
+    from { opacity: .45; translate: 0 5px }
+    to { opacity: 1; translate: 0 0 }
+  }
+  @keyframes kt-line-in {
+    from { stroke-dasharray: 1; stroke-dashoffset: 1 }
+    to { stroke-dasharray: 1; stroke-dashoffset: 0 }
+  }
+
+  /* Animate marks inside their fixed tracks, never the interactive button. */
+  :is(.k-share, .zone-share, .flow-meter, .shift-share-track) > i,
+  .rank-meter > span {
+    transform-origin: left center;
+    animation: chart-fill-horizontal 420ms cubic-bezier(.2,.7,.3,1);
+  }
+  .departure-bars button > i {
+    transform-origin: center bottom;
+    animation: chart-fill-vertical 420ms cubic-bezier(.2,.7,.3,1);
+    transition: background-color 120ms ease-out;
+  }
+  .airport-hourly-prisms rect, .focus-month-point { transition: fill 120ms ease-out }
+  .focus-month-line {
+    animation: kt-line-in 380ms cubic-bezier(.2,.7,.3,1);
+  }
+
+  .app :is(.airport-insight-tabs,.airport-period-modes,.date-calendar-days,.terminal-selector,.language-choices) button,
+  .app :is(.k-country,.airport-rank-row,.source-rows > li,.shift-destinations li,.more-section-links > a),
+  .app :is(.airport-month-table,.focus-month-table-details,.cfp-zone-detail,.glance-ranking,.preparation-month-grid) tbody tr {
+    transition: background-color 140ms ease-out, color 140ms ease-out, border-color 140ms ease-out;
+  }
+  .app :is(.airport-month-table,.focus-month-table-details,.cfp-zone-detail,.glance-ranking) tbody tr:is(:focus-within,:active),
+  .app :is(.k-country,.more-section-links > a):active {
+    background-color: #edf5ff;
+  }
+  @media (hover:hover) and (pointer:fine) {
+    .app :is(.airport-month-table,.focus-month-table-details,.cfp-zone-detail,.glance-ranking) tbody tr:hover,
+    .app :is(.k-country,.airport-rank-row,.source-rows > li,.shift-destinations li,.more-section-links > a):hover {
+      background-color: #f1f6fe;
+    }
+  }
+
+  .app .airport-insight-shell > [role=tabpanel]:not([hidden]),
+  .app :is(.airport-month-table,.glance-ranking,.preparation-month-grid) tbody,
+  .app :is(.cfp-zone-detail,.focus-month-table-details)[open] table,
+  .app .date-calendar-dialog[open] .date-calendar-days,
+  .app .source-rows > li:nth-child(-n+8) {
+    animation: kt-surface-in 180ms ease-out;
+  }
+  /* The scene image is a coordinate reference for the count and gate labels. */
+  .app :is(.airport-scene-picture img,.glance-airport img,.airport-tax-refund[open] img) {
+    animation: kt-surface-in 260ms ease-out;
+  }
+  .app :is(.k-mascot,.more-view a:is([href="/service-guide"],[href="/service-guide.html"]) img) {
+    animation: kt-art-in 360ms cubic-bezier(.2,.7,.3,1);
+  }
+}

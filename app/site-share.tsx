@@ -3,14 +3,14 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { Lang } from './retailpulse-data';
 import { siteOrigin } from './seo-config';
-import { copySiteLink, shareSiteLink, siteShareUrl, type SiteShareResult } from '../lib/site-share';
+import { serviceGuidePath, copySiteLink, shareSiteLink, siteShareUrl, type SiteShareResult } from '../lib/site-share';
 import styles from './site-share.module.css';
 
 const copy = {
   ko: {
     title: 'KORETAIL 함께 보기', help: '공항의 흐름과 여행 정보를 간편하게 나눠보세요.',
     share: '공유하기', busy: '준비 중…', copy: '링크 복사', link: '공유 링크',
-    text: '인천공항의 흐름과 여행 준비 정보, KORETAIL',
+    text: '코리테일 KORETAIL에서 인천공항 출국장 대기시간과 시간대별 여객 예보를 확인해 보세요.',
     copied: '링크를 복사했어요. 원하는 곳에 공유해 주세요.',
     shared: '공유창을 열었어요. 아래에서 링크를 다시 복사할 수 있어요.',
     cancelled: '공유를 취소했어요. 링크는 아래에서 복사할 수 있어요.',
@@ -91,7 +91,7 @@ export function SiteShare({lang}:{lang: Lang}) {
       <button type="button" className={styles.copy} onClick={() => void act(true)} disabled={busy}>{words.copy}</button>
     </div>}
   </div>
-  {lang==='ko' && <a className={styles.guideLink} href="/service-guide.html">
+  {lang==='ko' && <a className={styles.guideLink} href={serviceGuidePath}>
         <img alt="" width="38" height="36" src="/kori-welcome-20261216.webp"/>
         <span>서비스 소개 보기 <span aria-hidden="true">›</span></span>
       </a>}

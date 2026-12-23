@@ -1,4 +1,6 @@
 "use client";
+import {trackAction} from '../lib/personal-analytics';
+import {terminalActions} from '../lib/feature-catalog';
 
 import { useId, useRef, type KeyboardEvent } from 'react';
 import type { Lang, Terminal } from './retailpulse-data';
@@ -29,6 +31,7 @@ export function AirportTerminalSelector({ lang, terminal, concourse, setTerminal
 
   function select(scope: Scope) {
     if (scope === selected) return;
+    trackAction(terminalActions[scope]);
     if (scope === 'CONCOURSE') setConcourse(true);
     else setTerminal(scope);
   }

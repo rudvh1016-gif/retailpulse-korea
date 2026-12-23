@@ -11,7 +11,7 @@ const workflow = name => load(readFileSync(dir + name, 'utf8'));
 const fixed = Date.parse('2026-12-15T00:37:00Z');
 const at = '2026-12-15T00:37Z';
 
-test('exactly one of the existing 168 alarms tags its single dispatch for daily maintenance', async () => {
+test('168 alarms, one maintenance and twelve disjoint transfer tickets without new requests', async () => {
   const tagged = [];
   let calls = 0;
   for (const cron of PRODUCTION_CRONS) {
@@ -30,7 +30,11 @@ test('exactly one of the existing 168 alarms tags its single dispatch for daily 
     }
   }
   assert.equal(calls,168);
-  assert.deepEqual(tagged,[[0,37,realtime,{maintenance_utc:at}]]);
+  assert.deepEqual(tagged,[
+    [0,37,realtime,{maintenance_utc:at}],
+    ...['08:07','08:22','08:37','08:52','09:22','10:07','11:07','12:37','14:07','15:07','18:07','22:07']
+      .map(slot => [...slot.split(':').map(Number),realtime,{transfer_utc:'2026-12-15T'+slot+'Z'}]),
+  ]);
 });
 
 test('unknown alarm time never enables maintenance and delayed retry keeps the same ticket', async () => {

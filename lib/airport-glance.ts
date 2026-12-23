@@ -4,7 +4,7 @@ import type {QueueHeatReading} from './airport-queue-heat';
 import {departureMap,type MapFlight,type MapFlightRow} from './airport-departure-map';
 import {buildingZoneCounts} from './airport-zone-shares';
 import {destinationDailyChanges} from './airport-destination-daily-changes';
-import {monthlyMetric,previousFlightMonth,type AirportFlightMonth,type MonthScope} from './airport-monthly-flights';
+import {monthlyMetric,previousFlightMonth,type AirportFlightMonth,type MonthScope} from './airport-monthly-metrics';
 export type GlanceScope='all'|'T1'|'CONCOURSE'|'T2';
 export function glanceFlights(date:string,rows:readonly MapFlightRow[],scope:GlanceScope){
  const base={date,nextDate:date,window:{startMin:0,endMin:1440},rows};

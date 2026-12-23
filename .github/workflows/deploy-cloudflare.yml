@@ -141,6 +141,9 @@ jobs:
         run: npm run operations:memory
         env:
           RPK_OPERATIONAL_MODE: record
+          # Account analytics needs the same existing credential as morning maintenance.
+          # Do not expose it as a fallback D1 writer or pass it to the inspect step.
+          RPK_D1_USAGE_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_D1_WRITE_TOKEN: ${{ secrets.CLOUDFLARE_D1_WRITE_TOKEN }}
       - name: Re-read persistent memory in a separate process
         if: steps.memory.outcome == 'success'

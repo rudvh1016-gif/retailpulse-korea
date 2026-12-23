@@ -1,4 +1,7 @@
 "use client";
+import {Appearance} from './appearance';
+import Link from 'next/link';
+import {trackAction} from '../lib/personal-analytics';
 import {createPortal} from 'react-dom';
 import {GlanceIcon} from './glance-icons';
 import {ServiceDirectory} from './service-directory';
@@ -18,7 +21,7 @@ import dynamic from 'next/dynamic';
 // Reaching for the airport glance tab starts its load the same way (see prepareAirportView).
 // The glance routes pass the glance in from their server pages (see RetailPulseProps).
 const loadAirportGlance=()=>import('./airport-focus-production').then(module=>({default:module.AirportFocusGlance}));
-const AirportCountryFlow=dynamic(()=>import('./airport-focus-production').then(module=>module.AirportCountryFlow));
+const AirportCountryFlow=dynamic(()=>import('./airport-period-insights').then(module=>module.AirportCountryFlow));
 const LazyAirportPreparation=dynamic(()=>import('./airport-preparation-production').then(module=>module.AirportPreparation));
 const LazyAirportGlance=dynamic(loadAirportGlance);
 const prepareAirportGlance=()=>{loadAirportGlance().catch(()=>{});};
@@ -67,9 +70,8 @@ function OnDemandConsumptionView(props: ComponentProps<typeof ConsumptionViewCom
   return Loaded ? <Loaded {...props} /> : <LazyConsumptionView {...props} />;
 }
 // The business screen's briefing and industry guide load with that screen, as do
-// its date navigator and area brief (./live-signals). The More screen, the way
-// to it on a phone, starts that load once it is idle, and reaching for the
-// desktop link does the same (see prepareBusinessView).
+// its date navigator and area brief (./live-signals). Warm these modules on
+// pointer or keyboard intent, including touch on the More screen.
 let businessPrepModule: typeof import('./business-prep') | undefined;
 let industryGuideModule: typeof import('./industry-guide') | undefined;
 const loadBusinessPrep=()=>import('./business-prep').then(module=>(businessPrepModule=module));
@@ -92,7 +94,7 @@ function OnDemandIndustryGuide(props: ComponentProps<typeof LazyIndustryGuide>) 
 // The airport routes pass AirportView in from their server pages (see RetailPulseProps);
 // on a Seoul route the airport code loads only when the airport is reached for.
 let airportViewModule: {AirportView:typeof AirportViewComponent} | undefined;
-const loadAirportView=()=>Promise.all([import('./airport-focus-production'),import('./airport-view')]).then(([module])=>(airportViewModule={AirportView:module.AirportFocusStatus}));
+const loadAirportView=()=>import('./airport-focus-status').then(module=>(airportViewModule={AirportView:module.AirportFocusStatus}));
 const LazyAirportView=dynamic(()=>loadAirportView().then(module=>module.AirportView));
 // Pointing at, touching or focusing a way to the airport starts that same load,
 // so the tap does not wait for it. Visitors who never reach for it load nothing.
@@ -541,6 +543,7 @@ export default function Home({ initialLang = "ko", initialView = "airport-glance
   }
 
   function changeLanguage(next: Lang) {
+    if (next!==lang) trackAction('language_change');
     setLang(next);
     if (/^\/(?:ko|en|zh|ja)(?:\/|$)/.test(window.location.pathname)) {
       const path=window.location.pathname.replace(/^\/(?:ko|en|zh|ja)(?=\/|$)/,`/${next}`);
@@ -932,7 +935,7 @@ function InsightsView({ lang, selected, setSelected }: { lang: Lang; selected: A
           what={localText(lang, { ko: "인천공항 과거 출국 여객 통계에서 각 터미널이 차지한 비율입니다.", en: "The share of all Incheon departures handled by each terminal.", zh: "各航站楼在仁川机场全部出境旅客中所占的比例。", ja: "仁川空港の全出国者のうち各ターミナルが占める割合です。" })}
           high={localText(lang, { ko: "그 터미널로 출국 수요가 더 몰렸다는 뜻입니다.", en: "More departure demand was concentrated at that terminal.", zh: "表示出境需求更集中于该航站楼。", ja: "その ターミナルに出国需要がより集中したことを意味します。" })}
           source={localText(lang, { ko: "인천국제공항공사 공식 월별 통계", en: "Incheon International Airport Corporation monthly statistics", zh: "仁川国际机场公社官方月度统计", ja: "仁川国際空港公社 公式月次統計" })}
-          why={localText(lang, { ko: "이용할 터미널이 최근 더 붐비는 쪽인지 미리 가늠할 수 있습니다.", en: "It tells you in advance whether your terminal is the busier one lately.", zh: "可提前判断您将使用的航站楼近期是否更为繁忙。", ja: "利用するターミナルが最近混んでいる側かを事前に把握できます。" })}
+          why={localText(lang, { ko: "최근 터미널별 출국객 비율을 비교할 수 있습니다.", en: "Compare recent departure shares by terminal.", zh: "可比较近期各航站楼的出境旅客占比。", ja: "最近のターミナル別の出国者の割合を比較できます。" })}
         />
         <div className="compare-bars">
           <div><span>T1</span><i style={{ width: `${100 - recentT2Share}%` }} /><b>{formatDisplayInteger(100 - recentT2Share, lang)}%</b></div>
@@ -992,11 +995,18 @@ function AirportAboutView({lang}:{lang:Lang}) {
         <div>
           <p className="eyebrow">ABOUT KORETAIL</p>
           <h1 data-heading="page"><span className="heading-marker" aria-hidden="true"/>{localText(lang, { ko: "인천공항의 흐름을\n한눈에", en: "Incheon Airport trends\nat a glance", zh: "仁川机场趋势\n一览", ja: "公式データだけを、\nありのままに" })}</h1>
-          <p>{localText(lang, { ko: "인천공항 항공편·여객 흐름과 여행 준비 정보를 중심으로 제공하는 코리테일 KORETAIL은 Korea와 Retail을 합친 이름입니다. 자료별 기준일과 출처를 함께 안내합니다.", en: "KORETAIL combines Korea and Retail, focusing on Incheon Airport flights, passenger trends and travel preparation, with source dates and references.", zh: "KORETAIL 由 Korea 与 Retail 组合而成，以仁川机场航班、旅客趋势与出行准备为中心，并标明资料日期和来源。", ja: "KORETAIL は Korea と Retail を組み合わせた名前です。仁川空港のフライト・旅客動向・旅行準備を中心に、資料の日付と出典を案内します。" })}</p>
+          <p>{localText(lang, { ko: "코리테일(KORETAIL)은 공항 근무자와 여행객을 위한 인천국제공항(ICN) 정보 서비스입니다. 이름은 Korea와 Retail을 합쳐 지었습니다. 터미널별 출국장 대기시간과 시간대별 예상 승객 수, 목적지별 출발편을 자료의 기준 시각과 함께 보여줍니다.", en: "KORETAIL (코리테일) helps airport staff and travelers check departures, checkpoint wait times and hourly passenger forecasts at Incheon International Airport (ICN). The name combines Korea and Retail. Each source has its own reporting date or time.", zh: "KORETAIL 由 Korea 与 Retail 组合而成，以仁川机场航班、旅客趋势与出行准备为中心，并标明资料日期和来源。", ja: "KORETAIL は Korea と Retail を組み合わせた名前です。仁川空港のフライト・旅客動向・旅行準備を中心に、資料の日付と出典を案内します。" })}</p>
         </div>
       </div>
 
-      <SiteUsageGuide lang={lang} />
+      <SiteUsageGuide lang={lang}>
+        {lang === "ko" && <section aria-labelledby="koretail-sources">
+          <h3 data-heading="subsection" id="koretail-sources"><span className="heading-marker" aria-hidden="true"/>코리테일 자료와 출처</h3>
+          <p>코리테일의 공식 주소는 <Link prefetch={false} href="/ko">koretaildata.com</Link>입니다. 현재는 인천공항 정보를 중심으로 운영합니다. 서울 상권별 혼잡도와 소비 정보는 더 이상 제공하지 않습니다.</p>
+          <p><Link prefetch={false} href="/ko/airport">공항현황</Link>에서 출국장과 관측 시각을 먼저 확인하세요. <Link prefetch={false} href="/ko/airport-guides/departure-wait">출국장 대기시간 안내</Link>에서 대기시간에 포함되는 구간과 인천공항의 터미널별 원문을 볼 수 있습니다.</p>
+          <p>시간대별 예상 승객 수는 예보입니다. 실제로 몇 명이 출국했는지는 <Link prefetch={false} href="/ko/airport-guides/monthly-passengers">월별 여객 통계</Link>에서 집계 기간과 출처를 함께 확인하세요.</p>
+        </section>}
+      </SiteUsageGuide>
     </section>
   );
 }
@@ -1011,20 +1021,10 @@ function MoreView({
 }) {
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const airportSources = activeSourceCatalog.filter(row => !isSeoulOnlySourceId(row.id));
-  // More is the mobile entry to the retained airport briefing. Prepare only
-  // its two shared components after fonts settle, keeping the home lean.
-  useEffect(() => {
-    let live = true, idle = 0, timer: ReturnType<typeof setTimeout> | undefined;
-    void document.fonts.ready.then(() => {
-      if (!live) return;
-      if ("requestIdleCallback" in window) idle = requestIdleCallback(prepareBusinessView, { timeout: 1000 });
-      else timer = setTimeout(prepareBusinessView, 200);
-    });
-    return () => { live = false; if (idle) cancelIdleCallback(idle); clearTimeout(timer); };
-  }, []);
   return (
     <section className="view-section more-view">
       <InstallAppButton lang={lang} prompt={installPrompt} more />
+      <Appearance lang={lang} />
       <SiteShare key={lang} lang={lang} />
       <div className="view-intro">
         <div>
@@ -1042,7 +1042,7 @@ function MoreView({
       <nav className="more-section-links" aria-label={localText(lang,{ko:'서비스 메뉴',en:'Service sections',zh:'服务菜单',ja:'サービスメニュー'})}>
         <button type="button" className="update-notice-trigger" aria-haspopup="dialog" onClick={()=>window.dispatchEvent(new Event(UPDATE_NOTICE_OPEN_EVENT))}>{lang==='ko'&&<NavigationIcon name="notice"/>}{localText(lang,{ko:'공지사항 보기',en:'View update notice',zh:'查看更新公告',ja:'更新のお知らせ'})}</button>
         {(lang === "ko" || lang === "zh") && <button type="button" className="update-notice-trigger" onClick={() => { const guide = document.getElementById("airport-usage-guide"); if (guide instanceof HTMLDetailsElement) { guide.open = true; guide.scrollIntoView({ behavior: "smooth", block: "start" }); } }}>{lang==='ko'&&<NavigationIcon name="about"/>}{lang==='zh'?'仁川机场使用指南':'인천공항 이용 방법'}</button>}
-        {(['airport-glance','airport','airport-countries','airport-prepare','business','about'] as const).map(item=><a key={item} href={item === 'business' ? businessHref : routeFor(lang,item,selected)} onPointerEnter={item==='business'?prepareBusinessView:undefined} onFocus={item==='business'?prepareBusinessView:undefined} onClick={event=>{if(event.button===0&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey){event.preventDefault();onNavigate(item);}}}>{lang==='ko'&&<NavigationIcon name={item==='airport-countries'?'where-to':item==='airport-prepare'?'today':item}/>}{copy[lang][item]}</a>)}
+        {(['airport-glance','airport','airport-countries','airport-prepare','business','about'] as const).map(item=><a key={item} href={item === 'business' ? businessHref : routeFor(lang,item,selected)} onPointerEnter={item==='business'?prepareBusinessView:undefined} onPointerDown={item==='business'?prepareBusinessView:undefined} onFocus={item==='business'?prepareBusinessView:undefined} onClick={event=>{if(event.button===0&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey){event.preventDefault();onNavigate(item);}}}>{lang==='ko'&&<NavigationIcon name={item==='airport-countries'?'where-to':item==='airport-prepare'?'today':item}/>}{copy[lang][item]}</a>)}
       </nav>
       <div className="service-guide-layout">
       <SiteUsageGuide lang={lang} />

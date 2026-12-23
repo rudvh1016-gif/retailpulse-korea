@@ -1,0 +1,26 @@
+[
+  [
+    "import { readStoredJson } from \"../lib/read-stored-json\";\n",
+    ""
+  ],
+  [
+    "    readStoredJson<{ mode?: string; facilities?: FacilityRow[]; hasMore?: boolean }>(\n      `/api/airport/facilities?${requestKey}`, { headers: { accept: \"application/json\" }, signal: controller.signal })\n      .then((json) => {\n",
+    "    fetch(`/api/airport/facilities?${requestKey}`, { headers: { accept: \"application/json\" }, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]) })\n      .then(async (response) => {\n        const json = response.ok ? await response.json() as { mode?: string; facilities?: FacilityRow[]; hasMore?: boolean } : null;\n"
+  ],
+  [
+    "      readStoredJson<{ mode?: string; facilities?: FacilityRow[] }>(\n        `/api/airport/facilities?q=${encodeURIComponent(trimmed)}&limit=20`, { headers: { accept: \"application/json\" }, signal: controller.signal })\n        .then((json) => {\n",
+    "      fetch(`/api/airport/facilities?q=${encodeURIComponent(trimmed)}&limit=20`, { headers: { accept: \"application/json\" }, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]) })\n        .then(async (response) => {\n          const json = response.ok ? await response.json() as { mode?: string; facilities?: FacilityRow[] } : null;\n"
+  ],
+  [
+    "      readStoredJson<OperationsResponse>(`/api/airport/facility-operations?facilityId=${encodeURIComponent(facilityId)}`, {\n        headers: { accept: \"application/json\" }, signal: controller.signal, acceptNotFound: true,\n      })\n        .then((json) => {\n          // 404 with mode \"facility-not-found\" is a real answer (the store does not exist); anything else that is not the brief is a failed read.\n",
+    "      fetch(`/api/airport/facility-operations?facilityId=${encodeURIComponent(facilityId)}`, { headers: { accept: \"application/json\" }, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]) })\n        .then(async (response) => {\n          // 404 with mode \"facility-not-found\" is a real answer (the store does not exist); anything else that is not the brief is a failed read.\n          const json = await response.json().catch(() => null) as OperationsResponse | null;\n"
+  ],
+  [
+    "    const controller = new AbortController();\n    const url = `/api/live/flights?date=${encodeURIComponent(requestDate)}`;\n    readStoredJson<{ mode?: string; serviceDateKst?: string; flights?: LiveFlightRow[]; truncated?: boolean; basis?: string; retrievedAt?: string | null; terminalFallbacks?:Record<string,TerminalFlightFallback<LiveFlightRow>> }>(\n      url, { headers: { accept: \"application/json\" }, signal: controller.signal })\n      .catch(() => null)\n      .then((payload) => {\n        if (controller.signal.aborted) return;\n",
+    "    let active = true;\n    const url = `/api/live/flights?date=${encodeURIComponent(requestDate)}`;\n    fetch(url, { headers: { accept: \"application/json\" }, signal: AbortSignal.timeout(15_000) })\n      .then(async (response) => (response.ok ? await response.json() as { mode?: string; serviceDateKst?: string; flights?: LiveFlightRow[]; truncated?: boolean; basis?: string; retrievedAt?: string | null; terminalFallbacks?:Record<string,TerminalFlightFallback<LiveFlightRow>> } : null))\n      .catch(() => null)\n      .then((payload) => {\n        if (!active) return;\n"
+  ],
+  [
+    "    return () => controller.abort();\n",
+    "    return () => { active = false; };\n"
+  ]
+]

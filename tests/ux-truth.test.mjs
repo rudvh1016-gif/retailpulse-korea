@@ -108,7 +108,7 @@ test("subway signal preserves boarding/alighting truth in all four languages", (
  * product must never let one read as the other.
  */
 test("airport current observation and official forecast stay separately named", () => {
-  for (const forecastWord of ["출국장 예상 승객", "예상 피크"]) {
+  for (const forecastWord of ["출국장 예상 승객", "예상 최다 시간"]) {
     assert.ok(signals.includes(forecastWord), `${forecastWord} must exist as forecast wording`);
   }
   // These words may appear only where the product denies them, e.g.
@@ -487,7 +487,7 @@ test("하루 전체 합계 다음에는 지금 시간대 출국장 공식 예상
 
   // 예보에서 나온 값은 스스로 예보라고 말한다.
   assert.ok(localize.includes("출국장 공식 예상 승객"), "피크 줄은 공식 예상이라고 말해야 한다");
-  assert.ok(localize.includes("오늘 피크"), "피크 값도 함께 제시되어야 한다");
+  assert.ok(localize.includes("출국객 최다"), "피크 값도 함께 제시되어야 한다");
 
   // 길이: 첫 줄은 숫자를 앞세운 짧은 구절이지 문장이 아니다.
   // 주석은 왜 바뀌었는지 설명하느라 옛 문구를 인용하므로, 실제로 화면에

@@ -4,6 +4,8 @@ import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import {buildRevision} from '../lib/build-revision';
 import "./globals.css";
+import "./appearance.css";
+import { appearanceScript } from "./appearance-boot";
 import "./heading-hierarchy.css";
 import "./disclosure-hierarchy.css";
 import "./change-rate.css";
@@ -22,7 +24,10 @@ export const metadata: Metadata = {
   other: {'koretail-build-sha':buildRevision.sha??'unavailable','koretail-build-dirty':String(buildRevision.dirty)},
   verification: {
     ...(process.env.GOOGLE_SITE_VERIFICATION?.trim() ? { google: process.env.GOOGLE_SITE_VERIFICATION.trim() } : {}),
-    ...(process.env.NAVER_SITE_VERIFICATION?.trim() ? { other: { 'naver-site-verification': process.env.NAVER_SITE_VERIFICATION.trim() } } : {}),
+    other: {
+      ...(process.env.NAVER_SITE_VERIFICATION?.trim() ? { 'naver-site-verification': process.env.NAVER_SITE_VERIFICATION.trim() } : {}),
+      ...(!isStagingDeployment && siteOrigin === "https://koretaildata.com" ? { 'msvalidate.01': "7B1CE6B3985F4C6019AEB672BA70197F" } : {}),
+    },
   },
   metadataBase: new URL(siteOrigin),
   title: pageTitle('ko'),
@@ -46,7 +51,7 @@ export const metadata: Metadata = {
     url: "/ko", siteName: "KORETAIL", type: "website", locale: "ko_KR",
     images: [socialImage],
   },
-  twitter: { card: "summary_large_image", title: "KORETAIL", description: shareDescription, images: [socialImage.url] },
+  twitter: { card: "summary", title: "KORETAIL", description: shareDescription, images: [socialImage.url] },
 };
 
 // White-first: the browser chrome and PWA splash match the page, which is
@@ -66,6 +71,7 @@ export default async function RootLayout({
   return (
     <html lang={documentLanguage} suppressHydrationWarning>
       <body>
+        <script dangerouslySetInnerHTML={{__html:appearanceScript}} />
         {children}
         <UpdateNotice lang={documentLanguage} />
         <PageAnalytics />
@@ -73,9 +79,21 @@ export default async function RootLayout({
           "@context": "https://schema.org",
           // WebSite only: WebApplication needs ratings or reviews Google can show, which this site does not have.
           "@type": "WebSite",
+          "@id": `${siteOrigin}/#website`,
           name: "KORETAIL",
           alternateName: ["코리테일", "KORETAIL · Retail Demand Signals for Korea"],
           url: siteOrigin,
+          image: socialImage.url,
+          about: { "@type": "Airport", name: "인천국제공항", alternateName: "Incheon International Airport", iataCode: "ICN" },
+          subjectOf: { "@id": `${siteOrigin}/ko/about` },
+          publisher: {
+            "@type": "Organization",
+            "@id": `${siteOrigin}/#publisher`,
+            name: "KORETAIL",
+            alternateName: "코리테일",
+            url: siteOrigin,
+            logo: { "@type": "ImageObject", url: `${siteOrigin}/icon-512-20261216.png`, width: 512, height: 512 },
+          },
           inLanguage: ["ko-KR", "en", "zh-CN", "ja-JP"],
           description: shareDescription,
         }) }} />

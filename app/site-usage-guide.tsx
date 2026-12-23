@@ -65,7 +65,7 @@ function ReadingParagraphs({ text }: { text: string }) {
   return <>{paragraphs.map((paragraph, index) => <p key={index}>{paragraph.split(keywords).map((part, at) => at % 2 ? <strong key={at}>{part}</strong> : part)}</p>)}</>;
 }
 
-export function SiteUsageGuide({ lang }: { lang: Lang }) {
+export function SiteUsageGuide({ lang, children }: { lang: Lang; children?: React.ReactNode }) {
   const t = copy[lang];
   const examples = { ko: "활용 예시", en: "Usage examples", zh: "使用示例", ja: "活用例" }[lang];
   const disclosureStyle = { minHeight: 44, boxSizing: "border-box" as const, padding: "12px 0", cursor: "pointer" };
@@ -97,5 +97,6 @@ export function SiteUsageGuide({ lang }: { lang: Lang }) {
       <ReadingParagraphs text={t.updates}/>
     </details>
     <p className="site-usage-limit">{t.limit}</p>
+    {children}
   </section>;
 }

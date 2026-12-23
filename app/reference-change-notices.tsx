@@ -2,6 +2,7 @@
 import {useEffect,useState,type RefObject} from 'react';
 import {referenceChangeNotices,type ReferenceChangeNotice} from '../lib/reference-change-notices';
 import {requestOfficialCalendar} from './official-calendar-client';
+import {readStoredJson} from '../lib/read-stored-json';
 
 export function ReferenceChangeNoticeItems({notices,calendarHref,allowanceHref,onNavigate}:{notices:ReferenceChangeNotice[];calendarHref:string;allowanceHref:string;onNavigate?:()=>void}){
  if(!notices.length)return null;
@@ -22,8 +23,8 @@ export default function ReferenceChangeNotices({dialog,calendarHref,allowanceHre
   const load=()=>{
    if(!node.open){wasOpen=false;return;}
    if(wasOpen)return;wasOpen=true;const current=++generation;setNotices([]);
-   const read=(path:string)=>fetch(path,{signal:AbortSignal.any([controller.signal,AbortSignal.timeout(10000)])}).then(response=>response.ok?response.json():null).catch(()=>null);
-   void Promise.all([requestOfficialCalendar().catch(()=>null),read('/api/airport/allowance-status')]).then(([calendar,allowance])=>{if(!controller.signal.aborted&&current===generation)setNotices(referenceChangeNotices(calendar,allowance));});
+   const status=readStoredJson('/api/airport/allowance-status',{signal:controller.signal},10_000).catch(()=>null);
+   void Promise.all([requestOfficialCalendar().catch(()=>null),status]).then(([calendar,allowance])=>{if(!controller.signal.aborted&&current===generation)setNotices(referenceChangeNotices(calendar,allowance));});
   };
   const observer=new MutationObserver(load);observer.observe(node,{attributes:true,attributeFilter:['open']});load();
   return()=>{controller.abort();observer.disconnect();};

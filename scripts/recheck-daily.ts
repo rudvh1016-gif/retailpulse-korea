@@ -1,5 +1,6 @@
 /** Optional follow-up in existing record and morning maintenance jobs. No collection, retry or scheduler. */
 import { isDeepStrictEqual } from 'node:util';
+import { readA1CardEvidence } from '../lib/a1-current-snapshot';
 import { publicAreaIds } from '../lib/areas';
 import { lookupAirline } from '../lib/airline-country';
 import { AIRPORT_STATS_SCHEMA_VERSION } from '../lib/airport-monthly-stats';
@@ -26,12 +27,24 @@ type Pending = {fingerprint:string; source_id:string; contract_version:string; l
 type Usage = {rowsRead:number; rowsWritten:number};
 const time = (value:unknown) => typeof value==='string' ? Date.parse(value) : NaN;
 
+// airport-today appends a private card witness only to collector_runs.
+// Keep the ENTIRE public detail and require exactly one current, valid witness.
+function matchesReceipt(m:SourceMeasurement) {
+  const raw=m.run?.detail, published=m.health?.detail;
+  if(typeof raw!=='string'||typeof published!=='string'||!published.trim()) return false;
+  if(raw===published) return true;
+  if(m.sourceId!==flight || !raw.startsWith(published+'; glance-v1 ') ||
+     raw.indexOf('; glance-v1 ')!==published.length || raw.lastIndexOf('; glance-v1 ')!==published.length) return false;
+  const expected=Number(/today unique physical (\d+);/.exec(published)?.[1]);
+  return expected===m.sample.length && !!readA1CardEvidence(raw,expected);
+}
+
 function freshReceipt(m:SourceMeasurement, summary:PublicSummary, day:string) {
   const {sourceId:id,run,health}=m;
   const matches=summary.sources?.filter(row=>row.sourceId===id);
   if (!run || !health || !m.runId || matches?.length!==1 || run.status!=='SUCCESS' || m.failureClass ||
     health.schema_version!==schemas[id] || health.consecutive_failures!==0 ||
-    health.status!==(id===bands?'OFFICIAL_HISTORICAL':'LIVE') || run.detail!==health.detail) return false;
+    health.status!==(id===bands?'OFFICIAL_HISTORICAL':'LIVE') || !matchesReceipt(m)) return false;
   const published=matches[0], retrieved=time(health.last_retrieved_at), generated=time(summary.generatedAt);
   return published.status===health.status && published.detail===health.detail && published.retrievedAt===health.last_retrieved_at &&
     retrieved>=Date.parse(day+'T00:00:00+09:00') && retrieved<=generated &&
@@ -82,8 +95,14 @@ async function matchSubway(db:D1Database, day:string, summary:PublicSummary, det
 }
 
 async function matchSchedule(db:D1Database, day:string, summary:PublicSummary) {
-  // A higher-priority official schedule is not proof that the fallback was published.
-  if ((summary.airport?.scheduledBriefing as Row)?.basis!=='PARTIAL_SCHEDULE') return false;
+  // Never use primary figures as evidence of a standby schedule.
+  const primary=summary.airport?.scheduledBriefing as Row;
+  const standby=primary?.basis==='OFFICIAL_DEPARTURE_SCHEDULE';
+  const published=standby ? summary.airport?.standbySchedule as Row : primary;
+  if (published?.basis!=='PARTIAL_SCHEDULE') return false;
+  if (standby && (primary.serviceDateKst!==day || primary.capped!==false ||
+      !Array.isArray(primary.scheduled) || !primary.scheduled.length ||
+      !isDeepStrictEqual(primary.scheduled,summary.airport?.scheduled))) return false;
   const result=await db.prepare(`SELECT terminal,COALESCE(master_flight_number,flight_number) AS operatingFlight,
     scheduled_time AS scheduledTime,weekdays,valid_from AS validFrom,valid_to AS validTo,retrieved_at AS retrievedAt,
     schema_version,quality_status,source_id FROM airport_scheduled_flights WHERE valid_from<=? AND valid_to>=?
@@ -93,8 +112,8 @@ async function matchSchedule(db:D1Database, day:string, summary:PublicSummary) {
       ['VALID','PARTIAL'].includes(String(row.quality_status)) && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(row.scheduledTime) &&
       Array.isArray(JSON.parse(row.weekdays)) && time(row.retrievedAt)<=time(summary.generatedAt))) return false;
   const expected=summarizeScheduledBriefing(result.results,day,lookupAirline);
-  return expected.scheduled.length>0 && isDeepStrictEqual(summary.airport?.scheduledBriefing,expected)
-    && isDeepStrictEqual(summary.airport?.scheduled,expected.scheduled);
+  return expected.scheduled.length>0 && isDeepStrictEqual(published,expected)
+    && (standby || isDeepStrictEqual(summary.airport?.scheduled,expected.scheduled));
 }
 
 // Re-read admission at the event INSERT. A newer failure or competing run must
@@ -107,12 +126,12 @@ function healthyEvent(db:D1Database, pending:Pending, m:SourceMeasurement, now:s
     FROM operational_incidents WHERE fingerprint=? AND last_seen=? AND current_state IN ('OPEN','DEGRADED')
     AND EXISTS (SELECT 1 FROM source_health WHERE source_id=? AND updated_at=? AND status=? AND last_retrieved_at=?
       AND schema_version=? AND consecutive_failures=0 AND detail=?)
-    AND EXISTS (SELECT 1 FROM collector_runs WHERE source_id=? AND run_id=? AND started_at=? AND finished_at=? AND status='SUCCESS')
+    AND EXISTS (SELECT 1 FROM collector_runs WHERE source_id=? AND run_id=? AND started_at=? AND finished_at=? AND status='SUCCESS' AND detail=?)
     AND NOT EXISTS (SELECT 1 FROM collector_runs WHERE source_id=? AND started_at>?)
     ON CONFLICT(event_id) DO NOTHING`).bind(pending.fingerprint+'|HEALTHY|'+m.runId,m.runId,now,
       'Daily source rechecked: newer successful receipt, bounded storage and current public projection agree',now,
       pending.fingerprint,pending.last_seen,id,health.updated_at,health.status,health.last_retrieved_at,
-      health.schema_version,health.detail,id,m.runId,run.started_at,run.finished_at,id,run.started_at);
+      health.schema_version,health.detail,id,m.runId,run.started_at,run.finished_at,run.detail,id,run.started_at);
 }
 
 function budgetReason(usage:Usage|null) {
@@ -188,7 +207,7 @@ export async function recheckDaily(db:D1Database, now:string, body:unknown, usag
         if(id===enrich) results[id]='ENRICHMENT_UNVERIFIED';
         if(id===enrich && (!m.storageValid || !a1.sample.some(row=>typeof row.a2_source_hash==='string' && /^[a-f0-9]{64}$/.test(row.a2_source_hash)))) continue;
       } else if (id===schedule) {
-        if ((summary.airport?.scheduledBriefing as Row)?.basis==='OFFICIAL_DEPARTURE_SCHEDULE') {
+        if ((summary.airport?.scheduledBriefing as Row)?.basis==='OFFICIAL_DEPARTURE_SCHEDULE' && !summary.airport?.standbySchedule) {
           results[id]='FALLBACK_NOT_PUBLISHED';
           continue;
         }

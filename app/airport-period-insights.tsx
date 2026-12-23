@@ -1,7 +1,9 @@
 'use client';
+import {CommuteMenu} from './commute';
+import {useFeatureTime} from './use-feature-time';
 import {useBusinessPreferences} from './business-preferences';
 import {AirportWeather} from './airport-weather';
-import {GlanceIcon} from './glance-icons';
+import {InkStar} from './ink-star';
 import {GlanceStage,GlanceSlots} from './glance-slots';
 import {useContext,useEffect,useLayoutEffect,useRef,useState,useSyncExternalStore,type ReactNode,type KeyboardEvent} from 'react';
 import dynamic from 'next/dynamic';
@@ -22,7 +24,7 @@ function ShiftEntry(){
  const {saved,preferences}=useBusinessPreferences();
  const {terminal,hours}=preferences;
  const schedule=hours&&hours.open!==hours.close?hours.open+'–'+hours.close:'하루 전체';
- return <><span><GlanceIcon name="tasks" size={18}/>내 근무 브리핑</span>
+ return <><span><InkStar/>내 근무 브리핑</span>
   <small>{saved&&preferences.place==='airport'?terminal+' · '+schedule:'내 시간대 출발편 확인'}</small></>;
 }
 type View='rhythm'|'weekday'|'terminal'|'holiday'|'country';
@@ -87,13 +89,13 @@ function LocalizedGlance({children,briefing,date,lang}:{children:ReactNode;brief
  const {mountSettings}=useContext(GlanceSlots)??{};
  const [stage,setStage]=useState<HTMLDivElement|null>(null);
  const query=useQuery(),raw=query.get('insight'),view=(lang==='ja'?glanceTabs(lang):tabs).some(([key])=>key===raw)?raw!:'overview';
+ useFeatureTime(tabs.find(([id])=>id===view)?.[0]);
  const analysis=view!=='overview'&&view!=='briefing';
  const active=lang==='ko'&&analysis?'rhythm':view;
  return <section className="airport-insight-shell" data-insight={active} aria-label={t('인천공항 한눈에')}>
   {lang==='ko'&&<div className="kt-hub">
-    <script dangerouslySetInnerHTML={{__html:firstVisit}}/>
     <div className="kt-app-tools">
-      <a className="kt-tools-heading kt-guide-link" href="/service-guide.html">서비스 소개<GlanceIcon name="right" size={14}/></a>
+      <CommuteMenu/>
       {view==='overview'&&<AirportWeather lang={lang} compact/>}
       <div ref={mountSettings} className="k-settings-row"/>
     </div>
@@ -114,47 +116,29 @@ function LocalizedGlance({children,briefing,date,lang}:{children:ReactNode;brief
  </section>;
 }
 export function AirportGlanceInsights({lang,...props}:{lang:Lang;children:ReactNode;briefing?:ReactNode;date?:string|null}){return <LocalizedGlance {...props} lang={lang}/>;}
+const PassengerPanel=dynamic(()=>import('./airport-country-passenger-panel'));
+export function AirportCountryFlow({lang,date}:{lang:Lang;date:string|null}){
+ return <AirportCountryInsights lang={lang} date={date}><PassengerPanel lang={lang} date={date}/></AirportCountryInsights>;
+}
 function LocalizedCountries({children,date,lang}:{children:ReactNode;date?:string|null;lang:Lang}){
  const t=(value:string)=>airportAnalysisText(lang,value);
  const query=useQuery(),mode=query.get('mode')==='flights'?'flights':query.get('mode')==='passengers'?'passengers':'zones',monthly=query.get('period')==='monthly';
+ useFeatureTime(mode==='flights' ? (monthly ? 'country_month' : 'country_period') : mode);
+ // Delay the monthly statistics and calendar until the passenger tab is used.
+ // Keep the panel mounted afterwards to preserve comparisons across tab changes.
+ const [visitedPassengers,setVisitedPassengers]=useState(false);
+ if(mode==='passengers'&&!visitedPassengers)setVisitedPassengers(true);
  const countryStrip=useRef<HTMLDivElement>(null);
  useLayoutEffect(()=>revealFocusedGlanceTab(countryStrip.current),[mode]);
  const labels=[['zones','국가별 출발 구역'],['passengers','국가별 출국 여객'],['flights','국가별 항공편']] as const;
  return <section className="airport-insight-shell airport-country-insights"><h1 data-heading="page"><span className="heading-marker" aria-hidden="true"/>{t('국가별 흐름')}</h1>
   <div ref={countryStrip} role="tablist" className="airport-insight-tabs country-tabs" aria-label={t('국가별 흐름 보기 선택')}>{labels.map(([id,label],i)=><button key={id} id={'country-flow-tab-'+id} role="tab" tabIndex={mode===id?0:-1} aria-selected={mode===id} aria-controls={'country-flow-'+id} onClick={()=>navigate('mode',id)} onKeyDown={e=>tabKeys(e,i,labels.length,n=>navigate('mode',labels[n][0]))}>{t(label)}</button>)}</div>
   <p className="airport-period-basis">{t(mode==='passengers'?'공항 전체 공식 월 실적 · 명':mode==='flights'?'터미널별 출발편 비교 · 편/일':'터미널별 국가·구역 출발편')}{lang==='ko'?' · ':<br/>}{t('노선의 목적지 국가 기준 · 승객 국적 아님')}</p>
-  <div id="country-flow-passengers" role="tabpanel" aria-labelledby="country-flow-tab-passengers" hidden={mode!=='passengers'}>{children}</div>
+  <div id="country-flow-passengers" role="tabpanel" aria-labelledby="country-flow-tab-passengers" hidden={mode!=='passengers'}>{(mode==='passengers'||visitedPassengers)&&children}</div>
   {mode==='flights'&&<div id="country-flow-flights" role="tabpanel" aria-labelledby="country-flow-tab-flights"><div className="airport-period-modes" role="group" aria-label={t('항공편 비교 방식')}><button aria-pressed={!monthly} onClick={()=>navigate('period','custom')}>{t('기간 직접 비교')}</button><button aria-pressed={monthly} onClick={()=>navigate('period','monthly')}>{t('터미널별 월 집계')}</button></div>{monthly?<CountryFlights lang={lang} date={date??null}/>:<PeriodFrame key={lang+':'+(date??'today')} lang={lang} view="country" date={date}/>}</div>}
   {mode==='zones'&&<div id="country-flow-zones" role="tabpanel" aria-labelledby="country-flow-tab-zones"><CountryZones lang={lang} date={date} initialScope={query.get('building')}/></div>}
  </section>;
 }
-export function AirportCountryInsights({lang,...props}:{lang:Lang;children:ReactNode;date?:string|null}){return lang==='ko'||lang==='zh'||lang==='en'?<LocalizedCountries {...props} lang={lang}/>:props.children;}
-
-// Before hydration, including installed web apps. Keep links to a specific view intact.
-const firstVisit = `(() => {
-  if (!["/ko", "/ko/"].includes(location.pathname) || location.hash) return;
-  const key = "koretail:service-guide:entered";
-  const stores = ["localStorage", "sessionStorage"];
-  // Record entry on arrival, even when the introduction script hasn't loaded yet.
-  if (location.search === "?entry=glance") {
-    history.replaceState(history.state, "", location.pathname);
-    for (const store of stores) {
-      try {
-        window[store].setItem(key, "1");
-        if (window[store].getItem(key) === "1") break;
-      } catch { /* Keep this visit usable if both stores are blocked. */ }
-    }
-    try { sessionStorage.setItem("koretail:service-guide:session", "1"); } catch {}
-    return;
-  }
-  if (!navigator.onLine) return;
-  for (const param of new URLSearchParams(location.search).keys()) {
-    if (!/^(utm_.*|fbclid|gclid|igsh|igshid|ref|source|_gl)$/i.test(param)) return;
-  }
-  for (const store of stores) {
-    try {
-      if (window[store].getItem(key) === "1") return;
-    } catch { /* The guide can still open the home without storage. */ }
-  }
-  location.replace("/service-guide.html");
-})();`;
+export function AirportCountryInsights({lang,...props}:{lang:Lang;children:ReactNode;date?:string|null}){
+ useFeatureTime(lang==='ja'?'passengers':undefined);
+ return lang==='ko'||lang==='zh'||lang==='en'?<LocalizedCountries {...props} lang={lang}/>:props.children;}

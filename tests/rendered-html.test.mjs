@@ -518,7 +518,7 @@ test("A5 arrival forecast replaces Seoul departure rows with compact, coverage-s
   for (const phrase of [
     "오늘 예상 입국객", "Expected arrivals today", "今日预计入境旅客", "今日の予想入国者数",
     "다음 시간대 예상 입국객", "Next-band expected arrivals", "下一时段预计入境旅客", "次の時間帯の予想入国者数",
-    "오늘 예상 입국 피크", "Expected arrival peak today", "今日预计入境高峰", "今日の予想入国ピーク",
+    "오늘 예상 입국객 최다 시간", "Expected arrival peak today", "今日预计入境高峰", "今日の予想入国ピーク",
     "서울의 특정 지역과 직접 연결되지 않는 배경 참고", "실제 서울 방문객 수 아님",
   ]) assert.match(signals, new RegExp(phrase));
   assert.doesNotMatch(`${signals}\n${airportSignals}`, /서울 소비 수요의 선행 참고 신호/);
@@ -536,7 +536,7 @@ test("airport detail UI uses editorial rows, friendly checkpoints and honest par
   assert.match(checkpoints, /friendlyCheckpointName\(row\.zone,\s*lang\)/);
   assert.match(checkpoints, /terminalRows\.map/);
   assert.match(airportSignals, /rankCurrentDepartureHallCheckpoints/);
-  assert.match(signals, /일부 시간대가 누락되어 하루 전체 합계와 피크는 표시하지 않습니다/);
+  assert.match(signals, /일부 시간대가 누락되어 하루 전체 합계와 최다 시간은 표시하지 않습니다/);
   assert.match(await read("../app/airport-gate-pillars.tsx"), /data-testid="gate-pillar-model"/);
   assert.match(css, /\.airport-composition-panel/);
   assert.match(css, /\.airport-gate-row/);
@@ -813,7 +813,7 @@ test("keeps developer readiness history out of the public product", async () => 
   assert.doesNotMatch(shell, /LIVE RUNTIME DATA API/);
   assert.doesNotMatch(shell, /현재 직접 호출 0개/);
   assert.match(page, /fetch\("\/api\/beta-signups"/);
-  assert.match(airportSignals, /fetch\(url, \{ headers: \{ accept: "application\/json" \}, signal: AbortSignal\.timeout\(15_000\) \}\)/);
+  assert.match(airportSignals, /readStoredJson<[^\n]+>\(\s*url, \{ headers: \{ accept: "application\/json" \}, signal: controller\.signal \}\)/);
   assert.doesNotMatch(shell, /fetch\(\s*["']https?:/i);
   assert.match(matrix, /방문 시 직접 호출하는 외부 관광·공항·서울 데이터 API \| \*\*0개\*\*/);
 });
@@ -891,8 +891,9 @@ test("the flight board renders stored official flight rows from its own endpoint
   const flightsRoute = await read("../app/api/live/flights/route.ts");
   const summaryRoute = await read("../app/api/live/summary/route.ts");
   assert.match(airportSignals, /export function FlightBoard/);
-  assert.match(airportSignals, /fetch\(url, \{ headers: \{ accept: "application\/json" \}, signal: AbortSignal\.timeout\(15_000\) \}\)/);
+  assert.match(airportSignals, /readStoredJson<[^\n]+>\(\s*url, \{ headers: \{ accept: "application\/json" \}, signal: controller\.signal \}\)/);
   assert.match(airportSignals, /\/api\/live\/flights/);
+  assert.match(await read("../lib/read-stored-json.ts"), /timeoutMs = 15_000/);
   assert.match(flightsRoute, /FROM airport_flights/);
   assert.match(flightsRoute, /flight_number AS flightNumber/);
   assert.match(flightsRoute, /checkin_counter AS checkinCounter/);
@@ -1065,6 +1066,20 @@ test("fonts are cached but never immutable, and hashed assets are", async () => 
     `public/fonts holds a file the /fonts/* rule was not written for: ${shipped.join(", ")}`);
 });
 
+test("search icons and publisher identity use the single Kori logo in rendered HTML", async () => {
+  const origin = process.env.NEXT_PUBLIC_SITE_ORIGIN ?? "http://localhost:3000";
+  const html = await (await renderPath("/ko","ko")).text();
+  const head = html.split("</head>")[0];
+  assert.match(head, /<link[^>]+rel="icon"[^>]+href="(?:https?:\/\/[^/"]+)?\/icon-192-20261216\.png"/);
+  const data = Array.from(html.matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g), m=>JSON.parse(m[1]));
+  const site = data.find(entry=>entry["@type"] === "WebSite");
+  const url = origin + "/icon-512-20261216.png";
+  assert.equal(site.image, origin + "/og-kori-20261222.png");
+  assert.deepEqual(site.publisher.logo, {"@type":"ImageObject",url,width:512,height:512});
+  assert.equal(site.publisher.name, "KORETAIL");
+  assert.equal(site.publisher.alternateName, "코리테일");
+});
+
 for (const locale of ["ko", "en", "zh", "ja"]) {
   test(`travel records ${locale} share the approved card and keep private-record indexing disabled`, async () => {
     const response = await renderPath(`/${locale}/travel-records`, locale === "zh" ? "zh-CN" : locale);
@@ -1084,7 +1099,7 @@ for (const locale of ["ko", "en", "zh", "ja"]) {
     for (const key of ["og:image", "twitter:image"]) {
       const url = new URL(meta(key));
       assert.equal(url.origin, process.env.NEXT_PUBLIC_SITE_ORIGIN ?? "http://localhost:3000");
-      assert.equal(url.pathname, "/og-kori-20261216.jpg");
+      assert.equal(url.pathname, "/og-kori-20261222.png");
     }
   });
 }
@@ -1155,6 +1170,23 @@ test("only the glance routes put the glance assets in the head", async () => {
   for (const path of ["/ko/more", "/ko/about"]) assert.deepEqual(await glanceAssets(path), [], path);
 });
 
+test("the glance reads prepared monthly totals without preloading the airline registry", async () => {
+  for (const path of ["/ko", "/ko/airport-glance"]) {
+    const response = await renderPath(path);
+    assert.equal(response.status, 200, path);
+    const head = (await response.text()).split("</head>")[0];
+    const scripts = [...head.matchAll(/<link\b[^>]*>/g)]
+      .filter(([tag]) => tag.includes('rel="modulepreload"'))
+      .map(([tag]) => tag.match(/\bhref="(\/assets\/[^"]+\.js)"/)?.[1])
+      .filter(Boolean);
+    assert.ok(scripts.length > 0, path);
+    for (const src of new Set(scripts)) {
+      const script = await read('../dist/client' + src);
+      assert.ok(!script.includes("OpenFlights airline database"), path + " preloads the airline registry in " + src);
+    }
+  }
+});
+
 // Every script and stylesheet the head asks for must exist in the build. A CSS-only module
 // imported from two places once became an empty chunk that the bundler never wrote to
 // dist/ while every page still modulepreloaded it: one failed request on each visit.
@@ -1196,8 +1228,73 @@ test('Korean travel guides include canonical metadata, one H1 and FAQ answers wi
   const html=(await response.text()).replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,'');
   assert.equal((html.match(/<h1\b/g)??[]).length,1);
   assert.ok(html.includes(title)&&html.includes(body)&&html.includes('자주 하는 질문'));
-  assert.match(html,/<meta name="description"/);
-  assert.ok(html.match(/<link[^>]+rel="canonical"[^>]*>/)?.[0].includes('/ko/airport-guides/'+slug));
+  const head=html.split('</head>')[0];
+  const meta=key=>[...head.matchAll(/<meta\b[^>]*>/g)]
+    .filter(([tag])=>tag.includes('property="'+key+'"')||tag.includes('name="'+key+'"'))
+    .map(([tag])=>tag.match(/content="([^"]*)"/)?.[1]);
+  const origin=process.env.NEXT_PUBLIC_SITE_ORIGIN??'http://localhost:3000';
+  const canonical=origin+'/ko/airport-guides/'+slug;
+  assert.deepEqual([...head.matchAll(/<link[^>]+rel="canonical"[^>]*>/g)].map(([tag])=>tag.match(/href="([^"]+)"/)?.[1]),[canonical]);
+  assert.doesNotMatch(head,/hreflang=/i,'these guides only exist in Korean');
+  assert.deepEqual(meta('og:url'),[canonical]);
+  assert.deepEqual(meta('og:locale'),['ko_KR']);
+  assert.deepEqual(meta('og:site_name'),['코리테일 KORETAIL']);
+  assert.deepEqual(meta('twitter:card'),['summary']);
+  assert.ok(meta('description')[0]);
+  for(const network of ['og','twitter']){
+   assert.deepEqual(meta(network+':title'),[title+' | KORETAIL']);
+   assert.deepEqual(meta(network+':description'),meta('description'));
+   assert.deepEqual(meta(network+':image'),[origin+'/og-kori-20261222.png']);
+  }
  }
  assert.equal((await renderPath('/en/airport-guides/departure-wait','en')).status,404);
+});
+
+test("intro, home and about identify one site and its publisher, separate from the airport", async () => {
+  const origin = process.env.NEXT_PUBLIC_SITE_ORIGIN ?? "http://localhost:3000";
+  const guide = await readFile(new URL("../public/service-guide.html", import.meta.url), "utf8");
+  const data = html => Array.from(html.matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g), m=>JSON.parse(m[1]));
+  const [intro] = data(guide);
+  assert.equal(intro.mainEntity["@id"], intro.isPartOf["@id"]);
+  assert.equal(intro.publisher["@id"], intro.isPartOf.publisher["@id"]);
+  assert.match(guide, /href="\/ko\/airport"/);
+  for (const path of ["/ko", "/ko/about", "/en/about"]) {
+    const html = await (await renderPath(path, path.slice(1,3))).text();
+    const records = data(html).flat();
+    const site = records.find(record=>record["@type"] === "WebSite");
+    const page = records.find(record=>record["@type"] === "WebPage");
+    assert.equal(site["@id"], origin + "/#website");
+    assert.equal(site.publisher["@id"], origin + "/#publisher");
+    assert.equal(page.publisher["@id"], site.publisher["@id"]);
+    assert.equal(page.isPartOf["@id"], site["@id"]);
+    assert.equal(site.name, intro.isPartOf.name);
+    assert.equal(site.publisher.name, intro.isPartOf.publisher.name);
+    assert.equal(site.publisher.alternateName, intro.isPartOf.publisher.alternateName);
+    assert.equal(new URL(site.publisher.logo.url).pathname, new URL(intro.isPartOf.publisher.logo.url).pathname);
+    assert.deepEqual(site.about, intro.isPartOf.about);
+    assert.equal(site.about.iataCode, "ICN");
+    const visible = html.replace(/<(script|style|template)\b[^>]*>[\s\S]*?<\/\1>/gi, "");
+    if (path.endsWith("/about")) {
+      assert.equal(page.mainEntity["@id"],site["@id"]);
+      assert.match(visible,/ICN/);
+      assert.match(visible,/코리테일/);
+    }
+    if (path === "/ko/about") {
+      for (const slug of ["departure-wait","monthly-passengers"]) {
+        assert.ok(visible.includes('href="/ko/airport-guides/'+slug+'"'));
+      }
+      assert.match(visible,/더 이상 제공하지 않습니다/);
+    }
+    if (path.startsWith("/ko")) {
+      const expected = path === "/ko" ? ["/service-guide","/ko/about","/ko/airport"]
+        : ["/service-guide","/ko","/ko/airport","/ko/airport-guides/departure-wait","/ko/airport-guides/monthly-passengers"];
+      assert.deepEqual(page.relatedLink, expected.map(target=>origin+target));
+      for (const target of expected) {
+        if (target !== "/service-guide") assert.ok(visible.includes('href="'+target+'"'),target);
+      }
+      const guideLink = origin.startsWith("https://") ? "/service-guide" : "/service-guide.html";
+      assert.ok(visible.includes('href="' + guideLink + '"'));
+      if (guideLink === "/service-guide") assert.doesNotMatch(visible, /href="\/service-guide\.html"/);
+    }
+  }
 });

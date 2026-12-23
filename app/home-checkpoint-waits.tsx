@@ -24,7 +24,7 @@ export function HomeCheckpointDetails({summary,now,lang,scope='all'}:{summary:Li
  }[lang];
  const rows=rankCurrentDepartureHallCheckpoints((summary?.airport?.congestion??[]).map(row=>({...row,waitTimeRaw:row.waitTimeRaw??null})));
  const fallbackCopy={
-  ko:{prior:'마지막 관측',missing:'관측 시각 미확인',link:'공식 실시간 대기'},
+  ko:{prior:'현재 대기시간 미확인　마지막 관측',missing:'관측 시각 미확인',link:'공식 실시간 대기'},
   en:{prior:'Last observation',missing:'Observation time unavailable',link:'Official live wait'},
   zh:{prior:'最后观测',missing:'观测时间未确认',link:'官方实时等候'},
   ja:{prior:'最後の観測',missing:'観測時刻未確認',link:'公式のリアルタイム待ち時間'},
@@ -50,6 +50,7 @@ export function HomeCheckpointDetails({summary,now,lang,scope='all'}:{summary:Li
     <p className="home-checkpoint-note">{text.note}{lang!=='ko'&&<> {checkpointMethodCopy(lang)} {checkpointTimingCopy(lang)}</>}</p>
     {charts}
   </details>}
-  {fallbacks.map(({terminal,observedAt})=><p key={terminal} className="home-checkpoint-note" data-testid="home-checkpoint-official-fallback"><strong>{terminal}</strong>{' · '}{observedAt?<>{fallbackCopy.prior} <time dateTime={observedAt}>{kstStamp(observedAt)} KST</time></>:fallbackCopy.missing}{' · '}<a href={CHECKPOINT_OFFICIAL_WAIT_URLS[terminal]} target="_blank" rel="noopener noreferrer">{terminal} {fallbackCopy.link} ↗</a></p>)}
+
+  {fallbacks.map(({terminal,observedAt})=><p key={terminal} className="home-checkpoint-note" role="status" data-testid="home-checkpoint-official-fallback"><strong>{terminal}</strong>{' · '}{observedAt?<>{fallbackCopy.prior} <time dateTime={observedAt}>{kstStamp(observedAt)} KST</time></>:fallbackCopy.missing}{' · '}<a href={CHECKPOINT_OFFICIAL_WAIT_URLS[terminal]} target="_blank" rel="noopener noreferrer">{terminal} {fallbackCopy.link} ↗</a></p>)}
  </div>;
 }

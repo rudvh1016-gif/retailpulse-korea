@@ -6,7 +6,9 @@ const source=readFileSync(new URL('../app/airport-monthly-flights.tsx',import.me
 const css=postcss.parse(readFileSync(new URL('../app/airport-monthly-flights.css',import.meta.url),'utf8'));
 const rule=selector=>{let result;css.walkRules(selector,node=>{result={...result,...Object.fromEntries(node.nodes.filter(n=>n.type==='decl').map(n=>[n.prop,n.value]))};});return result;};
 test('zone comparison has a meaningful heading and keeps period and units next to the table',()=>{
- assert.match(source,/data-testid=\{zones\?'airport-month-zones'/);
+ assert.match(source,/<AirportMonthTable zones=\{zones\}>/);
+ const wrapper=readFileSync(new URL('../app/airport-month-table.tsx',import.meta.url),'utf8');
+ assert.match(wrapper,/data-testid=\{zones\?'airport-month-zones'/);
  assert.match(source,/구역별 항공편 · 전월 비교/);
  assert.match(source,/airport-zone-symbol/); assert.match(source,/counts=>counts.sides\[key\],key\)\),false,true,true/);
  assert.match(source,/일평균 편수 · 편\/일/);

@@ -147,3 +147,27 @@ test('publication flag cannot accidentally publish unfinished policy fields', as
     }
   }
 });
+
+test('an unresolved transfer cannot be published even when publish was selected', async()=>{
+  for (const overseas of ['[이전 국가 미확정]', '이전 근거 확인 중', 'TBD', '추후 기재', '국외 이전 [검토 필요]']) {
+    const page=await (await serviceDocument('privacy',JSON.stringify({...approved,overseas}))).text();
+    assert.match(page,/data-policy="information"/);
+    assert.doesNotMatch(page,/desk@koretail.test/);
+  }
+});
+
+test('interim facts distinguish host logs, analytics and mail without third party requests',async()=>{
+  const page=await (await serviceDocument('privacy',null,'test@gmail.com')).text();
+  for(const item of ['호출 로그','진단 기록','7일','Gmail','국외 처리','보낸 편지함','법정대리인','거부']) assert.ok(page.includes(item),item);
+  assert.doesNotMatch(page,/<script|<iframe|<form|<img|data-policy="published"/);
+  assert.doesNotMatch(await (await serviceDocument('privacy',null,'test@example.org')).text(),/Gmail/);
+  assert.doesNotMatch(await (await serviceDocument('privacy',JSON.stringify(approved))).text(),/확정하지 못했습니다/);
+});
+
+test('transfer caveats anywhere in the policy keep the entire draft private',async()=>{
+  for(const field of ['processing','rights','retention','providers','overseas','logs']){
+    const html=await (await serviceDocument('privacy',JSON.stringify({...approved,[field]:'TBD'}))).text();
+    assert.match(html,/data-policy="information"/);
+    assert.doesNotMatch(html,/desk@koretail.test/);
+  }
+});

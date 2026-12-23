@@ -12,7 +12,7 @@ import { airportOnlyDestination } from "../app/airport-only-routes.ts";
  */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 
 process.env.NEXT_PUBLIC_SITE_ORIGIN ??= "https://koretaildata.com";
 // CI builds as staging (`RPK_DEPLOYMENT_STAGE: staging` in ci.yml), where
@@ -30,6 +30,8 @@ const { airportTravelGuidePaths, seoLocales, seoPath, standaloneSeoSlugs, pageTi
 // builds against its isolated localhost verification origin, so hardcoding the production host
 // here would make the fixture disagree with the sitemap it is checking.
 const ORIGIN = siteOrigin;
+const logoPath = "/og-kori-20261222.png";
+const logoBytes = readFileSync(new URL("../public" + logoPath, import.meta.url));
 
 const { DOCUMENT_LANGUAGE, HREFLANG_TAG, decodeHtmlText, robotsAllows } = await import("../lib/discoverability.ts");
 const { crawlableContentApis, CONTENT_API_ROBOTS_TAG } = await import("../lib/crawl-policy.ts");
@@ -61,11 +63,25 @@ const BLINDING_ROBOTS = `User-Agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${
 const escapeHtml = (value) => value
   .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
+const koreanOnlyPaths = ["/service-guide", "/shopping-report/", ...airportTravelGuidePaths];
+
 function indexablePaths() {
-  return [...airportTravelGuidePaths, ...seoLocales.flatMap((locale) => [
+  return [...koreanOnlyPaths, ...seoLocales.flatMap((locale) => [
     seoPath(locale),
-    ...standaloneSeoSlugs.filter(slug => !airportOnlyDestination(locale, slug)).map((slug) => seoPath(locale, slug)),
+    ...standaloneSeoSlugs.filter(slug => canonicalSlug(slug) === slug && !airportOnlyDestination(locale, slug)).map((slug) => seoPath(locale, slug)),
   ])];
+}
+
+function previewTags(overrides = {}) {
+  return [
+    `<meta property="og:image" content="${overrides.image ?? ORIGIN + logoPath}"/>`,
+    '<meta property="og:image:type" content="image/png"/>',
+    `<meta property="og:image:width" content="${overrides.width ?? 1200}"/>`,
+    '<meta property="og:image:height" content="600"/>',
+    `<meta name="twitter:image" content="${overrides.twitterImage ?? ORIGIN + logoPath}"/>`,
+    `<meta name="twitter:card" content="${overrides.card ?? "summary"}"/>`,
+    overrides.extra ?? "",
+  ].join("");
 }
 
 function pageHtml(locale, slug, overrides = {}) {
@@ -87,7 +103,7 @@ function pageHtml(locale, slug, overrides = {}) {
     `<link rel="canonical" href="${ORIGIN}${path}"/>`,
     alternates,
     `<link rel="alternate" hreflang="x-default" href="${ORIGIN}${seoPath("en", slug)}"/>`,
-    `<meta property="og:image" content="/og-image.png"/>`,
+    previewTags(overrides),
     `<script type="application/ld+json">${jsonLd}</script>`,
     `</head><body>KORETAIL</body></html>`,
   ].join("");
@@ -101,7 +117,7 @@ function sitemapXml(paths, { lastmod = "2026-09-15T00:00:00.000Z", withAlternate
   const entries = paths.map((path) => [
     "<url>",
     `<loc>${ORIGIN}${path}</loc>`,
-    withAlternates ? `<xhtml:link rel="alternate" hreflang="ko-KR" href="${ORIGIN}${path}"/>` : "",
+    withAlternates && !koreanOnlyPaths.includes(path) ? `<xhtml:link rel="alternate" hreflang="ko-KR" href="${ORIGIN}${path}"/>` : "",
     lastmod ? `<lastmod>${typeof lastmod === "function" ? lastmod() : lastmod}</lastmod>` : "",
     "</url>",
   ].join("")).join("");
@@ -120,7 +136,22 @@ function healthySite(faults = {}) {
     if (pathname === "/sitemap.xml") {
       return reply(faults.sitemap ?? sitemapXml(paths, faults.sitemapOptions), 200, { "content-type": "application/xml" });
     }
-    if (pathname === "/og-image.png") return reply("PNGDATA", 200, { "content-type": "image/png" });
+    if (pathname === logoPath) return reply(faults.bytes ?? logoBytes, faults.logoStatus ?? 200,
+      { "content-type": faults.logoType ?? "image/png" });
+    if (pathname === "/shopping-report/" || airportTravelGuidePaths.includes(pathname)) {
+      return reply(`<html><head>${previewTags(faults.pageOverrides?.(pathname))}</head></html>`, 200, { "content-type": "text/html" });
+    }
+    if (pathname === "/service-guide") {
+      const guide = faults.guide ?? {};
+      return reply(`<html lang="ko"><head>
+        <title>${guide.title ?? "코리테일 KORETAIL 서비스 소개"}</title>
+        <link rel="canonical" href="${guide.canonical ?? url}"/>
+        <meta property="og:url" content="${guide.ogUrl ?? url}"/>
+        <meta property="og:title" content="${guide.ogTitle ?? "코리테일 KORETAIL 서비스 소개"}"/>
+        ${previewTags(guide)}
+        <meta name="robots" content="${guide.robots ?? "index,follow"}"/>
+        </head></html>`, guide.status ?? 200, { "content-type": "text/html", "x-robots-tag": guide.robotsHeader ?? "index" });
+    }
     if (crawlableContentApis.includes(pathname)) {
       const tag = "contentApiRobotsTag" in faults ? faults.contentApiRobotsTag : CONTENT_API_ROBOTS_TAG;
       return reply("{}", 200, { "content-type": "application/json", ...(tag ? { "x-robots-tag": tag } : {}) });
@@ -134,7 +165,6 @@ function healthySite(faults = {}) {
     const segments = pathname.split("/").filter(Boolean);
     const locale = segments[0];
     if (!seoLocales.includes(locale)) return reply("not found", 404);
-    if(airportTravelGuidePaths.includes(pathname))return reply("KORETAIL guide",200,{"content-type":"text/html"});
     const slug = segments[1] === "tourism-desk" ? "tourism-desk" : segments[1];
     if (faults.missingPaths?.includes(pathname)) return reply("not found", 404);
     const destination = airportOnlyDestination(locale, slug);
@@ -156,8 +186,9 @@ function failing(report) {
   return report.failed.map((item) => item.name);
 }
 
-test("a findable site passes every check", async () => {
+test("a findable site passes every check", async (t) => {
   const report = await run({});
+  t.diagnostic(`${report.checks.length} checks for ${indexablePaths().length} sitemap URLs`);
   assert.equal(report.ok, true, `unexpected failures: ${failing(report).join(", ")}`);
   assert.ok(report.checks.length >= 50, `expected a substantial check set, got ${report.checks.length}`);
 });
@@ -169,6 +200,54 @@ test("the staging robots.txt on production is caught — the silent de-indexing"
   assert.equal(report.ok, false);
   assert.ok(failing(report).includes("crawling is allowed (no blanket Disallow: /)"),
     "a production robots.txt that forbids every crawler must fail loudly");
+});
+
+test("search and preview agents can fetch public pages even when training is restricted", async () => {
+  const rules = robotsTxt() + "\nUser-agent: GPTBot\nDisallow: /\n";
+  assert.equal((await run({ robots: rules })).ok, true);
+  for (const agent of ["Yeti", "Googlebot", "bingbot", "OAI-SearchBot", "PerplexityBot", "Claude-SearchBot", "facebookexternalhit"]) {
+    const robots = rules + `\nUser-agent: ${agent}\nAllow: /\n\nUser-agent: ${agent}\nDisallow: /service-guide\n`;
+    const report = await run({ robots });
+    assert.ok(report.failed.some(item => item.detail.includes(agent + " /service-guide")), agent);
+  }
+});
+
+test("search and social crawlers need access to the official logo", async () => {
+  for (const agent of ["Yeti", "Googlebot-Image"]) {
+    const robots = robotsTxt() + `\nUser-agent: ${agent}\nDisallow: /icon-192-20261216.png\n`;
+    assert.ok((await run({ robots })).failed.some(item => item.detail.includes(agent + " /icon-192-20261216.png")));
+  }
+  for (const agent of ["facebookexternalhit", "meta-externalfetcher", "Twitterbot", "Googlebot-Image", "Yeti", "OAI-SearchBot"]) {
+    const robots = robotsTxt() + `\nUser-agent: ${agent}\nDisallow: ${logoPath}\n`;
+    const report = await run({ robots });
+    assert.ok(report.failed.some(item => item.detail.includes(agent + " " + logoPath)), agent);
+  }
+});
+
+test("each sitemap page shares just the approved square logo, including static and deep links", async () => {
+  for (const [target, overrides] of [
+    ["/ko", { image: logoPath }], ["/ja", { twitterImage: "https://example.org" + logoPath }],
+    ["/shopping-report/", { card: "summary_large_image" }],
+    [airportTravelGuidePaths[0], { width: 512 }],
+    ["/zh/about", { extra: '<meta property="og:image" content="/legacy.jpg"/>' }],
+    ["/en/airport", { extra: "<meta property='og:image:secure_url' content='/legacy.jpg'/>" }],
+  ]) {
+    const report = await run({ pageOverrides: path => path === target ? overrides : {} });
+    assert.ok(report.failed.some(item => item.name.startsWith(target + " ")), target);
+  }
+});
+
+test("the logo must be a direct 200 PNG with a 1200 by 600 pixel header", async () => {
+  const wrongWidth = Buffer.from(logoBytes), wrongHeight = Buffer.from(logoBytes), wrongSignature = Buffer.from(logoBytes);
+  wrongWidth.writeUInt32BE(512, 16);
+  wrongHeight.writeUInt32BE(630, 20);
+  wrongSignature[0] = 0;
+  for (const fault of [
+    { logoStatus: 302 }, { logoType: "image/jpeg" }, { bytes: "PNGDATA" },
+    { bytes: logoBytes.subarray(0, 24) }, { bytes: wrongSignature }, { bytes: wrongWidth }, { bytes: wrongHeight },
+  ]) {
+    assert.ok(failing(await run(fault)).some(name => name.includes("1200")));
+  }
 });
 
 test("the robots.txt that turned every page into a Soft 404 is caught", async () => {
@@ -241,6 +320,27 @@ test("a sitemap URL that 404s is caught", async () => {
   const report = await run({ missingPaths: ["/ja/airport"] });
   assert.equal(report.ok, false);
   assert.ok(failing(report).includes("every sitemap URL answers 200 without redirecting"));
+});
+
+test("both static Korean pages must appear at their final URLs", async () => {
+  for (const missing of ["/shopping-report/", "/service-guide"]) {
+    const report = await run({ sitemapPaths: indexablePaths().filter(path => path !== missing) });
+    assert.ok(failing(report).includes("every page this build publishes is in the sitemap"), missing);
+  }
+  const redirect = await run({ guide: { status: 307 } });
+  assert.ok(failing(redirect).includes("every sitemap URL answers 200 without redirecting"));
+});
+
+test("a 200 service guide still needs the correct search and share identity", async () => {
+  for (const guide of [
+    { canonical: ORIGIN + "/ko" }, { ogUrl: ORIGIN + "/service-guide.html" },
+    { title: "KORETAIL" }, { ogTitle: "코리테일" }, { image: logoPath },
+    { card: "summary_large_image" }, { twitterImage: ORIGIN + "/legacy.jpg" },
+    { image: ORIGIN + "/wrong.png" }, { robots: "noindex" }, { robotsHeader: "noindex" },
+  ]) {
+    const report = await run({ guide });
+    assert.ok(failing(report).some(name => name.startsWith("/service-guide")), JSON.stringify(guide));
+  }
 });
 
 test("lastmod that changes on every read is caught", async () => {
@@ -355,6 +455,10 @@ test("the check issues only GET requests and never carries a credential", async 
     fetch: (url, init) => { seen.push({ url, init }); return site(url, init); },
   });
   assert.ok(seen.length > 0);
+  assert.equal(seen.filter(({url}) => url === ORIGIN + "/service-guide").length, 1);
+  const logoRequests = seen.filter(({url}) => url === ORIGIN + logoPath);
+  assert.equal(logoRequests.length, 1);
+  assert.equal(logoRequests[0].init.redirect, "manual");
   for (const { init } of seen) {
     assert.ok(!init?.method || init.method === "GET", `unexpected method ${init?.method}`);
     assert.equal(init?.body, undefined, "a discoverability check must never send a body");
@@ -421,19 +525,22 @@ test("snippet width counts CJK as wide, so the four locales are judged on the sa
 test("the sitemap does not invent modification dates without content-change evidence", () => {
   const entries = sitemapModule.default();
   assert.ok(entries.length > 0);
-  for (const entry of entries) {
-    assert.equal(entry.lastModified, undefined,
-      `${entry.url}: request time or a collection schedule is not a verified content modification`);
-  }
+  // Only the reviewed static guide has an editorial revision. Do not give
+  // the dynamic dashboards the guide date or a new date on every build.
+  const dated = entries.filter(entry => entry.lastModified !== undefined);
+  assert.deepEqual(dated, [{url: ORIGIN + "/service-guide", lastModified: "2026-12-20"}]);
+  const html = readFileSync(new URL("../public/service-guide.html", import.meta.url), "utf8");
+  assert.ok(html.includes('href="/ko">koretaildata.com</a>'));
+  assert.ok(html.includes('href="/ko/airport">공항현황</a>'));
+  assert.ok(!html.includes('href="/ko?entry=glance"'));
 });
 
 test("every localized sitemap entry declares all four locales plus x-default", () => {
   const allEntries = sitemapModule.default();
-  const singleLocaleGuides = allEntries.filter(entry=>airportTravelGuidePaths.some(path=>entry.url===ORIGIN+path));
-  assert.equal(singleLocaleGuides.length,airportTravelGuidePaths.length);
-  assert.ok(singleLocaleGuides.every(entry=>!entry.alternates));
-  const entries = allEntries.filter((entry) => !singleLocaleGuides.includes(entry) && entry.url !== `${ORIGIN}/shopping-report/`);
-  assert.equal(allEntries.length, entries.length + singleLocaleGuides.length + 1, "include the Korean-only static report once");
+  const singleLocale = allEntries.filter(entry => koreanOnlyPaths.some(path => entry.url === ORIGIN + path));
+  assert.deepEqual(singleLocale.map(entry => entry.url).sort(), koreanOnlyPaths.map(path => ORIGIN + path).sort());
+  assert.ok(singleLocale.every(entry => !entry.alternates));
+  const entries = allEntries.filter(entry => !singleLocale.includes(entry));
   // Without this, an empty sitemap would pass by iterating nothing — which is
   // exactly how this test first passed under the staging flag while the two
   // beside it failed.
@@ -603,4 +710,18 @@ test("verified allowance content is crawlable, not sibling or internal endpoints
  for (const path of ["/api/airport/allowance-status-internal", "/api/airport/allowance-status/debug", "/api/airport/allowance-update"]) {
   assert.equal(robotsAllows(served, path), false);
  }
+});
+
+test("the optional reader guide cites canonical, public pages in the actual sitemap", async () => {
+  const {default: sitemap} = await import("../app/sitemap.ts");
+  const paths = new Set(sitemap().map(entry => new URL(entry.url).pathname));
+  const guide = readFileSync(new URL("../public/llms.txt", import.meta.url), "utf8");
+  const links = [...guide.matchAll(/\]\(([^)]+)\)/g)].map(match => new URL(match[1]));
+  for (const path of ["/ko", "/service-guide", "/ko/about", "/en/about", ...airportTravelGuidePaths]) {
+    assert.ok(links.some(link => link.pathname === path), path);
+  }
+  for (const link of links) {
+    assert.equal(link.href, "https://koretaildata.com" + link.pathname);
+    assert.ok(paths.has(link.pathname), link.pathname);
+  }
 });

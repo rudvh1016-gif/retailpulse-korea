@@ -28,7 +28,7 @@ test('explicit heading roles cover all non-interactive page/section headings',()
 });
 test('every topmost title has the page role, including standalone, preview, loading and fallback views',()=>{
  for(const h of headings.filter(h=>h.tag==='h1'))assert.equal(h.role,'page',`${h.file}: ${h.node.getText(h.tree)}`);
- for(const file of ['airport-glance-preview','airport-focus-preview','airport-focus-production','airport-view','airport-customs-news','seoul-comparison','retailpulse-app','tourism-desk','travel-records-view','personal-home','prediction-view','not-found'])assert.ok(headings.some(h=>h.file===`app/${file}.tsx`&&h.role==='page'),file);
+ for(const file of ['airport-glance-preview','airport-focus-preview','airport-country-passenger-panel','airport-view','airport-customs-news','seoul-comparison','retailpulse-app','tourism-desk','travel-records-view','personal-home','prediction-view','not-found'])assert.ok(headings.some(h=>h.file===`app/${file}.tsx`&&h.role==='page'),file);
 });
 test('markers are single empty decorative elements and never added to interactive titles',()=>{
  for(const h of headings){

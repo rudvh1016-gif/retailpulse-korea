@@ -29,7 +29,7 @@ const PAD = 72;
  * the same glyphs as the screen, and it makes no network request.
  */
 export async function renderShareImage(doc: ShareDocument, fontFamily: string): Promise<Blob> {
-  if (document.fonts?.ready) await document.fonts.ready;
+  if (document.fonts?.status==='loading') await Promise.race([document.fonts.ready,new Promise(resolve=>setTimeout(resolve,800))]);
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('2d');
   if (!context) throw new Error('canvas_unavailable');
@@ -74,13 +74,55 @@ export async function renderShareImage(doc: ShareDocument, fontFamily: string): 
   return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('image_encode_failed'))), 'image/png'));
 }
 
-export function PrepShare({ lang, doc, handoff, facts, fileName, analytics = {}, compact = false, shift = false }: { facts?:ReportFacts; handoff?:ShareDocument; shift?: boolean; lang: Lang; doc: ShareDocument; fileName: string; analytics?: Record<string, string>; compact?: boolean }) {
+// A visible image gives mobile browsers a save path even when download clicks are ignored.
+function ImagePreview({file,lang,mobile}:{file:File;lang:Lang;mobile:boolean}){
+  const [src,setSrc]=useState('');
+  const [failed,setFailed]=useState(false);
+  const panel=useRef<HTMLDetailsElement>(null);
+  useLayoutEffect(()=>{
+    const reader=new FileReader();
+    reader.onload=()=>setSrc(String(reader.result));
+    reader.onerror=()=>setFailed(true);
+    reader.readAsDataURL(file);
+    return ()=>reader.abort();
+  },[file]);
+  useLayoutEffect(()=>{if(src&&mobile)panel.current?.scrollIntoView({block:'center'});},[src,mobile]);
+  const files=[file];
+  const send=async()=>{
+    try{setFailed(false);await navigator.share({files});}
+    catch(error){if(!(error instanceof DOMException&&error.name==='AbortError'))setFailed(true);}
+  };
+  return <details ref={panel} className={styles.png} open={mobile}>
+    <summary>{shareCopy.openImage[lang]}</summary>
+    <p>{shareCopy.saveHint[lang]}</p>
+    {/* Local PNG for native long-press saving, never sent to an image server. */}
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    {src&&<img src={src} alt={shareCopy.openImage[lang]}/>}
+    <div>{src&&<a download={file.name} href={src}>{shareCopy.download[lang]}</a>}
+    {typeof navigator.share==="function"&&navigator.canShare?.({files})&&<button type="button" onClick={send}>{shareCopy.sendImage[lang]}</button>}</div>
+    {failed&&<p role="alert">{src?shareCopy.saveHint[lang]:shareCopy.imageFailed[lang]}</p>}
+  </details>;
+}
+
+export function PrepShare({ lang, doc, handoff, overview=[], quickRoutes=[], facts, fileName, analytics = {}, compact = false, shift = false }: { overview?:ShareDocument['lines']; quickRoutes?:ShareDocument['lines']; facts?:ReportFacts; handoff?:ShareDocument; shift?: boolean; lang: Lang; doc: ShareDocument; fileName: string; analytics?: Record<string, string>; compact?: boolean }) {
   const id = useId();
   const section = useRef<HTMLDivElement>(null);
   const [detailed,setDetailed]=useState(false);
   const [task,setTask]=useState(0);
-  const short=handoff&&lang==='ko'&&task!==0?{...handoff,lines:handoff.lines.map(line=>
-    line.text===handoffTasks[0]?{...line,text:handoffTasks[task]??handoffTasks[0]}:line)}:handoff;
+  const [showRoutes,setShowRoutes]=useState(true);
+  const [showPeak,setShowPeak]=useState(true);
+  const [memo,setMemo]=useState('');
+  const short=handoff&&lang==='ko'?{...handoff,lines:handoff.lines.flatMap(line=>{
+    if(line.text!==handoffTasks[0])return [line];
+    return [
+      ...(task<0?[]:[{...line,text:handoffTasks[task]??handoffTasks[0]}]),
+      ...(task===0?[{kind:'item' as const,text:'변경된 편은 편명과 출발 시각, 이전 탑승구와 새 탑승구를 남겨 주세요.'}]:[]),
+      ...(memo.trim()?[{kind:'text' as const,text:'특이사항 · '+memo.trim()}]:[]),
+      ...overview,...(facts?.warning??[]),
+      ...(showPeak&&facts?facts.groups.peak:[]),
+      ...(showRoutes?quickRoutes:[]),
+    ];
+  })}:handoff;
   const {picker,editor,report}=useShiftWriter(facts);
   const selected=report??(short&&!detailed?short:doc);
   const [detailChoice,warning,previewTitle]={
@@ -90,13 +132,14 @@ export function PrepShare({ lang, doc, handoff, facts, fileName, analytics = {},
     zh:['分享包含工作时间和行业的详细内容','详细内容包含你的工作设置。','预览详细内容'],
   }[lang];
   const text = shareText(selected);
+  const [png,setPng]=useState<{file:File;mobile:boolean}|null>(null);
   const [documentText,setDocumentText]=useState(text);
   const [status, setStatus] = useState<ShareStatus>('idle');
   const [fallback, setFallback] = useState(false);
   const confirmation=useRef<SVGSVGElement>(null),stopConfirmation=useRef<()=>void>(()=>{}),copyAttempt=useRef(0);
   // Invalidate pending copies before paint when their document is replaced.
   useLayoutEffect(()=>()=>{copyAttempt.current++;stopConfirmation.current();},[text]);
-  if(documentText!==text){setDocumentText(text);setStatus('idle');setFallback(false);}
+  if(documentText!==text){setDocumentText(text);setPng(null);setStatus('idle');setFallback(false);}
   const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
   const copy = async () => {
@@ -121,14 +164,17 @@ export function PrepShare({ lang, doc, handoff, facts, fileName, analytics = {},
       const family = getComputedStyle(section.current ?? document.body).fontFamily || 'sans-serif';
       const blob = await renderShareImage(selected, family);
       if(attempt!==copyAttempt.current)return;
+      const file=new File([blob],fileName,{type:'image/png'});
+      const mobile=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||navigator.maxTouchPoints>1||matchMedia('(display-mode: standalone)').matches;
+      setPng({file,mobile});
+      if(!mobile){
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
       link.download = fileName;
       document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      try{link.click();}finally{link.remove();window.setTimeout(() => URL.revokeObjectURL(url), 30_000);}
+      }
       setStatus('imageReady');
       if (shift) trackPersonalEvent('shift_image_created', {language:lang});
       else trackPersonalEvent('business_prep_image_created', analytics);
@@ -160,11 +206,19 @@ export function PrepShare({ lang, doc, handoff, facts, fileName, analytics = {},
       <p className="writer-help">선택한 자료와 작성한 내용이 함께 공유돼요</p>
     </section></div>}
     {handoff&&!report&&<div className="shift-handoff">
-      {!detailed&&lang==='ko'&&<label className="shift-task">다음 조에 전달할 일
+      {!detailed&&lang==='ko'&&<><label className="shift-task">바로 확인할 일
        <select name="handoff-task" autoComplete="off" value={task} onChange={e=>setTask(Number(e.target.value))}>
-        {['탑승구 변경 확인','포장재 확인','진열대 확인','대체 상품 확인'].map((label,i)=><option key={label} value={i}>{label}</option>)}
+        {['탑승구 변경 확인','포장재 확인','진열대 확인','대체 상품 확인','결제 대기 확인','예약품 인도 확인','행사 조건 확인'].map((label,i)=><option key={label} value={i}>{label}</option>)}
+        <option value="-1">안내 문구 제외</option>
        </select>
-      </label>}
+      </label>
+      <div className="shift-quick-options">
+        {!!quickRoutes.length&&<label><input type="checkbox" checked={showRoutes} onChange={e=>setShowRoutes(e.target.checked)}/>주요 목적지</label>}
+        {!!facts?.groups.peak.length&&<label><input type="checkbox" checked={showPeak} onChange={e=>setShowPeak(e.target.checked)}/>출발편 최다 시간</label>}
+      </div>
+      <textarea className="shift-quick-memo" aria-label="간단 전달 특이사항" rows={2} maxLength={140} autoComplete="off" placeholder="특이사항 입력 · 예) 예약품 인도 전 수량을 확인해 주세요." value={memo} onChange={e=>setMemo(e.target.value)}/>
+      <p className="writer-help">고객 정보는 적지 마세요. 메모는 간단 전달에만 포함됩니다.</p>
+      </>}
       <label><input type="checkbox" name="detailed-share" checked={detailed} onChange={event=>setDetailed(event.target.checked)}/>{detailChoice}</label>
       {detailed?<p role="status">{warning}</p>:<pre data-testid="handoff-preview" className="prep-share-preview"><ShiftPreview doc={selected}/></pre>}
     </div>}
@@ -174,6 +228,7 @@ export function PrepShare({ lang, doc, handoff, facts, fileName, analytics = {},
       {canShare && <button type="button" onClick={share}>{shareCopy.share[lang]}</button>}
     </div>
     <p className="prep-note" role="status" aria-live="polite" data-testid="share-status" data-status={status}>{status === 'idle' ? '' : shareCopy[status][lang]}</p>
+    {png&&<ImagePreview key={png.file.lastModified} {...png} lang={lang}/>}
     {fallback && <label className="prep-share-fallback">{shareCopy.selectable[lang]}
       <textarea readOnly value={text} rows={12} onFocus={(event) => event.currentTarget.select()} data-testid="share-fallback"/>
     </label>}
