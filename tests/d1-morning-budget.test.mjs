@@ -72,4 +72,23 @@ test('local workerd bills bounded weather rotation and reuses only complete hist
   assert.deepEqual({...warm.summary,readStatus:cold.summary.readStatus},cold.summary);
   assert.equal(cold.writes+warm.writes,0);
   assert.ok(warm.reads>0 && warm.reads*2<cold.reads);
+
+  for(const id of ['INCHEON_PASSENGER_FORECAST','INCHEON_FLIGHT_DETAIL','INCHEON_DUTY_FREE_ACTUAL']){
+    await db.prepare("INSERT INTO source_health(source_id,status,last_retrieved_at,schema_version) VALUES(?,'LIVE','2026-12-14T23:00:00Z','v1')").bind(id).run();
+  }
+  const first=await read(),second=await read();
+  t.diagnostic('same-generation summary reads '+first.reads+' -> '+second.reads);
+  assert.deepEqual({...second.summary,readStatus:first.summary.readStatus},first.summary);
+  assert.ok(second.reads<first.reads/2);
+  await db.prepare("UPDATE source_health SET last_retrieved_at='2026-12-14T23:30:00Z' WHERE source_id='INCHEON_FLIGHT_DETAIL'").run();
+  const refreshed=await read();
+  assert.ok(refreshed.reads>=second.reads+500);
+  assert.equal(first.writes+second.writes+refreshed.writes,0);
+  const purge=readFileSync('lib/collector.ts','utf8').match(/DELETE FROM collector_runs WHERE run_id IN \([^)]*\)/)[0];
+  await db.prepare(`WITH RECURSIVE t(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM t WHERE i<34060)
+    INSERT INTO collector_runs(run_id,source_id,started_at,status) SELECT i,'fixture',printf('%05d',i),'SUCCESS' FROM t`).run();
+  const purged=await db.prepare(purge).bind('10000').run();
+  t.diagnostic('retention reads '+purged.meta.rows_read+' writes '+purged.meta.rows_written);
+  assert.equal(purged.meta.changes,100);
+  assert.ok(purged.meta.rows_read<1000);
 });

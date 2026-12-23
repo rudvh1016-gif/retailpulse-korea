@@ -499,7 +499,10 @@ export const collectorRuns = sqliteTable("collector_runs", {
   recordsWritten: integer("records_written").notNull().default(0),
   errorCode: text("error_code"),
   detail: text("detail"),
-}, (table) => [uniqueIndex("collector_source_start_unique").on(table.sourceId, table.startedAt)]);
+}, (table) => [
+  uniqueIndex("collector_source_start_unique").on(table.sourceId, table.startedAt),
+  index("collector_expiry_idx").on(table.startedAt, table.runId),
+]);
 
 export const betaSignups = sqliteTable("beta_signups", {
   id: integer("id").primaryKey({ autoIncrement: true }),

@@ -501,6 +501,11 @@ approvedCanonicalPatches['app/api/live/summary/route.ts'].unshift(
   ["  // Keep the standby aggregate independently verifiable without replacing the official display.\n  const standby = dayRelation === 'TODAY' && hasOfficialSchedule && partialSchedule.length > 0 && partialSchedule.length <= 2000\n    ? summarizeScheduledBriefing(partialSchedule, serviceDate, lookupAirline) : null;\n", ''],
   ["      ...(standby?.scheduled.length ? { standbySchedule: standby } : {}),\n", ''],
 );
+// Only normalize the source-cache adapter. All prior byte locks still apply.
+approvedCanonicalPatches['app/api/live/summary/route.ts'].unshift(
+  ["import { readSummaryGroups } from \"../../../../lib/summary-source-cache\";\n", ""],
+  ["  const readResult = scope.cache && scope.origin && !scope.includeSeoul\n    ? await readSummaryGroups(client, groups, shardReads ? 46 : 50, clock, {cache:scope.cache,origin:scope.origin}, !!cached?.totals)\n    : shardReads\n", "  const readResult = shardReads\n"],
+);
 function protectedUiBytes(file){
  const bytes=readFileSync(file);if(!approvedCanonicalPatches[file])return bytes;
  let source=bytes.toString('utf8');
