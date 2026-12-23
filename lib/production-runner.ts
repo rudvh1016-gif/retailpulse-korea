@@ -238,17 +238,17 @@ export function hasProductionSourceFailure(results: readonly ProductionSourceRes
   return results.some((result) => result.status === "ERROR" || result.status === "NEEDS_KEY");
 }
 
-// Apply only to the daily refresh after recording the original source outcomes.
+// Retain source errors in the ledger. Only daily scans may fall back after a transient primary failure.
 // Last-good is a same-KST-day complete scan, never merely a nonempty table.
-export async function dailyFlightFallback(results: ProductionSourceResult[], db: CollectorEnv['DB'], now: Date) {
+export async function dailyFlightFallback(results: ProductionSourceResult[], db: CollectorEnv['DB'], now: Date, allowRetained = true) {
   const primary = results.find(r => r.source === 'airport_recent');
   if (!primary) return results;
-  const transient = primary.status === 'ERROR' && primary.transientFetchFailure === true && !primary.executionUncertain;
+  const transient = allowRetained && primary.status === 'ERROR' && primary.transientFetchFailure === true && !primary.executionUncertain;
   if (transient && !await hasCompleteA1RecentHistoryToday(db, kstDate(now)).catch(() => false)) return results;
   if (!transient && primary.status !== 'SUCCESS' && primary.status !== SKIPPED_ALREADY_COMPLETE_TODAY) return results;
   return results.map(r => {
     if (r === primary && transient) return {...r, status:'PARTIAL', lastGoodPreserved:true, sourceHealth:'ERROR'};
-    if (r.source === 'airport_enrichment' && r.status === 'ERROR' && !r.records &&
+    if (r.source === 'airport_enrichment' && r.status === 'ERROR' && !r.executionUncertain && !r.records &&
         /^failureClass=NO_DATA causeCode=AIRPORT_A2_NO_DATA\b/.test(r.detail ?? ''))
       return {...r, status:'NO_DATA', lastGoodPreserved:true, sourceHealth:'ERROR'};
     return r;

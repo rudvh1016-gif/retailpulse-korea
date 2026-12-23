@@ -157,9 +157,21 @@ for (const result of results) {
 // Only delegate classified failures to a required successor. Keep the failed
 // attempt in D1 and the structured logs. Context and maintenance errors still fail.
 const output = process.env.GITHUB_OUTPUT;
-const outcomes = mode === 'daily' && attempt === 1
-  ? await dailyFlightFallback(results, env.DB, collectionNow) : results;
-const handoff = output && collectionHandoff(mode, outcomes, attempt);
+const earlyPair = !mode && requested.length === 2 && requested.join(',') === 'airport_recent,airport_enrichment';
+const outcomes = mode === 'daily' || earlyPair
+  ? await dailyFlightFallback(results, env.DB, collectionNow, mode === 'daily') : results;
+const retryRefresh = mode === 'daily' && attempt === 1 &&
+  outcomes.some(r => r.source === 'airport_recent' && r.transientFetchFailure && !r.executionUncertain) &&
+  !hasProductionSourceFailure(outcomes.filter(r => r.source !== 'airport_recent'));
+const handoff = output && (retryRefresh ? 'true' : collectionHandoff(mode, outcomes, attempt));
+const departures = outcomes.find(r => r.source === 'airport_recent');
+if (departures && process.env.GITHUB_STEP_SUMMARY) {
+  const retained = departures.lastGoodPreserved ? ' · 당일 정상본 보존, 갱신 지연' : '';
+  const supplement = outcomes.find(r => r.source === 'airport_enrichment');
+  appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+    `### 출발편 · ${kstDate(collectionNow)} KST\n주 수집 ${departures.status}${retained} · 요청 ${departures.providerRequests ?? '미확인'}회\n\n` +
+    (supplement ? `보완 수집 ${supplement.status}\n\n` : '') + (handoff ? '별도 실행 환경에서 재확인 예정\n' : ''));
+}
 if (handoff && output) {
   const target = mode === "weather" ? issuance : kstDate(collectionNow);
   appendFileSync(output, `handoff=${handoff}\ntarget=${target}\n`);
@@ -172,7 +184,8 @@ for (const notice of attentionNotices(outcomes)) {
 }
 // A retry must actually repair the failure. A skipped reservation, partial
 // response or empty provider result is not a successful repair.
-if (!handoff && attempt > 1 && mode && results.some(r =>
+if (!handoff && attempt > 1 && mode && outcomes.some(r =>
+  !(mode === 'daily' && r.source === 'airport_recent' && r.status === 'PARTIAL' && r.lastGoodPreserved && r.transientFetchFailure) &&
   r.status !== "SUCCESS" && !(r.status === "SKIPPED_ALREADY_HEALTHY" &&
     (r.source === "weather_recovery" || r.source === "airport_passenger_forecast_recovery"))
 )) {

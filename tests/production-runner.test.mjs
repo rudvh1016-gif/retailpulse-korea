@@ -21,6 +21,9 @@ test("daily fallback requires verified A1 and keeps independent failures fatal",
   const primary = {source:'airport_recent',status:'ERROR',records:0,transientFetchFailure:true};
   const empty = {source:'airport_enrichment',status:'ERROR',records:0,detail:'failureClass=NO_DATA causeCode=AIRPORT_A2_NO_DATA attempts=1'};
   const pair = [primary,empty];
+  assert.ok(hasProductionSourceFailure(await dailyFlightFallback(pair,db,now,false)));
+  assert.ok(!hasProductionSourceFailure(await dailyFlightFallback([{...primary,status:SKIPPED_ALREADY_COMPLETE_TODAY},empty],db,now,false)));
+  assert.ok(hasProductionSourceFailure(await dailyFlightFallback([{...primary,status:'SUCCESS'},{...empty,executionUncertain:true}],db,now)));
   assert.deepEqual((await dailyFlightFallback(pair,db,now)).map(x=>x.status),['PARTIAL','NO_DATA']);
   assert.equal(primary.status,'ERROR');
   assert.ok(hasProductionSourceFailure(await dailyFlightFallback(pair,undefined,now)));

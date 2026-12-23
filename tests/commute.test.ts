@@ -12,6 +12,7 @@ function load(gate:string,hour:number){
 test('Only compare matching departures on distinct collections of the same day',()=>{
  let state:string|null=null;
  const local={getItem:()=>state,setItem:(_:string,value:string)=>{state=value;}};
+ assert.equal(gateSnapshot(day,{...load('209',1),retrievedAt:'2025-12-31T14:59:00Z'},local).ok,false);
  const first=gateSnapshot(day,load('209',1),local);
  assert.equal(first.late.length,1);assert.equal(first.previous,'');assert.deepEqual(first.early,[]);
  assert.equal(gateSnapshot(day,load('209',1),local).previous,'');
