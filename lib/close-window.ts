@@ -108,14 +108,13 @@ export function topRoute(days:CloseDay[],scope:CloseScope){
  if(!today||!prior||prior.day!==shiftKstDay(today.day,-1))return null;
  const a=dayWindow(today,scope),b=dayWindow(prior,scope);
  if(!a||!b||!Object.keys(a.routes).length||!Object.keys(b.routes).length)return null;
- let best=null;
- for(const {name,values} of compare(a,b).rows){
+ const bars=compare(a,b).rows.map(({name,values})=>{
   const side=Math.abs(values[0])>=Math.abs(values[1])?0:1;
   const delta=values[side];
-  if(delta&&(!best||Math.abs(delta)>Math.abs(best.delta)))
-   best={name,side,delta,other:values[1-side]};
- }
- return best;
+  return {name,side,delta,other:values[1-side]};
+ });
+ const best=bars.reduce((x,y)=>Math.abs(y.delta)>Math.abs(x.delta)?y:x);
+ return best.delta?{...best,bars}:null;
 }
 export const units=(n:number)=>Math.abs(n).toLocaleString('ko-KR',{maximumFractionDigits:1})+'편';
 export const display=(n:number)=>!Number.isFinite(n)?'확인 중':(n>0?'+':n<0?'△ ':'')+(n!==0&&Math.abs(n)<.05?'0.1편 미만':units(n));

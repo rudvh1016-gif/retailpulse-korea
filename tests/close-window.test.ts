@@ -60,7 +60,9 @@ test('home compares the same route in each side, respects scope and never invent
  const block=(cn:[number,number,number])=>({total:cn[0]+cn[1]+cn[2],east:cn[0]+cn[2],west:cn[1]+cn[2],countries:null,zones:{routes:{CN:cn}}});
  const days=[{day:'2026-12-23',flights:{T1:block([4,8,1]),T2:block([9,3,2])}},
              {day:'2026-12-22',flights:{T1:block([9,6,2]),T2:block([2,4,2])}}];
- assert.deepEqual(topRoute(days,'T1'),{name:'중국행',side:0,delta:-6,other:1});
+ const {bars,...lead}=topRoute(days,'T1')!;
+ assert.deepEqual(bars.map(b=>b.delta),[-6,0,0,0,0]);
+ assert.deepEqual(lead,{name:'중국행',side:0,delta:-6,other:1});
  assert.equal(topRoute(days,'T2')?.delta,7);
  assert.equal(topRoute(days,'all')?.delta,1);
  assert.equal(topRoute([days[0],{...days[1],flights:{...days[1].flights,T1:null}}],'all'),null);

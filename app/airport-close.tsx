@@ -153,11 +153,15 @@ function useBrief(today: string, open: boolean) {
   return { data: active, pax: pax?.day === day && !paxFailed ? pax : null, failed, paxFailed, reload, retryHours };
 }
 function RouteLead({route}:{route:NonNullable<ReturnType<typeof topRoute>>}){
- const {side,name,delta,other}=route;
- return <>
+ const {side,name,delta,other,bars}=route;
+ return <span className="ac-route"><span>
   <span className="ac-headline">{locations[side]} {name} <span data-tone={delta>0?'up':'down'}>{changeLabel(delta)}</span></span>
   <span className="ac-opposite">{locations[1-side]} {name} <span data-tone={other>0?'up':other<0?'down':'flat'}>{changeLabel(other)}</span></span>
- </>;
+ </span>
+ <span className="ac-bars" role="img" aria-label={'노선별 두 구역 중 큰 변동폭. '+bars.map(b=>b.name+' '+locations[b.side]+' '+changeLabel(b.delta)).join(', ')}>
+  {bars.map(b=><span key={b.name} data-tone={b.name===name?(delta>0?'up':'down'):undefined}
+   style={{height:Math.abs(b.delta/delta)*100+'%'}}/>)}
+ </span></span>;
 }
 
 function Lead({ home }: { home: ReturnType<typeof flightLines> }) {
