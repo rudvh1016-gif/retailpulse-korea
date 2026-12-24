@@ -169,7 +169,14 @@ export default function AirportGlancePreview({lang,artworkSrc=null,published=fal
  const cardTotal=cardScan?.total??retainedScan?.total??(interruptedFlights?validHeldSchedule?.flights??null:data?.total??null);
  const rejectedCardScan=isToday&&safeWeekReference?.selectedCardSnapshot&&!cardScan;
  const cardReference=cardScan?.reference??retainedScan?.reference??(rejectedCardScan?{...safeWeekReference,selectedFlights:null,selectedFlightSnapshot:undefined}:safeWeekReference);
- const storedCurrent=monthRequest.reply?.data?.months.find(row=>row.month===month),storedPrevious=monthRequest.reply?.data?.months.find(row=>row.month===previousMonth);
+ // An incomplete breakdown must not prevent the independent close report from mounting.
+ const months=monthRequest.reply?.data?.months;
+ const usableMonth=(key:string)=>Array.isArray(months)?months.find(row=>row?.month===key&&Array.isArray(row.includedDays)&&
+  (scope==='T1'?['T1','CONCOURSE'] as const:[scope==='all'?'ALL':scope] as const).every(k=>{
+   const part=row.scopes?.[k];
+   return part&&Number.isFinite(part.total)&&part.destinationCountries;
+  })):undefined;
+ const storedCurrent=usableMonth(month),storedPrevious=usableMonth(previousMonth);
  const current=scope==='T1'?mainBuildingMonth(storedCurrent):storedCurrent,previous=scope==='T1'?mainBuildingMonth(storedPrevious):storedPrevious;
  const monthScope=scope==='all'?'ALL':scope;
  const monthlyComparable=glanceComparableCountries(current,previous,monthScope)>0;

@@ -100,6 +100,23 @@ jobs:
     uses: ./.github/workflows/collect-realtime-cycle.yml
     secrets: inherit
 
+  airport_refresh_retry:
+    needs: airport_today_coverage
+    if: ${{ vars.ENABLE_PRODUCTION_COLLECTOR == 'true' && github.ref == 'refs/heads/main' && needs.airport_today_coverage.outputs.a1_refresh_date != '' }}
+    concurrency:
+      group: production-collector
+      cancel-in-progress: false
+    uses: ./.github/workflows/collect-attempt.yml
+    with:
+      sources: airport_recent
+      a1_refresh_retry: true
+      a1_expected_target_date: ${{ needs.airport_today_coverage.outputs.a1_refresh_date }}
+      a1_rescan_today: true
+      a1_max_requests: "125"
+      attempt: 1
+      timeout_minutes: 20
+    secrets: inherit
+
   airport_midnight_recovery:
     needs: airport_today_coverage
     if: ${{ always() && vars.ENABLE_PRODUCTION_COLLECTOR == 'true' && github.ref == 'refs/heads/main' && needs.airport_today_coverage.outputs.a1_recovery_eligible == 'true' && needs.airport_today_coverage.outputs.a1_target_date != '' }}
@@ -155,6 +172,7 @@ jobs:
   # and existing credentials; never calls a provider or changes last-good health.
   airport_today_coverage:
     outputs:
+      a1_refresh_date: ${{ steps.coverage.outputs.a1_refresh_date }}
       a1_recovery_eligible: ${{ steps.coverage.outputs.a1_recovery_eligible }}
       a1_target_date: ${{ steps.coverage.outputs.a1_target_date }}
     if: vars.ENABLE_PRODUCTION_COLLECTOR == 'true'

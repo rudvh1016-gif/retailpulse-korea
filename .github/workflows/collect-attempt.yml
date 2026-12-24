@@ -62,6 +62,9 @@ on:
       expected_issuance:
         type: string
         default: ""
+      a1_refresh_retry:
+        type: boolean
+        default: false
       a1_midnight_recovery:
         type: boolean
         required: false
@@ -168,6 +171,7 @@ jobs:
           SEOUL_OPEN_DATA_KEY: ${{ (contains(inputs.sources, 'seoul_sales') || contains(inputs.sources, 'store_dynamics')) && secrets.SEOUL_OPEN_DATA_KEY || '' }}
           RPK_A1_MAX_REQUESTS: ${{ inputs.a1_max_requests }}
           RPK_RETAIN_FLIGHT_CHANGE_HISTORY: ${{ inputs.handoff_mode == 'daily' && vars.RPK_RETAIN_FLIGHT_CHANGE_HISTORY || 'false' }}
+          RPK_A1_REFRESH_RETRY: ${{ inputs.a1_refresh_retry }}
           RPK_A1_RESCAN_TODAY: ${{ inputs.a1_rescan_today }}
           RPK_A1_EXPECTED_TARGET_DATE: ${{ inputs.a1_expected_target_date }}
           RPK_A1_MIDNIGHT_RECOVERY: ${{ inputs.a1_midnight_recovery }}

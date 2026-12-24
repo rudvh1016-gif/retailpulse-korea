@@ -229,7 +229,7 @@ export function boundedRetryDelayMs(
   return Math.min(boundedBase + jitter, maxDelay);
 }
 
-function withFetchContext(
+export function withFetchContext(
   error: SourceFetchError,
   attempts: number,
   elapsedMs: number,

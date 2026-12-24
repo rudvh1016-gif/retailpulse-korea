@@ -221,3 +221,13 @@ dialog.kr-modal::backdrop{background:#10203b66}
 .kr-cohort small{display:block;color:var(--muted)}
 .kr-cohort p{font-size:14px;line-height:1.55;word-break:keep-all;margin:8px 0 0}
 @media(max-width:359px){.kr-choice:has(.kr-integration){padding-inline:10px}.kr-choice:has(.kr-integration) .kr-option i{width:42px;height:64px}}
+
+.kr-partial .kr-line {flex-wrap:wrap;gap:4px 8px;margin-bottom:10px}
+.kr-partial .kr-metric {display:grid;grid-template-columns:auto 1fr auto;gap:8px;padding:7px 0;border-top:1px solid var(--line)}
+.kr-partial .kr-metric span:nth-child(2) {text-align:right;font-weight:650}
+.kr-partial .kr-metric span:last-child {white-space:normal;word-break:keep-all}
+.kr-partial .kr-fine {margin:5px 0}
+.kr-partial .kr-missing {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.kr-partial .kr-missing button {min-height:44px}
+.kr-partial+.kr-pax-entry {width:100%}
+.kr-reveal>textarea {width:100%;min-height:12em}

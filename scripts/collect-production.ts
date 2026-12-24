@@ -28,6 +28,7 @@ import { CloudflareD1RestDatabase } from "../lib/d1-rest";
 import {
   attentionNotices,
   hasProductionSourceFailure,
+  dailyFlightFallback,
   PRODUCTION_SOURCE_NAMES,
   runSelectedProductionSources,
   type ProductionSourceName,
@@ -88,6 +89,7 @@ const env = {
     : undefined,
   // The one window a day that refreshes today's scan rather than skipping it,
   // so gate assignments published after the early run still reach the screen.
+  A1_REFRESH_RETRY: process.env.RPK_A1_REFRESH_RETRY === "true",
   A1_RESCAN_TODAY: process.env.RPK_A1_RESCAN_TODAY === "true",
   A1_EXPECTED_TARGET_DATE: process.env.RPK_A1_EXPECTED_TARGET_DATE || undefined,
   // Only the serialized primary realtime cycle opts in to connection handoff.
@@ -156,20 +158,35 @@ for (const result of results) {
 // Only delegate classified failures to a required successor. Keep the failed
 // attempt in D1 and the structured logs. Context and maintenance errors still fail.
 const output = process.env.GITHUB_OUTPUT;
-const handoff = output && collectionHandoff(mode, results, attempt);
+const earlyPair = !mode && requested.length === 2 && requested.join(',') === 'airport_recent,airport_enrichment';
+const outcomes = mode === 'daily' || earlyPair
+  ? await dailyFlightFallback(results, env.DB, collectionNow, mode === 'daily') : results;
+const retryRefresh = mode === 'daily' && attempt === 1 &&
+  outcomes.some(r => r.source === 'airport_recent' && r.transientFetchFailure && !r.executionUncertain) &&
+  !hasProductionSourceFailure(outcomes.filter(r => r.source !== 'airport_recent'));
+const handoff = output && (retryRefresh ? 'true' : collectionHandoff(mode, outcomes, attempt));
+const departures = outcomes.find(r => r.source === 'airport_recent');
+if (departures && process.env.GITHUB_STEP_SUMMARY) {
+  const retained = departures.lastGoodPreserved ? ' · 당일 정상본 보존, 갱신 지연' : '';
+  const supplement = outcomes.find(r => r.source === 'airport_enrichment');
+  appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+    `### 출발편 · ${kstDate(collectionNow)} KST\n주 수집 ${departures.status}${retained} · 요청 ${departures.providerRequests ?? '미확인'}회\n\n` +
+    (supplement ? `보완 수집 ${supplement.status}\n\n` : '') + (handoff ? '별도 실행 환경에서 재확인 예정\n' : ''));
+}
 if (handoff && output) {
   const target = mode === "weather" ? issuance : kstDate(collectionNow);
   appendFileSync(output, `handoff=${handoff}\ntarget=${target}\n`);
-} else if (hasProductionSourceFailure(results)) {
+} else if (hasProductionSourceFailure(outcomes)) {
   process.exitCode = 1;
 }
-for (const notice of attentionNotices(results)) {
+for (const notice of attentionNotices(outcomes)) {
   annotate(handoff ? "warning" : notice.level, notice.title,
     handoff ? `${notice.message} — retry pending on a fresh runner` : notice.message);
 }
 // A retry must actually repair the failure. A skipped reservation, partial
 // response or empty provider result is not a successful repair.
-if (!handoff && attempt > 1 && mode && results.some(r =>
+if (!handoff && attempt > 1 && mode && outcomes.some(r =>
+  !(mode === 'daily' && r.source === 'airport_recent' && r.status === 'PARTIAL' && r.lastGoodPreserved && r.transientFetchFailure) &&
   r.status !== "SUCCESS" && !(r.status === "SKIPPED_ALREADY_HEALTHY" &&
     (r.source === "weather_recovery" || r.source === "airport_passenger_forecast_recovery"))
 )) {
@@ -197,7 +214,7 @@ if ((now.getUTCHours() + 9) % 24 === 3) {
 }
 
 // Additional user-authorized context stays in the existing runner; no duplicate scheduler.
-if (requested.includes("airport_recent") && !(mode === "daily" && attempt > 1)) {
+if (!env.A1_REFRESH_RETRY && requested.includes("airport_recent") && !(mode === "daily" && attempt > 1)) {
   try { console.log(JSON.stringify({context:'commercial_months',...await refreshCommercialMonths(env.DB)})); }
   catch { console.error(JSON.stringify({context:'commercial_months',status:'ERROR',lastGoodPreserved:true})); process.exitCode=1; }
   try { console.log(JSON.stringify({context:'airport_composition',...await collectAirportComposition(env.DB)})); }

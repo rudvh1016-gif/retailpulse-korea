@@ -38,9 +38,11 @@ export function gateSnapshot(day: string, payload: {flights: MapFlightRow[]; bas
  if(payload.basis==='OFFICIAL_DEPARTURE_SCHEDULE'||!late.some(row=>row[1])){
    return {...empty,late,latest:stamp,ok:true,gatePending:true};
  }
+ const sameKstDay=(at:string)=>Number.isFinite(Date.parse(at))&&new Date(Date.parse(at)+32400000).toISOString().slice(0,10)===day;
+ if(!sameKstDay(stamp))return {...empty,latest:stamp};
  const next=Date.parse(stamp)>Date.parse(last);
  const before=sameDay?(next?saved.current:saved.before):null;
- const previous=before && Number.isFinite(Date.parse(before.at)) && Date.parse(before.at)<Date.parse(stamp)?new Date(before.at).toISOString():'';
+ const previous=before && sameKstDay(before.at) && Date.parse(before.at)<Date.parse(stamp)?new Date(before.at).toISOString():'';
  const early:GateRow[]=[];
  for(const row of late){
    const gate=before?.gates?.[gateKey(row)];

@@ -449,3 +449,11 @@ test('T2 launch windows count complete KST days, retain the baseline and weight 
  assert.equal(restored?.cohort,null);
  db.close();
 });
+
+test('Batam departures resolve to Indonesia and retain the terminal matrix',()=>{
+ const profile=dailyFlightProfile(['바탐','BTH'].map((airportCode,i)=>({
+  physicalFlightId:String(i),airportCode,terminal:'T1',gate:'23',scheduledAt:day+'T13:00:00+09:00',
+  retrievedAt:day+'T08:30:00+09:00',status:'departed',
+ })),day,true);
+ assert.equal(profile.zones?.T1?.routes.ID?.reduce((a,b)=>a+b,0),2);
+});

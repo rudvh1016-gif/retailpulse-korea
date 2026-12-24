@@ -24,6 +24,8 @@ enum BridgePolicy {
     static let rules = #"""
     [
      {"trigger":{"url-filter":".*","load-type":["third-party"]},"action":{"type":"block"}},
+     {"trigger":{"url-filter":".*","resource-type":["ping"]},"action":{"type":"block"}},
+     {"trigger":{"url-filter":"^https?://([a-z0-9-]+[.])+koretaildata[.]com[:/]","resource-type":["script","image","raw","ping"]},"action":{"type":"block"}},
      {"trigger":{"url-filter":"^https://koretaildata[.]com/cdn-cgi/rum"},"action":{"type":"block"}},
      {"trigger":{"url-filter":"^https://koretaildata[.]com/g/collect"},"action":{"type":"block"}},
      {"trigger":{"url-filter":"^https://koretaildata[.]com/collect"},"action":{"type":"block"}},

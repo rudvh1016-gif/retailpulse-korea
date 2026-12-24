@@ -1,3 +1,4 @@
+import {airportRefreshDue} from './airport-refresh-retry';
 import { SEOUL_ENABLED, isSeoulOnlySource, SEOUL_DISABLED_RESULT } from "./product-scope";
 /**
  * Safe, explicitly selectable Production collection runner.
@@ -75,6 +76,7 @@ export interface ProductionSourceOutcome {
   providerRequests?: number;
   /** A thrown execution or partial persistence cannot authorize automatic recollection. */
   executionUncertain?: boolean;
+  transientFetchFailure?: boolean;
   /** What the run set source_health to. */
   sourceHealth?: string;
   /** True when stored rows were left intact by a failed attempt. */
@@ -113,7 +115,12 @@ const DEFAULT_RUNNERS = {
     }
     // Native early/daily may have failed with auth/429 while this fallback waited.
     // Recheck at execution time; the shared concurrency group alone cannot stop that retry.
-    if (env.A1_EXPECTED_TARGET_DATE && await airportMidnightSourceBlocked(env.DB))
+    if (env.A1_REFRESH_RETRY) {
+      // Re-read inside production-collector after queueing. Never replay a resolved failure.
+      if (!env.DB || !env.A1_SHARED_REQUEST_BUDGET || env.A1_MAX_REQUESTS !== 125
+        || env.A1_EXPECTED_TARGET_DATE !== targetDate || !await airportRefreshDue(env.DB,now.toISOString()))
+        return { status: 'SKIPPED_RECOVERY_SOURCE_PROTECTED', records: 0, providerRequests: 0 };
+    } else if (env.A1_EXPECTED_TARGET_DATE && await airportMidnightSourceBlocked(env.DB))
       return { status: 'SKIPPED_RECOVERY_SOURCE_PROTECTED', records: 0, providerRequests: 0 };
     return collectAirportFlightsToday(env, now);
   },
@@ -235,6 +242,23 @@ export interface ProductionSourceResult extends ProductionSourceOutcome {
 
 export function hasProductionSourceFailure(results: readonly ProductionSourceResult[]): boolean {
   return results.some((result) => result.status === "ERROR" || result.status === "NEEDS_KEY");
+}
+
+// Retain source errors in the ledger. Only daily scans may fall back after a transient primary failure.
+// Last-good is a same-KST-day complete scan, never merely a nonempty table.
+export async function dailyFlightFallback(results: ProductionSourceResult[], db: CollectorEnv['DB'], now: Date, allowRetained = true) {
+  const primary = results.find(r => r.source === 'airport_recent');
+  if (!primary) return results;
+  const transient = allowRetained && primary.status === 'ERROR' && primary.transientFetchFailure === true && !primary.executionUncertain;
+  if (transient && !await hasCompleteA1RecentHistoryToday(db, kstDate(now)).catch(() => false)) return results;
+  if (!transient && primary.status !== 'SUCCESS' && primary.status !== SKIPPED_ALREADY_COMPLETE_TODAY) return results;
+  return results.map(r => {
+    if (r === primary && transient) return {...r, status:'PARTIAL', lastGoodPreserved:true, sourceHealth:'ERROR'};
+    if (r.source === 'airport_enrichment' && r.status === 'ERROR' && !r.executionUncertain && !r.records &&
+        /^failureClass=NO_DATA causeCode=AIRPORT_A2_NO_DATA\b/.test(r.detail ?? ''))
+      return {...r, status:'NO_DATA', lastGoodPreserved:true, sourceHealth:'ERROR'};
+    return r;
+  });
 }
 
 export interface AttentionNotice {

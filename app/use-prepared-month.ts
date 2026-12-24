@@ -13,7 +13,7 @@ export function primePreparedMonth(url:string){
 }
 /** Three bounded reads per selection. Keeps verified data only for its exact key;
  * aborted/late responses cannot replace another selection. No write or refresh API. */
-export function usePreparedMonth<T extends PreparedReply>(key:string,url:string,month:string,refreshKey:string) {
+export function usePreparedMonth<T extends PreparedReply>(key:string,url:string,month:string,refreshKey:string|object|undefined) {
  const good=useRef(new Map<string,T>());
  const [retry,setRetry]=useState(0);
  const [state,setState]=useState<{key:string;reply:T|null;pending:boolean;failed:boolean;retained:boolean;attempt:number}|null>(null);

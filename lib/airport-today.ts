@@ -9,6 +9,8 @@ import { describeWrites, NO_D1_WRITES, runD1Batches, type D1WriteCounts } from "
 import {
   fetchOfficialJson,
   classifySourceFetchFailure,
+  withFetchContext,
+  SourceFetchError,
   isTransientSourceFailure,
   safeSourceFailureDetail,
   normalizeAirportFlight,
@@ -36,7 +38,7 @@ const ENDPOINT = "https://apis.data.go.kr/B551177/statusOfAllFltDeOdp/getFltDepa
  */
 export const A1_TODAY_PAGE_SIZE = 100;
 export const A1_TODAY_MAX_PAGES = 150;
-/** Documented ceiling of one primary scan: every page once, plus one retry each. */
+/** Fixed scan-wide ceiling shared by all pages and their retries. */
 export const A1_TODAY_DEFAULT_MAX_REQUESTS = A1_TODAY_MAX_PAGES * 2;
 
 interface AirportTodayEnv {
@@ -52,6 +54,7 @@ interface AirportTodayEnv {
   A1_SHARED_REQUEST_BUDGET?: boolean;
   /** One window a day rescans even when today is already recorded; see production-runner. */
   A1_RESCAN_TODAY?: boolean;
+  A1_REFRESH_RETRY?: boolean;
 }
 
 interface A1Body {
@@ -91,6 +94,7 @@ export interface A1TodayCollectionResult {
   detail?: string;
   /** A persistence failure may have committed some writes; never auto-recollect it. */
   executionUncertain?: boolean;
+  transientFetchFailure?: boolean;
 }
 
 type OfficialFetcher = (url: URL, options?: { timeoutMs?: number; retries?: number; retryDelayMs?: number }) => Promise<unknown>;
@@ -145,7 +149,7 @@ function assertSuccess(payload: unknown, pageNo: number): A1Body {
  * then retain D-3 through the requested KST service date. This deliberately scans
  * every declared page so correctness does not depend on undocumented sort
  * order. Calls are sequential to avoid a provider request burst. A page gets
- * at most one retry because the provider has shown intermittent ~10s aborts.
+ * up to three transient retries within the shared request budget.
  */
 export async function fetchA1DeparturesForDate(
   serviceKey: string,
@@ -170,19 +174,24 @@ export async function fetchA1DeparturesForDate(
   const unique = new Map<string, CanonicalAirportFlight>();
   const retrievedAt = new Date().toISOString();
 
-  // One page, at most one retry after a failure, every attempt counted
+  // One page, at most three retries after a failure, every attempt counted
   // against the request budget BEFORE it is issued. The retry lives here
   // rather than inside the fetcher so the count is exact, not an estimate.
   const fetchPage = async (url: URL, pageNo: number): Promise<unknown> => {
+    const started=Date.now();
     for (let attempt = 0; ; attempt += 1) {
       if (requestsIssued >= maxRequests) throw new Error(`a1_today_request_budget_${maxRequests}_page_${pageNo}`);
       requestsIssued += 1;
       try {
         return await fetcher(url, { timeoutMs: 30_000, retries: 0 });
       } catch (error) {
-        if (attempt >= 1 || !isTransientSourceFailure(classifySourceFetchFailure(error))) throw error;
-        // Allow a short gateway outage to recover without adding requests.
-        await sleep(20_000);
+        const failure = classifySourceFetchFailure(error);
+        const transient = isTransientSourceFailure(failure);
+        if (!transient || attempt >= 3) {
+          if (!attempt) throw error;
+          throw withFetchContext(failure, attempt + 1, Date.now() - started, transient);
+        }
+        if (requestsIssued < maxRequests) await sleep(5_000 * 2 ** attempt);
       }
     }
   };
@@ -434,7 +443,7 @@ export async function collectAirportFlightsToday(
   const maxRequests=env.A1_SHARED_REQUEST_BUDGET?Math.min(125,env.A1_MAX_REQUESTS??125):env.A1_MAX_REQUESTS;
   const reservationId=crypto.randomUUID();let issued=0;
   if(env.A1_SHARED_REQUEST_BUDGET){
-    let reserved=false;try{reserved=!!env.DB&&await reserveAirportRequestBudget(env.DB,now.toISOString(),maxRequests!,reservationId);}catch{/* Unknown budget never permits a provider request. */}
+    let reserved=false;try{reserved=!!env.DB&&await reserveAirportRequestBudget(env.DB,now.toISOString(),maxRequests!,reservationId,env.A1_REFRESH_RETRY);}catch{/* Unknown budget never permits a provider request. */}
     if(!reserved)return {status:'SKIPPED_REQUEST_BUDGET',records:0,trackedToday:0,pagesFetched:0,providerRequests:0,detail:'A1 rolling-24h reservation unavailable; providerRequests=0; last-good rows preserved'};
   }
   let failureStage: 'FETCH' | 'STORE' = 'FETCH';
@@ -473,6 +482,8 @@ export async function collectAirportFlightsToday(
     await writeCollectorStatus(env.DB, SOURCE_ID, "ERROR", detail);
     await writeSourceHealth(env.DB, SOURCE_ID, "ERROR", detail);
     return { status: "ERROR", records: 0, trackedToday: 0, pagesFetched: 0, providerRequests: issued,
+      ...(failureStage === 'FETCH' && error instanceof SourceFetchError && isTransientSourceFailure(error)
+        ? { transientFetchFailure: true } : {}),
       executionUncertain: failureStage === 'STORE', detail };
   } finally {
     if(env.A1_SHARED_REQUEST_BUDGET&&env.DB){try{await settleAirportRequestBudget(env.DB,reservationId,issued);}catch{/* Keep the full reservation if the ledger cannot confirm the exact count. */}}

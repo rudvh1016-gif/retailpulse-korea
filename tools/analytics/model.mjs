@@ -4,7 +4,7 @@ export const panels = {
   flights:'공항현황 · 항공편',stores:'매장과 시설',history:'과거 여객 통계',concourse:'탑승동 현황',
   zones:'국가별 출발 구역',passengers:'국가별 출국 여객',country_period:'국가별 항공편 기간 비교',
   country_month:'국가별 항공편 월별 비교',prepare:'미리 준비',news:'관세·면세 소식',
-  records:'여행 기록',more:'더보기',about:'서비스 소개',wait_guide:'출국장 대기 안내',month_guide:'월별 여객 안내',
+  records:'여행 기록',more:'더보기',about:'서비스 소개',wait_guide:'출국장 대기 안내',month_guide:'월별 여객 안내',airport_close:'공항 마감 리포트',
 };
 export const uses = {
   terminal_t1:'제1터미널 선택',terminal_t2:'제2터미널 선택',terminal_all:'공항 전체 선택',
@@ -13,6 +13,8 @@ export const uses = {
   store_search:'매장·시설 검색 시작',flight_list:'항공편 목록 펼치기',flight_search:'항공편 검색 시작',flight_detail:'개별 항공편 펼치기',
   allowance_lookup:'면세한도 국가 선택',country_sort:'목적지 정렬 변경',country_month_change:'항공편 비교 월 변경',
   country_quick_find:'변동이 큰 목적지 선택',zone_window:'출발 구역 시간대 변경',
+  close_seen:'마감 카드 노출',close_daily:'전일 마감 열기',close_monthly:'월별 마감 열기',close_t2:'T2 통합 변화 열기',
+  close_hours:'마감 시간대별 여객 열기',close_text:'마감 보고 문구 보기',close_copy:'마감 보고 문구 복사 성공',
 };
 export const shift = {
   shift_airport_view:'공항현황 바로가기 노출',shift_airport_click:'바로가기 누름',shift_from_airport:'공항현황에서 도착',

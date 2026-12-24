@@ -3,6 +3,7 @@ import test from "node:test";
 import { collectAirportFlightsToday, hasCompleteA1RecentHistoryToday } from "../lib/airport-today.ts";
 import {
   hasProductionSourceFailure,
+  dailyFlightFallback,
   PRODUCTION_SOURCE_NAMES,
   SKIPPED_ALREADY_COMPLETE_TODAY,
   runSelectedProductionSources,
@@ -13,6 +14,26 @@ import {
   sanitizeProductionDetail,
 } from "../lib/production-diagnostics.ts";
 import { readFileSync } from "node:fs";
+
+test("daily fallback requires verified A1 and keeps independent failures fatal", async () => {
+  const now = new Date('2026-12-23T01:00:00Z');
+  const db = {prepare:()=>({bind:()=>({run:async()=>({results:[{detail:'recent 2026-12-20..2026-12-23; today unique physical 577;'}]})})})};
+  const primary = {source:'airport_recent',status:'ERROR',records:0,transientFetchFailure:true};
+  const empty = {source:'airport_enrichment',status:'ERROR',records:0,detail:'failureClass=NO_DATA causeCode=AIRPORT_A2_NO_DATA attempts=1'};
+  const pair = [primary,empty];
+  assert.ok(hasProductionSourceFailure(await dailyFlightFallback(pair,db,now,false)));
+  assert.ok(!hasProductionSourceFailure(await dailyFlightFallback([{...primary,status:SKIPPED_ALREADY_COMPLETE_TODAY},empty],db,now,false)));
+  assert.ok(hasProductionSourceFailure(await dailyFlightFallback([{...primary,status:'SUCCESS'},{...empty,executionUncertain:true}],db,now)));
+  assert.deepEqual((await dailyFlightFallback(pair,db,now)).map(x=>x.status),['PARTIAL','NO_DATA']);
+  assert.equal(primary.status,'ERROR');
+  assert.ok(hasProductionSourceFailure(await dailyFlightFallback(pair,undefined,now)));
+  assert.ok(hasProductionSourceFailure(await dailyFlightFallback(pair,db,new Date('2026-12-24T01:00:00Z'))));
+  assert.ok(hasProductionSourceFailure(await dailyFlightFallback([{...primary,executionUncertain:true},empty],db,now)));
+  assert.ok(hasProductionSourceFailure(await dailyFlightFallback([{...primary,transientFetchFailure:false},empty],db,now)));
+  assert.ok(hasProductionSourceFailure(await dailyFlightFallback([...pair,{source:'airport_scheduled',status:'ERROR'}],db,now)));
+  assert.ok(hasProductionSourceFailure(await dailyFlightFallback([primary,{...empty,detail:'failureClass=AUTH'}],db,now)));
+  assert.ok(!hasProductionSourceFailure(await dailyFlightFallback([{...primary,status:'SUCCESS'},empty],db,now)));
+});
 
 test("job failure classification surfaces any ERROR or NEEDS_KEY after isolated execution", () => {
   assert.equal(hasProductionSourceFailure([

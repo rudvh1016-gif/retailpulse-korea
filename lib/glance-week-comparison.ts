@@ -10,7 +10,7 @@ export interface GlanceWeekReference {
  selectedFlightSnapshot?:{day:string;retrievedAt:string;provisional:true};
  /** Current-day glance tile only: exact full-scan totals, separate from retained records. */
  selectedCardSnapshot?:{day:string;retrievedAt:string;provisional:true;totals:NonNullable<FlightTotals>};
- /** Last successful same-day scan during an outage. Only for the overview. */
+ /** Last successful same-day scan during an outage. Shift windows additionally require all timestamped physical rows. */
  retainedCardSnapshot?:GlanceWeekReference['selectedCardSnapshot'];
 }
 const count=(value:unknown):value is number=>typeof value==='number'&&Number.isSafeInteger(value)&&value>=0;

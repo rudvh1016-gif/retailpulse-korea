@@ -29,8 +29,21 @@ export function expandRealtimeCadence(workflow) {
   assert.equal(parsedCycle.concurrency, undefined);
   assert.deepEqual(Object.keys(parsedCycle.jobs), ['collect', 'retry_congestion']);
   for (const job of Object.values(parsedCycle.jobs)) assert.equal(job.concurrency, undefined);
-  const start = workflow.indexOf('  airport_midnight_recovery:');
+  // Only a date-gated, serialized continuation of a failed fetch is a repair.
+  const retry = root.jobs.airport_refresh_retry;
+  assert.equal(retry.needs, 'airport_today_coverage');
+  assert.equal(retry.uses, repair.uses);
+  assert.deepEqual(retry.concurrency, repair.concurrency);
+  assert.equal(retry.if, "${{ vars.ENABLE_PRODUCTION_COLLECTOR == 'true' && github.ref == 'refs/heads/main' && needs.airport_today_coverage.outputs.a1_refresh_date != '' }}");
+  assert.equal(root.jobs.airport_today_coverage.outputs.a1_refresh_date, '${{ steps.coverage.outputs.a1_refresh_date }}');
+  assert.deepEqual(retry.with, {
+    sources: 'airport_recent', a1_refresh_retry: true, a1_rescan_today: true,
+    a1_expected_target_date: '${{ needs.airport_today_coverage.outputs.a1_refresh_date }}',
+    a1_max_requests: '125', attempt: 1, timeout_minutes: 20,
+  });
+  const start = workflow.indexOf('  airport_refresh_retry:');
   const end = workflow.indexOf('  # Reuse the existing trigger;', start);
   assert.ok(start >= 0 && end > start, 'controlled repair must have an explicit bounded block');
+  assert.deepEqual(Object.keys(load(workflow.slice(start,end))), ['airport_refresh_retry','airport_midnight_recovery']);
   return workflow.slice(0, start) + workflow.slice(end) + '\n' + cycle;
 }

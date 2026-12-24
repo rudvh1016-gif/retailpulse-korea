@@ -186,6 +186,7 @@ export function createCloseReader() {
             (d) =>
               !d.flights?.T1?.countries ||
               !d.flights.T2?.countries ||
+              !d.flights.T1.zones || !d.flights.T2.zones ||
               d.flights.T1.east === null ||
               d.flights.T2.east === null,
           )
