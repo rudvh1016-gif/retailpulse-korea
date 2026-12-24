@@ -1,9 +1,12 @@
 // IntersectionObserver alone also sees numbers behind a modal.
+export function shiftCover() {
+  return document.querySelector('dialog[open],[role="dialog"][aria-modal="true"]:not([hidden])');
+}
 export function shiftUncovered() {
   // The arrival guide is in a shadow root. Its host page exposes both
   // the loading cover and the actual dialog via this attribute.
   const intro = document.documentElement?.dataset?.koretailIntro;
-  return intro !== 'pending' && intro !== 'open' && document.visibilityState === 'visible' && !document.querySelector('dialog[open],[role="dialog"][aria-modal="true"]:not([hidden])');
+  return intro !== 'pending' && intro !== 'open' && document.visibilityState === 'visible' && !shiftCover();
 }
 export function onShiftVisibility(check: () => void) {
   const toggle = (event:Event) => {
