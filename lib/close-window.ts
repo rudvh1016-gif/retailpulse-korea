@@ -102,6 +102,20 @@ export function compare(a:WindowData,b:WindowData){
  });
  return {current:a.total/a.days,prior:b.total/b.days,delta:diff(a.total,b.total),areaPrior:b.area.map(n=>n/b.days),area:a.area.map((n,i)=>diff(n,b.area[i])),rows};
 }
+// Keep the two overlapping centre counts separate, just as in the detailed table.
+export function topRoute(days:CloseDay[],scope:CloseScope){
+ const [today,prior]=days;
+ if(!today||!prior||prior.day!==shiftKstDay(today.day,-1))return null;
+ const a=dayWindow(today,scope),b=dayWindow(prior,scope);
+ if(!a||!b||!Object.keys(a.routes).length||!Object.keys(b.routes).length)return null;
+ const bars=compare(a,b).rows.map(({name,values})=>{
+  const side=Math.abs(values[0])>=Math.abs(values[1])?0:1;
+  const delta=values[side];
+  return {name,side,delta,other:values[1-side]};
+ });
+ const best=bars.reduce((x,y)=>Math.abs(y.delta)>Math.abs(x.delta)?y:x);
+ return best.delta?{...best,bars}:null;
+}
 export const units=(n:number)=>Math.abs(n).toLocaleString('ko-KR',{maximumFractionDigits:1})+'편';
 export const display=(n:number)=>!Number.isFinite(n)?'확인 중':(n>0?'+':n<0?'△ ':'')+(n!==0&&Math.abs(n)<.05?'0.1편 미만':units(n));
 export function changeLabel(n:number){

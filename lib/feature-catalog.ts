@@ -3,7 +3,7 @@ export const features = [
   'overview','briefing','rhythm','weekday','terminal','holiday',
   'now','arrivals','flights','stores','history','concourse',
   'zones','passengers','country_period','country_month',
-  'prepare','news','records','more','about','wait_guide','month_guide',
+  'prepare','news','records','more','about','wait_guide','month_guide','airport_close',
 ] as const;
 export type Feature = typeof features[number];
 export const actions = [
@@ -11,6 +11,7 @@ export const actions = [
   'date_change','language_change','ahead_1','ahead_3','ahead_6',
   'store_search','flight_list','flight_search','flight_detail','allowance_lookup',
   'country_sort','country_month_change','country_quick_find','zone_window',
+  'close_seen','close_daily','close_monthly','close_t2','close_hours','close_text','close_copy',
 ] as const;
 export type FeatureAction = typeof actions[number];
 export type FeatureMetric = 'open' | 'time' | 'ten';

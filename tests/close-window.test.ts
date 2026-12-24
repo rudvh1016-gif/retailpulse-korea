@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { closePair, compare, display, completeMonth, percent, reportDetail, monthLabel, passengerBreakdown } from '../lib/close-window';
+import { topRoute, closePair, compare, display, completeMonth, percent, reportDetail, monthLabel, passengerBreakdown } from '../lib/close-window';
 import { observeWait } from '../lib/wait-episode';
 import type {AirportFlightMonth} from '../lib/airport-monthly-metrics';
 test('KST yesterday rolls forward, first day, leap year and January boundaries',()=>{
@@ -54,4 +54,18 @@ test('daily passengers compare like intervals but rank intensity by people per h
  assert.equal(passengerBreakdown(f,'T2','week').biggest?.delta.value,180);
  assert.equal(passengerBreakdown(f,'all','prior').peak,null);
  assert.equal(passengerBreakdown(f,'T1','prior').biggest,null);
+});
+
+test('home compares the same route in each side, respects scope and never invents missing days',()=>{
+ const block=(cn:[number,number,number])=>({total:cn[0]+cn[1]+cn[2],east:cn[0]+cn[2],west:cn[1]+cn[2],countries:null,zones:{routes:{CN:cn}}});
+ const days=[{day:'2026-12-23',flights:{T1:block([4,8,1]),T2:block([9,3,2])}},
+             {day:'2026-12-22',flights:{T1:block([9,6,2]),T2:block([2,4,2])}}];
+ const {bars,...lead}=topRoute(days,'T1')!;
+ assert.deepEqual(bars.map(b=>b.delta),[-6,0,0,0,0]);
+ assert.deepEqual(lead,{name:'중국행',side:0,delta:-6,other:1});
+ assert.equal(topRoute(days,'T2')?.delta,7);
+ assert.equal(topRoute(days,'all')?.delta,1);
+ assert.equal(topRoute([days[0],{...days[1],flights:{...days[1].flights,T1:null}}],'all'),null);
+ assert.equal(topRoute([days[0],days[0]],'T1'),null);
+ assert.equal(topRoute([days[0],{...days[0],day:days[1].day}],'T1'),null);
 });

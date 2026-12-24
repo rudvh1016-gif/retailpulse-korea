@@ -45,13 +45,13 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 5px;
-  border: none;
-  background: #f0f6ff;
+  border: 1px solid #bfd7f7;
+  background: #fff;
   border-radius: 17px;
   margin: 0 0 13px;
   width: 100%;
   text-align: left;
-  padding: 14px 16px;
+  padding: 12px 15px 0;
   line-height: 1.45;
   color: var(--ac-ink);
   font-weight: 500;
@@ -87,6 +87,26 @@
   font-size: 13px;
   font-weight: 600;
 }
+.ac-notice .ac-action { color: var(--ac-muted); font-size: 12px; font-weight: 550; }
+.ac-explore {
+  display:flex; align-items:center; justify-content:space-between;
+  min-height:44px; margin-top:3px; border-top:1px solid var(--ac-line);
+  color:var(--ac-link); font-size:14px; font-weight:680;
+}
+.ac-notice .ac-headline,.ac-opposite { white-space:nowrap; }
+.ac-route {display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.ac-bars {display:flex;align-items:flex-end;gap:clamp(2px,1vw,4px);width:clamp(44px,16vw,68px);height:38px;flex:0 1 auto}
+.ac-bars>span {flex:1;border-radius:4px;background:#cfe2ff}
+.ac-bars>span[data-highlight] {background:#126fe8}
+:root[data-theme=dark] .ac-bars>span:not([data-highlight]) {background:#6587b5}
+@media(max-width:355px){.ac-bars{width:43px;height:32px;gap:2px}}
+.ac-opposite { display:block; font-size:14px; font-weight:540; margin-top:3px; }
+.ac-opposite [data-tone] {font-weight:690}
+:root[data-theme=dark] .app .k-home button.ac-notice {
+  --ac-down:#ff96a5; --ac-up:#90c4ff; --ac-muted:#c0ccda; --ac-link:#90c4ff;
+  --ac-line:#42546a; --ac-flat:#c0ccda; border-color:#435873;
+}
+@media(max-width:355px){.ac-explore{font-size:13px}}
 .ac-first b {
   font-weight: 550;
   margin-left: 3px;
