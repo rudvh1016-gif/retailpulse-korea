@@ -78,3 +78,10 @@ test('private report requests fixed property, adjacent KST dates and device, tol
     assert.equal(req.dimensionFilter.filter.stringFilter.value,'mobile');
   }
 });
+
+test('airport close report separates repeated openings and GA4 total users',()=>{
+ const [row]=featureRows([{key:'kt_open_airport_close',eventCount:5,totalUsers:2}]);
+ assert.equal(row.label,'공항 마감 리포트');
+ assert.equal(row.users,2);
+ assert.equal(row.count,5);
+});

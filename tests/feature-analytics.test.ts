@@ -45,7 +45,7 @@ test('new events are never queued, scrubbed by allowlist, and respect separate c
     globalThis.window={location:new URL('https://koretaildata.com/ko?email=private#private'),navigator:{},sessionStorage:{getItem:()=>null}};
     globalThis.document={createElement:()=>({dataset:{}}),head:{append(){}}};
     const a=await import('./lib/personal-analytics.ts');
-    const send=()=>{a.trackFeature('briefing','open');a.trackAction('terminal_t1')};
+    const send=()=>{a.trackFeature('briefing','open');a.trackAction('terminal_t1');a.trackFeature('airport_close','open');a.trackAction('close_daily')};
     send();a.setAnalyticsConsent(true);send();
     a.trackAction('private');a.trackFeature('private','time',5);a.trackFeature('now','private',5);
     for(const value of [NaN,0,-1,Infinity,'private',65])a.trackFeature('now','time',value);
@@ -58,8 +58,8 @@ test('new events are never queued, scrubbed by allowlist, and respect separate c
     window.location=new URL('https://preview.example/ko');send();
     window.location=new URL('https://koretaildata.com/ko');a.setAnalyticsConsent(false);send();
     const rows=window.dataLayer.filter(x=>x[0]==='event');
-    assert.deepEqual(rows.map(x=>x[1]),['kt_use_terminal_t1','kt_time_now','kt_open_briefing','kt_use_terminal_t1']);
-    assert.equal(rows[1][2].value,4.2);
+    assert.deepEqual(rows.map(x=>x[1]),['kt_use_terminal_t1','kt_open_airport_close','kt_use_close_daily','kt_time_now','kt_open_briefing','kt_use_terminal_t1','kt_open_airport_close','kt_use_close_daily']);
+    assert.equal(rows[3][2].value,4.2);
     assert.ok(!JSON.stringify(rows).includes('private'));
   `],{encoding:'utf8',env:{...process.env,NEXT_PUBLIC_GA4_ENABLED:'true',NEXT_PUBLIC_GA4_MEASUREMENT_ID:'G-TEST1234'}});
   assert.equal(result.status,0,result.stderr);
