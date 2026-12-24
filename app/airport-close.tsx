@@ -12,7 +12,7 @@ import {
   type Forecast,
   type CloseScope,
 } from '../lib/airport-close';
-import { type IntegrationReply,integrationDates,monthLabel,passengerBreakdown,closePair,dayWindow,monthWindow,compare,topRoute,changeLabel,percent,closeText,reportDetail,display,locations,units } from '../lib/close-window';
+import { type IntegrationReply,integrationDates,monthLabel,passengerBreakdown,closePair,dayCounts,monthCounts,partialMetrics,dayWindow,monthWindow,compare,topRoute,changeLabel,percent,closeText,reportDetail,display,locations,units } from '../lib/close-window';
 import { previousFlightMonth,type AirportFlightMonth } from '../lib/airport-monthly-metrics';
 
 import { GlanceIcon, SheetClose } from './glance-icons';
@@ -93,7 +93,7 @@ function useBrief(today: string, open: boolean) {
           if (Date.now() >= clock.next || result.days.some((d, i) => d.day !== clock.keys[i]))
             throw Error('stale');
           setData(result);
-          const complete = flightLines(result, 'all').complete;
+          const complete = result.days.slice(0,2).every(d=>dayWindow(d,'all')) && flightLines(result, 'all').complete;
           schedule(Math.min(complete ? 3600000 : 300000, Math.max(100, clock.next - Date.now() + 100)));
         })
         .catch(() => {
@@ -114,7 +114,7 @@ function useBrief(today: string, open: boolean) {
     };
   }, [day, version]);
   const active = data?.day === day ? data : null;
-  const needsHours = !!(open && active?.days[0]?.flights);
+  const needsHours = open && !closeClock(new Date().toISOString()).waiting;
   useEffect(() => {
     if (!needsHours) return;
     const key=day+'/'+hoursVersion+'/'+version;
@@ -369,16 +369,32 @@ export function AirportClose({scope,today}:{scope:CloseScope;today:string}){
  const hours=source&&!passengers&&reading?passengerBreakdown(source,scopeTab,'prior',!daily,integration):null;
  const hourBlock=<PassengerReport data={hours} expanded={expanded} toggle={()=>setExpanded(!expanded)} failed={daily?paxFailed:month.hoursFailed} retry={daily?retryHours:month.retry}/>;
  const peak=hours?.peak;
+ const passengerEntry=<button type="button" className="kr-pax-entry" onClick={()=>{trackAction('close_hours');setView('passengers')}}>
+       <svg width="22" height="22" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 20V12m5 8V4m6 16V8m5 12V16"/></svg>
+       <span><strong>시간대별 예상 여객</strong><small>{peak?peak.label+' 최다 · 시간당 '+people(peak.average):'전일과 전주 같은 요일 비교'}</small></span>
+       <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="m7 4 5 5-5 5" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"/></svg>
+      </button>;
  const periods=[...new Set([...(first?[]:[current]),last,previousFlightMonth(last),...month.available.filter(k=>month.available.includes(previousFlightMonth(k))&&k<current)])].sort().reverse();
  const windows=!reading?undefined:integration?month.review?.windows:daily?ready?.days.slice(0,2).map(d=>dayWindow(d,tab)):pair?.map(end=>monthWindow(month.reply?.data?.months.find(m=>m.month===end.slice(0,7)),end,tab));
  const stats=windows?.[0]&&windows[1]?compare(windows[0],windows[1]):null;
- const asOf=integration?month.review?.asOf:month.reply?.calculatedAt??month.reply?.lastPreparedAt;
+ const counts=stats||!reading?undefined:integration?windows?.map(w=>w&&{total:w.total/w.days,area:w.area.map(n=>n/w.days)}):
+  daily?ready?.days.slice(0,2).map(d=>dayCounts(d,tab)):
+  pair?.map(end=>monthCounts(month.reply?.data?.months.find(m=>m.month===end.slice(0,7)),end,tab));
+ const metrics=partialMetrics(counts?.[0],counts?.[1]);
+ const canReport=!!stats||!!metrics.length||hours?.total.now!=null;
+ const asOf=daily?undefined:integration?month.review?.asOf:month.reply?.calculatedAt??month.reply?.lastPreparedAt;
  const reference=integration?before+' 대비':daily?shortDate(shiftKstDay(day,-1))+' 대비':monthLabel(today,previousFlightMonth(period))+' 대비';
- const scopeNote='중앙은 양쪽에 포함'+(scopeTab==='T2'?'':' · T1 본관 기준');
+ const scopeNote='중앙은 양쪽에 포함'+(scopeTab==='T2'?'':' · T1 구역은 본관 기준');
  const caption=integration?'T2 대한항공·아시아나 통합 변화':daily?longDate(day):periodTitle+' · 일평균';
  const detail=stats&&report?reportDetail(stats):null;
  const lines=stats&&detail?closeText(stats,caption+' · '+(integration?afterName+' '+after+' 일평균':label(tab))+' · '+reference,!daily,detail,scopeNote):[];
- if(report)lines.splice(2,0,passengerText(hours,expanded));
+ const missing=metrics.length?(metrics[0].delta===null?'비교일 출발편 확인 중':metrics.length<3?'구역별 배정 확인 중':'목적지별 증감 확인 중'):'출발편 집계 확인 중';
+ if(report&&!stats&&canReport){
+  lines.push(caption+' · '+label(scopeTab)+' · '+reference,
+   ...metrics.map(r=>[r.name,units(r.now),r.label,r.rate==='—'?'':'('+r.rate+')'].filter(Boolean).join('\u00a0')),missing);
+  if(metrics.length>1)lines.push(scopeNote);
+ }
+ if(report)lines.splice(stats?2:lines.length,0,passengerText(hours,expanded));
  if(report&&integration&&stats)lines.push('대한항공·아시아나 운항편 · 일평균 증감\n'+cohort,'출발편과 여객은 T2 전체 기준. 기간 차이가 통합 효과만을 뜻하지는 않아요.');
  if(report&&daily&&tracking(day)&&tab==='T2'&&pax?.baseline)lines.push(pax.baseline);
  if(report&&!daily&&stats)lines.push('구역·목적지 미확인 편은 노선 비교에서 제외.');
@@ -430,11 +446,23 @@ export function AirportClose({scope,today}:{scope:CloseScope;today:string}){
       </label><span>{reference}</span>
      </div>}
      <div key={tab+view+period} className="kr-reveal">
-     {passengers?<PassengerView forecast={pax} scope={tab} base={base} setBase={setBase} failed={paxFailed} retry={retryHours}/>:!stats?<section className="kr-card" role="status">{daily&&data?.waiting?'오전 3시부터 전일 마감을 확인할 수 있어요.':'마감 자료 확인 중'}
+     {passengers?<PassengerView forecast={pax} scope={tab} base={base} setBase={setBase} failed={paxFailed} retry={retryHours}/>:!stats&&canReport?<>
+      <section className="kr-card kr-partial">
+       <div className="kr-line"><strong>{caption} · {label(scopeTab)}</strong><small>{reference}</small></div>
+       {metrics.map(r=><div className="kr-metric" key={r.name}>
+        <span>{r.name}</span><span>{units(r.now)}</span><span data-tone={r.delta===null?'flat':tint(r.delta)}>{r.label}{report&&r.rate!=='—'?' ('+r.rate+')':''}</span>
+       </div>)}
+       {metrics.length>1&&<p className="kr-fine">{scopeNote}</p>}
+       <div className="kr-missing" role="status">{missing} <button onClick={daily?reload:month.retry}>다시 확인</button></div>
+       {asOf&&<small>마지막 집계 {new Date(asOf).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})}</small>}
+      </section>
+      {daily&&!report?passengerEntry:<section className="kr-card">{hourBlock}</section>}
+      {report&&manual===text&&<textarea readOnly aria-label="복사할 보고 문구" value={text} onFocus={e=>e.target.select()}/>}
+     </>:!stats?<section className="kr-card" role="status">{daily&&data?.waiting?'오전 3시부터 전일 마감을 확인할 수 있어요.':'마감 자료 확인 중'}
       <p>{daily?'전일과 비교일의 집계가 완료되면 표시해요.':(mtd||integration?'어제까지':'월말까지')+' 빠진 날짜가 있으면 비교를 보류해요.'}</p>
       {asOf&&<p>마지막 집계 {new Date(asOf).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})}</p>}
       {(daily?failed||ready:month.error||month.reply||month.review)&&<button onClick={daily?reload:month.retry}>다시 확인</button>}
-      {integration&&hours&&hourBlock}</section>
+      {(!daily||!data?.waiting)&&hourBlock}</section>
      :detail?<section className="kr-card kr-text"><div className="kr-line"><strong>{integration?'T2 통합 전후 · 일평균':caption+' · '+label(tab)}</strong><i className={integration?'kr-pass':daily?'kr-note':'kr-bag'}/></div>
       <div className="kr-summary-line"><span>{daily?reference+' · ':''}출발 {units(stats.current)}</span><span>비교 기준 {units(stats.prior)}</span></div>
       <div className="kr-result" data-tone={tint(stats.delta)}>{detail.total.value} <span>{detail.total.rate}</span></div>
@@ -453,18 +481,14 @@ export function AirportClose({scope,today}:{scope:CloseScope;today:string}){
       <section className={'kr-card'+(daily?'':' kr-month-routes')}><div className="kr-line"><strong>목적지별 {daily?'':'일평균 '}증감</strong><small>{scopeTab==='all'?'T1 + T2 합산':scopeTab}</small></div>
        <table><thead><tr><th>출발 노선</th>{locations.map(z=><th key={z}>{z}</th>)}</tr></thead>
        <tbody>{[...stats.rows,{name:'전체 노선',values:stats.area,prior:stats.areaPrior}].map(r=><tr key={r.name}><th>{r.name}</th>{r.values.map((n,i)=><td key={i}><Movement n={n} prior={daily?undefined:r.prior[i]}/></td>)}</tr>)}</tbody></table></section>
-      {daily&&<button type="button" className="kr-pax-entry" onClick={()=>{trackAction('close_hours');setView('passengers')}}>
-       <svg width="22" height="22" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 20V12m5 8V4m6 16V8m5 12V16"/></svg>
-       <span><strong>시간대별 예상 여객</strong><small>{peak?peak.label+' 최다 · 시간당 '+people(peak.average):'전일과 전주 같은 요일 비교'}</small></span>
-       <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="m7 4 5 5-5 5" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"/></svg>
-      </button>}
+      {daily&&passengerEntry}
      </>}
      {stats&&integration&&<section className="kr-card kr-cohort"><strong>대한항공·아시아나 운항편</strong><small>통합 전 대비 일평균 증감</small>
       {cohort.split('\n').map((line,i)=><p key={i}>{line.replace(/([\p{Script=Hangul}·]+) (△ )?([+\d.]+편)/gu,(_,name,sign,n)=>name+'\u00a0'+(sign?'△\u00a0':'')+n)}</p>)}</section>}
      {stats&&!passengers&&<p className="kr-fine">{integration&&<>출발편과 여객은 T2 전체 기준이에요. 기간 차이가 통합 효과만을 뜻하지는 않아요.<br/></>}{scopeNote}{!daily&&' · 구역이나 목적지 미확인 편 제외'}</p>}
      </div>
     </div>
-    {!passengers&&<button disabled={!stats} className="kr-cta" onClick={()=>{if(report)void copy();else{trackAction('close_text');setView('report')}}}>{report?copied===text?'복사했어요':expanded&&hours?.total.now!=null?'6개 구간 포함해 복사':'보고 문구 복사':'보고 문구 보기'}{!report&&<GlanceIcon name="right" size={18}/>}</button>}
+    {!passengers&&<button disabled={!canReport} className="kr-cta" onClick={()=>{if(report)void copy();else{trackAction('close_text');setView('report')}}}>{report?copied===text?'복사했어요':expanded&&hours?.total.now!=null?'6개 구간 포함해 복사':'보고 문구 복사':'보고 문구 보기'}{!report&&<GlanceIcon name="right" size={18}/>}</button>}
    </div>}
   </dialog>
  </>

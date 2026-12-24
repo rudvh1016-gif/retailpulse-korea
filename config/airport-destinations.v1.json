@@ -9,6 +9,11 @@
   "A stored name that is not in this list is shown as region not confirmed."
  ],
  "sources": {
+  "bp-batam": {
+   "title": "BP Batam, Hang Nadim airport (BTH), Indonesia",
+   "url": "https://data.bpbatam.go.id/organization/about/bubu",
+   "checkedOn": "2026-12-24"
+  },
   "zvartnots-official": {
    "title": "Zvartnots official airport: EVN, ZVARTNOTS-YEREVAN; contact address Republic of Armenia",
    "url": "https://www.zvartnots.aero/EN/index ; https://www.zvartnots.aero/EN/Content/Contact",
@@ -924,6 +929,13 @@
    "en": "Jiamusi (Dongjiao)",
    "country": "CN",
    "source": "airportkr+iata"
+  },
+  {
+   "name": "바탐",
+   "iata": "BTH",
+   "en": "Batam (Hang Nadim)",
+   "country": "ID",
+   "source": "bp-batam"
   },
   {
    "name": "자카르타/수카르노하타",

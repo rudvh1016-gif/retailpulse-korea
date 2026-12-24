@@ -71,17 +71,57 @@ function aggregate(scope:CloseScope,days:number,read:(k:'T1'|'T2')=>Omit<WindowD
  }
  return sum;
 }
+// A total and gate counts have separate evidence from a destination matrix.
+// Never feed partial counts into compare(), which treats absent routes as zero.
+type Counts={total:number;area:(number|null)[]};
+function counts(scope:CloseScope,days:number,read:(key:'T1'|'T2')=>Counts|null){
+ const parts=(['T1','T2'] as const).filter(k=>scope==='all'||k===scope).map(read);
+ function value(i:number){
+  let n=0;
+  for(const part of parts){
+   const v=i<0?part?.total:part?.area[i];
+   if(v==null||!Number.isSafeInteger(v)||v<0)return null;
+   n+=v;
+  }
+  return n/days;
+ }
+ return {total:value(-1),area:[value(0),value(1)]};
+}
+export function dayCounts(d:CloseDay,scope:CloseScope){
+ return counts(scope,1,key=>{
+  const f=d.flights?.[key];
+  return f?{total:f.total,area:[f.east,f.west]}:null;
+ });
+}
+export function monthCounts(m:AirportFlightMonth|undefined,end:string,scope:CloseScope){
+ if(!completeMonth(m,end))return null;
+ return counts(scope,m.eligibleDays,key=>{
+  const part=m.scopes?.[key],s=part?.sides;
+  return part?{total:part.total,area:s?[s.EAST+s.CENTER,s.WEST+s.CENTER]:[null,null]}:null;
+ });
+}
+export function partialMetrics(current:ReturnType<typeof dayCounts>|null|undefined,prior:ReturnType<typeof dayCounts>|null|undefined){
+ if(current?.total==null)return [];
+ const metric=(name:string,now:number,base:number|null|undefined)=>{
+  const delta=base==null?null:now-base;
+  return {name,now,delta,label:delta===null?'비교 확인 중':changeLabel(delta),rate:delta===null||base==null?'—':percent(delta,base)};
+ };
+ return [metric('출발',current.total,prior?.total),...locations.flatMap((name,i)=>{
+  const v=current.area[i];
+  return v==null?[]:[metric(name,v,prior?.area[i])];
+ })];
+}
 export function dayWindow(d:CloseDay,scope:CloseScope){
  return aggregate(scope,1,k=>{
   const v=d.flights?.[k];
-  return v?.zones?.routes&&v.east!=null&&v.west!=null?{total:v.total,area:[v.east,v.west],routes:v.zones.routes}:null;
+  return v?.zones?.routes&&Object.keys(v.zones.routes).length&&v.east!=null&&v.west!=null?{total:v.total,area:[v.east,v.west],routes:v.zones.routes}:null;
  });
 }
 export function monthWindow(m:AirportFlightMonth|undefined,end:string,scope:CloseScope){
  if(!completeMonth(m,end))return null;
  return aggregate(scope,m.eligibleDays,k=>{
   const part=m.scopes?.[k],s=part?.sides;
-  if(!s||!part.destinationSides)return null;
+  if(!s||!part.destinationSides||!Object.keys(part.destinationSides).length)return null;
   const matrix:Matrix={};
   for(const [key,v] of Object.entries(part.destinationSides))matrix[key]=[v.EAST,v.WEST,v.CENTER];
   return {total:part.total,area:[s.EAST+s.CENTER,s.WEST+s.CENTER],routes:matrix};
