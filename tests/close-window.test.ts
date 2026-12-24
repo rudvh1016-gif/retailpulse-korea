@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { topRoute, closePair, compare, display, completeMonth, percent, reportDetail, monthLabel, passengerBreakdown } from '../lib/close-window';
+import { dayCounts, monthCounts, partialMetrics, topRoute, closePair, compare, display, completeMonth, percent, reportDetail, monthLabel, passengerBreakdown } from '../lib/close-window';
 import { observeWait } from '../lib/wait-episode';
 import type {AirportFlightMonth} from '../lib/airport-monthly-metrics';
 test('KST yesterday rolls forward, first day, leap year and January boundaries',()=>{
@@ -68,4 +68,19 @@ test('home compares the same route in each side, respects scope and never invent
  assert.equal(topRoute([days[0],{...days[1],flights:{...days[1].flights,T1:null}}],'all'),null);
  assert.equal(topRoute([days[0],days[0]],'T1'),null);
  assert.equal(topRoute([days[0],{...days[0],day:days[1].day}],'T1'),null);
+});
+
+test('partial close keeps verified figures separate from unavailable dates and routes',()=>{
+ const flight={total:314,countries:null,east:88,west:88};
+ const current={day:'2026-12-23',flights:{T1:flight,T2:null}};
+ const t1=dayCounts(current,'T1');
+ assert.equal(dayCounts(current,'all').total,null);
+ assert.equal(partialMetrics(t1,null)[0].delta,null);
+ const prior={total:300,area:[77,86]};
+ assert.deepEqual(partialMetrics(t1,prior).map(r=>r.delta),[14,11,2]);
+ assert.equal(partialMetrics({total:314,area:[null,null]},prior).length,1);
+ const month={month:'2026-12',from:'2026-12-01',through:'2026-12-02',includedDays:['2026-12-01','2026-12-02'],excludedDays:[],eligibleDays:2,scopes:{T1:{total:628}}} as unknown as AirportFlightMonth;
+ assert.equal(monthCounts(month,'2026-12-02','T1')?.total,314);
+ assert.equal(monthCounts(month,'2026-12-03','T1'),null);
+ assert.equal(monthCounts(month,'2026-12-02','all')?.total,null);
 });
