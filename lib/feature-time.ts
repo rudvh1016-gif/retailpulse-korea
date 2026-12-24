@@ -1,5 +1,5 @@
 import type {Feature, FeatureMetric} from './feature-catalog';
-import {onShiftVisibility,shiftUncovered} from './shift-visibility';
+import {onShiftVisibility,shiftUncovered,shiftCover} from './shift-visibility';
 
 type Send = (feature:Feature,metric:FeatureMetric,seconds?:number)=>void;
 
@@ -23,8 +23,26 @@ export function watchFeature(feature:Feature, send:Send, now=()=>performance.now
     }
     if (elapsed) send(feature,'time',elapsed/1000);
   }
+  // A modal can unmount without toggle or focus restoration. Watch only
+  // its ancestry while blocked, including removal of a containing portal.
+  let blocker:MutationObserver|undefined;
+  function watchCover() {
+    blocker?.disconnect();
+    if (stopped || typeof MutationObserver==='undefined') return;
+    const cover=shiftCover();
+    if (!cover) return;
+    blocker=new MutationObserver(()=>{
+      if (stopped) return;
+      if (cover.isConnected && shiftCover()===cover) return;
+      sync();
+    });
+    blocker.observe(cover,{attributes:true,attributeFilter:['open','hidden','role','aria-modal']});
+    for(let node=cover.parentNode;node;node=node.parentNode) blocker.observe(node,{childList:true});
+  }
   function resume() {
-    if (stopped || start!==null || !document.hasFocus() || !shiftUncovered()) return;
+    if (stopped || start!==null || !document.hasFocus()) return;
+    if (!shiftUncovered()) { watchCover(); return; }
+    blocker?.disconnect();
     start=lastInput=now();
     if (!opened) {
       opened=true;
@@ -49,7 +67,7 @@ export function watchFeature(feature:Feature, send:Send, now=()=>performance.now
   }
   function sync() {
     if (document.hasFocus() && shiftUncovered()) resume();
-    else flush();
+    else { flush(); watchCover(); }
   }
 
   const unsubscribe=onShiftVisibility(sync);
@@ -65,6 +83,7 @@ export function watchFeature(feature:Feature, send:Send, now=()=>performance.now
   resume();
   return ()=>{
     stopped=true;
+    blocker?.disconnect();
     unsubscribe();
     document.removeEventListener('focusin',sync,true);
     for (const name of inputs) document.removeEventListener(name,activity,true);
