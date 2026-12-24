@@ -40,7 +40,9 @@ test('a full-day airport close leads with terminal movement and loads passengers
   await expect(notice).toContainText('서편·중앙 일본행 변동 없음');
   await expect(notice).toContainText('노선별 증감과 시간대별 여객 보기');
   await expect(notice.locator('.ac-bars>span')).toHaveCount(5);
-  await expect(notice.locator('.ac-bars>[data-tone=up]')).toHaveCSS('height', '38px');
+  await expect(notice.locator('.ac-bars>[data-highlight]')).toHaveCSS('height', '38px');
+  await expect(notice.locator('.ac-bars>[data-highlight]')).toHaveCSS('background-color','rgb(18, 111, 232)');
+  await expect(notice.locator('.ac-bars>span:not([data-highlight])').first()).toHaveCSS('background-color','rgb(207, 226, 255)');
   for(const width of [320,390]){
     await page.setViewportSize({width,height:844});
     expect(await notice.evaluate(el=>[el,...el.querySelectorAll('.ac-headline,.ac-opposite,.ac-explore')].every(x=>x.scrollWidth<=x.clientWidth+1))).toBeTruthy();

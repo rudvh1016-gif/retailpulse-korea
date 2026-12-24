@@ -159,7 +159,7 @@ function RouteLead({route}:{route:NonNullable<ReturnType<typeof topRoute>>}){
   <span className="ac-opposite">{locations[1-side]} {name} <span data-tone={other>0?'up':other<0?'down':'flat'}>{changeLabel(other)}</span></span>
  </span>
  <span className="ac-bars" role="img" aria-label={'노선별 두 구역 중 큰 변동폭. '+bars.map(b=>b.name+' '+locations[b.side]+' '+changeLabel(b.delta)).join(', ')}>
-  {bars.map(b=><span key={b.name} data-tone={b.name===name?(delta>0?'up':'down'):undefined}
+  {bars.map(b=><span key={b.name} data-highlight={b.name===name||undefined}
    style={{height:Math.abs(b.delta/delta)*100+'%'}}/>)}
  </span></span>;
 }

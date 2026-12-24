@@ -96,9 +96,9 @@
 .ac-notice .ac-headline,.ac-opposite { white-space:nowrap; }
 .ac-route {display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
 .ac-bars {display:flex;align-items:flex-end;gap:clamp(2px,1vw,4px);width:clamp(44px,16vw,68px);height:38px;flex:0 1 auto}
-.ac-bars>span {flex:1;border-radius:4px;background:#cbdefb}
-.ac-bars>span[data-tone] {background:currentColor}
-:root[data-theme=dark] .ac-bars>span:not([data-tone]) {background:#506884}
+.ac-bars>span {flex:1;border-radius:4px;background:#cfe2ff}
+.ac-bars>span[data-highlight] {background:#126fe8}
+:root[data-theme=dark] .ac-bars>span:not([data-highlight]) {background:#6587b5}
 @media(max-width:355px){.ac-bars{width:43px;height:32px;gap:2px}}
 .ac-opposite { display:block; font-size:14px; font-weight:540; margin-top:3px; }
 .ac-opposite [data-tone] {font-weight:690}
