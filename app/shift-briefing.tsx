@@ -86,6 +86,7 @@ const copy={
  baselineInvalid:row('과거 자료 검증 필요','Historical data needs verification','历史资料需验证','過去資料の検証が必要'),
  detailMissing:row('공항 전체 상세 목록 {n}편 부족','Airport-wide detailed list: {n} flights missing','机场详细列表少 {n} 班','空港全体の詳細一覧：{n}便不足'),
  detailExtra:row('공항 전체 상세 목록에 {n}편 더 있음','Airport-wide detailed list: {n} extra flights','机场详细列表多 {n} 班','空港全体の詳細一覧：{n}便多い'),
+ assignedOnly:row('터미널이 확인된 편만 비교했어요. 공항 전체 미배정','Only assigned departures compared. Unassigned airport-wide','仅比较航站楼已确认的航班。全机场未分配','ターミナル確認済みの便のみ比較。空港全体の未割当'),
  aggregateOnly:row('하루 전체 편수는 확인됐어요. 시간대별 집중 구간은 확인 전이에요','Whole-day total verified; peak hours are not yet verified','全天总航班数已确认，繁忙时段尚未确认','全日の総便数は確認済み、混雑時間帯は未確認です'),
  retained:row('마지막으로 확인된 운항 자료','Last verified schedule','最近核实的航班数据','最終確認済みの運航情報'),
  retrying:row('자동으로 다시 조회하고 있어요','Rechecking automatically','正在自动重试','自動で再取得しています'),
@@ -249,7 +250,9 @@ export function ShiftBriefingView({priorCounts,chooseTerminal,lang,day,resources
  const detailNote=difference===0?null:(difference<0?copy.detailMissing[lang]:copy.detailExtra[lang]).replace('{n}',format(Math.abs(difference)));
  const savedNote=current?.retained ? copy.retained[lang]+' · '+time(current.retrievedAt)+' KST' : null;
  const retrying=current?.reason&&['CURRENT_UNVERIFIED','READ_FAILED','MISSING_RECORDS','TRUNCATED_RECORDS','STALE_RECORDS','INVALID_RECORDS'].includes(current.reason);
- const partialNote=current?.status==='PARTIAL'&&current.total!==null?copy.aggregateOnly[lang]:copy.partial[lang];
+ const partialNote=current?.status==='PARTIAL'&&current.total!==null
+   ? current.unknownBuilding>0 ? `${copy.assignedOnly[lang]} ${current.unknownBuilding}${copy.flights[lang]}` : copy.aggregateOnly[lang]
+   : copy.partial[lang];
  const lastUnchanged=previousCheck?.unchanged===true&&current?.status==='READY';
  const condition=`${scopeLabel(preferences,lang)} · ${hoursText(preferences,lang)} · ${industry?industryLabels[industry][lang]:copy.unselected[lang]}`;
  const mainScope=`${preferences.terminal} ${copy.all[lang]} · ${hoursText(preferences,lang)}`;
@@ -336,7 +339,7 @@ export function ShiftBriefingView({priorCounts,chooseTerminal,lang,day,resources
      <small>{copy.scheduled[lang]}{preferences.terminal==='T1'?` · ${copy.t1[lang]}`:''}</small>
      {preferences.side&&<p className="shift-data-note" data-testid="shift-area-inline">{preferences.side==='WEST'?copy.westArea[lang]:copy.eastArea[lang]} · {areaCount===null?areaReference?.current.status==='LOADING'?copy.loading[lang]:copy.unavailable[lang]:<>{areaReference?.current.status==='PARTIAL'?copy.confirmed[lang]:copy.current[lang]} <b>{format(areaCount)}{copy.flights[lang]}</b></>}</p>}
      {savedNote&&<p className="shift-data-note" data-testid="shift-retained">{savedNote}</p>}
-     {current?.status==='PARTIAL'&&<p className="shift-data-note" data-testid="shift-coverage-note">{partialNote}{detailNote&&<> · {detailNote}</>}{current.unknownBuilding>0&&<> {copy.unplaced[lang]} <b>{current.unknownBuilding}{copy.flights[lang]}</b></>}</p>}
+     {current?.status==='PARTIAL'&&<p className="shift-data-note" data-testid="shift-coverage-note">{partialNote}{detailNote&&<> · {detailNote}</>}{current.total===null&&current.unknownBuilding>0&&<> {copy.unplaced[lang]} <b>{current.unknownBuilding}{copy.flights[lang]}</b></>}</p>}
      {current?.reason==='UNSUPPORTED_OVERNIGHT'&&<p className="shift-data-note">{copy.overnight[lang]}</p>}
      {peak&&<div className="shift-peak"><p>{copy.peak[lang]}</p><strong><span>{time(peak.startAt)}–{time(peak.endAt)}</span><span className="shift-peak-count">· {peak.count}{copy.flights[lang]}</span></strong>{peak.ties>1&&<small>{copy.tie[lang]}</small>}</div>}
     </div>

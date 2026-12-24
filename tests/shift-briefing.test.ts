@@ -371,3 +371,25 @@ test('a failed refresh recovers the exact saved shift only with every matching d
   reference.retainedCardSnapshot.retrievedAt=now;
   assert.equal(buildShiftBriefing(value).current.total,null);
 });
+
+test('all-day confirmed terminal counts require both matching snapshots when one departure is unassigned', () => {
+  const v = withFlights([row('a','07:00'), row('b','08:00'), row('c','09:00','T1','25'), row('x','10:00','UNKNOWN',null)], {hours:null});
+  const ref = v.weekReference!;
+  const totals = {all:4,T1:1,T2:2,CONCOURSE:0};
+  ref.selectedFlights = totals;
+  ref.selectedCardSnapshot = {day,retrievedAt:at,provisional:true,totals};
+  for (const terminal of ['T1','T2'] as const) {
+    const result = buildShiftBriefing({...v,terminal});
+    assert.equal(result.current.total, terminal==='T1'?1:2);
+    assert.equal(result.current.status,'PARTIAL');
+    assert.equal(result.current.unknownBuilding,1);
+    assert.equal(result.current.peak,null);
+    assert.equal(result.comparisons.week.baseline,terminal==='T1'?0:2);
+  }
+  for (const changed of [
+    {...v,side:'EAST' as const}, {...v,hours:{open:'07:00',close:'15:00'}},
+    {...v,weekReference:{...ref,selectedCardSnapshot:undefined}},
+    {...v,weekReference:{...ref,selectedFlightSnapshot:undefined}},
+    {...v,weekReference:{...ref,selectedCardSnapshot:{...ref.selectedCardSnapshot,totals:{...totals,T2:1}}}},
+  ]) assert.equal(buildShiftBriefing(changed).comparisons.week.delta,null);
+});

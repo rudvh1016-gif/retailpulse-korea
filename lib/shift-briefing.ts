@@ -195,7 +195,7 @@ function retainedScanMatches(input: ShiftBriefingInput, rows: readonly MapFlight
 }
 
 /** The exact scan certifies all-day terminal totals, not retained rows, time bins or gates. */
-function witnessedWholeTerminalTotal(input: ShiftBriefingInput, window: ShiftWindow, at: number, now: number) {
+function witnessedWholeTerminalTotal(input: ShiftBriefingInput, window: ShiftWindow, at: number, now: number, unassigned: number) {
   const { day, terminal, weekReference: reference } = input;
   const snapshot = reference?.selectedCardSnapshot;
   if (!window.wholeDay || input.side !== null || input.day !== kstDayOf(input.nowIso)
@@ -203,7 +203,12 @@ function witnessedWholeTerminalTotal(input: ShiftBriefingInput, window: ShiftWin
     || reference.previousDay !== shiftKstDay(day, -7) || snapshot?.day !== day || snapshot.provisional !== true
     || !Number.isFinite(at) || at > now || Date.parse(snapshot.retrievedAt) !== at || kstDayOf(snapshot.retrievedAt) !== day) return null;
   const { all, T1, T2, CONCOURSE } = snapshot.totals ?? {};
-  if (!count(all) || !count(T1) || !count(T2) || !count(CONCOURSE) || all === 0 || all > 1200 || all !== T1 + T2 + CONCOURSE) return null;
+  if (!count(all) || !count(T1) || !count(T2) || !count(CONCOURSE) || all === 0 || all > 1200 || all !== T1 + T2 + CONCOURSE + unassigned) return null;
+  // Unplaced flights stay outside both terminal totals. Require a second,
+  // same-run row witness for every bucket, never an estimated allocation.
+  if (unassigned && (reference.selectedFlights?.all !== all || reference.selectedFlights.T1 !== T1
+    || reference.selectedFlights.T2 !== T2 || reference.selectedFlights.CONCOURSE !== CONCOURSE
+    || (terminal === 'T1' ? T1 + CONCOURSE : T2) === 0)) return null;
   return { terminal: terminal === 'T1' ? T1 + CONCOURSE : T2, all };
 }
 
@@ -242,7 +247,8 @@ function currentShift(input: ShiftBriefingInput, window: ShiftWindow | null): Sh
     selected.push(row);
   }
   const complete = witnessed && unverified === 0 && unknownBuilding === 0;
-  const exact = !complete && unknownBuilding === 0 ? witnessedWholeTerminalTotal(input, window, at, now) : null;
+  const exact = !complete && (!unknownBuilding || (witnessed && !retained))
+    ? witnessedWholeTerminalTotal(input, window, at, now, unknownBuilding) : null;
   const exactTotal = exact?.terminal ?? null;
   const aggregateOnly = exactTotal !== null;
   const total = complete ? selected.length : exactTotal;
