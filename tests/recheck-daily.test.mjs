@@ -221,3 +221,33 @@ test('standby must match the entire independently published aggregate while the 
  assert.equal((await f.check()).remaining,0);
  assert.equal(f.db.raw.prepare('SELECT count(*) n FROM operational_incident_events').get().n,14);
 });
+
+test('facility and route failures stay open until both terminal samples and the stored country month agree',async t=>{
+  const f=await fixture(t),db=f.db,memory=new OperationalMemory(db);
+  await f.check();
+  const facility='INCHEON_FACILITY_DIRECTORY',routes='INCHEON_ROUTE_COUNTRY_PASSENGERS';
+  const put=(table,row)=>db.raw.prepare(`INSERT INTO ${table}(${Object.keys(row)}) VALUES(${Object.keys(row).map(()=>'?')})`).run(...Object.values(row));
+  for(const sourceId of [facility,routes]){
+    const status=sourceId===facility?'LIVE':'OFFICIAL_HISTORICAL';
+    const detail=sourceId===facility?'facilities 2; terminals T1:1,T2:1; groups SHOP:2':'verified';
+    const schema_version=sourceId===facility?'airport-facility-v1':contracts[bands];
+    f.summary.sources.push({sourceId,status,retrievedAt:at,detail});
+    put('source_health',{source_id:sourceId,status,last_retrieved_at:at,schema_version,detail,updated_at:at});
+    put('collector_runs',{source_id:sourceId,run_id:sourceId+'-latest',started_at:at,finished_at:at,status:'SUCCESS',records_read:2,records_written:2,detail});
+    await memory.recordEvent({parts:{sourceId,failureClass:'EXECUTION_ERROR',logicalJob:'collect-production.yml',contractVersion:observedContract(sourceId,{schema_version})},kind:'FAILURE',runId:'old',at:earlier,evidence:'timeout'});
+  }
+  for(const terminal of ['T1','T2'])put('airport_facility',{facility_id:terminal,terminal,source_id:facility,name_ko:terminal,category_group:'SHOP',retrieved_at:at,schema_version:'airport-facility-v1',quality_status:'VALID',source_hash:'a'.repeat(64)});
+  const rows=[{label:'일본',region:'아시아',aggregate:false,departures:11,arrivals:10,total:21,startHour:null,endHour:null}];
+  const month={operationId:'ROUTE_COUNTRY_PASSENGERS',month:'2026-11',rows,completeness:'TOTAL_NOT_PROVIDED'};
+  put('airport_monthly_stats',{operation_id:month.operationId,month:month.month,payload:JSON.stringify({schemaVersion:contracts[bands],rows,completeness:month.completeness}),retrieved_at:at,source_hash:await sha256(month)});
+  const check=valid=>recheckDaily(db,now,f.summary,{rowsRead:10,rowsWritten:1},async url=>{
+    const terminal=new URL(url).searchParams.get('terminal');
+    if(!terminal)return Response.json({...f.stats,current:{ROUTE_COUNTRY_PASSENGERS:{...month,retrievedAt:at,rows:valid?rows:[]}}});
+    return Response.json({mode:'airport-facilities',basis:'OFFICIAL_PUBLISHED_HOURS',scope:{terminal},hasMore:false,facilities:[{terminal,facilityId:terminal,nameKo:valid?terminal:'T1',retrievedAt:at}]});
+  });
+  assert.equal((await check(false)).remaining,2);
+  assert.deepEqual(await f.open(),[facility,routes]);
+  const result=await check(true);
+  assert.equal(result.remaining,0,JSON.stringify(result));
+  assert.deepEqual(await f.open(),[]);
+});
