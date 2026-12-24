@@ -15,10 +15,11 @@ import { SEOUL_SUBWAY_MAPPING_VERSION, SUBWAY_AREA_STATIONS } from '../lib/subwa
 import { summarizeSubwayTrend, SUBWAY_TREND_WINDOW_DAYS } from '../lib/subway-trend';
 
 const flight = 'INCHEON_FLIGHT_DETAIL', enrich = 'INCHEON_DUTY_FREE_ACTUAL', schedule = 'INCHEON_SCHEDULED_DUTY_FREE';
+const routes = 'INCHEON_ROUTE_COUNTRY_PASSENGERS', facility = 'INCHEON_FACILITY_DIRECTORY';
 const bands = 'INCHEON_TIME_BAND_PASSENGERS', subway = 'SEOUL_SUBWAY_RIDERSHIP';
 const schemas: Record<string,string> = {
   [flight]: 'airport-flight-v1', [enrich]: 'airport-a2-enrichment-v1', [schedule]: 'airport-schedule-v1',
-  [bands]: AIRPORT_STATS_SCHEMA_VERSION, [subway]: 'seoul-subway-ridership-v1',
+  [routes]: AIRPORT_STATS_SCHEMA_VERSION, [facility]: 'airport-facility-v1', [bands]: AIRPORT_STATS_SCHEMA_VERSION, [subway]: 'seoul-subway-ridership-v1',
 };
 type Row = Record<string, unknown>;
 type PublicSummary = {mode?:string; readStatus?:{status?:string}; serviceDateKst?:string; generatedAt?:string;
@@ -44,7 +45,7 @@ function freshReceipt(m:SourceMeasurement, summary:PublicSummary, day:string) {
   const matches=summary.sources?.filter(row=>row.sourceId===id);
   if (!run || !health || !m.runId || matches?.length!==1 || run.status!=='SUCCESS' || m.failureClass ||
     health.schema_version!==schemas[id] || health.consecutive_failures!==0 ||
-    health.status!==(id===bands?'OFFICIAL_HISTORICAL':'LIVE') || !matchesReceipt(m)) return false;
+    health.status!==(id===bands||id===routes?'OFFICIAL_HISTORICAL':'LIVE') || !matchesReceipt(m)) return false;
   const published=matches[0], retrieved=time(health.last_retrieved_at), generated=time(summary.generatedAt);
   return published.status===health.status && published.detail===health.detail && published.retrievedAt===health.last_retrieved_at &&
     retrieved>=Date.parse(day+'T00:00:00+09:00') && retrieved<=generated &&
@@ -52,25 +53,54 @@ function freshReceipt(m:SourceMeasurement, summary:PublicSummary, day:string) {
     time(health.updated_at)<=generated && generated<=time(m.observedAt);
 }
 
-async function matchBands(db:D1Database, day:string, summary:PublicSummary, get:typeof fetch) {
+async function matchMonthly(id:string, db:D1Database, day:string, summary:PublicSummary, get:typeof fetch) {
   const month=shiftKstDay(day.slice(0,7)+'-01',-1).slice(0,7);
+  const op=id===routes?'ROUTE_COUNTRY_PASSENGERS':'TIME_BAND_PASSENGERS';
   const stored=await db.prepare(`SELECT operation_id AS operationId,month,payload,source_hash AS digest,retrieved_at AS retrievedAt
-    FROM airport_monthly_stats WHERE operation_id='TIME_BAND_PASSENGERS' AND month=? LIMIT 1`)
-    .bind(month).first<StoredAirportMonth & {digest:string}>();
+    FROM airport_monthly_stats WHERE operation_id=? AND month=? LIMIT 1`)
+    .bind(op,month).first<StoredAirportMonth & {digest:string}>();
   if (!stored || !(time(stored.retrievedAt)<=time(summary.generatedAt)) || JSON.parse(stored.payload).schemaVersion!==schemas[bands]) return false;
   const value=decodeAirportStatsMonth(stored);
   if (!value) return false;
   const {operationId,rows,completeness}=value;
   const intervals=rows.filter(row=>row.aggregate===false);
-  if (intervals.length!==24 || !intervals.every((_,hour)=>intervals.some(row=>row.startHour===hour && row.endHour===hour+1 &&
-    row.label.trim() && Number.isSafeInteger(row.departures) && Number.isSafeInteger(row.arrivals))) ||
-    stored.digest!==await sha256({operationId,month,rows,completeness})) return false;
+  if(operationId!==op || !intervals.length || stored.digest!==await sha256({operationId,month,rows,completeness})) return false;
+  if(id===routes) {
+    if(!intervals.every(row=>row.label.trim() && Number.isSafeInteger(row.departures) && Number.isSafeInteger(row.arrivals))) return false;
+  } else if (intervals.length!==24 || !intervals.every((_,hour)=>intervals.some(row=>row.startHour===hour && row.endHour===hour+1 &&
+    row.label.trim() && Number.isSafeInteger(row.departures) && Number.isSafeInteger(row.arrivals)))) return false;
   const requested=day.slice(0,7);
   const response=await get('https://koretaildata.com/api/live/airport-passenger-stats?month='+requested,
     {signal:AbortSignal.timeout(10000),redirect:'error'});
   if(!response.ok)return false;
   const data=await response.json() as {status?:string;requestedMonth?:string;current?:Row};
-  return data.status==='READY' && data.requestedMonth===requested && isDeepStrictEqual(data.current?.TIME_BAND_PASSENGERS,value);
+  return data.status==='READY' && data.requestedMonth===requested && isDeepStrictEqual(data.current?.[op],value);
+}
+
+// Compare both main terminal counts and a bounded public sample. No provider call.
+async function matchDirectory(db:D1Database, detail:string, get:typeof fetch) {
+  const coverage=/^facilities (\d+); terminals ([^;]+);/.exec(detail);
+  if(!coverage || Number(coverage[1])<2) return false;
+  for(const terminal of ['T1','T2']) {
+    const expected=Number(coverage[2].split(',').find(pair=>pair.startsWith(terminal+':'))?.split(':')[1]);
+    if(!Number.isSafeInteger(expected)||expected<1||expected>Number(coverage[1])) return false;
+    const count=await db.prepare('SELECT COUNT(*) AS n FROM airport_facility WHERE terminal=? AND source_id=? AND schema_version=?')
+      .bind(terminal,facility,schemas[facility]).first<{n:number}>();
+    if(count?.n!==expected) return false;
+    const response=await get('https://koretaildata.com/api/airport/facilities?terminal='+terminal+'&limit=1',
+      {signal:AbortSignal.timeout(10000),redirect:'error'});
+    if(!response.ok)return false;
+    const data=await response.json() as {mode?:string;basis?:string;scope?:Row;facilities?:Row[];hasMore?:boolean};
+    const sample=data.facilities?.[0];
+    if(data.mode!=='airport-facilities'||data.basis!=='OFFICIAL_PUBLISHED_HOURS'||data.scope?.terminal!==terminal||
+      data.hasMore!==(expected>1)||data.facilities?.length!==1||sample?.terminal!==terminal||
+      typeof sample.facilityId!=='string'||!sample.facilityId||typeof sample.nameKo!=='string'||!sample.nameKo.trim()) return false;
+    const row=await db.prepare(`SELECT name_ko AS nameKo,retrieved_at AS retrievedAt FROM airport_facility
+      WHERE facility_id=? AND terminal=? AND source_id=? AND schema_version=? AND quality_status='VALID'`)
+      .bind(sample.facilityId,terminal,facility,schemas[facility]).first<Row>();
+    if(!row || row.nameKo!==sample.nameKo || time(row.retrievedAt)!==time(sample.retrievedAt)) return false;
+  }
+  return true;
 }
 
 async function matchSubway(db:D1Database, day:string, summary:PublicSummary, detail:string) {
@@ -164,9 +194,9 @@ export async function recheckAfterMaintenance(db:D1Database, env:NodeJS.ProcessE
 
 function readPending(db:D1Database) {
   return db.prepare(`SELECT fingerprint,source_id,contract_version,last_seen FROM operational_incidents
-    WHERE logical_job='collect-production.yml' AND source_id IN (?,?,?,?,?) AND current_state IN ('OPEN','DEGRADED')
+    WHERE logical_job='collect-production.yml' AND source_id IN (?,?,?,?,?,?,?) AND current_state IN ('OPEN','DEGRADED')
     AND failure_class IN ('EXECUTION_ERROR','HUMAN_REVIEW_REQUIRED') ORDER BY fingerprint LIMIT 17`)
-    .bind(flight,enrich,schedule,bands,subway).all<Pending>();
+    .bind(flight,enrich,schedule,bands,subway,routes,facility).all<Pending>();
 }
 
 export async function recheckDaily(db:D1Database, now:string, body:unknown, usage:Usage|null,
@@ -214,7 +244,9 @@ export async function recheckDaily(db:D1Database, now:string, body:unknown, usag
         if(!await matchSchedule(db,day,summary)) continue;
       } else if (id===subway) {
         if(!await matchSubway(db,day,summary,String(m.run?.detail))) continue;
-      } else if (id!==bands || !await matchBands(db,day,summary,get)) continue;
+      } else if (id===facility) {
+        if(!m.storageValid || !await matchDirectory(db,String(m.run?.detail),get)) continue;
+      } else if ((id!==bands && id!==routes) || !await matchMonthly(id,db,day,summary,get)) continue;
       if (!inWindow()) return {state:'OUTSIDE_WINDOW',results};
       const saved=await db.batch(eligible.map(row=>healthyEvent(db,row,m,now)));
       results[id]=saved.length===eligible.length && saved.every(r=>r.success && r.meta?.changes===1) ? 'VERIFIED' : 'RECHECK_LEDGER';
