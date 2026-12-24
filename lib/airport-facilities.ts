@@ -18,6 +18,7 @@
  *   · Bounded: at most FACILITY_MAX_PAGES pages of FACILITY_PAGE_SIZE rows
  *     per language, so one run is ≤ 4 × FACILITY_MAX_PAGES requests.
  */
+import { recordMembership } from "./facility-membership";
 import { buildDataGoKrUrl } from "./data-go-kr.mjs";
 import { writeCollectorStatus, writeSourceHealth, type CollectorEnv, type CollectorResult } from "./collector";
 import { describeWrites, NO_D1_WRITES, runD1Batches, type D1WriteCounts } from "./d1-write-counts";
@@ -405,6 +406,7 @@ export async function collectAirportFacilities(
     const korean = await fetchFacilityLanguage(env.DATA_GO_KR_SERVICE_KEY, "K", fetcher);
     providerRequests += korean.requests;
     if (!korean.items.length) throw new Error("facility_no_data");
+    if (korean.items.length !== korean.totalCount) throw new Error("facility_incomplete_pages");
     const rows = new Map<string, CanonicalAirportFacility>();
     for (const item of korean.items) {
       const row = await normalizeAirportFacility(item, retrievedAt);
@@ -421,6 +423,7 @@ export async function collectAirportFacilities(
     }
     const finalRows = await finalizeFacilityHashes(rows.values());
     const written = await persistFacilities(env.DB, finalRows);
+    if (env.DB) await recordMembership(env.DB, retrievedAt, finalRows);
     const coverage = summarizeFacilityCoverage(finalRows);
     const detail = `${describeFacilityCoverage(coverage)}; translations ${translations.join(" ")}; unmatched ${unmatched}; provider requests ${providerRequests}; ${describeWrites(written)}`;
     await writeCollectorStatus(env.DB, FACILITY_SOURCE_ID, "SUCCESS", detail, korean.items.length, written.changedRows);

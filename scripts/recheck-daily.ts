@@ -1,4 +1,5 @@
 /** Optional follow-up in existing record and morning maintenance jobs. No collection, retry or scheduler. */
+import {readMembership} from '../lib/facility-membership';
 import { isDeepStrictEqual } from 'node:util';
 import { readA1CardEvidence } from '../lib/a1-current-snapshot';
 import { publicAreaIds } from '../lib/areas';
@@ -78,22 +79,26 @@ async function matchMonthly(id:string, db:D1Database, day:string, summary:Public
 }
 
 // Compare both main terminal counts and a bounded public sample. No provider call.
-async function matchDirectory(db:D1Database, detail:string, get:typeof fetch) {
+async function matchDirectory(db:D1Database, detail:string, stamp:string, get:typeof fetch) {
   const coverage=/^facilities (\d+); terminals ([^;]+);/.exec(detail);
   if(!coverage || Number(coverage[1])<2) return false;
+  const members=await readMembership(db,stamp,Number(coverage[1]),facility,schemas[facility]);
   for(const terminal of ['T1','T2']) {
     const expected=Number(coverage[2].split(',').find(pair=>pair.startsWith(terminal+':'))?.split(':')[1]);
     if(!Number.isSafeInteger(expected)||expected<1||expected>Number(coverage[1])) return false;
     const count=await db.prepare('SELECT COUNT(*) AS n FROM airport_facility WHERE terminal=? AND source_id=? AND schema_version=?')
       .bind(terminal,facility,schemas[facility]).first<{n:number}>();
-    if(count?.n!==expected) return false;
-    const response=await get('https://koretaildata.com/api/airport/facilities?terminal='+terminal+'&limit=1',
+    if(!count || count.n<expected) return false;
+    // Legacy receipts must still match the entire stored directory exactly.
+    if(members ? members.filter(row=>row.terminal===terminal).length!==expected : count.n!==expected) return false;
+    const limit=members?60:1;
+    const response=await get('https://koretaildata.com/api/airport/facilities?terminal='+terminal+'&limit='+limit,
       {signal:AbortSignal.timeout(10000),redirect:'error'});
     if(!response.ok)return false;
     const data=await response.json() as {mode?:string;basis?:string;scope?:Row;facilities?:Row[];hasMore?:boolean};
-    const sample=data.facilities?.[0];
+    const sample=data.facilities?.find(item=>!members || members.some(row=>row.terminal===terminal && row.facilityId===item.facilityId));
     if(data.mode!=='airport-facilities'||data.basis!=='OFFICIAL_PUBLISHED_HOURS'||data.scope?.terminal!==terminal||
-      data.hasMore!==(expected>1)||data.facilities?.length!==1||sample?.terminal!==terminal||
+      data.hasMore!==(count.n>limit)||data.facilities?.length!==Math.min(count.n,limit)||sample?.terminal!==terminal||
       typeof sample.facilityId!=='string'||!sample.facilityId||typeof sample.nameKo!=='string'||!sample.nameKo.trim()) return false;
     const row=await db.prepare(`SELECT name_ko AS nameKo,retrieved_at AS retrievedAt FROM airport_facility
       WHERE facility_id=? AND terminal=? AND source_id=? AND schema_version=? AND quality_status='VALID'`)
@@ -245,7 +250,7 @@ export async function recheckDaily(db:D1Database, now:string, body:unknown, usag
       } else if (id===subway) {
         if(!await matchSubway(db,day,summary,String(m.run?.detail))) continue;
       } else if (id===facility) {
-        if(!m.storageValid || !await matchDirectory(db,String(m.run?.detail),get)) continue;
+        if(!m.storageValid || !await matchDirectory(db,String(m.run?.detail),String(m.health?.last_retrieved_at),get)) continue;
       } else if ((id!==bands && id!==routes) || !await matchMonthly(id,db,day,summary,get)) continue;
       if (!inWindow()) return {state:'OUTSIDE_WINDOW',results};
       const saved=await db.batch(eligible.map(row=>healthyEvent(db,row,m,now)));
