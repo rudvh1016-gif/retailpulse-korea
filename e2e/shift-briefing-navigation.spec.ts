@@ -299,6 +299,28 @@ test('mobile shift compares consecutive hours without filling in missing departu
  }
 });
 
+test('iPhone report PNG uses a revocable local blob accepted by the app',async({page})=>{
+ await fixtures(page);
+ await page.addInitScript(({key,value})=>{
+  localStorage.setItem(key,JSON.stringify(value));
+  Object.defineProperty(window,'__KORETAIL_IPHONE__',{value:true});
+  Object.defineProperty(navigator,'maxTouchPoints',{configurable:true,value:5});
+ },{key:BUSINESS_KEY,value:shift});
+ await page.goto('/ko?insight=briefing&date='+day);
+ const card=page.getByTestId('shift-briefing');
+ await card.getByRole('button',{name:'이미지 저장'}).click();
+ const link=card.getByRole('link',{name:'PNG 다운로드'});
+ await expect(link).toHaveAttribute('href',/^blob:/);
+ const url=await link.evaluate(el=>(el as HTMLAnchorElement).href);
+ expect(new URL(url).origin).toBe(new URL(page.url()).origin);
+ const download=page.waitForEvent('download');
+ await link.click();
+ expect((await download).suggestedFilename()).toMatch(/\.png$/);
+ await card.getByLabel('간단 전달 특이사항').fill('변경된 인계');
+ await expect(link).toHaveCount(0);
+ expect(await page.evaluate(src=>fetch(src).then(()=>true,()=>false),url)).toBe(false);
+});
+
 test('a temporary building change preserves the saved store and sharing starts with the short handoff',async({page})=>{
  await fixtures(page);
  await page.addInitScript(({key,value})=>{

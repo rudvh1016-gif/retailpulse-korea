@@ -9,7 +9,7 @@ import {useShiftWriter} from './shift-writer';
 import type {ReportFacts} from '../lib/report-writer';
 import { handoffTasks } from '../lib/shift-handoff';
 import { wrapText } from '../lib/share-wrap';
-import { trackPersonalEvent } from '../lib/personal-analytics';
+import { isKoretailIPhone, trackPersonalEvent } from '../lib/personal-analytics';
 
 type ShareStatus = 'idle' | 'copied' | 'copyFailed' | 'imageReady' | 'imageFailed' | 'shareChosen' | 'shareCancelled' | 'shareFailed';
 
@@ -79,6 +79,14 @@ function ImagePreview({file,lang,mobile}:{file:File;lang:Lang;mobile:boolean}){
   const [src,setSrc]=useState('');
   const [failed,setFailed]=useState(false);
   const panel=useRef<HTMLDetailsElement>(null);
+  const download=useRef<HTMLAnchorElement>(null);
+  useLayoutEffect(()=>{
+    // Keep the long-press preview. WKDownload needs a same-origin blob link.
+    if(!src||!download.current||!isKoretailIPhone())return;
+    const url=URL.createObjectURL(file);
+    download.current.href=url;
+    return ()=>URL.revokeObjectURL(url);
+  },[file,src]);
   useLayoutEffect(()=>{
     const reader=new FileReader();
     reader.onload=()=>setSrc(String(reader.result));
@@ -98,7 +106,7 @@ function ImagePreview({file,lang,mobile}:{file:File;lang:Lang;mobile:boolean}){
     {/* Local PNG for native long-press saving, never sent to an image server. */}
     {/* eslint-disable-next-line @next/next/no-img-element */}
     {src&&<img src={src} alt={shareCopy.openImage[lang]}/>}
-    <div>{src&&<a download={file.name} href={src}>{shareCopy.download[lang]}</a>}
+    <div>{src&&<a ref={download} download={file.name} href={src}>{shareCopy.download[lang]}</a>}
     {typeof navigator.share==="function"&&navigator.canShare?.({files})&&<button type="button" onClick={send}>{shareCopy.sendImage[lang]}</button>}</div>
     {failed&&<p role="alert">{src?shareCopy.saveHint[lang]:shareCopy.imageFailed[lang]}</p>}
   </details>;

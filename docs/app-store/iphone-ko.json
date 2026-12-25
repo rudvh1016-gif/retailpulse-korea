@@ -1,0 +1,15 @@
+{
+  "name": "코리테일",
+  "subtitle": "인천공항 근무 브리핑과 출발편 조회",
+  "platform": "IOS",
+  "locale": "ko",
+  "primaryCategory": "BUSINESS",
+  "keywords": "면세환율,환승예고,터미널,출국장,대기시간,여객예보,항공편,교대인계",
+  "description": "인천공항에서 근무하는 시간에 어느 시간대의 예상 출국객이 가장 많은지 확인할 수 있어요. 터미널과 근무시간을 저장하면 다음에 앱을 열 때도 같은 조건으로 브리핑을 볼 수 있습니다.\n\n• 한눈에 · 오늘의 예상 출국객, 환승 예고, 출발편과 출국장별 대기 관측 시각을 확인해요.\n• 면세환율 · 적용일과 출처를 확인하고 달러 금액을 원화로 계산해요.\n• 공항현황 · 시간대별 출국객 예보를 보고 항공편을 편명이나 목적지로 찾아요.\n• 국가별 흐름 · 목적지별 운항편과 월별 여객 통계를 비교해요.\n• 내 근무 브리핑 · 선택한 시간대의 자료로 교대 인계와 본사 보고 문구를 작성하고 기기에 저장해요.\n\n로그인 없이 이용할 수 있습니다. 온라인 연결에 동의하면 최신 자료를 조회할 수 있고, 더보기에서 연결 설정을 바꿀 수 있습니다. 연결이 끊기면 당일 기기에 저장된 예보가 있을 때 저장 시각과 함께 보여 줍니다. 최신 운항 정보와 대기시간을 불러오려면 인터넷 연결이 필요합니다.\n\n코리테일은 인천국제공항공사와 별도로 운영하는 민간 서비스입니다. 환승 예고는 도착 기준 환승 보안검색 예상 인원입니다. 예상 출국객은 출국장 기준 예보이며 실제 출국 인원과 다를 수 있습니다. 탑승동은 제1터미널 출국장 예보를 함께 사용합니다. 목적지로 승객의 국적을 알 수 없으며 최종 운항 정보는 항공사와 공항 안내를 확인해 주세요.",
+  "supportUrl": "https://koretaildata.com/support",
+  "privacyPolicyUrl": "https://koretaildata.com/privacy/iphone",
+  "review": {
+    "demoAccountRequired": false,
+    "notes": "No login, employee ID, payment or location permission is needed. The app is an independent shift-planning tool for staff at Incheon Airport, not an official airport app. All dates and shift hours use Korea time.\n\n1. On the initial connection screen choose 동의하고 온라인 사용 to fetch live data. Declining keeps local features available. Change this later in 더보기 → 온라인 연결 설정. Open 한눈에 (Overview) from the first-visit guide. Use the Korean interface for the handover and reporting tools. Select 내 근무 브리핑 (My shift briefing), choose terminal T2 and working hours such as 07:00–15:00. Tap 저장하고 보기 (Save and view), then reopen the app to check persistence.\n2. With departure data available, under 직원에게 공유 select 교대 인계 (handover) or 본사 보고 (report). Enter sample text, tap 이 기기에 저장 (save locally), then reopen it. Use 이 양식 삭제 → 모두 삭제 to remove that form. The app uses its own on-device storage, separate from Safari. 이미지 저장 → PNG 다운로드 opens the iOS share sheet, which can be cancelled without sending.\n3. With a complete forecast for today displayed, relaunch without network access on the same Korean calendar day. The bundled offline view identifies the saved time and excludes stale live waits. If the source is incomplete, an empty state is shown. Reconnect using 다시 연결.\n4. The header shows the dated duty-free USD rate. On 공항현황, transfer security forecasts are separate from departures and the sum is indicative only. Open 더보기 (More) for privacy and support. Camera access is optional, only when taking a photo for a local travel record. No advertising or tracking SDK is used. Data can be delayed or absent. Departure forecasts are not actual counts or wait times."
+  }
+}
