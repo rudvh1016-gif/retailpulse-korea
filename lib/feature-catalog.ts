@@ -12,6 +12,7 @@ export const actions = [
   'store_search','flight_list','flight_search','flight_detail','allowance_lookup',
   'country_sort','country_month_change','country_quick_find','zone_window',
   'close_seen','close_daily','close_monthly','close_t2','close_hours','close_text','close_copy',
+  'flight_match','flight_empty',
 ] as const;
 export type FeatureAction = typeof actions[number];
 export type FeatureMetric = 'open' | 'time' | 'ten';
