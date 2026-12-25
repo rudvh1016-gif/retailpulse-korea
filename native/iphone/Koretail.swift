@@ -104,7 +104,11 @@ final class SiteController: UIViewController, WKNavigationDelegate, WKUIDelegate
             message("이 페이지를 열 수 없습니다. 연결을 확인한 뒤 다시 시도해 주세요.")
             return
         }
-        guard !showingSaved, let html = BridgePolicy.localResource("offline.html") else {
+        if showingSaved {
+            message("연결하지 못했습니다. 저장된 화면을 계속 사용할 수 있습니다.")
+            return
+        }
+        guard let html = BridgePolicy.localResource("offline.html") else {
             message("저장된 화면을 열 수 없습니다. 인터넷에 연결하고 다시 시도해 주세요.")
             return
         }
@@ -116,6 +120,7 @@ final class SiteController: UIViewController, WKNavigationDelegate, WKUIDelegate
         progress.stopAnimating()
         onlineDocument = !showingSaved
         #if targetEnvironment(simulator) && DEBUG
+        SimulatorChecks.visit(webView, offline: showingSaved)
         if ProcessInfo.processInfo.arguments.contains("-CheckMobileLayout") {
             webView.evaluateJavaScript("document.querySelector('.update-notice-close')?.click()")
             webView.evaluateJavaScript("setTimeout(()=>document.querySelector('.update-notice-close')?.click(),1000)")
@@ -141,8 +146,12 @@ final class SiteController: UIViewController, WKNavigationDelegate, WKUIDelegate
     }
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-        guard let url = action.request.url, action.targetFrame?.isMainFrame != false else {
+        guard let url = action.request.url else {
             decisionHandler(.cancel); return
+        }
+        if action.targetFrame?.isMainFrame == false {
+            decisionHandler(BridgePolicy.allowsFrame(url, in:webView.url) ? .allow : .cancel)
+            return
         }
         if action.shouldPerformDownload && action.sourceFrame.isMainFrame &&
             action.sourceFrame.request.url.map(BridgePolicy.site) == true &&
@@ -155,7 +164,6 @@ final class SiteController: UIViewController, WKNavigationDelegate, WKUIDelegate
                 decisionHandler(.cancel)
                 if action.navigationType == .linkActivated { webView.load(action.request) }
             } else {
-                if action.navigationType == .linkActivated && showingSaved { showingSaved = false }
                 decisionHandler(.allow)
             }
             return
@@ -163,18 +171,33 @@ final class SiteController: UIViewController, WKNavigationDelegate, WKUIDelegate
         if showingSaved && url.absoluteString == "about:blank" { decisionHandler(.allow); return }
         decisionHandler(.cancel)
         if action.navigationType == .linkActivated && BridgePolicy.canOpenOutside(url) {
-            UIApplication.shared.open(url)
+            UIApplication.shared.open(url, options: [:]) { [weak self] opened in
+                if !opened { self?.message("링크를 열 수 없습니다. 연결할 앱이 설치되어 있는지 확인해 주세요.") }
+            }
+        } else if action.targetFrame?.isMainFrame == true && !onlineDocument && !showingSaved {
+            // A captive portal can redirect the launch request outside our site.
+            // A cancelled navigation by itself would leave the spinner running.
+            offline(URLError(.unsupportedURL))
         }
     }
     func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse,
                  decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
-        if let http = response.response as? HTTPURLResponse, response.isForMainFrame,
-           !(200...299).contains(http.statusCode) && http.statusCode != 304 {
-            decisionHandler(.cancel)
-            offline(URLError(.badServerResponse))
-        } else {
-            decisionHandler(response.canShowMIMEType ? .allow : .cancel)
+        if !response.isForMainFrame {
+            let allowed = response.response.url.map { BridgePolicy.allowsFrame($0, in:webView.url) } ?? false
+            decisionHandler(allowed && response.canShowMIMEType ? .allow : .cancel)
+            return
         }
+        if let http = response.response as? HTTPURLResponse {
+            guard let url = http.url, BridgePolicy.site(url), response.canShowMIMEType,
+                  http.statusCode == 200 || http.statusCode == 304 else {
+                decisionHandler(.cancel)
+                offline(URLError(.badServerResponse))
+                return
+            }
+            // A failed reconnect must leave the existing draft and tab intact.
+            showingSaved = false
+        }
+        decisionHandler(response.canShowMIMEType ? .allow : .cancel)
     }
     private func message(_ text: String, then: @escaping () -> Void = {}) {
         guard presentedViewController == nil else { then(); return }

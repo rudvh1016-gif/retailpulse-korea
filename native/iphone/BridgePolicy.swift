@@ -9,6 +9,14 @@ enum BridgePolicy {
     static func site(_ url: URL) -> Bool {
         https(url) && url.host == home.host
     }
+    // The commute tools use srcdoc. Period comparison uses two same-origin
+    // documents whose production URLs redirect to extensionless paths.
+    static func allowsFrame(_ url: URL, in page: URL?) -> Bool {
+        guard let page, site(page) else { return false }
+        if url.absoluteString == "about:srcdoc" || url.absoluteString == "about:blank" { return true }
+        return site(url) && ["/airport-period/frame.html", "/airport-period/frame",
+                             "/airport-period/frame-zh.html", "/airport-period/frame-zh"].contains(url.path)
+    }
     static func canOpenOutside(_ url: URL) -> Bool {
         if url.absoluteString == "mailto:gaeo1016@gmail.com" { return true }
         return https(url) && !site(url)
@@ -29,6 +37,7 @@ enum BridgePolicy {
      {"trigger":{"url-filter":"^https://koretaildata[.]com/cdn-cgi/rum"},"action":{"type":"block"}},
      {"trigger":{"url-filter":"^https://koretaildata[.]com/g/collect"},"action":{"type":"block"}},
      {"trigger":{"url-filter":"^https://koretaildata[.]com/collect"},"action":{"type":"block"}},
+     {"trigger":{"url-filter":"^https://koretaildata[.]com/api/live/duty-free-exchange"},"action":{"type":"block"}},
      {"trigger":{"url-filter":"^https://koretaildata[.]com/api/analytics"},"action":{"type":"block"}}
     ]
     """#

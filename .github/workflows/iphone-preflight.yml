@@ -1,0 +1,47 @@
+name: iPhone preflight
+on:
+  pull_request:
+    paths:
+      - "native/iphone/**"
+      - ".github/workflows/iphone-preflight.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iphone-preflight-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  archive:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.13.1
+          cache: npm
+      - name: Select an installed Xcode with iOS 26 or later
+        run: |
+          developer=$(ls -d /Applications/Xcode_26*.app/Contents/Developer | sort -V | tail -1)
+          test -d "$developer"
+          echo "DEVELOPER_DIR=$developer" >> "$GITHUB_ENV"
+      - run: npm ci --ignore-scripts
+      - run: node native/iphone/build.mjs
+      - name: Check Swift policy and unsigned iPhone archive
+        run: bash native/iphone/qa/archive.sh
+      - name: Verify five tabs and offline launch in the simulator
+        run: bash native/iphone/qa/simulator.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-preflight
+          path: |
+            outputs/iphone/*.png
+            outputs/iphone/archive.txt
+          retention-days: 14
+          if-no-files-found: error

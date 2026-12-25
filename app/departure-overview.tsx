@@ -1,3 +1,4 @@
+import {useIPhoneClient} from './use-iphone-client';
 import {AirportClose} from './airport-close';
 import {displayDate} from '../lib/display-date';
 import { T2Integration, T2Notice } from './t2-integration';
@@ -82,6 +83,7 @@ const range=(h:number)=>two(h)+':00–'+two(h+1)+':00';
 const stamp=(value?:string|null)=>value&&Number.isFinite(Date.parse(value))?kstNowIsoOf(value).slice(0,16).replace('T',' '):null;
 
 export function DepartureOverview(props:Props) {
+  const iphone=useIPhoneClient();
   const {lang,day,scope,now,pending,forecastHref,forecastAt,timeline,departures,destinations,isToday}=props;
   const passengers=pending?null:props.passengers;
   const queues=pending||isToday===false?[]:props.queues;
@@ -207,9 +209,9 @@ export function DepartureOverview(props:Props) {
             {passengers===null?<div className="k-empty-count">—</div>:<a className="departure-reading" href={forecastHref}>{count(passengers)}<small>{c.people}</small></a>}
             <p>{passengers!==null?forecastLabel:missing}{passengers!==null&&<> · {c.excludes}</>}</p>
           </div>
-          <div className="k-metrics">
+          <div className="k-metrics" style={iphone?{gridTemplateColumns:"repeat(auto-fit,minmax(min(110px,100%),1fr))"}:undefined}>
             <button onClick={()=>search()}><span>{props.interrupted?t('수집 운항편','Stored flights','已采集航班','収集便'):t('출발편','Departures','出发航班','出発便')}</span><b>{count(props.scheduled)}{props.scheduled!=null&&<small>{unit}</small>}</b></button>
-            <button onClick={()=>setSheet('info')}><span>{t('환승 예상','Transfers','预计中转','乗継予測')}</span><b>{count(props.transfers)}{props.transfers!=null&&lang!=='en'&&<small>{c.people}</small>}</b></button>
+            {!iphone&&<button onClick={()=>setSheet('info')}><span>{t('환승 예상','Transfers','预计中转','乗継予測')}</span><b>{count(props.transfers)}{props.transfers!=null&&lang!=='en'&&<small>{c.people}</small>}</b></button>}
             <button onClick={()=>setSheet('hours')}><span>{c.peak}</span><b>{profile?two(profile.first)+'–'+two(profile.first+1):'—'}{profile&&<small>{t('시','h','时','時')}</small>}</b></button>
           </div>
           {props.comparisonContext&&<HeroComparisons context={props.comparisonContext}>{props.evidence}</HeroComparisons>}
@@ -296,7 +298,7 @@ export function DepartureOverview(props:Props) {
           <p className="k-hint">{dayText} · {scopeNames[scope]}</p>
           {profile?profile.counts.map((n,i)=><button className="k-option" key={i} onClick={()=>{setSelected(i);dialog.current?.close();document.querySelector('.departure-chart')?.scrollIntoView({block:'center'});}}><span>{range(i)}</span><b>{format(n)}{c.people}</b></button>):missing}</div>}
         {sheet==='date'&&<>
-          <p className="k-note">{t('조회일을 바꿔도 면세환율은 최근 확인 기준입니다.','Duty-free rates always show the latest verified rate.','免税汇率始终显示最近确认的数据。','免税レートは常に直近の確認値です。')}</p>
+          {!iphone&&<p className="k-note">{t('조회일을 바꿔도 면세환율은 최근 확인 기준입니다.','Duty-free rates always show the latest verified rate.','免税汇率始终显示最近确认的数据。','免税レートは常に直近の確認値です。')}</p>}
           <input className="k-search-input" aria-label={titles.date} type="date" value={day} onChange={e=>{if(e.currentTarget.value){setSelected(undefined);props.onDate?.(e.currentTarget.value);dialog.current?.close();}}}/>
           <button className="k-option" onClick={()=>{props.onDate?.(null);setSelected(undefined);dialog.current?.close();}}>{t('오늘로 돌아가기','Today','回到今天','今日に戻る')}<Icon name="right"/></button>
         </>}

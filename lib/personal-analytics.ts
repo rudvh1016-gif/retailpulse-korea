@@ -24,10 +24,14 @@ type AnalyticsWindow = Window & {dataLayer?: unknown[]; gtag?: (...args: unknown
 // Those automatic events bypass the custom event allowlist, including URL search terms.
 const measurementId = process.env.NEXT_PUBLIC_GA4_ENABLED === 'true'
   ? validMeasurementId(process.env.NEXT_PUBLIC_GA4_MEASUREMENT_ID) : undefined;
+// Set by the app at document start. Safari and the installed web app retain their own choices.
+export function isKoretailIPhone() {
+  return typeof window !== 'undefined' && (window as Window & {__KORETAIL_IPHONE__?: boolean}).__KORETAIL_IPHONE__ === true;
+}
 // Build flags can also reach local/preview builds. Only the canonical HTTPS
 // origin may load or send to the production property; no subdomains or custom ports.
 function isProductionAnalyticsPage() {
-  return typeof window !== 'undefined' && window.location.origin === 'https://koretaildata.com';
+  return typeof window !== 'undefined' && !isKoretailIPhone() && window.location.origin === 'https://koretaildata.com';
 }
 export function analyticsAvailable() {
   return Boolean(measurementId && isProductionAnalyticsPage());
@@ -39,7 +43,7 @@ const extendedEvents = new Set<string>([...Object.values(entryEvents), ...shiftE
 
 // The additional choice never overrides an opt-out signal or internal traffic.
 export function shiftSignalsAllowed() {
-  if (typeof window === 'undefined' || operatorTraffic()) return false;
+  if (typeof window === 'undefined' || isKoretailIPhone() || operatorTraffic()) return false;
   const nav = window.navigator as (Navigator & {globalPrivacyControl?: boolean; msDoNotTrack?: string}) | undefined;
   const dnt = nav?.doNotTrack ?? (window as Window & {doNotTrack?: string}).doNotTrack ?? nav?.msDoNotTrack;
   return !nav?.globalPrivacyControl && dnt !== '1' && dnt !== 'yes';

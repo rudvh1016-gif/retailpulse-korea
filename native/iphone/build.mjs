@@ -36,6 +36,10 @@ styles=styles.replace(pattern,(_,path)=>embedded.get(path));
 for(const name of ['PRETENDARD-OFL-1.1.txt','NOTO-CJK-OFL-1.1.txt','NOTO-SANS-OFL-1.1.txt','famicons-MIT.txt','ionicons-MIT.txt']){
  await copyFile(resolve(repo,'docs/licenses',name),resolve(web,name));
 }
+for(const packageName of ['react','react-dom','scheduler','tailwindcss']){
+ await copyFile(resolve(repo,'node_modules',packageName,'LICENSE'),resolve(web,packageName+'-LICENSE.txt'));
+}
+await copyFile(resolve(repo,'public/images/airport-flags/LICENSE.flag-icons'),resolve(web,'flag-icons-LICENSE.txt'));
 if (!styles.includes('.bottom-nav')||!styles.includes('data:image/webp')||!entry) throw Error('Incomplete offline package');
 const html='<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; font-src data:; connect-src \'none\'"><style>'+styles+'</style><body><div id="root"></div><script>'+entry.code.replace(/<\/script/gi,'<\\/script')+'</script></body></html>';
 await writeFile(resolve(web,'offline.html'),html);

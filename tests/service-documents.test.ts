@@ -110,6 +110,10 @@ test('shared mobile screens explain real iPhone deletion controls and keep expor
       for (const term of ['이 양식 삭제', 'Safari', '앱 삭제', '앱 정리하기', '공유한 사본', '기기 데이터 초기화']) {
         assert.ok(body.includes(term), page + ' ' + term);
       }
+      for (const term of ['모두 삭제', '기록 삭제', '사진 제거', '변경 마치기', 'Google Analytics로 이용 통계를 보내지 않습니다']) {
+        assert.ok(body.includes(term), page + ' ' + term);
+      }
+      assert.doesNotMatch(body, /앱은 처음 실행할 때 이용 통계를/);
       assert.doesNotMatch(body, /근무 설정에서 ‘기기 데이터 초기화’/);
       assert.match(body, /https:\/\/support.apple.com\/ko-kr\/108429/);
     }
@@ -134,7 +138,8 @@ test('help separates observed and forecast weather and identifies the online exc
   for (const id of ['15059455', '15084084']) assert.ok(html.includes('https://www.data.go.kr/data/' + id + '/openapi.do'));
   assert.match(html, /인천공항 관측/);
   assert.match(html, /예보 표시/);
-  assert.match(html, /신라인터넷면세점/);
+  assert.match(html, /모바일 웹에서는 신라인터넷면세점/);
+  assert.match(html, /iPhone 앱에서는 면세환율을 표시하지 않습니다/);
   assert.match(html, /오프라인 매장/);
 });
 

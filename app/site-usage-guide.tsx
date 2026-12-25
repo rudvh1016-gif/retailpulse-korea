@@ -1,3 +1,4 @@
+import {useIPhoneClient} from './use-iphone-client';
 import { passengerCopy } from "../lib/passenger-copy";
 import type { Lang } from "./retailpulse-data";
 
@@ -66,6 +67,7 @@ function ReadingParagraphs({ text }: { text: string }) {
 }
 
 export function SiteUsageGuide({ lang, children }: { lang: Lang; children?: React.ReactNode }) {
+  const iphone = useIPhoneClient();
   const t = copy[lang];
   const examples = { ko: "활용 예시", en: "Usage examples", zh: "使用示例", ja: "活用例" }[lang];
   const disclosureStyle = { minHeight: 44, boxSizing: "border-box" as const, padding: "12px 0", cursor: "pointer" };
@@ -90,8 +92,8 @@ export function SiteUsageGuide({ lang, children }: { lang: Lang; children?: Reac
     <h3 data-heading="subsection"><span className="heading-marker" aria-hidden="true"/>{t.methodTitle}</h3>
     {lang==='ko'?<dl className="usage-key">
       <div><dt>출국장 예상 승객</dt><dd>환승객을 제외한 예상 인원입니다. 출국장 예고에는 내·외국인 구분이 없습니다.</dd></div>
-      <div><dt>환승 포함</dt><dd>출국장 예고와 별도 환승 예고의 단순 합계입니다. {passengerCopy.noSum.ko}</dd></div>
-    </dl>:<><p>{lang==='zh'?'机场一览中的预计人数为出境大厅预告与另列中转预告的简单合计。出境大厅预告不区分韩国人与外国人。':<>{passengerCopy.scope[lang]} · {passengerCopy.limitation[lang]}</>}</p><p>{passengerCopy.noSum[lang]}</p></>}
+      {!iphone&&<div><dt>환승 포함</dt><dd>출국장 예고와 별도 환승 예고의 단순 합계입니다. {passengerCopy.noSum.ko}</dd></div>}
+    </dl>:iphone?<p>{passengerCopy.scope[lang]} · {passengerCopy.limitation[lang]}</p>:<><p>{lang==='zh'?'机场一览中的预计人数为出境大厅预告与另列中转预告的简单合计。出境大厅预告不区分韩国人与外国人。':<>{passengerCopy.scope[lang]} · {passengerCopy.limitation[lang]}</>}</p><p>{passengerCopy.noSum[lang]}</p></>}
     <details data-testid="usage-method"><summary style={disclosureStyle}>{{ko:'집계 기준 보기',en:'Counting methodology',zh:'查看统计口径',ja:'集計基準を見る'}[lang]}</summary><ReadingParagraphs text={t.method}/>{lang==='ko'&&<p>연휴 전후의 차이에는 요일과 계절의 영향도 포함됩니다.</p>}</details>
     <details data-testid="usage-updates"><summary style={disclosureStyle}>{t.updateTitle}</summary>
       <ReadingParagraphs text={t.updates}/>
