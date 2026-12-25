@@ -104,3 +104,41 @@ test('the introductory overlay hides the selected feature until dismissed or its
     else Reflect.deleteProperty(globalThis,'MutationObserver');
   }
 });
+
+test('briefing uncovered without focus or input counts once, then counts a genuine reopen',()=>{
+  const saved=Object.getOwnPropertyDescriptor(globalThis,'MutationObserver');
+  const doc=new EventTarget(), win=new EventTarget();
+  const root={}, cover={parentNode:root};
+  let covered=true, now=0;
+  const events:unknown[]=[];
+  const listeners=new Set<()=>void>();
+  class Observer {
+    callback:()=>void;
+    constructor(callback:()=>void){this.callback=callback;}
+    observe(node:unknown,options:MutationObserverInit){
+      if(node===root&&options.childList) listeners.add(this.callback);
+    }
+    disconnect(){listeners.delete(this.callback);}
+  }
+  Object.assign(globalThis,{document:doc,window:win,MutationObserver:Observer});
+  Object.assign(doc,{visibilityState:'visible',hasFocus:()=>true,querySelector:()=>covered?cover:null,querySelectorAll:()=>[]});
+  const open=()=>watchFeature('briefing',(...args)=>events.push(args),()=>now);
+  const stop=open();
+  try {
+    assert.deepEqual(events,[]);
+    now=12000;covered=false;
+    for(const callback of [...listeners]) callback();
+    assert.deepEqual(events,[['briefing','open']]);
+    assert.equal(listeners.size,0);
+    win.dispatchEvent(new Event('focus'));
+    now+=2000;stop();
+    open()();
+    assert.deepEqual(events,[['briefing','open'],['briefing','time',2],['briefing','open']]);
+    covered=true;open()();
+    assert.equal(listeners.size,0);
+  } finally {
+    stop();
+    if(saved)Object.defineProperty(globalThis,'MutationObserver',saved);
+    else Reflect.deleteProperty(globalThis,'MutationObserver');
+  }
+});
