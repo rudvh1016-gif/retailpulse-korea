@@ -17,11 +17,15 @@ if not choices:
 for version, name, device in (choices[::-1]*2)[:2]:
     print(name, version, file=sys.stderr)
     try:
-        subprocess.run(["xcrun","simctl","bootstatus",device,"-b"],stdout=sys.stderr,timeout=240,check=True)
+        subprocess.run(["xcrun","simctl","bootstatus",device,"-b"],stdout=sys.stderr,timeout=480,check=True)
         print(device)
         break
     except (subprocess.TimeoutExpired,subprocess.CalledProcessError):
-        subprocess.run(["xcrun","simctl","shutdown",device],stdout=sys.stderr, timeout=30)
+        # A stuck first-boot migration can also hang shutdown. Still try the next device.
+        try:
+            subprocess.run(["xcrun","simctl","shutdown",device],stdout=sys.stderr,timeout=30)
+        except subprocess.TimeoutExpired:
+            print("Shutdown timed out, advancing to next boot attempt",file=sys.stderr)
 else:
     sys.exit("Could not boot a simulator")
 PY
