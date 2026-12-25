@@ -13,7 +13,7 @@ import { isValidSummaryRefreshPayload, summaryRefreshDelay, summaryFailureDelay 
 
 // Rechecks use only the existing summary read API. Each date/month shares one
 // request; an unsuccessful refresh keeps the previous payload and source times.
-type SummaryCacheEntry = { value: LiveSummary | null; recheckAt: number; failures: number };
+type SummaryCacheEntry = { value: LiveSummary | null; recheckAt: number; failures: number; failedOffline?: boolean };
 const summaryCache = new Map<string, SummaryCacheEntry>();
 const summaryPending = new Map<string, Promise<LiveSummary | null>>();
 let initialUndatedSummaryDay: string | undefined;
@@ -57,7 +57,10 @@ async function loadSummary(date: string | null, month: string | undefined, key: 
   if (cached) {
     summaryCache.delete(key);
     summaryCache.set(key, cached);
-    if (cached.recheckAt > Date.now()) return cached.value;
+    // A disconnected phone can reconnect well before the normal retry timer.
+    // Fresh data and failures while online still respect their original cadence.
+    const reconnected = cached.failedOffline && navigator.onLine;
+    if (!reconnected && cached.recheckAt > Date.now()) return cached.value;
   }
   let pending = summaryPending.get(key);
   if (!pending) {
@@ -101,7 +104,7 @@ async function loadSummary(date: string | null, month: string | undefined, key: 
       const retained = cached?.value
         ? { ...cached.value, clientRefresh: { failedAt: new Date(now).toISOString() } }
         : null;
-      summaryCache.set(key, { value: retained, failures,
+      summaryCache.set(key, { value: retained, failures, failedOffline: typeof navigator !== "undefined" && navigator.onLine === false,
         recheckAt: Math.min(now + summaryFailureDelay(failures), nextKstMidnight(now)) });
       return retained;
     }).finally(() => {

@@ -204,3 +204,24 @@ test("standing reports rank, range and verdict without inventing percentiles", (
   assert.equal(standing(25, [10, 20, 12, 11]).verdict, "ABOVE");
   assert.equal(standing(5, []), null);
 });
+
+test('one malformed terminal profile cannot erase other days or leak an unverified country series',async()=>{
+  const day='2026-09-29';
+  const profile=dailyFlightProfile([
+    row(day,'T1','9','07:00'),row(day,'CONCOURSE','107','08:00'),row(day,'T2','250','09:00','베이징/서우두')
+  ],day,true);
+  const valid={day,payload:JSON.stringify({profile})};
+  const damaged={day:'2026-09-28',payload:JSON.stringify({profile:{...profile,day:'2026-09-28',T1:null}})};
+  const result=await readAirportDays({prepare:()=>({bind:()=>({all:async()=>({success:true,results:[damaged,valid]})})})},'2026-09-30');
+  assert.equal(result.withoutProfile,1);
+  assert.equal(result.history.length,1);
+  const {T1,T2}=result.countryDaysByTerminal;
+  for(const series of [T1,T2,result.countryDays]){
+    assert.equal(series.length,12);
+    assert.ok(series.every(record=>record.date===day&&record.complete));
+  }
+  assert.equal(T1.find(r=>r.country==='JP').value,2);
+  assert.equal(T2.find(r=>r.country==='CN').value,1);
+  assert.equal(T2.find(r=>r.country==='JP').value,0);
+  result.countryDays.forEach((r,i)=>assert.equal(r.value,T1[i].value+T2[i].value));
+});

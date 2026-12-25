@@ -474,6 +474,10 @@ test('a complete scan with an unassigned departure exposes labelled assigned dat
   assert.equal(result.assigned?.flights.T2?.total,1);
   assert.ok(result.assigned?.flights.T1?.zones);
   assert.ok(result.assigned?.flights.T2?.zones);
+  const read=createCloseReader();
+  assert.equal((await read('brief',keys,5000000,async()=>client,0)).expires,300000);
+  replace(JSON.stringify({profile:{...profile,zones:undefined}}));
+  assert.equal((await read('brief',keys,5000000,async()=>client,300000)).expires,330000);
   for(const bad of [{complete:false},{unknownBuilding:-1},{unknownBuilding:1.5}]){
    replace(JSON.stringify({profile:{...profile,...bad}}));
    assert.equal((await readBrief(client,keys)).days[0].assigned,undefined);

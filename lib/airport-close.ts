@@ -43,6 +43,15 @@ export function closeClock(iso: string) {
   const next = Date.parse((waiting ? today : shiftKstDay(today, 1)) + (waiting ? 'T03' : 'T00') + ':00:00+09:00');
   return { day, waiting, next, keys: [day, shiftKstDay(day, -1), shiftKstDay(day, -7)] };
 }
+// Assigned-only reports are stable when both terminal matrices are verified.
+// The legacy whole-airport total still stays null if a terminal is unknown.
+export function settledCloseDay(day:CloseDay){
+  const pair=day.flights??day.assigned?.flights;
+  return (['T1','T2'] as const).every(key=>{
+    const row=pair?.[key];
+    return !!row?.zones && row.east!=null && row.west!=null && (!day.flights || !!row.countries);
+  });
+}
 export type Line = { label: string; now: Count; prior: Count; week: Count };
 export function change(now: Count, base: Count) {
   const value = now === null || base === null ? null : now - base;

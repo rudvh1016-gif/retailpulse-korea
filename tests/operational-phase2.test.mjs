@@ -508,6 +508,12 @@ approvedCanonicalPatches["app/airport-live-signals.tsx"].unshift(
   ["  const searchMatch=scoped.length>0 ? true : (!flights.length || loaded?.truncated || fallback) ? null : false;\n",""],
   ["        <input type=\"search\" value={query} placeholder={flightBoardText.hint[lang]} onBlur={()=>usage?.finish(searchMatch)}\n        onKeyDown={event=>{if(event.key==='Enter') usage?.finish(searchMatch,event.nativeEvent.isComposing || event.nativeEvent.keyCode===229);}}\n        onChange={(event) => { usage?.edit(Boolean(query.trim()),Boolean(event.target.value.trim())); setQuery(event.target.value); setVisibleCount(10); }} />\n","        <input type=\"search\" value={query} placeholder={flightBoardText.hint[lang]} onChange={(event) => { if (!query.trim() && event.target.value.trim()) trackAction('flight_search'); setQuery(event.target.value); setVisibleCount(10); }} />\n"],
 );
+// Reconnect only after an offline summary failure. Keep all other protected bytes locked.
+approvedCanonicalPatches["app/live-summary.tsx"].unshift(
+  ["recheckAt: number; failures: number; failedOffline?: boolean };", "recheckAt: number; failures: number };"],
+  ["    // A disconnected phone can reconnect well before the normal retry timer.\n    // Fresh data and failures while online still respect their original cadence.\n    const reconnected = cached.failedOffline && navigator.onLine;\n    if (!reconnected && cached.recheckAt > Date.now()) return cached.value;", "    if (cached.recheckAt > Date.now()) return cached.value;"],
+  ["      summaryCache.set(key, { value: retained, failures, failedOffline: typeof navigator !== \"undefined\" && navigator.onLine === false,", "      summaryCache.set(key, { value: retained, failures,"],
+);
 function protectedUiBytes(file){
  const bytes=readFileSync(file);if(!approvedCanonicalPatches[file])return bytes;
  let source=bytes.toString('utf8');

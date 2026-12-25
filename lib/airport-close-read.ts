@@ -1,7 +1,7 @@
 import { profileOf, type DayProfile } from './airport-day-profile';
 import { countryDayObservations } from './airport-country-day-history';
 import { AIRPORT_SIDES_VERSION } from './airport-sides';
-import { bands, type Brief, type Building, type CloseDay, type Flights, type Forecast } from './airport-close';
+import { bands, settledCloseDay, type Brief, type Building, type CloseDay, type Flights, type Forecast } from './airport-close';
 import { DESTINATIONS_VERSION } from './airport-destinations';
 import {integrationDates,monthWindow,type WindowData,type IntegrationReply} from './close-window';
 import {nextFlightMonth,type AirportMonthlyRollups} from './airport-monthly-metrics';
@@ -185,14 +185,7 @@ export function createCloseReader() {
     const result = view === 'hours' ? await readForecast(db, keys) : await readBrief(db, keys);
     const incomplete =
       'waiting' in result
-        ? result.days.some(
-            (d) =>
-              !d.flights?.T1?.countries ||
-              !d.flights.T2?.countries ||
-              !d.flights.T1.zones || !d.flights.T2.zones ||
-              d.flights.T1.east === null ||
-              d.flights.T2.east === null,
-          )
+        ? !result.days.every(settledCloseDay)
         : result.days.some((d) => !d.T1 || !d.T2);
     // Missing intervals should recover promptly instead of living in the 30 min cache.
     const ttl = incomplete ? 30_000 : view === 'hours' ? 1_800_000 : 300_000;

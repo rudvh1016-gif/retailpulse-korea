@@ -61,3 +61,23 @@ test('국가별 수집 설명을 접어도 갱신 실패는 바로 표시',async
  await expect(page.getByRole('status').filter({hasText:'항공편 자료를 확인할 수 없습니다'})).toBeVisible();
  await expect(page.getByTestId('map-zone-countries')).toHaveCount(0);
 });
+
+test('country zones inherit home scope and respect subsequent choices and explicit links',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.route('**/api/live/summary*',r=>r.fulfill({json:summary}));
+ await page.route('**/api/live/flights*',r=>r.fulfill({json:flights}));
+ await page.route('**/api/live/airport-months*',r=>r.fulfill({json:months}));
+ await page.goto('/ko?terminal=T1&date=2026-10-19');
+ await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
+ await page.locator('.bottom-nav a').nth(2).click();
+ const zones=page.locator('.airport-country-zones');
+ await expect(zones).toHaveAttribute('data-scope','T1');
+ const group=page.getByRole('group',{name:'출발 구역 터미널 선택'});
+ await group.getByText('탑승동',{exact:true}).click();
+ await expect(zones).toHaveAttribute('data-scope','CONCOURSE');
+ await page.getByRole('tab',{name:'국가별 출국 여객'}).click();
+ await page.getByRole('tab',{name:'국가별 출발 구역'}).click();
+ await expect(zones).toHaveAttribute('data-scope','CONCOURSE');
+ await page.goto('/ko/airport-countries?building=T2&date=2026-10-19');
+ await expect(zones).toHaveAttribute('data-scope','T2');
+});

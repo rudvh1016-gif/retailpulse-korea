@@ -269,3 +269,37 @@ for (const width of [320, 393, 1440]) test(`home header shows a dated rate witho
   await expect(summary).toContainText('11:49 KST');
   await expect(summary.getByTestId('duty-free-rate')).toHaveCount(0);
 });
+
+test('a quick round trip across tabs reuses only successful same-day airport data',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.clock.setFixedTime(new Date(autoSnapshot.generatedAt));
+ let fx=0,months=0,reports=0;
+ const flight={total:10,countries:{CN:10},east:10,west:0,zones:{routes:{CN:[10,0,0]}}};
+ await page.route('**/api/**',r=>{
+  const u=new URL(r.request().url());
+  if(u.pathname.endsWith('/summary'))return r.fulfill({json:{...SUMMARY_FIXTURE,generatedAt:autoSnapshot.generatedAt,todayKst:'2026-10-08',serviceDateKst:'2026-10-08'}});
+  if(u.pathname.endsWith('/duty-free-exchange')){fx++;return r.fulfill({json:autoSnapshot})}
+  if(u.pathname.endsWith('/airport-months')){
+   months++;
+   return r.fulfill({json:{status:'READY',month:'2026-10',months:[],data:{months:[]}}});
+  }
+  if(u.pathname.endsWith('/airport-close')){
+   reports++;
+   const days=['2026-10-07','2026-10-06','2026-09-30'].map(day=>({day,flights:{T1:flight,T2:flight}}));
+   return r.fulfill({json:{day:days[0].day,days,waiting:false}});
+  }
+  return r.fulfill({json:{status:'UNAVAILABLE'}});
+ });
+ await page.goto('/ko?terminal=T1');
+ const card=page.locator('.k-home .ac-notice');
+ const nav=page.locator('.bottom-nav a');
+ await expect(card).toContainText('총 10편');
+ await expect(page.getByTestId('airport-duty-free-exchange')).toHaveAttribute('data-state','VERIFIED_TODAY');
+ await expect.poll(()=>months).toBe(1);
+ await nav.last().click();
+ await expect(page.locator('.more-section-links')).toBeVisible();
+ await nav.first().click();
+ await expect(card).toContainText('총 10편');
+ await expect(page.getByTestId('airport-duty-free-exchange')).toHaveAttribute('data-state','VERIFIED_TODAY');
+ expect({fx,months,reports}).toEqual({fx:1,months:1,reports:1});
+});

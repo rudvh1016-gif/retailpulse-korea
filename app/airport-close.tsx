@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   closeClock,
+  settledCloseDay,
   closeHeadline,
   count,
   flightLines,
@@ -37,6 +38,8 @@ function reportRead<T>(path:string,day:string,retry=false){
  pending.set(key,task);
  return task;
 }
+// Cache just one verified public day per document, never a waiting or partial response.
+let lastBrief:{value:Brief;expires:number}|undefined;
 let early:{day:string;expires:number;task:Promise<Brief>}|undefined;
 export function primeClose(){
  const {day,waiting}=closeClock(new Date().toISOString());
@@ -87,7 +90,9 @@ function useBrief(today: string, open: boolean) {
     const clock = closeClock(new Date().toISOString());
     const remaining = clock.next - Date.now() + 100;
     queueMicrotask(() => {
-      if (!signal.aborted) setFailed(false);
+      if (signal.aborted) return;
+      setFailed(false);
+      if (!clock.waiting) setData(prev=>prev?.waiting?null:prev);
     });
     if (clock.day !== day) {
       queueMicrotask(() => {
@@ -106,13 +111,16 @@ function useBrief(today: string, open: boolean) {
         schedule(Math.min(900000, remaining));
       }, 12000);
       signal.addEventListener('abort', () => window.clearTimeout(timeout), { once: true });
-      load<Brief>(endpoint, day, signal)
+      const cached=version===0 && lastBrief?.value.day===day && lastBrief.expires>Date.now()?lastBrief.value:null;
+      const request=cached?Promise.resolve(cached):load<Brief>(endpoint,day,signal);
+      request
         .then((result) => {
           if (signal.aborted) return;
           if (Date.now() >= clock.next || result.days.some((d, i) => d.day !== clock.keys[i]))
             throw Error('stale');
           setData(result);
-          const complete = result.days.slice(0,2).every(d=>dayWindow(d,'all')) && flightLines(result, 'all').complete;
+          const complete = result.days.every(settledCloseDay);
+          if(!cached)lastBrief=complete?{value:result,expires:Math.min(clock.next,Date.now()+60000)}:undefined;
           schedule(Math.min(complete ? 3600000 : 300000, Math.max(100, clock.next - Date.now() + 100)));
         })
         .catch(() => {
@@ -302,63 +310,69 @@ function useMonths(today:string,month:string|null,prepared?:CloseMonth){
  const [hoursFailed,setHoursFailed]=useState('');
  const [attempt,retry]=useState(0);
  const [failed,setFailed]=useState('');
- const key=today+'/'+month+'/'+attempt;
+ const key=today+'/'+month;
+ const requested=useRef('');
  const integrationPath=endpoint+'?view=t2-integration&end='+shiftKstDay(today,-1);
  const intent=useRef<{path:string;expires:number;task:Promise<IntegrationReply>}|null>(null);
  function startIntegration(){
-  if(review?.day===shiftKstDay(today,-1)||attempt)return;
+  if(review?.day===shiftKstDay(today,-1))return;
   const task=reportRead<IntegrationReply>(integrationPath,today);
   intent.current={path:integrationPath,expires:Date.now()+2000,task};
   void task.catch(()=>{});
  }
  useEffect(()=>{
   if(!month)return;
-  // Reopen only a complete, still mounted result. Manual retry always has a new key.
-  if(recent.current.key===key&&recent.current.expires>Date.now())return;
+  // A retry bypasses reuse for this request only, never for later selections.
+  const force=requested.current===key;
+  requested.current='';
+  if(!force&&recent.current.key===key&&recent.current.expires>Date.now())return;
   const ac=new AbortController();
   const active=()=>!ac.signal.aborted;
   if(month==='integration'){
    const end=shiftKstDay(today,-1);
    const started=intent.current;
    intent.current=null;
-   const task=!attempt&&started?.path===integrationPath&&started.expires>Date.now()?started.task:reportRead<IntegrationReply>(integrationPath,today,attempt>0);
+   const task=!force&&started?.path===integrationPath&&started.expires>Date.now()?started.task:reportRead<IntegrationReply>(integrationPath,today,force);
    void task
     .then(data=>{
      if(data.day!==end||data.windows?.length!==2||data.forecast?.day!==end||data.forecast.days?.length!==2)throw Error();
      if(!active())return;
      setReview(data);
-     if(data.windows.every(Boolean)&&data.forecast.days.every(d=>d.T2))recent.current={key,expires:Date.now()+60000};
+     setFailed('');
+     recent.current={key,expires:data.windows.every(Boolean)&&data.forecast.days.every(d=>d.T2)?Date.now()+60000:0};
     }).catch(()=>{if(active())setFailed(key)});
    return ()=>ac.abort();
   }
   const pair=closePair(today,month);
   if(!pair)return;
   const [end]=pair;
-  if(freshHours.current.key!==key||freshHours.current.expires<=Date.now()){
-   void reportRead<Forecast>(endpoint+'?view=month-hours&month='+month+'&end='+end,today,attempt>0)
+  if(force||freshHours.current.key!==key||freshHours.current.expires<=Date.now()){
+   void reportRead<Forecast>(endpoint+'?view=month-hours&month='+month+'&end='+end,today,force)
     .then(data=>{
      if(data.day!==end||data.days?.length!==2)throw Error();
      if(!active())return;
      setForecast(data);
-     if(data.days.every(d=>d.T1&&d.T2))freshHours.current={key,expires:Date.now()+60000};
+     setHoursFailed('');
+     freshHours.current={key,expires:data.days.every(d=>d.T1&&d.T2)?Date.now()+60000:0};
     }).catch(()=>{if(active())setHoursFailed(key)});
   }
-  if(freshMonth.current.key!==key||freshMonth.current.expires<=Date.now()){
+  if(force||freshMonth.current.key!==key||freshMonth.current.expires<=Date.now()){
    const complete=(r:CloseMonth|MonthReply)=>pair.every(date=>completeMonth(r.data?.months?.find(m=>m.month===date.slice(0,7)),date));
    const cached=home.current;
-   const useHome=!attempt&&cached&&cached.expires>Date.now()&&cached.value.month===month&&complete(cached.value);
+   const useHome=!force&&cached&&cached.expires>Date.now()&&cached.value.month===month&&complete(cached.value);
    const request=useHome?Promise.resolve({...cached.value,months:cached.value.months??[],data:cached.value.data??undefined,calculatedAt:cached.value.calculatedAt??undefined})
-    :reportRead<MonthReply>('/api/live/airport-months?month='+month,today,attempt>0);
+    :reportRead<MonthReply>('/api/live/airport-months?month='+month,today,force);
    void request.then(r=>{
     if(r.month!==month)throw Error();
     if(!active())return;
     set({...r,forDay:today});
-    if(complete(r))freshMonth.current={key,expires:useHome?cached.expires:Date.now()+60000};
+    setFailed('');
+    freshMonth.current={key,expires:complete(r)?(useHome?cached.expires:Date.now()+60000):0};
    }).catch(()=>{if(active())setFailed(key)});
   }
   return ()=>ac.abort();
  },[month,key,today,attempt,integrationPath]);
- return {startIntegration,review:month==='integration'&&review?.day===shiftKstDay(today,-1)?review:undefined,forecast,hoursFailed:hoursFailed===key,reply:reply?.month===month&&reply.forDay===today?reply:undefined,available:reply?.months??[],error:failed===key,retry:()=>retry(n=>n+1)};
+ return {startIntegration,review:month==='integration'&&review?.day===shiftKstDay(today,-1)?review:undefined,forecast,hoursFailed:hoursFailed===key,reply:reply?.month===month&&reply.forDay===today?reply:undefined,available:reply?.months??[],error:failed===key,retry:()=>{requested.current=key;setFailed('');setHoursFailed('');retry(n=>n+1)}};
 }
 const tint=(n:number)=>n>0?'up':n<0?'down':'flat';
 function Movement({n,prior}:{n:number;prior?:number}){
@@ -467,7 +481,7 @@ export function AirportClose({scope,today,prepared}:{scope:CloseScope;today:stri
  return <>
   <button ref={card} type="button" className="ac-notice" aria-haspopup="dialog" onClick={()=>{if(!open){trackFeature('airport_close','open');setTab(scope);setView('choose')}}}>
    <span className="ac-first"><span className="inktitle"><InkStar/>공항 마감 리포트</span><span className="ac-action">전일 · 월별</span></span>
-   <span className="ac-summary" key={scope}>{route?<RouteLead route={route}/>:home?<Lead home={home}/>:data?.waiting?'전일 마감은 오전 3시에 열려요':'전일 마감 확인 중'}</span>
+   <span className="ac-summary" key={scope}>{route?<RouteLead route={route}/>:home?<Lead home={home}/>:data?.waiting?'전일 마감은 오전 3시에 열려요':failed?'전일 마감을 불러오지 못했어요':'전일 마감 확인 중'}</span>
    <span className="ac-meta"><span>{shortDate(day)} · {label(scope)}{route?' · 전일 대비':''}</span>{home?.result.now!=null&&<span>{excluded?'배정 확인':'총'} {count(home.result.now)}편</span>}</span>
    <span className="ac-explore">노선별 증감과 시간대별 여객 보기<GlanceIcon name="right" size={16}/></span>
   </button>

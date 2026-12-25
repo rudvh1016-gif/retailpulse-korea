@@ -7,6 +7,7 @@ import {CountryFlag} from './airport-country-flag';
 import {ChangeRate,RateText} from './change-rate';
 import {useAirportFocusData,type FocusTrend} from './airport-focus-data';
 import {useAirportPassengerStats} from './airport-passenger-stats-client';
+import {loadAirportHistory} from './airport-history-client';
 import calendar from '../data/airport-focus-preview/calendar-context.json';
 import {compareHolidayPeriod,describeHolidayPeriod} from '../lib/holiday-period-comparison.mjs';
 import {previousMonth,type CalendarEvent} from '../lib/calendar-context.mjs';
@@ -21,9 +22,15 @@ import './airport-monthly-line-chart.css';
 const CountryDailyHistory=createContext<DailyObservation[]>([]);
 function useCountryDailyHistory(asOf:string){
  const [state,setState]=useState<{date:string;rows:DailyObservation[]}|null>(null);
- useEffect(()=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(asOf))return;const controller=new AbortController();let active=true;const timeout=setTimeout(()=>controller.abort(),15000);
- void fetch(`/api/live/airport-days?date=${encodeURIComponent(asOf)}`,{signal:controller.signal}).then(async response=>{if(!response.ok)return;const reply=await response.json();if(active&&reply.mode==='airport-days'&&reply.date===asOf&&Array.isArray(reply.countryDays))setState({date:asOf,rows:reply.countryDays});}).catch(()=>{}).finally(()=>clearTimeout(timeout));
- return()=>{active=false;clearTimeout(timeout);controller.abort();};
+ useEffect(()=>{
+  if(!asOf)return;
+  let active=true;
+  void loadAirportHistory(asOf).then(result=>{
+   if(active&&result.status==='OK'&&Array.isArray(result.payload.countryDays)){
+    setState({date:asOf,rows:result.payload.countryDays});
+   }
+  });
+  return()=>{active=false;};
  },[asOf]);return state?.date===asOf?state.rows:[];
 }
 const number=new Intl.NumberFormat('ko-KR',{maximumFractionDigits:1});

@@ -382,3 +382,57 @@ test('a missing terminal stays excluded on all three tabs and in copied text',as
   await d.locator('.kr-back').click();
  }
 });
+
+test('switching from a partially loaded month back to MTD restores both tables',async({page})=>{
+ await page.clock.setFixedTime(new Date('2026-12-22T10:00:00+09:00'));
+ const totals=(month:string,n:number,total:number)=>{
+  const dates=Array.from({length:n},(_,i)=>month+'-'+String(i+1).padStart(2,'0'));
+  return {month,from:dates[0],through:dates.at(-1),eligibleDays:n,includedDays:dates,excludedDays:[],scopes:{T1:{total:n*total},T2:{total:n*total}}};
+ };
+ const hours={T1:[10,10,10,10,10,10],T2:[20,20,20,20,20,20]};
+ let mtdReads=0,otherReads=0;
+ await page.route('**/api/**',r=>{
+  const u=new URL(r.request().url());
+  const current=u.searchParams.get('month')==='2026-12';
+  if(u.pathname.endsWith('/summary'))return r.fulfill({json:{...SUMMARY_FIXTURE,todayKst:'2026-12-22',serviceDateKst:'2026-12-22',generatedAt:'2026-12-22T01:00:00.000Z'}});
+  if(u.pathname.endsWith('/airport-months')){
+   if(current)mtdReads++;else otherReads++;
+   return r.fulfill({json:{status:'READY',month:u.searchParams.get('month'),months:['2026-12','2026-11'],data:{months:current?[totals('2026-12',21,314),totals('2026-11',30,300)]:[]}}});
+  }
+  if(u.searchParams.get('view')==='month-hours')return r.fulfill({json:{day:u.searchParams.get('end'),days:current?[hours,hours]:[{T1:null,T2:null},hours]}});
+  return r.fulfill({json:{status:'UNAVAILABLE'}});
+ });
+ await page.goto('/ko?date=2026-12-22');
+ await page.locator('.k-home .ac-notice').click();
+ const d=page.locator('dialog.kr-modal[open]');
+ await d.locator('.kr-option.sand').click();
+ const picker=d.locator('.kr-period select');
+ await expect(d.locator('.kr-hour-report')).toBeVisible();
+ await picker.selectOption('2026-11');
+ await expect(d).toContainText('마감 자료 확인 중');
+ await expect(d.locator('.kr-missing button')).toBeVisible();
+ await d.getByText('다시 확인',{exact:true}).first().click();
+ await expect.poll(()=>otherReads).toBe(2);
+ await picker.selectOption('2026-12');
+ await d.locator('.kr-tabs').getByText('전체',{exact:true}).click();
+ await expect(d.locator('.kr-partial')).toContainText('628편');
+ await expect(d.locator('.kr-hour-report')).toBeVisible();
+ expect(mtdReads).toBe(1);
+});
+
+test('after 03:00 KST a failed first close read is retryable and never reports a future opening',async({page})=>{
+ const now='2026-08-31T02:59:30+09:00';
+ await page.clock.install({time:new Date(now)});
+ await page.route('**/api/**',r=>r.request().url().includes('/summary')?
+  r.fulfill({json:{...SUMMARY_FIXTURE,generatedAt:new Date(now).toISOString()}}):r.fulfill({status:503,json:{status:'UNAVAILABLE'}}));
+ await page.goto('/ko?date=2026-08-31');
+ const card=page.locator('.k-home .ac-notice');
+ await expect(card).toContainText('오전 3시');
+ await page.clock.fastForward(32000);
+ await expect(card).toContainText('불러오지 못했어요');
+ await card.click();
+ const d=page.locator('dialog.kr-modal[open]');
+ await d.locator('.kr-option').first().click();
+ await expect(d).not.toContainText('오전 3시');
+ await expect(d.getByText('다시 확인',{exact:true}).first()).toBeVisible();
+});
