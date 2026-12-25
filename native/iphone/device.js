@@ -9,7 +9,7 @@
   const style=document.createElement('style');
   style.textContent=`
    .guide-install,.install-app-button,#wait-settings,.airport-duty-free-exchange,.k-exchange,
-   [data-work="brief"],.transfer-forecast,.glance-transfers,.glance-passenger-sum,
+   [data-work="brief"],.transfer-forecast,.airport-sum-formula,.glance-transfers,.glance-passenger-sum,
    [data-testid="airport-sum-total"],[data-testid="tomorrow-transfer-status"]{display:none!important}
    html:not([data-koretail-app-content="ready"]) :is(.k-metrics>button:nth-child(2):not(:last-child),
      .kt-hero-comparison tr>:nth-child(2):not(:last-child),.kt-hero-comparison .airport-focus-shell,

@@ -501,6 +501,10 @@ approvedCanonicalPatches['app/api/live/summary/route.ts'].unshift(
   ["  // Keep the standby aggregate independently verifiable without replacing the official display.\n  const standby = dayRelation === 'TODAY' && hasOfficialSchedule && partialSchedule.length > 0 && partialSchedule.length <= 2000\n    ? summarizeScheduledBriefing(partialSchedule, serviceDate, lookupAirline) : null;\n", ''],
   ["      ...(standby?.scheduled.length ? { standbySchedule: standby } : {}),\n", ''],
 );
+// Reverse only the iPhone visibility branches. Preserve every existing web hash.
+const iphoneScopePatches = JSON.parse(readFileSync('tests/fixtures/iphone-source-scope-patches.json','utf8'));
+assert.deepEqual(Object.keys(iphoneScopePatches),['app/live-signals.tsx','app/site-usage-guide.tsx']);
+for(const [file,patches] of Object.entries(iphoneScopePatches))approvedCanonicalPatches[file].unshift(...patches);
 function protectedUiBytes(file){
  const bytes=readFileSync(file);if(!approvedCanonicalPatches[file])return bytes;
  let source=bytes.toString('utf8');

@@ -1,4 +1,10 @@
-# App Store 준비 인계 — 2026-10-08 KST
+# 코리테일 iPhone 출시 준비
+
+현재 앱은 [native/iphone](../../native/iphone/README.md)의 공항 근무 앱입니다. [등록 문구·심사 동선](iphone-ko.json)과 [개인정보·지원 페이지 게시 절차](web-documents-release-ko.md)를 사용합니다. 아래 여행 기록 전용 문서와 사진은 이전 시안의 기록입니다.
+
+---
+
+## 이전 여행 기록 앱 준비 인계 — 2026-10-08 KST
 
 검토용 초안이다. 시작 main은 `bf9362466145c2f2e047b8c74daedac6fbd72e54`이며 기존 여행 기록·아이콘 검증을 재사용했다. iOS 서명 빌드, TestFlight, 실기기 검증, App Store 제출·공개는 완료하지 않았다.
 
