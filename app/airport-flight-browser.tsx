@@ -1,4 +1,5 @@
 'use client';
+import {useFlightSearchUsage} from './use-flight-search-usage';
 import {trackAction} from '../lib/personal-analytics';
 import {displayDate} from '../lib/display-date';
 import {useMemo, useState} from 'react';
@@ -51,6 +52,7 @@ function FlightHour({hour, flights, lang, testId}: {hour: string; flights: reado
 
 export function AirportFlightBrowser({flights, lang, testId}: {flights: readonly MapFlight[]; lang: Lang; testId: string}) {
   const [open, setOpen] = useState(false);
+  const usage=useFlightSearchUsage();
   const [query, setQuery] = useState('');
   const c = copy[lang];
   const groups = useMemo(() => {
@@ -64,14 +66,17 @@ export function AirportFlightBrowser({flights, lang, testId}: {flights: readonly
     return [...hours.entries()].sort(([a],[b]) => a.localeCompare(b));
   }, [flights, query, lang]);
   const found = groups.reduce((sum, [, rows]) => sum + rows.length, 0);
+  const searchMatch=flights.length ? found>0 : null;
   return <details className="airport-flight-browser" data-testid={testId} open={open} onToggle={event => {
     if (event.currentTarget.open && !open) trackAction('flight_list');
     setOpen(event.currentTarget.open);
   }}>
     <summary>{c.open} <span data-disclosure-meta>({flights.length})</span></summary>
     {open && <>
-      <label className="airport-flight-search">{c.search}<input type="search" value={query} onChange={event => {
-        if (!query.trim() && event.target.value.trim()) trackAction('flight_search');
+      <label className="airport-flight-search">{c.search}<input type="search" value={query} onBlur={()=>usage?.finish(searchMatch)}
+        onKeyDown={event=>{if(event.key==='Enter') usage?.finish(searchMatch,event.nativeEvent.isComposing || event.nativeEvent.keyCode===229);}}
+        onChange={event => {
+        usage?.edit(Boolean(query.trim()),Boolean(event.target.value.trim()));
         setQuery(event.target.value);
       }} /></label>
       <p className="prep-note" role="status">{found} / {flights.length}</p>
