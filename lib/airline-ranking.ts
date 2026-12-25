@@ -150,6 +150,6 @@ export function summarizeAirlineRanking(rows: AirlineRankingFlightRow[], lookup:
   }
   return {
     all: rank(rows, lookup, limit),
-    byTerminal: Object.fromEntries([...byTerminal.entries()].sort().map(([terminal, list]) => [terminal, rank(list, lookup, limit)])),
+    byTerminal: Object.fromEntries([...byTerminal.entries()].sort(([a],[b]) => a < b ? -1 : a > b ? 1 : 0).map(([terminal, list]) => [terminal, rank(list, lookup, limit)])),
   };
 }

@@ -12,6 +12,7 @@ import {
   type Brief,
   type Forecast,
   type CloseScope,
+  type CloseDay,
 } from '../lib/airport-close';
 import { type IntegrationReply,completeMonth,integrationDates,monthLabel,passengerBreakdown,closePair,dayCounts,monthCounts,partialMetrics,dayWindow,monthWindow,compare,topRoute,changeLabel,percent,closeText,reportDetail,display,locations,units } from '../lib/close-window';
 import { previousFlightMonth,type AirportFlightMonth } from '../lib/airport-monthly-metrics';
@@ -23,12 +24,12 @@ import {useAnalyticsConsent} from './analytics-consent';
 import { InkStar } from './ink-star';
 import { tracking } from '../lib/close-zones';
 import {readStoredJson} from '../lib/read-stored-json';
-import { shiftKstDay } from '../lib/kst';
+import { kstNowIsoOf, shiftKstDay } from '../lib/kst';
 
 const label = (scope: CloseScope) => (scope === 'all' ? '전체' : scope);
 const endpoint = '/api/live/airport-close';
 // Only public report reads. Keep a pending request alive across quick tab changes.
-// A settled response is owned by its hook, never shared across dates or retries.
+// A manual retry skips the prefetch and the browser's cached response.
 const pending=new Map<string,Promise<unknown>>();
 function reportRead<T>(path:string,day:string,retry=false){
  const key=day+'/'+path;
@@ -48,10 +49,15 @@ export function primeClose(){
  early={day,expires:Date.now()+10000,task};
  void task.catch(()=>{if(early?.task===task)early=undefined});
 }
-async function load<T extends Brief | Forecast>(path: string, day: string, signal: AbortSignal) {
-  const primed=path===endpoint&&early?.day===day&&early.expires>Date.now()?early.task:null;
-  if(path===endpoint)early=undefined;
-  const value = await (primed??reportRead<T>(path,day)) as T;
+async function load<T extends Brief | Forecast>(path: string, day: string, signal: AbortSignal, force=false) {
+  const primed=!force&&path===endpoint&&early?.day===day&&early.expires>Date.now()?early.task:null;
+  // Hydration can mount the same home card twice, even after a fast response.
+  // Keep the initial task for that handoff only. Never extend it on reuse.
+  if(path===endpoint&&early){
+    if(primed)early.expires=Math.min(early.expires,Date.now()+2000);
+    else early=undefined;
+  }
+  const value = await (primed??reportRead<T>(path,day,force)) as T;
   if(signal.aborted)throw Error("cancelled");
   if (value.day !== day || !Array.isArray(value.days) || value.days.length !== 3) throw Error('not-ready');
   return value;
@@ -65,7 +71,10 @@ function useBrief(today: string, open: boolean) {
   const recentHours=useRef({key:'',expires:0});
   const [hoursVersion, setHoursVersion] = useState(0);
   const day = shiftKstDay(today, -1);
-  const reload = () => setVersion((v) => v + 1);
+  const manualDay=useRef('');
+  const checkedOnce=useRef('');
+  const refresh = () => setVersion((v) => v + 1);
+  const reload = () => {manualDay.current=day;refresh()};
   const retryHours = () => setHoursVersion((v) => v + 1);
   useEffect(() => {
     const controller = new AbortController();
@@ -75,13 +84,13 @@ function useBrief(today: string, open: boolean) {
     function schedule(ms: number) {
       expires = Date.now() + ms;
       timer = window.setTimeout(() => {
-        if (!document.hidden) reload();
+        if (!document.hidden) refresh();
       }, ms);
     }
     const wake = (e: Event) => {
       if (!document.hidden && expires && (Date.now() >= expires || e.type === 'online')) {
         expires = 0;
-        reload();
+        refresh();
       }
     };
     document.addEventListener('visibilitychange', wake);
@@ -112,16 +121,23 @@ function useBrief(today: string, open: boolean) {
       }, 12000);
       signal.addEventListener('abort', () => window.clearTimeout(timeout), { once: true });
       const cached=version===0 && lastBrief?.value.day===day && lastBrief.expires>Date.now()?lastBrief.value:null;
-      const request=cached?Promise.resolve(cached):load<Brief>(endpoint,day,signal);
+      const force=manualDay.current===day;
+      manualDay.current='';
+      const request=cached?Promise.resolve(cached):load<Brief>(endpoint,day,signal,force);
       request
         .then((result) => {
           if (signal.aborted) return;
           if (Date.now() >= clock.next || result.days.some((d, i) => d.day !== clock.keys[i]))
             throw Error('stale');
-          setData(result);
           const complete = result.days.every(settledCloseDay);
+          // One quick recovery just after the 30s partial cache expires, then
+          // return to the normal interval. Never poll when the tab is hidden.
+          const missing=!result.days[0].flights&&!result.days[0].assigned;
+          const recheck=missing&&checkedOnce.current!==day;
+          checkedOnce.current=missing?day:'';
+          setData(result);
           if(!cached)lastBrief=complete?{value:result,expires:Math.min(clock.next,Date.now()+60000)}:undefined;
-          schedule(Math.min(complete ? 3600000 : 300000, Math.max(100, clock.next - Date.now() + 100)));
+          schedule(Math.min(complete ? 3600000 : recheck ? 32000 : 300000, Math.max(100, clock.next - Date.now() + 100)));
         })
         .catch(() => {
           if (!signal.aborted) {
@@ -188,10 +204,20 @@ function RouteLead({route}:{route:NonNullable<ReturnType<typeof topRoute>>}){
  </span></span>;
 }
 
+function unavailable(day?:CloseDay) {
+  if(day?.issue==='invalid')return '출발편 집계에 오류가 있어요';
+  if(day?.issue==='incomplete')return '전일 마감 수집이 끝나지 않았어요';
+  return '전일 출발편 자료가 없어요';
+}
+function lastCollection(stamp?:string) {
+  if(!stamp||!Number.isFinite(Date.parse(stamp)))return null;
+  const kst=kstNowIsoOf(stamp);
+  return '마지막 수집 '+shortDate(kst.slice(0,10))+' '+kst.slice(11,16);
+}
 function Lead({ home }: { home: ReturnType<typeof flightLines> }) {
   const { title, details } = closeHeadline(home);
-  if (home.result.now === null) return <>하루 출발편을 집계하고 있어요</>;
-  if (!title) return <>출발편 {count(home.result.now)}편　전일 자료 확인 중</>;
+  if (home.result.now === null) return null;
+  if (!title) return <>비교일 자료가 없어요</>;
   return (
     <>
       <span className="ac-headline">
@@ -413,6 +439,9 @@ export function AirportClose({scope,today,prepared}:{scope:CloseScope;today:stri
  const excluded=ready?.days.slice(0,2).flatMap(d=>d.assigned?[shortDate(d.day)+' 미배정 '+count(d.assigned.excluded)+'편 제외']:[]).join(' · ');
  const route=ready?topRoute(ready.days,scope):null;
  const home=ready?flightLines(ready,scope):null;
+ const emptyDay=ready&&!ready.days[0].flights?ready.days[0]:null;
+ const lastRead=lastCollection(emptyDay?.retrievedAt);
+ const dailyIssue=failed?'전일 마감을 불러오지 못했어요':unavailable(emptyDay??undefined);
  const month=useMonths(today,reading&&!daily?period:null,prepared);
  const pair=closePair(today,period);
  const mtd=period===current,first=today.endsWith('-01');
@@ -447,7 +476,7 @@ export function AirportClose({scope,today,prepared}:{scope:CloseScope;today:stri
  const caption=integration?'T2 대한항공·아시아나 통합 변화':daily?longDate(day):periodTitle+' · 일평균';
  const detail=stats&&report?reportDetail(stats):null;
  const lines=stats&&detail?closeText(stats,caption+' · '+(integration?afterName+' '+after+' 일평균':label(tab))+' · '+reference,!daily,detail,scopeNote):[];
- const missing=metrics.length?(metrics[0].delta===null?'비교일 출발편 확인 중':metrics.length<3?'구역별 배정 확인 중':'목적지별 증감 확인 중'):'출발편 집계 확인 중';
+ const missing=metrics.length?(metrics[0].delta===null?'비교일 출발편 확인 중':metrics.length<3?'구역별 배정 확인 중':'목적지별 증감 확인 중'):daily&&ready?dailyIssue:'출발편 집계 확인 중';
  if(report&&!stats&&canReport){
   lines.push(caption+' · '+label(scopeTab)+' · '+reference,
    ...metrics.map(r=>[r.name,units(r.now),r.label,r.rate==='—'?'':'('+r.rate+')'].filter(Boolean).join('\u00a0')),missing);
@@ -481,8 +510,8 @@ export function AirportClose({scope,today,prepared}:{scope:CloseScope;today:stri
  return <>
   <button ref={card} type="button" className="ac-notice" aria-haspopup="dialog" onClick={()=>{if(!open){trackFeature('airport_close','open');setTab(scope);setView('choose')}}}>
    <span className="ac-first"><span className="inktitle"><InkStar/>공항 마감 리포트</span><span className="ac-action">전일 · 월별</span></span>
-   <span className="ac-summary" key={scope}>{route?<RouteLead route={route}/>:home?<Lead home={home}/>:data?.waiting?'전일 마감은 오전 3시에 열려요':failed?'전일 마감을 불러오지 못했어요':'전일 마감 확인 중'}</span>
-   <span className="ac-meta"><span>{shortDate(day)} · {label(scope)}{route?' · 전일 대비':''}</span>{home?.result.now!=null&&<span>{excluded?'배정 확인':'총'} {count(home.result.now)}편</span>}</span>
+   <span className="ac-summary" key={scope}>{route?<RouteLead route={route}/>:home?.result.now!=null?<Lead home={home}/>:data?.waiting?'전일 마감은 오전 3시에 열려요':ready||failed?dailyIssue:'전일 마감 확인 중'}</span>
+   <span className="ac-meta"><span>{shortDate(day)} · {label(scope)}{route?' · 전일 대비':''}</span>{home?.result.now!=null?<span className="ac-move">{excluded?'배정 확인':'총'} {count(home.result.now)}편</span>:lastRead&&<span className="ac-move">{lastRead}</span>}</span>
    <span className="ac-explore">노선별 증감과 시간대별 여객 보기<GlanceIcon name="right" size={16}/></span>
   </button>
   <dialog className="kr-modal" ref={dialog} data-sheet={view==='choose'} aria-label="공항 마감 리포트" onKeyDown={e=>{
@@ -515,12 +544,14 @@ export function AirportClose({scope,today,prepared}:{scope:CloseScope;today:stri
        </div>)}
        {metrics.length>1&&<p className="kr-fine">{scopeNote}</p>}
        <div className="kr-missing" role="status">{missing} <button onClick={daily?reload:month.retry}>다시 확인</button></div>
+       {daily&&lastRead&&<small>{lastRead}</small>}
        {asOf&&<small>마지막 집계 {new Date(asOf).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})}</small>}
       </section>
       {daily&&!report?passengerEntry:<section className="kr-card">{hourBlock}</section>}
       {report&&manual===text&&<textarea readOnly aria-label="복사할 보고 문구" value={text} onFocus={e=>e.target.select()}/>}
-     </>:!stats?<section className="kr-card" role="status">{daily&&data?.waiting?'오전 3시부터 전일 마감을 확인할 수 있어요.':(daily?failed:month.error)?'마감 자료를 불러오지 못했어요.':'마감 자료 확인 중'}
-      {!(daily?failed:month.error)&&<p>{daily?'전일과 비교일의 집계가 완료되면 표시해요.':(mtd||integration?'어제까지':'월말까지')+' 빠진 날짜가 있으면 비교를 보류해요.'}</p>}
+     </>:!stats?<section className="kr-card" role="status">{daily&&data?.waiting?'오전 3시부터 전일 마감을 확인할 수 있어요.':daily?dailyIssue:month.error?'마감 자료를 불러오지 못했어요.':'마감 자료 확인 중'}
+      {daily&&lastRead&&<p>{lastRead}</p>}
+      {!daily&&!month.error&&<p>{mtd||integration?'어제까지':'월말까지'} 빠진 날짜가 있으면 비교를 보류해요.</p>}
       {asOf&&<p>마지막 집계 {new Date(asOf).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})}</p>}
       {(daily?failed||ready:month.error||month.reply||month.review)&&<button onClick={daily?reload:month.retry}>다시 확인</button>}
       {(!daily||!data?.waiting)&&hourBlock}</section>

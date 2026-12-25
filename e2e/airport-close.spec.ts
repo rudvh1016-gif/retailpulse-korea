@@ -436,3 +436,87 @@ test('after 03:00 KST a failed first close read is retryable and never reports a
  await expect(d).not.toContainText('오전 3시');
  await expect(d.getByText('다시 확인',{exact:true}).first()).toBeVisible();
 });
+
+
+test('12/24 assigned-only close survives legacy rows without destination matrices on the home card and in the report', async ({page}) => {
+  await page.clock.setFixedTime(new Date('2026-12-25T20:50:00+09:00'));
+  const flights=(a:number,b:number,east:number,west:number)=>({
+    T1:{total:a,east:87,west:93,countries:null}, T2:{total:b,east,west,countries:null},
+  });
+  const days=[
+    {day:'2026-12-24',flights:null,assigned:{flights:flights(312,262,124,155),excluded:1}},
+    {day:'2026-12-23',flights:flights(314,263,131,151)},
+    {day:'2026-12-17',flights:null,issue:'missing'},
+  ];
+  let reads=0;
+  await page.route('**/api/**',r=>{
+    const u=new URL(r.request().url());
+    if(u.pathname.endsWith('/summary'))return r.fulfill({json:{...SUMMARY_FIXTURE,todayKst:"2026-12-25",serviceDateKst:"2026-12-25",generatedAt:"2026-12-25T11:50:00Z"}});
+    if(u.pathname.endsWith('/airport-close')&&!u.search){
+      reads++;
+      return r.fulfill({json:{day:days[0].day,days,waiting:false}});
+    }
+    return r.fulfill({json:{status:'UNAVAILABLE'}});
+  });
+  await page.goto('/ko?terminal=T2&date=2026-12-25');
+  const card=page.locator('.k-home .ac-notice');
+  const tabs=page.locator('.k-home .k-tabs');
+  for(const width of [390,320]){
+    await page.setViewportSize({width,height:844});
+    const theme=width===320?'dark':'light';
+    await page.evaluate(mode=>window.dispatchEvent(new CustomEvent('kt-appearance',{detail:mode})),theme);
+    await expect(page.locator('html')).toHaveAttribute('data-theme',theme);
+    for(const [name,total,delta] of [['전체','574','3'],['T1','312','2'],['T2','262','1']]){
+      await tabs.getByRole('button',{name,exact:true}).click();
+      await expect(card).toContainText('배정 확인 '+total+'편');
+      await expect(card).toContainText(delta+'편 감소');
+      await expect(card).not.toContainText('집계하고 있어요');
+      expect(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&
+        [...el.querySelectorAll('.ac-move')].every(m=>m.getClientRects().length===1))).toBe(true);
+    }
+  }
+  await expect(card).toContainText('동편과 중앙 7편 감소');
+  await expect(card).toContainText('서편과 중앙 4편 증가');
+  await card.click();
+  const d=page.locator('dialog.kr-modal[open]');
+  await d.locator('.kr-option').first().click();
+  await expect(d.locator('.kr-partial')).toContainText('262편');
+  await expect(d).toContainText('미배정 1편 제외');
+  await expect(d).not.toContainText('중국행');
+  expect(reads).toBe(1);
+});
+
+test('an unavailable close identifies the reason, retries once after cache expiry, and recovers without a reload',async({page})=>{
+  await page.clock.install({time:new Date('2026-12-25T20:50:00+09:00')});
+  let reads=0;
+  const flight={total:262,east:124,west:155,countries:null};
+  await page.route('**/api/**',r=>{
+    const u=new URL(r.request().url());
+    if(u.pathname.endsWith('/summary'))return r.fulfill({json:{...SUMMARY_FIXTURE,todayKst:"2026-12-25",serviceDateKst:"2026-12-25",generatedAt:"2026-12-25T11:50:00Z"}});
+    if(u.pathname.endsWith('/airport-close')&&!u.search){
+      reads++;
+      const days=['2026-12-24','2026-12-23','2026-12-17'].map((day,index)=>index||reads>2
+        ?{day,flights:{T1:flight,T2:flight}}
+        :{day,flights:null,issue:reads===1?'incomplete':'invalid',retrievedAt:'2026-12-24T13:16:00Z'});
+      return r.fulfill({json:{day:days[0].day,days,waiting:false}});
+    }
+    return r.fulfill({json:{status:'UNAVAILABLE'}});
+  });
+  await page.goto('/ko?terminal=T2&date=2026-12-25');
+  const card=page.locator('.k-home .ac-notice');
+  await expect(card).toContainText('전일 마감 수집이 끝나지 않았어요');
+  await expect(card).toContainText('마지막 수집 12/24 22:16');
+  await expect(card).not.toContainText('감소');
+  await page.clock.fastForward(33000);
+  await expect(card).toContainText('출발편 집계에 오류가 있어요');
+  await page.clock.fastForward(35000);
+  expect(reads).toBe(2);
+  await card.click();
+  const d=page.locator('dialog.kr-modal[open]');
+  await d.locator('.kr-option').first().click();
+  await expect(d).toContainText('출발편 집계에 오류가 있어요');
+  await d.getByText('다시 확인',{exact:true}).first().click();
+  await expect(d.locator('.kr-partial')).toContainText('262편');
+  await expect(card).toContainText('총 262편');
+  expect(reads).toBe(3);
+});

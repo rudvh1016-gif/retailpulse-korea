@@ -9,7 +9,13 @@ export type Building = Exclude<CloseScope, 'all'>;
 type Count = number | null;
 export type Flights = { total: number; countries: Record<string, number> | null; east: Count; west: Count; zones?: Zones };
 export type Pair<T> = Record<Building, T | null>;
-export type CloseDay = { day: string; flights: Pair<Flights> | null; assigned?: {flights:Pair<Flights>; excluded:number} };
+export type CloseDay = {
+  day: string;
+  flights: Pair<Flights> | null;
+  assigned?: {flights:Pair<Flights>; excluded:number};
+  issue?: 'missing'|'incomplete'|'invalid';
+  retrievedAt?: string;
+};
 export type Brief = { day: string; waiting: boolean; days: CloseDay[] };
 export type Forecast = { day: string; days: Pair<number[]>[]; month?:MonthReview; baseline?:string };
 export const countries = {

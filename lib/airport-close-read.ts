@@ -36,11 +36,18 @@ function terminal(p: DayProfile, building: Building): Flights {
     west: known ? sides[1] + sides[2] : null,
   };
 }
-function breakdown(day: string, payload?: string): Omit<CloseDay,'day'> | null {
-  if (!payload) return null;
+// The collector and the API must agree on what can be shown after the close.
+export function closeDayFromPayload(day: string, payload?: string): CloseDay {
+  if (payload == null) return {day,flights:null,issue:'missing'};
+  const invalid:CloseDay={day,flights:null,issue:'invalid'};
   try {
-    const p = profileOf(JSON.parse(payload));
-    if (!p || p.day !== day || p.complete !== true || !valid(p.unknownBuilding) || !valid(p.cancelled)) return null;
+    const stored=JSON.parse(payload);
+    const p = profileOf(stored);
+    if (!p || p.day !== day) return invalid;
+    const stamp=stored.all?.retrievedAt??stored.retrievedAt;
+    const meta=typeof stamp==='string' && Number.isFinite(Date.parse(stamp))?{day,retrievedAt:stamp}:{day};
+    if (p.complete===false) return {...meta,flights:null,issue:'incomplete'};
+    if (p.complete !== true || !valid(p.unknownBuilding) || !valid(p.cancelled)) return {...invalid,...meta};
     for (const a of [p.T1, p.CONCOURSE, p.T2]) {
       if (
         !a ||
@@ -51,14 +58,14 @@ function breakdown(day: string, payload?: string): Omit<CloseDay,'day'> | null {
         !a.hours.every(valid) ||
         sum(a.hours) !== a.total
       )
-        return null;
+        return {...invalid,...meta};
     }
     const flights={ T1: terminal(p, 'T1'), T2: terminal(p, 'T2') };
     // Keep legacy totals unavailable when a terminal is unknown. Only an
     // explicitly labelled assigned-only view may use this separate series.
-    return p.unknownBuilding ? {flights:null,assigned:{flights,excluded:p.unknownBuilding}} : {flights};
+    return p.unknownBuilding ? {...meta,flights:null,assigned:{flights,excluded:p.unknownBuilding}} : {...meta,flights};
   } catch {
-    return null;
+    return invalid;
   }
 }
 export const closeSQL = 'SELECT day, payload FROM airport_daily_composition WHERE day IN (?,?,?) LIMIT 3';
@@ -69,7 +76,7 @@ export async function readBrief(db: Reader, keys: string[]): Promise<Brief> {
     .all<{ day: string; payload: string }>();
   if (!data.success || !data.results) throw new Error('BRIEF_UNAVAILABLE');
   const stored = data.results;
-  const days = keys.map((day) => ({ day, ...(breakdown(day, stored.find((row) => row.day === day)?.payload) ?? {flights:null}) }));
+  const days = keys.map(day=>closeDayFromPayload(day, stored.find(row=>row.day===day)?.payload));
   return { day: keys[0], waiting: false, days };
 }
 type Hour = {
