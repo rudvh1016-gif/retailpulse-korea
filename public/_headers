@@ -74,14 +74,6 @@
   X-Content-Type-Options: nosniff
   X-Robots-Tag: noindex, nofollow
 
-# Keep Android policy and private feedback instructions accessible without scripts.
-/android/privacy*
-  Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
-  X-Content-Type-Options: nosniff
-  X-Frame-Options: DENY
-  Referrer-Policy: no-referrer
-  Cache-Control: no-store, no-transform
-
 # The owner-approved shopping report is a manually curated static document.
 # It has no provider calls, collector, D1 writes, or runtime data service.
 /shopping-report/*
