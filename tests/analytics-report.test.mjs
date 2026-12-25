@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {features,actions} from '../lib/feature-catalog.ts';
-import {panels,uses,featureRows,parseEvents,namedRows} from '../tools/analytics/model.mjs';
+import {usageChecks,panels,uses,featureRows,parseEvents,namedRows} from '../tools/analytics/model.mjs';
 
 test('the report covers every time and action event, with unique Korean labels',()=>{
   for(const [labels,keys] of [[panels,features],[uses,actions]]) {
@@ -84,4 +84,19 @@ test('airport close report separates repeated openings and GA4 total users',()=>
  assert.equal(row.label,'공항 마감 리포트');
  assert.equal(row.users,2);
  assert.equal(row.count,5);
+});
+
+test('search outcomes preserve missing and zero, briefing counts stay separate',()=>{
+  const rows=[{key:'kt_use_flight_match',eventCount:8},{key:'shift_open',eventCount:5,totalUsers:2}];
+  const partial=usageChecks(rows);
+  assert.equal(partial.emptyRate,null);
+  assert.equal(partial.visible,undefined);
+  assert.match(partial.briefingNote,/동의/);
+  const zero={key:'kt_use_flight_empty',eventCount:0};
+  assert.equal(usageChecks([...rows,zero]).emptyRate,0);
+  const full=usageChecks([...rows,{...zero,eventCount:2},{key:'kt_open_briefing',eventCount:3,totalUsers:1}]);
+  assert.equal(full.emptyRate,0.2);
+  assert.equal(full.panel.totalUsers,2);
+  assert.equal(full.visible.eventCount,3);
+  assert.equal(full.visible.totalUsers,1);
 });

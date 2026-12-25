@@ -15,6 +15,7 @@ export const uses = {
   country_quick_find:'변동이 큰 목적지 선택',zone_window:'출발 구역 시간대 변경',
   close_seen:'마감 카드 노출',close_daily:'전일 마감 열기',close_monthly:'월별 마감 열기',close_t2:'T2 통합 변화 열기',
   close_hours:'마감 시간대별 여객 열기',close_text:'마감 보고 문구 보기',close_copy:'마감 보고 문구 복사 성공',
+  flight_match:'항공편 검색 결과 있음',flight_empty:'항공편 검색 결과 없음',
 };
 export const shift = {
   shift_airport_view:'공항현황 바로가기 노출',shift_airport_click:'바로가기 누름',shift_from_airport:'공항현황에서 도착',
@@ -125,4 +126,18 @@ export function parseEvents(text) {
   if (index.totalUsers<0) warnings.push('총 사용자 열이 없어 사람 수는 확인할 수 없습니다.');
   if (index.eventValue<0) warnings.push('평균 시간을 보려면 GA4 탐색에 이벤트 값을 추가해 주세요.');
   return {events:[...events.values()],period,warnings};
+}
+
+export function usageChecks(events=[]) {
+  const get=key=>events.find(row=>row.key===key);
+  const panel=get('shift_open'), visible=get('kt_open_briefing');
+  const match=get('kt_use_flight_match')?.eventCount;
+  const empty=get('kt_use_flight_empty')?.eventCount;
+  const classified=finite(match)&&finite(empty)?match+empty:null;
+  return {
+    panel,visible,classified,emptyRate:ratio(empty,classified),
+    briefingNote:!finite(panel?.eventCount)||!finite(visible?.eventCount)
+      ? '일부 기록을 확인할 수 없어요. 별도 동의 여부와 두 기록의 수집 상태를 확인하세요.'
+      : '두 횟수는 겹칠 수 있어요. 차이를 누락 인원으로 계산하지 않습니다.',
+  };
 }

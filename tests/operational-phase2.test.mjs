@@ -501,6 +501,13 @@ approvedCanonicalPatches['app/api/live/summary/route.ts'].unshift(
   ["  // Keep the standby aggregate independently verifiable without replacing the official display.\n  const standby = dayRelation === 'TODAY' && hasOfficialSchedule && partialSchedule.length > 0 && partialSchedule.length <= 2000\n    ? summarizeScheduledBriefing(partialSchedule, serviceDate, lookupAirline) : null;\n", ''],
   ["      ...(standby?.scheduled.length ? { standbySchedule: standby } : {}),\n", ''],
 );
+// Flight search analytics only. Restore the prior handlers before checking the locked markup.
+approvedCanonicalPatches["app/airport-live-signals.tsx"].unshift(
+  ["import {useFlightSearchUsage} from './use-flight-search-usage';\n",""],
+  ["  const usage=useFlightSearchUsage();\n",""],
+  ["  const searchMatch=scoped.length>0 ? true : (!flights.length || loaded?.truncated || fallback) ? null : false;\n",""],
+  ["        <input type=\"search\" value={query} placeholder={flightBoardText.hint[lang]} onBlur={()=>usage?.finish(searchMatch)}\n        onKeyDown={event=>{if(event.key==='Enter') usage?.finish(searchMatch,event.nativeEvent.isComposing || event.nativeEvent.keyCode===229);}}\n        onChange={(event) => { usage?.edit(Boolean(query.trim()),Boolean(event.target.value.trim())); setQuery(event.target.value); setVisibleCount(10); }} />\n","        <input type=\"search\" value={query} placeholder={flightBoardText.hint[lang]} onChange={(event) => { if (!query.trim() && event.target.value.trim()) trackAction('flight_search'); setQuery(event.target.value); setVisibleCount(10); }} />\n"],
+);
 function protectedUiBytes(file){
  const bytes=readFileSync(file);if(!approvedCanonicalPatches[file])return bytes;
  let source=bytes.toString('utf8');
