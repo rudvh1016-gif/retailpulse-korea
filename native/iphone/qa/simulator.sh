@@ -14,7 +14,11 @@ choices = sorted((tuple(map(int, re.findall(r"\d+", runtime.split("iOS-")[-1])))
                  if re.fullmatch(r"iPhone (16|17|18) Pro Max", phone["name"]))
 if not choices:
     sys.exit("Missing large iPhone runtime")
-for version, name, device in (choices[::-1]*2)[:2]:
+# Exercise a supported previous OS on the same 6.9-inch display size. If
+# unavailable or the cold boot fails, try the newest installed runtime.
+previous = [entry for entry in choices if entry[0][0] == 18]
+attempts = [previous[-1], choices[-1]] if previous and previous[-1] != choices[-1] else (choices[::-1]*2)[:2]
+for version, name, device in attempts:
     print(name, version, file=sys.stderr)
     try:
         subprocess.run(["xcrun","simctl","bootstatus",device,"-b"],stdout=sys.stderr,timeout=480,check=True)
