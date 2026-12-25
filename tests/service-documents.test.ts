@@ -1,8 +1,19 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { GET as privacy } from '../app/privacy/route';
 import { GET as support } from '../app/support/route';
 import { serviceDocument } from '../lib/service-documents';
+
+test('the Android policy is reachable from the generic privacy page and offers private feedback', async () => {
+  const webPolicy = await (await privacy()).text();
+  assert.ok(webPolicy.includes('href="/android/privacy.html"'));
+  const androidPolicy = await readFile('public/android/privacy.html', 'utf8');
+  assert.match(androidPolicy, /<h1>코리테일 Android 개인정보처리방침<\/h1>/);
+  assert.match(androidPolicy, /id="feedback"/);
+  assert.match(androidPolicy, /href="mailto:[^"]+"/);
+  assert.doesNotMatch(androidPolicy, /<script|<iframe|<form/i);
+});
 
 test('both public paths work without scripts, accounts or runtime bindings', async () => {
   for (const [route, other] of [[privacy, 'support'], [support, 'privacy']] as const) {
