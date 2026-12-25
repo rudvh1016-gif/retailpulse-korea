@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
-pkg=com.koretaildata.worker.candidate
+apk_dir=native/worker/android/app/build/outputs/apk/debug
+pkg=$(jq -er '.applicationId | select(type == "string" and length > 0)' "$apk_dir/output-metadata.json")
 mkdir -p device-screens
 adb shell wm size 1080x1920
 adb shell wm density 420
@@ -18,7 +19,7 @@ for attempt in $(seq 1 60); do
   sleep 1
 done
 adb shell input keyevent KEYCODE_HOME
-adb install -r native/worker/android/app/build/outputs/apk/debug/app-debug.apk
+adb install -r "$apk_dir/app-debug.apk"
 adb shell am start -W -n "$pkg/com.koretaildata.worker.BriefingActivity"
 adb forward tcp:9222 localabstract:chrome_devtools_remote
 if ! timeout 520 node native/worker/android/qa/mobile-site.cjs; then

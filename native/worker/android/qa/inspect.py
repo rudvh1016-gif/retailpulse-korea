@@ -6,7 +6,7 @@ import zipfile
 bundle, manifest = map(Path, sys.argv[1:])
 root = ET.parse(manifest).getroot()
 ns = '{http://schemas.android.com/apk/res/android}'
-assert root.attrib['package'] == 'com.koretaildata.worker.candidate'
+assert root.attrib['package'] == 'com.koretaildata.android'
 assert root.attrib[ns+'versionCode'] == '1' and root.attrib[ns+'versionName'] == '1.0'
 sdk = root.find('uses-sdk')
 assert int(sdk.attrib[ns+'targetSdkVersion']) >= 36 and sdk.attrib[ns+'minSdkVersion'] == '26'

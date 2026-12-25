@@ -99,9 +99,9 @@ async function run(){
   await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
   await page.getByTestId('shift-count').evaluate(e=>window.scrollTo({top:window.scrollY+e.getBoundingClientRect().top-innerHeight*0.36,behavior:'instant'}));
   await capture(page,'briefing');
-  const passengerPeak = page.locator('.shift-peak').filter({hasText: '가장 붐빌 시간'}).first();
-  await passengerPeak.locator('strong').waitFor();
-  await passengerPeak.evaluate(e => e.scrollIntoView({behavior: 'instant', block: 'center'}));
+  const departurePeak = page.locator('.shift-peak').filter({hasText: '출발편 최다 시간'}).first();
+  await departurePeak.locator('strong').waitFor();
+  await departurePeak.evaluate(e => e.scrollIntoView({behavior: 'instant', block: 'center'}));
   await capture(page,'peak');
   await page.goBack({waitUntil:'domcontentloaded'});
   await page.locator('#airport-insight-tab-briefing').waitFor();
