@@ -319,10 +319,13 @@ test('MTD keeps daily averages and T2 integration keeps hours when route evidenc
    scopes:{T1:{total:n*avg},T2:{total:n*avg}}};
  };
  const forecast={day:'2026-12-21',days:[{T2:[12,6,6,6,6,6],T1:[1,1,1,1,1,1]},{T2:[10,6,6,6,6,6],T1:[2,2,2,2,2,2]}]};
+ let months=0,hours=0;
  await page.route('**/api/**',r=>{
+  if(r.request().url().includes('/airport-months?'))months++;
+  if(r.request().url().includes('view=month-hours'))hours++;
   const u=new URL(r.request().url());
   if(u.pathname.endsWith('/summary'))return r.fulfill({json:{...SUMMARY_FIXTURE,todayKst:'2026-12-22',serviceDateKst:'2026-12-22',generatedAt:'2026-12-22T01:00:00.000Z'}});
-  if(u.pathname.endsWith('/airport-months'))return r.fulfill({json:{month:'2026-12',months:['2026-12','2026-11'],data:{months:[month('2026-12',21,314),month('2026-11',30,300)]}}});
+  if(u.pathname.endsWith('/airport-months'))return r.fulfill({json:{status:'READY',month:'2026-12',months:['2026-12','2026-11'],data:{months:[month('2026-12',21,314),month('2026-11',30,300)]}}});
   if(u.searchParams.get('view')==='month-hours')return r.fulfill({json:forecast});
   if(u.searchParams.get('view')==='t2-integration')return r.fulfill({json:{day:forecast.day,windows:[null,null],forecast,cohort:null}});
   return r.fulfill({json:{status:'UNAVAILABLE'}});
@@ -330,6 +333,7 @@ test('MTD keeps daily averages and T2 integration keeps hours when route evidenc
  await page.goto('/ko?date=2026-12-22');
  await page.locator('.k-home .ac-notice').click();
  const d=page.locator('dialog.kr-modal[open]');
+ await expect.poll(()=>months).toBe(1);
  await d.locator('.sand').click();
  await d.locator('.kr-tabs').getByText('T1',{exact:true}).click();
  await expect(d.locator('.kr-partial')).toContainText('314편');
@@ -340,4 +344,41 @@ test('MTD keeps daily averages and T2 integration keeps hours when route evidenc
  await expect(d.locator('.kr-hour-report')).toBeVisible();
  await expect(d.locator('.kr-partial')).not.toContainText('314편');
  await expect(d.locator('.kr-cta')).toBeEnabled();
+ await d.locator('.kr-back').click();
+ await d.locator('.sand').click();
+ await expect(d.locator('.kr-hour-report')).toBeVisible();
+ expect({months,hours}).toEqual({months:1,hours:1});
+});
+
+test('a missing terminal stays excluded on all three tabs and in copied text',async({page})=>{
+ await page.clock.setFixedTime(new Date(SUMMARY_FIXTURE.generatedAt));
+ await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async(s:string)=>document.body.dataset.copied=s}}));
+ const dates=['2026-08-30','2026-08-29','2026-08-23'];
+ const flight=(total:number)=>({total,east:total,west:0,countries:null,zones:{routes:{CN:[total,0,0]}}});
+ const days=dates.map((day,i)=>i?{day,flights:{T1:flight(314),T2:flight(263)}}:
+  {day,flights:null,assigned:{excluded:1,flights:{T1:flight(312),T2:flight(262)}}});
+ let release!:()=>void;
+ const hold=new Promise<void>(resolve=>release=resolve);
+ await page.route('**/api/**',async r=>{
+  const u=new URL(r.request().url());
+  if(u.pathname.endsWith('/summary'))return r.fulfill({json:SUMMARY_FIXTURE});
+  if(u.pathname.endsWith('/airport-close')&&!u.search){await hold;return r.fulfill({json:{day:dates[0],days,waiting:false}})}
+  return r.fulfill({json:{status:'UNAVAILABLE'}});
+ });
+ await page.goto('/ko?terminal=T1&date=2026-08-31');
+ await page.locator('.k-home .ac-notice').click();
+ const d=page.locator('dialog.kr-modal[open]');
+ await d.locator('.kr-option').first().click();
+ await expect(d.locator('.kr-loading')).toBeVisible();
+ await expect(d).not.toContainText('집계가 완료되면');
+ release();
+ for(const [scope,count] of [['전체','574편'],['T1','312편'],['T2','262편']]){
+  await d.locator('.kr-tabs').getByText(scope,{exact:true}).click();
+  await expect(d.locator('.kr-hero')).toContainText(count);
+  await expect(d).toContainText('미배정 1편 제외');
+  await d.locator('.kr-cta').click();
+  await d.locator('.kr-cta').click();
+  await expect(page.locator('body')).toHaveAttribute('data-copied',/미배정 1편 제외/);
+  await d.locator('.kr-back').click();
+ }
 });

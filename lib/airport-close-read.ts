@@ -36,11 +36,11 @@ function terminal(p: DayProfile, building: Building): Flights {
     west: known ? sides[1] + sides[2] : null,
   };
 }
-function flights(day: string, payload?: string): CloseDay['flights'] {
+function breakdown(day: string, payload?: string): Omit<CloseDay,'day'> | null {
   if (!payload) return null;
   try {
     const p = profileOf(JSON.parse(payload));
-    if (!p || p.day !== day || p.complete !== true || p.unknownBuilding !== 0 || !valid(p.cancelled)) return null;
+    if (!p || p.day !== day || p.complete !== true || !valid(p.unknownBuilding) || !valid(p.cancelled)) return null;
     for (const a of [p.T1, p.CONCOURSE, p.T2]) {
       if (
         !a ||
@@ -53,7 +53,10 @@ function flights(day: string, payload?: string): CloseDay['flights'] {
       )
         return null;
     }
-    return { T1: terminal(p, 'T1'), T2: terminal(p, 'T2') };
+    const flights={ T1: terminal(p, 'T1'), T2: terminal(p, 'T2') };
+    // Keep legacy totals unavailable when a terminal is unknown. Only an
+    // explicitly labelled assigned-only view may use this separate series.
+    return p.unknownBuilding ? {flights:null,assigned:{flights,excluded:p.unknownBuilding}} : {flights};
   } catch {
     return null;
   }
@@ -66,7 +69,7 @@ export async function readBrief(db: Reader, keys: string[]): Promise<Brief> {
     .all<{ day: string; payload: string }>();
   if (!data.success || !data.results) throw new Error('BRIEF_UNAVAILABLE');
   const stored = data.results;
-  const days = keys.map((day) => ({ day, flights: flights(day, stored.find((row) => row.day === day)?.payload) }));
+  const days = keys.map((day) => ({ day, ...(breakdown(day, stored.find((row) => row.day === day)?.payload) ?? {flights:null}) }));
   return { day: keys[0], waiting: false, days };
 }
 type Hour = {

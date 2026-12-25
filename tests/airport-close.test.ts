@@ -457,3 +457,26 @@ test('Batam departures resolve to Indonesia and retain the terminal matrix',()=>
  })),day,true);
  assert.equal(profile.zones?.T1?.routes.ID?.reduce((a,b)=>a+b,0),2);
 });
+
+test('a complete scan with an unassigned departure exposes labelled assigned data only',async()=>{
+ const {db,client,replace}=setup();
+ try{
+  const rows=['T1','T2','CONCOURSE',null].map((terminal,i)=>({
+   physicalFlightId:String(i),terminal,gate:['9','250','107',null][i],airportCode:'베이징/서우두',
+   scheduledAt:day+'T08:00:00+09:00',retrievedAt:day+'T09:00:00+09:00',status:'scheduled'
+  }));
+  const profile=dailyFlightProfile(rows,day,true);
+  replace(JSON.stringify({profile}));
+  const result=(await readBrief(client,keys)).days[0];
+  assert.equal(result.flights,null);
+  assert.equal(result.assigned?.excluded,1);
+  assert.equal(result.assigned?.flights.T1?.total,2);
+  assert.equal(result.assigned?.flights.T2?.total,1);
+  assert.ok(result.assigned?.flights.T1?.zones);
+  assert.ok(result.assigned?.flights.T2?.zones);
+  for(const bad of [{complete:false},{unknownBuilding:-1},{unknownBuilding:1.5}]){
+   replace(JSON.stringify({profile:{...profile,...bad}}));
+   assert.equal((await readBrief(client,keys)).days[0].assigned,undefined);
+  }
+ }finally{db.close()}
+});

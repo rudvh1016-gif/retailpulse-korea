@@ -97,7 +97,9 @@ export function AirportDutyFreeExchange({lang,initialRate,initialAt,slot}:{lang:
       }catch{failures++;if(!disposed)setReadFailed(true);}
       finally{clearTimeout(timeout);inFlight=false;if(!disposed)setNow(Date.now());schedule();}
     };
-    armRollover();void refresh(true);
+    armRollover();
+    // The home header moves into its portal on mount. Skip the discarded mount.
+    void Promise.resolve().then(()=>refresh(true));
     const focused=()=>void refresh();
     const visible=()=>{if(document.visibilityState==='visible')void refresh();else clearTimeout(timer);};
     window.addEventListener('focus',focused);document.addEventListener('visibilitychange',visible);

@@ -97,7 +97,8 @@ export function dailyFlightProfile(rows: readonly ProfileRow[], day: string, com
   }
   // A malformed source clock must not acquire false minute precision.
   if (!precise) for (const area of ['T1', 'T2', 'CONCOURSE'] as const) delete profile[area].halfHours;
-  if(complete&&!profile.unknownBuilding){
+  // The matrix covers assigned gates only. Whole-airport readers still check unknownBuilding.
+  if(complete){
     for(const key of ['T1','T2'] as const)if(usable[key]&&profile[key].total){
       profile.zoneVersion=DESTINATIONS_VERSION;
       (profile.zones??={})[key]=zones[key];
