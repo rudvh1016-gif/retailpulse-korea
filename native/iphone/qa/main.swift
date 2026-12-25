@@ -25,7 +25,14 @@ precondition(BridgePolicy.exportType("text/html",bytes:10) == nil)
 precondition(BridgePolicy.exportType("image/png",bytes:-1) == nil)
 let rules = try JSONSerialization.jsonObject(with:Data(BridgePolicy.rules.utf8)) as! [[String:Any]]
 precondition(rules.count == 8)
-print("Site boundary checks passed.")
+for failure in [URLError.Code.timedOut, .networkConnectionLost, .cannotConnectToHost, .dnsLookupFailed] {
+    precondition(BridgePolicy.retryFirstLoad(URLError(failure), alreadyRetried: false))
+    precondition(!BridgePolicy.retryFirstLoad(URLError(failure), alreadyRetried: true))
+}
+for failure in [URLError.Code.notConnectedToInternet, .cancelled, .badServerResponse, .serverCertificateUntrusted] {
+    precondition(!BridgePolicy.retryFirstLoad(URLError(failure), alreadyRetried: false))
+}
+print("Site boundary and first-load retry checks passed.")
 
 let triggers = rules.compactMap { $0["trigger"] as? [String:Any] }
 precondition(triggers.contains { ($0["resource-type"] as? [String]) == ["ping"] })

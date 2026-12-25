@@ -44,7 +44,7 @@ for tab in 0 1 2 3 4 offline; do
   if [[ "$tab" = offline ]]; then args=(-CheckTab0 -CheckOfflineCopy); fi
   rm -f "$data/tmp/tab-ready"
   xcrun simctl launch --terminate-running-process "$device" "$id" -AppleLanguages '(ko)' -AppleLocale ko_KR "${args[@]}"
-  for ((i=0; i<65; i++)); do
+  for ((i=0; i<100; i++)); do
     if [[ -s "$data/tmp/tab-ready" ]]; then break; fi
     sleep 1
   done

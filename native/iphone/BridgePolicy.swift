@@ -6,6 +6,12 @@ enum BridgePolicy {
     static func https(_ url: URL) -> Bool {
         url.scheme == "https" && url.host != nil && url.user == nil && url.password == nil && url.port == nil
     }
+    static func retryFirstLoad(_ error: Error, alreadyRetried: Bool) -> Bool {
+        let failure = error as NSError
+        guard !alreadyRetried, failure.domain == NSURLErrorDomain else { return false }
+        return [NSURLErrorTimedOut, NSURLErrorNetworkConnectionLost, NSURLErrorCannotConnectToHost,
+                NSURLErrorDNSLookupFailed].contains(failure.code)
+    }
     static func site(_ url: URL) -> Bool {
         https(url) && url.host == home.host
     }

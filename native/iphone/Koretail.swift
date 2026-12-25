@@ -22,6 +22,9 @@ final class SiteController: UIViewController, WKNavigationDelegate, WKUIDelegate
     private var exports: [ObjectIdentifier:URL] = [:]
     private var showingSaved = false
     private var onlineDocument = false
+    private var initialRequest: WKNavigation?
+    private var retriedLaunch = false
+    private var reconnectRequested = false
     private let progress = UIActivityIndicatorView(style: .medium)
 
     override func viewDidLoad() {
@@ -95,7 +98,7 @@ final class SiteController: UIViewController, WKNavigationDelegate, WKUIDelegate
         showingSaved = false
         var request = URLRequest(url: BridgePolicy.home)
         request.timeoutInterval = 16
-        page.load(request)
+        initialRequest = page.load(request)
     }
     private func offline(_ error: Error) {
         guard (error as NSError).code != NSURLErrorCancelled else { return }
@@ -105,6 +108,10 @@ final class SiteController: UIViewController, WKNavigationDelegate, WKUIDelegate
             return
         }
         if showingSaved {
+            // A policy cancellation may issue another failure callback while
+            // the bundled page is opening. Only alert on a user retry.
+            guard reconnectRequested else { return }
+            reconnectRequested = false
             message("연결하지 못했습니다. 저장된 화면을 계속 사용할 수 있습니다.")
             return
         }
@@ -112,12 +119,16 @@ final class SiteController: UIViewController, WKNavigationDelegate, WKUIDelegate
             message("저장된 화면을 열 수 없습니다. 인터넷에 연결하고 다시 시도해 주세요.")
             return
         }
+        initialRequest = nil
+        reconnectRequested = false
         showingSaved = true
         page.loadHTMLString(html, baseURL: BridgePolicy.home)
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         progress.stopAnimating()
+        initialRequest = nil
+        reconnectRequested = false
         onlineDocument = !showingSaved
         #if targetEnvironment(simulator) && DEBUG
         SimulatorChecks.visit(webView, offline: showingSaved)
@@ -134,6 +145,14 @@ final class SiteController: UIViewController, WKNavigationDelegate, WKUIDelegate
         #endif
     }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        // Retry the original safe GET once. A disconnected device opens its
+        // local copy immediately. Never reload a draft, form or export here.
+        if let first = initialRequest, navigation === first, !showingSaved, !onlineDocument,
+           BridgePolicy.retryFirstLoad(error, alreadyRetried: retriedLaunch) {
+            retriedLaunch = true
+            start()
+            return
+        }
         offline(error)
     }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
@@ -160,6 +179,7 @@ final class SiteController: UIViewController, WKNavigationDelegate, WKUIDelegate
             return
         }
         if BridgePolicy.site(url) {
+            if showingSaved && action.navigationType == .linkActivated { reconnectRequested = true }
             if action.targetFrame == nil {
                 decisionHandler(.cancel)
                 if action.navigationType == .linkActivated { webView.load(action.request) }

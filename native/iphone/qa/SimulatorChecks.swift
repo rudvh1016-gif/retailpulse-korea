@@ -9,6 +9,7 @@ enum SimulatorChecks {
         guard let index = (0...4).first(where: { args.contains("-CheckTab\($0)") }),
               page.url.map(BridgePolicy.site) == true else { return }
         let saved = args.contains("-CheckOfflineCopy")
+        if offline && !saved { return }
         if saved && !offline && page.url?.path != "/service-guide" { return }
         let action = """
         (() => {
@@ -25,7 +26,9 @@ enum SimulatorChecks {
                 return 'wait';
             }
             if (document.documentElement.scrollWidth > innerWidth + 1) return 'overflow';
-            if (\(saved) && !document.querySelector('#root>[role=status]')?.innerText.includes('오프라인')) return 'wait';
+            const hasOfflineBanner = document.querySelector('#root>[role=status]')?.innerText.includes('오프라인') ?? false;
+            if (hasOfflineBanner !== \(saved)) return 'wait';
+            if (\(saved) && !document.querySelector('#root>[role=status]')?.innerText.includes('저장본')) return 'wait';
             return 'ready';
         })()
         """
@@ -37,6 +40,7 @@ enum SimulatorChecks {
         page.evaluateJavaScript(action) { [weak page] result, error in
             guard let page, error == nil, let state = result as? String else { return }
             if state == "ready" {
+                guard page.window?.rootViewController?.presentedViewController == nil else { return }
                 let marker = FileManager.default.temporaryDirectory.appendingPathComponent("tab-ready")
                 try? Data("ready".utf8).write(to: marker, options: .atomic)
             } else if state == "wait" {
