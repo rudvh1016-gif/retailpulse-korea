@@ -39,8 +39,10 @@ app="$work/Derived/Build/Products/Debug-iphonesimulator/Koretail.app"
 id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
 xcrun simctl install "$device" "$app"
 data=$(xcrun simctl get_app_container "$device" "$id" data)
-for tab in 0 1 2 3 4 offline; do
+for tab in decline 0 1 2 3 4 offline; do
   args=("-CheckTab$tab")
+  if [[ "$tab" = decline ]]; then args=(-CheckTab0 -CheckDecline); fi
+  if [[ "$tab" = 0 ]]; then args=(-CheckTab0 -CheckReconnect); fi
   if [[ "$tab" = offline ]]; then args=(-CheckTab0 -CheckOfflineCopy); fi
   rm -f "$data/tmp/tab-ready"
   xcrun simctl launch --terminate-running-process "$device" "$id" -AppleLanguages '(ko)' -AppleLocale ko_KR "${args[@]}"
@@ -53,6 +55,10 @@ for tab in 0 1 2 3 4 offline; do
     xcrun simctl io "$device" screenshot "$out/failed-$tab.png"
     echo "App did not reach tab $tab" >&2
     exit 1
+  fi
+  if [[ "$tab" = decline ]]; then
+    echo 'First launch declined via native button. Offline screen is usable.'
+    continue
   fi
   xcrun simctl io "$device" screenshot "$out/iphone-$tab.png"
   sips -g pixelWidth -g pixelHeight "$out/iphone-$tab.png"

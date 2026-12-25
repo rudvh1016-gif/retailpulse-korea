@@ -1,5 +1,4 @@
 "use client";
-import {useIPhoneClient} from './use-iphone-client';
 import { GlanceIcon } from "./glance-icons";
 import {unverifiedPurposeText} from '../lib/purpose-display';
 import {ComparisonCards} from './comparison-cards';
@@ -1404,8 +1403,7 @@ export function AirportAtAGlance({summary,lang,terminal="all",showPassengers=tru
   const peak=isAll?airport.peakExpectedTimeBand:airport.peakExpectedTimeBandByTerminal?.[terminal]??null;
   const timeline=isAll?airport.passengerForecastTimeline:airport.passengerForecastTimelineByTerminal?.[terminal]??[];
   const forecastStatus=isAll?airport.forecastCoverage?.all:airport.forecastCoverage?.byTerminal?.[terminal];
-  const iphone=useIPhoneClient();
-  const referenceSum=iphone?null:passengerReferenceSum(expectedTotal,forecastStatus,summary.serviceDateKst,terminal,airport.transferForecast);
+  const referenceSum=passengerReferenceSum(expectedTotal,forecastStatus,summary.serviceDateKst,terminal,airport.transferForecast);
   const gate=airport.topDepartureGateByTerminal?.[terminal];
   const topGate=isAll?(airport.topDepartureGate&&airport.topDepartureGateFlights!==null?{terminal:airport.topDepartureGateTerminal,gate:airport.topDepartureGate,flights:airport.topDepartureGateFlights}:null):(gate?{terminal,...gate}:null);
   const presentationNow = usePresentationClock(summary.generatedAt);
@@ -1524,11 +1522,11 @@ export function AirportAtAGlance({summary,lang,terminal="all",showPassengers=tru
         <AirportMonthComparison current={mtd.current.total} previous={mtd.previous?.total ?? null} currentLabel={shortRange(mtd.current.start, mtd.current.end)} previousLabel={mtd.previous ? shortRange(mtd.previous.start, mtd.previous.end) : ''} numberLocale={numberLocale} unit={peopleUnit}/>
         <AirportMonthChart key={terminal+summary.serviceDateKst+summary.todayKst} today={summary.todayKst} days={mtd.current.days} lang={lang} numberLocale={numberLocale} unit={peopleUnit} />
       </section></>}
-      {!iphone&&<div className="transfer-forecast" data-testid="transfer-forecast">
+      <div className="transfer-forecast" data-testid="transfer-forecast">
         {(airport.transferForecast ?? []).filter(r => r.serviceDate === summary.serviceDateKst && (isAll || r.terminal === terminal)).map(r =>
           <small key={r.terminal} style={{display:'block'}}>{r.terminal} · {lang==='ko'?'환승 검색 예상(도착 기준)':passengerCopy.transfer[lang]} {r.expectedTransferPassengers.toLocaleString(numberLocale, {maximumFractionDigits:0})}{peopleUnit} · {formatHumanFreshness(r.retrievedAt,nowIso,lang,"collected")}</small>)}
         {((isAll ? ['T1','T2'] : [terminal]) as string[]).filter(t => !(airport.transferForecast ?? []).some(r => r.serviceDate === summary.serviceDateKst && r.terminal === t)).map(t => <p key={t}>{t} · {passengerCopy[summary.sources?.some(s => s.sourceId === 'INCHEON_TRANSFER_FORECAST' && s.status === 'ERROR' && s.detail?.includes(`service_date=${summary.serviceDateKst}`)) ? 'failed' : summary.dayRelation === 'FUTURE' && new Date(new Date(nowIso).getTime()+9*3600000).getUTCHours()<17 ? 'pending' : 'unavailable'][lang]}</p>)}
-      </div>}
+      </div>
 
       </>}
       {showCrowding && checkpoint && <aside className="airport-wait-brief"><p>{queueIsStale ? contextText(lang,"이전 대기 관측","Previous queue observation","先前等候观测","以前の待ち状況の観測") : contextText(lang,"현재 대기 관측","Current queue observation","当前等候观测","現在の待ち状況の観測")} · {checkpoint.terminal} {friendlyCheckpointName(checkpoint.zone,lang)}</p><p><strong className="airport-wait-value">{queueValue ? `${queueValue}${/분|min|分钟|分/i.test(queueValue) ? '' : {ko:'분',en:' min',zh:'分钟',ja:'分'}[lang]}` : checkpoint.waitingCount !== null ? `${checkpoint.waitingCount.toLocaleString(numberLocale, {maximumFractionDigits:0})}${peopleUnit}` : airportTodayText.unavailable[lang]}</strong><small className="airport-wait-observed">{kstStamp(checkpoint.observedAt)} KST {demandCopy.observed[lang]}</small></p></aside>}

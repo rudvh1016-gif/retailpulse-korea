@@ -1,6 +1,4 @@
 'use client';
-import {useIPhoneClient} from './use-iphone-client';
-import {isKoretailIPhone} from '../lib/personal-analytics';
 import {displayDate} from '../lib/display-date';
 import { useEffect, useState } from 'react';
 import {createPortal} from 'react-dom';
@@ -40,16 +38,10 @@ export function DutyFreeDayRates({snapshot,now,readFailed,lang,verified}:{snapsh
 
 // The header always follows the current KST day, independently of the airport date filter.
 export function AirportDutyFreeExchange({lang,initialRate,initialAt,slot}:{lang:Lang;slot?:HTMLDivElement|null;date:string|null;initialRate?:AirportTravelSnapshot['rate'];initialAt?:number}) {
-  const iphone=useIPhoneClient();
-  useEffect(()=>{
-    if(iphone)document.documentElement.dataset.koretailAppContent='ready';
-  },[iphone]);
   const [now,setNow]=useState<number|null>(initialAt??null);
   const [snapshot,setSnapshot]=useState<DutyFreeExchangeSnapshot|null>(null);
   const [readFailed,setReadFailed]=useState(false);
   useEffect(()=>{
-    // Do not open the web cache or request exchange data during hydration.
-    if(isKoretailIPhone())return;
     let timer:ReturnType<typeof setTimeout>,rollover:ReturnType<typeof setTimeout>;
     let disposed=false,inFlight=false,lastRequestAt=0,readRetryAt=0,failures=0,midnightReads=0,missingReads=0,readDay=kstExchangeDate(Date.now());
     let retained:DutyFreeExchangeSnapshot|null=null,controller:AbortController|null=null;
@@ -111,7 +103,6 @@ export function AirportDutyFreeExchange({lang,initialRate,initialAt,slot}:{lang:
     window.addEventListener('focus',focused);document.addEventListener('visibilitychange',visible);
     return()=>{disposed=true;clearTimeout(timer);clearTimeout(rollover);controller?.abort();window.removeEventListener('focus',focused);document.removeEventListener('visibilitychange',visible);};
   },[]);
-  if(iphone)return null;
   const rows=now===null?[]:dutyFreeDatedPresentation(snapshot,now);
   const stored=rows.filter(row=>now!==null&&row.serviceDateKst<=kstExchangeDate(now)!).at(-1);
   const verified=stored&&(!initialRate||stored.serviceDateKst>initialRate.day||(stored.serviceDateKst===initialRate.day&&Date.parse(stored.verifiedAt)>=Date.parse(initialRate.checkedAt)))

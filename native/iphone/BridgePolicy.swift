@@ -1,8 +1,24 @@
 import Foundation
 
+// Only an explicit, current choice can enable the network. A new notice can
+// use a new key without interpreting an older decision as permission.
+enum ConnectionChoice: String {
+    case online, offline
+    static let key = "koretail.connection.v1"
+    static func read(from defaults: UserDefaults = .standard) -> ConnectionChoice? {
+        defaults.string(forKey: key).flatMap { ConnectionChoice(rawValue: $0) }
+    }
+}
+
 /// Online documents have ordinary WebKit APIs only. Never expose native message handlers.
 enum BridgePolicy {
     static let home = URL(string: "https://koretaildata.com/ko")!
+    static let settings = URL(string: "https://koretaildata.com/iphone-connection")!
+    static let supportMail = URL(string: "mailto:gaeo1016@gmail.com")!
+    static func directLink(_ url: URL, from page: URL?, activated: Bool, mainSource: Bool) -> Bool {
+        guard activated, mainSource, let page, site(page) else { return false }
+        return url == settings || url == home || url == supportMail
+    }
     static func https(_ url: URL) -> Bool {
         url.scheme == "https" && url.host != nil && url.user == nil && url.password == nil && url.port == nil
     }
@@ -24,7 +40,7 @@ enum BridgePolicy {
                              "/airport-period/frame-zh.html", "/airport-period/frame-zh"].contains(url.path)
     }
     static func canOpenOutside(_ url: URL) -> Bool {
-        if url.absoluteString == "mailto:gaeo1016@gmail.com" { return true }
+        if url == supportMail { return true }
         return https(url) && !site(url)
     }
     static func exportType(_ type: String?, bytes: Int64) -> String? {
@@ -43,7 +59,6 @@ enum BridgePolicy {
      {"trigger":{"url-filter":"^https://koretaildata[.]com/cdn-cgi/rum"},"action":{"type":"block"}},
      {"trigger":{"url-filter":"^https://koretaildata[.]com/g/collect"},"action":{"type":"block"}},
      {"trigger":{"url-filter":"^https://koretaildata[.]com/collect"},"action":{"type":"block"}},
-     {"trigger":{"url-filter":"^https://koretaildata[.]com/api/live/duty-free-exchange"},"action":{"type":"block"}},
      {"trigger":{"url-filter":"^https://koretaildata[.]com/api/analytics"},"action":{"type":"block"}}
     ]
     """#

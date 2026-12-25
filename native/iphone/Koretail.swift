@@ -18,9 +18,14 @@ private struct MobileWeb: UIViewControllerRepresentable {
 @MainActor
 final class SiteController: UIViewController, WKNavigationDelegate, WKUIDelegate {
     private var page: WKWebView!
+    private var connection = ConnectionChoice.read()
+    private var connectionPanel: UIScrollView?
+    private var pageRules: WKContentRuleList?
+    private var deviceScript: WKUserScript?
     private var reader: WKWebView?
     private var exports: [ObjectIdentifier:URL] = [:]
     private var showingSaved = false
+    private var loadingSavedDocument = false
     private var onlineDocument = false
     private var initialRequest: WKNavigation?
     private var retriedLaunch = false
@@ -33,6 +38,106 @@ final class SiteController: UIViewController, WKNavigationDelegate, WKUIDelegate
         progress.center = view.center
         progress.autoresizingMask = [.flexibleLeftMargin,.flexibleRightMargin,.flexibleTopMargin,.flexibleBottomMargin]
         view.addSubview(progress)
+        if connection == nil { showConnectionChoices() } else { preparePage() }
+    }
+
+    // The first screen is entirely native. No web view or request exists yet.
+    private func showConnectionChoices(from link: URL? = nil) {
+        guard connectionPanel == nil, presentedViewController == nil else { return }
+        let panel = UIScrollView()
+        connectionPanel = panel
+        panel.backgroundColor = .systemBackground
+        panel.accessibilityViewIsModal = true
+        panel.contentInsetAdjustmentBehavior = .never
+        panel.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(panel)
+        let stack = UIStackView()
+        stack.axis = .vertical
+        stack.spacing = 16
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        panel.addSubview(stack)
+        let safe = view.safeAreaLayoutGuide
+        let content = panel.contentLayoutGuide
+        NSLayoutConstraint.activate([
+            panel.topAnchor.constraint(equalTo: safe.topAnchor), panel.bottomAnchor.constraint(equalTo: safe.bottomAnchor),
+            panel.leadingAnchor.constraint(equalTo: safe.leadingAnchor), panel.trailingAnchor.constraint(equalTo: safe.trailingAnchor),
+            stack.topAnchor.constraint(equalTo: content.topAnchor, constant: 24),
+            stack.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -24),
+            stack.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 20),
+            stack.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -20),
+            stack.widthAnchor.constraint(equalTo: panel.frameLayoutGuide.widthAnchor, constant: -40)
+        ])
+        func label(_ text: String, _ style: UIFont.TextStyle) -> UILabel {
+            let item = UILabel()
+            item.font = .preferredFont(forTextStyle: style)
+            item.adjustsFontForContentSizeCategory = true
+            item.numberOfLines = 0
+            item.text = text
+            stack.addArrangedSubview(item)
+            return item
+        }
+        let title = label("온라인 이용과 개인정보 국외 이전", .title2)
+        title.accessibilityTraits.insert(.header)
+        if let connection {
+            _ = label(connection == .online ? "현재 온라인 이용에 동의한 상태입니다." : "현재 오프라인으로 사용 중입니다.", .headline)
+        }
+        _ = label("""
+        코리테일은 온라인 화면과 자료를 전달하고 보안과 장애 대응을 위해 Cloudflare, Inc. (privacyquestions@cloudflare.com)에 정보를 전송합니다.
+
+        온라인 화면이나 자료를 요청할 때마다 IP 주소, 요청 시각, 경로와 조회 조건, 기기·브라우저 통신 정보를 HTTPS로 전송합니다.
+
+        미국과 유럽(룩셈부르크 등)에서 처리하며, 접속 지역에 따라 전 세계 전송망을 이용합니다.
+
+        Workers 진단 로그는 최대 7일, 그 밖의 보안 로그는 보호에 필요한 기간 동안 보관합니다.
+
+        동의하지 않아도 기기에 저장한 자료와 로컬 기능을 쓸 수 있습니다. 새 온라인 자료를 받으려면 동의가 필요합니다. 더보기 › 온라인 연결 설정에서 언제든 동의를 철회할 수 있습니다.
+        """, .body)
+        func button(_ title: String, action: Selector) -> UIButton {
+            var style = UIButton.Configuration.tinted()
+            style.title = title
+            style.titleAlignment = .center
+            style.baseForegroundColor = UIColor(red: 0.08, green: 0.23, blue: 0.42, alpha: 1)
+            let item = UIButton(configuration: style)
+            item.titleLabel?.numberOfLines = 0
+            item.heightAnchor.constraint(greaterThanOrEqualToConstant: 50).isActive = true
+            item.addTarget(self, action: action, for: .touchUpInside)
+            stack.addArrangedSubview(item)
+            return item
+        }
+        let online = button("동의하고 온라인 사용", action: #selector(chooseOnline))
+        let offline = button(connection == .online ? "동의 철회하고 오프라인 사용" : "동의 안 하고 오프라인 사용",
+                             action: #selector(chooseOffline))
+        online.heightAnchor.constraint(equalTo: offline.heightAnchor).isActive = true
+        UIAccessibility.post(notification: .screenChanged, argument: title)
+        #if targetEnvironment(simulator) && DEBUG
+        SimulatorChecks.choose(online: online, offline: offline, current: connection, link: link)
+        #endif
+    }
+
+    @objc private func chooseOnline() { selectConnection(.online) }
+    @objc private func chooseOffline() { selectConnection(.offline) }
+
+    private func selectConnection(_ next: ConnectionChoice) {
+        guard let panel = connectionPanel else { return }
+        let previous = connection
+        connection = next
+        UserDefaults.standard.set(next.rawValue, forKey: ConnectionChoice.key)
+        panel.removeFromSuperview()
+        connectionPanel = nil
+        if page == nil {
+            preparePage()
+        } else if next == .offline && previous == .online {
+            // Dispose of the entire online document, including its timers,
+            // subframes and back history. Keep the same persistent data store.
+            replacePage()
+            openSaved()
+        } else if next == .online && showingSaved {
+            reconnectRequested = true
+            start()
+        }
+    }
+
+    private func preparePage() {
         progress.startAnimating()
         WKContentRuleListStore.default().compileContentRuleList(
             forIdentifier: "KoretailPrivateReads2", encodedContentRuleList: BridgePolicy.rules
@@ -46,31 +151,48 @@ final class SiteController: UIViewController, WKNavigationDelegate, WKUIDelegate
                 self.message("앱을 준비할 수 없습니다. 앱을 다시 열어 주세요.")
                 return
             }
-            let configuration = WKWebViewConfiguration()
-            configuration.userContentController.add(rules)
-            configuration.defaultWebpagePreferences.preferredContentMode = .mobile
-            let page = WKWebView(frame: .zero, configuration: configuration)
-            self.page = page
-            page.navigationDelegate = self
-            page.uiDelegate = self
-            page.allowsBackForwardNavigationGestures = true
-            page.scrollView.contentInsetAdjustmentBehavior = .never
-            page.scrollView.backgroundColor = .white
-            page.translatesAutoresizingMaskIntoConstraints = false
-            self.view.insertSubview(page, belowSubview: self.progress)
-            let safe = self.view.safeAreaLayoutGuide
-            NSLayoutConstraint.activate([
-                page.topAnchor.constraint(equalTo: safe.topAnchor), page.bottomAnchor.constraint(equalTo: safe.bottomAnchor),
-                page.leadingAnchor.constraint(equalTo: safe.leadingAnchor), page.trailingAnchor.constraint(equalTo: safe.trailingAnchor)
-            ])
+            self.pageRules = rules
             self.readTrial { [weak self] payload in
                 guard let self else { return }
                 let source = "((trial)=>{" + script + "})(" + payload + ")"
-                page.configuration.userContentController.addUserScript(WKUserScript(
-                    source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-                self.start()
+                self.deviceScript = WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true)
+                self.replacePage()
+                if self.connection == .online { self.start() } else { self.openSaved() }
             }
         }
+    }
+
+    private func replacePage() {
+        page?.navigationDelegate = nil
+        page?.uiDelegate = nil
+        page?.stopLoading()
+        page?.removeFromSuperview()
+        page = nil
+        initialRequest = nil
+        reconnectRequested = false
+        onlineDocument = false
+        showingSaved = false
+        loadingSavedDocument = false
+        guard let pageRules, let deviceScript else { return }
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = .default()
+        configuration.userContentController.add(pageRules)
+        configuration.userContentController.addUserScript(deviceScript)
+        configuration.defaultWebpagePreferences.preferredContentMode = .mobile
+        let webView = WKWebView(frame: .zero, configuration: configuration)
+        page = webView
+        webView.navigationDelegate = self
+        webView.uiDelegate = self
+        webView.allowsBackForwardNavigationGestures = connection == .online
+        webView.scrollView.contentInsetAdjustmentBehavior = .never
+        webView.scrollView.backgroundColor = .white
+        webView.translatesAutoresizingMaskIntoConstraints = false
+        view.insertSubview(webView, belowSubview: progress)
+        let safe = view.safeAreaLayoutGuide
+        NSLayoutConstraint.activate([
+            webView.topAnchor.constraint(equalTo: safe.topAnchor), webView.bottomAnchor.constraint(equalTo: safe.bottomAnchor),
+            webView.leadingAnchor.constraint(equalTo: safe.leadingAnchor), webView.trailingAnchor.constraint(equalTo: safe.trailingAnchor)
+        ])
     }
 
     // Only the first trial stored data in a file origin. Read its own known keys
@@ -95,7 +217,8 @@ final class SiteController: UIViewController, WKNavigationDelegate, WKUIDelegate
     private var loader: TrialReader?
 
     private func start() {
-        showingSaved = false
+        guard connection == .online, let page else { return }
+        page.allowsBackForwardNavigationGestures = true
         var request = URLRequest(url: BridgePolicy.home)
         request.timeoutInterval = 16
         initialRequest = page.load(request)
@@ -115,36 +238,49 @@ final class SiteController: UIViewController, WKNavigationDelegate, WKUIDelegate
             message("연결하지 못했습니다. 저장된 화면을 계속 사용할 수 있습니다.")
             return
         }
+        openSaved()
+    }
+
+    private func openSaved() {
+        progress.stopAnimating()
         guard let html = BridgePolicy.localResource("offline.html") else {
             message("저장된 화면을 열 수 없습니다. 인터넷에 연결하고 다시 시도해 주세요.")
             return
         }
         initialRequest = nil
         reconnectRequested = false
+        onlineDocument = false
         showingSaved = true
+        loadingSavedDocument = true
+        // This URL is the security origin for localStorage only. The bundle
+        // has a default-deny CSP, including connect-src 'none'.
         page.loadHTMLString(html, baseURL: BridgePolicy.home)
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard webView === page else { return }
+        loadingSavedDocument = false
         progress.stopAnimating()
         initialRequest = nil
         reconnectRequested = false
         onlineDocument = !showingSaved
         #if targetEnvironment(simulator) && DEBUG
-        SimulatorChecks.visit(webView, offline: showingSaved)
+        SimulatorChecks.visit(webView, offline: showingSaved, connection: connection)
         if ProcessInfo.processInfo.arguments.contains("-CheckMobileLayout") {
             webView.evaluateJavaScript("document.querySelector('.update-notice-close')?.click()")
             webView.evaluateJavaScript("setTimeout(()=>document.querySelector('.update-notice-close')?.click(),1000)")
         }
         if ProcessInfo.processInfo.arguments.contains("-CheckOfflineCopy") && onlineDocument {
-            DispatchQueue.main.asyncAfter(deadline: .now()+5) { [weak self] in
-                self?.onlineDocument = false
-                self?.offline(URLError(.notConnectedToInternet))
+            DispatchQueue.main.asyncAfter(deadline: .now()+5) { [weak self, weak webView] in
+                guard let self, let webView, webView === self.page, self.connection == .online else { return }
+                self.onlineDocument = false
+                self.offline(URLError(.notConnectedToInternet))
             }
         }
         #endif
     }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        guard webView === page else { return }
         // Retry the original safe GET once. A disconnected device opens its
         // local copy immediately. Never reload a draft, form or export here.
         if let first = initialRequest, navigation === first, !showingSaved, !onlineDocument,
@@ -156,26 +292,50 @@ final class SiteController: UIViewController, WKNavigationDelegate, WKUIDelegate
         offline(error)
     }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        guard webView === page else { return }
         onlineDocument = false
         offline(error)
     }
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        guard webView === page else { return }
         onlineDocument = false
-        start()
+        if showingSaved || connection != .online { openSaved() } else { start() }
     }
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-        guard let url = action.request.url else {
+        guard webView === page, let url = action.request.url else {
             decisionHandler(.cancel); return
         }
         if action.targetFrame?.isMainFrame == false {
-            decisionHandler(BridgePolicy.allowsFrame(url, in:webView.url) ? .allow : .cancel)
+            decisionHandler(connection == .online && BridgePolicy.allowsFrame(url, in:webView.url) ? .allow : .cancel)
+            return
+        }
+        let direct = BridgePolicy.directLink(url, from: webView.url, activated: action.navigationType == .linkActivated,
+                                             mainSource: action.sourceFrame.isMainFrame)
+        if url == BridgePolicy.settings || url == BridgePolicy.supportMail {
+            decisionHandler(.cancel)
+            guard direct else { return }
+            if url == BridgePolicy.settings { showConnectionChoices(from: url) } else { confirmMail() }
             return
         }
         if action.shouldPerformDownload && action.sourceFrame.isMainFrame &&
             action.sourceFrame.request.url.map(BridgePolicy.site) == true &&
             url.absoluteString.hasPrefix("blob:https://koretaildata.com/") {
             decisionHandler(.download)
+            return
+        }
+        if loadingSavedDocument && action.navigationType == .other &&
+            (url == BridgePolicy.home || url.absoluteString == "about:blank") {
+            decisionHandler(.allow)
+            return
+        }
+        if connection != .online {
+            decisionHandler(.cancel)
+            if showingSaved && direct && url == BridgePolicy.home {
+                showConnectionChoices(from: url)
+            } else if action.navigationType == .linkActivated && BridgePolicy.site(url) {
+                message("이 페이지는 인터넷 연결이 필요합니다. 화면 위의 ‘다시 연결’을 눌러 주세요.")
+            }
             return
         }
         if BridgePolicy.site(url) {
@@ -191,9 +351,7 @@ final class SiteController: UIViewController, WKNavigationDelegate, WKUIDelegate
         if showingSaved && url.absoluteString == "about:blank" { decisionHandler(.allow); return }
         decisionHandler(.cancel)
         if action.navigationType == .linkActivated && BridgePolicy.canOpenOutside(url) {
-            UIApplication.shared.open(url, options: [:]) { [weak self] opened in
-                if !opened { self?.message("링크를 열 수 없습니다. 연결할 앱이 설치되어 있는지 확인해 주세요.") }
-            }
+            openOutside(url)
         } else if action.targetFrame?.isMainFrame == true && !onlineDocument && !showingSaved {
             // A captive portal can redirect the launch request outside our site.
             // A cancelled navigation by itself would leave the spinner running.
@@ -202,6 +360,13 @@ final class SiteController: UIViewController, WKNavigationDelegate, WKUIDelegate
     }
     func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse,
                  decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+        guard webView === page else { decisionHandler(.cancel); return }
+        if loadingSavedDocument && response.isForMainFrame &&
+            (response.response.url == BridgePolicy.home || response.response.url?.absoluteString == "about:blank") {
+            decisionHandler(response.canShowMIMEType ? .allow : .cancel)
+            return
+        }
+        guard connection == .online else { decisionHandler(.cancel); return }
         if !response.isForMainFrame {
             let allowed = response.response.url.map { BridgePolicy.allowsFrame($0, in:webView.url) } ?? false
             decisionHandler(allowed && response.canShowMIMEType ? .allow : .cancel)
@@ -218,6 +383,31 @@ final class SiteController: UIViewController, WKNavigationDelegate, WKUIDelegate
             showingSaved = false
         }
         decisionHandler(response.canShowMIMEType ? .allow : .cancel)
+    }
+    private func confirmMail() {
+        guard presentedViewController == nil, connectionPanel == nil else { return }
+        let text = """
+        메일 앱을 열어도 문의가 전송되지 않습니다. 직접 메일을 보낼 때만 발신 주소·표시 이름·내용·첨부파일이 Google LLC의 Gmail로 전송됩니다.
+
+        미국·대만·싱가포르·아일랜드·네덜란드·덴마크·핀란드 등 Google 데이터센터에서 처리될 수 있습니다.
+
+        문의와 회신에만 쓰며 처리가 끝나면 운영자 메일함에서 지체 없이 삭제합니다. 메일을 보내지 않아도 앱을 쓸 수 있습니다.
+
+        Google 개인정보처리방침 및 문의
+        policies.google.com/privacy
+        """
+        let alert = UIAlertController(title: "메일로 문의", message: text, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "취소", style: .cancel))
+        alert.addAction(UIAlertAction(title: "동의하고 메일 앱 열기", style: .default) { [weak self] _ in
+            self?.openOutside(BridgePolicy.supportMail)
+        })
+        present(alert, animated: true)
+    }
+    private func openOutside(_ url: URL) {
+        guard BridgePolicy.canOpenOutside(url) else { return }
+        UIApplication.shared.open(url, options: [:]) { [weak self] opened in
+            if !opened { self?.message("링크를 열 수 없습니다. 연결할 앱이 설치되어 있는지 확인해 주세요.") }
+        }
     }
     private func message(_ text: String, then: @escaping () -> Void = {}) {
         guard presentedViewController == nil else { then(); return }

@@ -12,7 +12,6 @@ try {
  const data=JSON.parse(localStorage.getItem('koretail-device-forecast-v2')||'null');
  if(isValidSummaryRefreshPayload(data,day)&&data.todayKst===day&&data.readStatus?.status==='COMPLETE'&&Date.parse(data.generatedAt)<=Date.now()){
   data.airport.congestion=[];
-  data.airport.transferForecast=[];
   saved=data;
  }
 }catch{/* No local report on first launch. */}

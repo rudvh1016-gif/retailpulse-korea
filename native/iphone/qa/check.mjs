@@ -21,6 +21,7 @@ try{
   await page.clock.setFixedTime(new Date('2026-08-31T05:12:00Z'));
   await page.route('**/*',route=>{
    const url=route.request().url();
+   if(url===origin+'/api/live/duty-free-exchange')return route.fulfill({json:{mode:'duty-free-exchange'}});
    if(url===origin+'/api/live/summary')return route.fulfill({json:summary});
    if(url===origin+'/record')return route.fulfill({contentType:'text/html',body:'<!doctype html><title>test</title><a class="guide-install" href="/ko/more?install=1">Install</a>'});
    if(url===origin+'/ko')return route.fulfill({contentType:'text/html; charset=utf-8',body:pageHtml});
@@ -44,14 +45,15 @@ try{
   assert.deepEqual(before.settings.hours,prefs.shift);
   assert.equal(before.report.entries['2026-08-31/T2/all'].request,'다음 조 확인');
   await page.evaluate(()=>localStorage.removeItem('koretail-report-v1-team'));
+  assert.equal(await page.evaluate(()=>fetch('/api/live/duty-free-exchange').then(r=>r.status)),200);
   if(width!==320){
    const current=await page.evaluate(()=>fetch('/api/live/summary').then(res=>res.json()));
-   assert.deepEqual(current.airport.transferForecast,[]);
+   assert.deepEqual(current.airport.transferForecast,summary.airport.transferForecast);
    assert.equal(current.airport.todayExpectedPassengersTotal,47320);
    await page.waitForFunction(()=>localStorage.getItem('koretail-device-forecast-v2'));
    const stored=await page.evaluate(()=>JSON.parse(localStorage.getItem('koretail-device-forecast-v2')));
-   assert.deepEqual(stored.airport.transferForecast,[]);
-   // The app can still encounter an older, previously unsanitized copy.
+   assert.deepEqual(stored.airport.transferForecast,summary.airport.transferForecast);
+   // A same-day copy must retain the original transfer data.
    if(width===375)await page.evaluate(value=>localStorage.setItem('koretail-device-forecast-v2',JSON.stringify(value)),summary);
   }
   if(width===430)await page.clock.setFixedTime(new Date('2026-09-01T05:12:00Z'));
@@ -68,7 +70,7 @@ try{
    await page.locator('.departure-reading').filter({hasText:'17,220'}).first().waitFor({timeout:6000});
    const offline=await page.evaluate(()=>fetch('/api/live/summary').then(r=>r.json()));
    assert.deepEqual(offline.airport.congestion,[]);
-   assert.deepEqual(offline.airport.transferForecast,[]);
+   assert.deepEqual(offline.airport.transferForecast,summary.airport.transferForecast);
   }
   const links=page.locator('.bottom-nav a');
   assert.deepEqual(await links.locator('span').allTextContents(),labels);
@@ -79,7 +81,7 @@ try{
    assert.equal(await page.locator('.install-app-button:visible').count(),0);
    if(i===4){
     assert.equal(await page.locator('input[name=usage-analytics]').count(),0);
-    for(const path of ['/privacy','/support'])assert(await page.locator('a[href="'+path+'"]').count());
+    for(const path of ['/privacy/iphone','/support','/iphone-connection'])assert(await page.locator('a[href="'+path+'"]').count());
    }
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   }

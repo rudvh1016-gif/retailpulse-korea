@@ -21,7 +21,7 @@ test.describe('Seoul time zone', () => {
       const section=page.locator('section[aria-labelledby="analytics-consent-title"]');
       await expect(section.locator('#analytics-consent-title')).toContainText('iPhone');
       await expect(section.getByRole('checkbox')).toHaveCount(0);
-      for (const path of ['/privacy','/support']) await expect(section.locator('a[href="'+path+'"]')).toBeVisible();
+      for (const path of ['/privacy/iphone','/support','/iphone-connection']) await expect(section.locator('a[href="'+path+'"]')).toBeVisible();
       await expect(page.locator('script[data-koretail-analytics]')).toHaveCount(0);
       expect(await pageViews(page)).toHaveLength(0);
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);

@@ -1,7 +1,5 @@
 'use client';
 
-import {useIPhoneClient} from './use-iphone-client';
-import {isKoretailIPhone} from '../lib/personal-analytics';
 import {useEffect, useRef, useState} from 'react';
 import {serviceGuidePath} from '../lib/site-share';
 import type {DutyFreeRecent} from '../lib/duty-free-recent';
@@ -65,8 +63,7 @@ function openTool(kind:Tool, comparison?:Comparison){
  };
  window.addEventListener('message',message);
  void loader.catch(failure);
- // The embedded source list also links directly to the raw weekly rates.
- frame.srcdoc=isKoretailIPhone()?scene.replace('</head>','<style>a[href^="/api/live/duty-free-exchange"]{display:none!important}</style></head>'):scene;
+ frame.srcdoc=scene;
  host.append(loading);
  host.append(frame);document.body.append(host);host.showModal();document.documentElement.style.overflow='hidden';
  host.onclose=()=>{
@@ -77,7 +74,6 @@ function openTool(kind:Tool, comparison?:Comparison){
 }
 
 export function CommuteMenu(){
- const iphone=useIPhoneClient();
  const popup=useRef<HTMLDialogElement>(null),trigger=useRef<HTMLButtonElement>(null);
  const [expanded,setExpanded]=useState(false);
  useEffect(()=>{
@@ -107,7 +103,7 @@ export function CommuteMenu(){
    const r=e.currentTarget.getBoundingClientRect();
    if(e.target===e.currentTarget&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))e.currentTarget.close();
   }}>
-   <div className="kr-list">{tools.map(([id,title,desc],i)=>iphone&&id==='brief'?null:<button type="button" className="kr-item" key={id} data-work={id} onClick={()=>{popup.current?.close();openTool(id);}}>
+   <div className="kr-list">{tools.map(([id,title,desc],i)=><button type="button" className="kr-item" key={id} data-work={id} onClick={()=>{popup.current?.close();openTool(id);}}>
     <i aria-hidden="true" style={{backgroundImage:'url(/commute/kori'+i+'-small.webp)'}}/><span><b>{title}</b><small>{desc}</small></span><GlanceIcon name="right" size={16}/>
    </button>)}</div>
    <a className="kr-other" href={serviceGuidePath}>서비스 소개<GlanceIcon name="right" size={15}/></a>

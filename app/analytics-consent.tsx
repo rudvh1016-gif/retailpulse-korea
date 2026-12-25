@@ -70,19 +70,20 @@ const copy = {
   ja: ['任意の利用統計', 'Google Analytics で訪問・ページ閲覧と機能の利用や表示時間を記録しサービス改善に使用します 初期設定はオンで、欧州では自分でオンにした場合のみ記録します 検索語・個人入力・広告追跡は含まずいつでも無効にできます', '保存がブロックされています このタブのみ有効です'],
 } as const;
 const iphoneCopy = {
-  ko: ['iPhone 앱의 이용 통계', '이 앱은 Google Analytics로 이용 통계를 보내지 않습니다.', '개인정보 처리방침', '도움말 및 문의'],
-  en: ['iPhone app analytics', 'This app does not send usage data to Google Analytics.', 'Privacy policy (Korean)', 'Help and contact (Korean)'],
-  zh: ['iPhone 应用使用统计', '此应用不会向 Google Analytics 发送使用数据。', '隐私政策（韩语）', '帮助与联系（韩语）'],
-  ja: ['iPhone アプリの利用統計', 'このアプリは Google Analytics に利用データを送信しません。', 'プライバシーポリシー（韓国語）', 'ヘルプとお問い合わせ（韓国語）'],
+  ko: ['iPhone 앱의 이용 통계', '이 앱은 Google Analytics로 이용 통계를 보내지 않습니다.', '개인정보 처리방침', '도움말 및 문의', '온라인 연결 설정'],
+  en: ['iPhone app analytics', 'This app does not send usage data to Google Analytics.', 'Privacy policy (Korean)', 'Help and contact (Korean)', 'Online connection settings'],
+  zh: ['iPhone 应用使用统计', '此应用不会向 Google Analytics 发送使用数据。', '隐私政策（韩语）', '帮助与联系（韩语）', '在线连接设置'],
+  ja: ['iPhone アプリの利用統計', 'このアプリは Google Analytics に利用データを送信しません。', 'プライバシーポリシー（韓国語）', 'ヘルプとお問い合わせ（韓国語）', 'オンライン接続設定'],
 } as const;
 export default function AnalyticsConsent({ lang }: { lang: keyof typeof copy }) {
   const { iphone, ready, enabled, briefing, permitted, storageFailed: failed } = useAnalyticsConsent();
   if (iphone) {
-    const [title, description, privacy, support] = iphoneCopy[lang];
+    const [title, description, privacy, support, connection] = iphoneCopy[lang];
     return <section className="preference-block" aria-labelledby="analytics-consent-title">
       <strong id="analytics-consent-title">{title}</strong>
       <p className="truth-note">{description}</p>
-      <p><a href="/privacy" hrefLang="ko" target="_blank" rel="noopener noreferrer">{privacy}</a> · <a href="/support" hrefLang="ko" target="_blank" rel="noopener noreferrer">{support}</a></p>
+      <p><a href="/iphone-connection" target="_blank" rel="noopener noreferrer">{connection}</a></p>
+      <p><a href="/privacy/iphone" hrefLang="ko" target="_blank" rel="noopener noreferrer">{privacy}</a> · <a href="/support" hrefLang="ko" target="_blank" rel="noopener noreferrer">{support}</a></p>
     </section>;
   }
   const text = copy[lang];

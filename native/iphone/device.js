@@ -2,19 +2,11 @@
 (()=>{
  if(location.origin!=='https://koretaildata.com')return;
  window.__KORETAIL_IPHONE__=true;
- // Apply before first paint, including on older cached HTML. Updated React
- // clients replace the affected rows with the iPhone-specific presentation.
+ // Only hide browser installation and web push controls.
  const installStyles=()=>{
   if(!document.head)return false;
   const style=document.createElement('style');
-  style.textContent=`
-   .guide-install,.install-app-button,#wait-settings,.airport-duty-free-exchange,.k-exchange,
-   [data-work="brief"],.transfer-forecast,.airport-sum-formula,.glance-transfers,.glance-passenger-sum,
-   [data-testid="airport-sum-total"],[data-testid="tomorrow-transfer-status"]{display:none!important}
-   html:not([data-koretail-app-content="ready"]) :is(.k-metrics>button:nth-child(2):not(:last-child),
-     .kt-hero-comparison tr>:nth-child(2):not(:last-child),.kt-hero-comparison .airport-focus-shell,
-     .focus-people-metric,.focus-report-lines,.focus-report-basis){display:none!important}
-  `;
+  style.textContent='.guide-install,.install-app-button,#wait-settings{display:none!important}';
   document.head.appendChild(style);
   return true;
  };
@@ -23,14 +15,6 @@
   observer.observe(document,{childList:true,subtree:true});
  }
  const key='koretail-device-forecast-v2';
- try{
-  localStorage.removeItem('koretail:duty-free:verified-days:v1');
-  const old=JSON.parse(localStorage.getItem(key)||'null');
-  if(old?.airport?.transferForecast?.length){
-   old.airport.transferForecast=[];
-   localStorage.setItem(key,JSON.stringify(old));
-  }
- }catch{/* A malformed local copy is ignored by the offline reader. */}
  try {
   localStorage.setItem('koretail-analytics-consent-v1','false');
   localStorage.removeItem('koretail-shift-analytics-choice-v1');
@@ -65,15 +49,14 @@
  const read=window.fetch.bind(window);
  window.fetch=async function(input,init){
   const url=new URL(input instanceof Request?input.url:input,location.href);
-  if(url.origin===location.origin&&url.pathname.startsWith('/api/live/duty-free-exchange'))return new Response(null,{status:403});
   const response=await read(input,init);
   if(!response.ok||url.origin!==location.origin||url.pathname!=='/api/live/summary')return response;
-  // Project every date before application code or the offline cache reads it.
-  const body=await response.json();
-  if(body?.airport)body.airport.transferForecast=[];
-  const text=JSON.stringify(body);
-  if(text.length<=600000 && /^(?:\?_day=\d{4}-\d{2}-\d{2})?$/.test(url.search)){
-   try{
+  if(!/^(?:\?_day=\d{4}-\d{2}-\d{2})?$/.test(url.search))return response;
+  // Cache an intact copy without replacing the live response or its headers.
+  try{
+   const text=await response.clone().text();
+   if(text.length<=600000){
+    const body=JSON.parse(text);
     const now=Date.now(),today=new Date(now+9*3600000).toISOString().slice(0,10);
     const generated=Date.parse(body.generatedAt);
     if(body.mode==='live-summary'&&body.readStatus?.status==='COMPLETE'&&body.airport&&body.areas&&
@@ -83,8 +66,8 @@
      const last=Date.parse(previous?.generatedAt);
      if(previous?.serviceDateKst!==today||!Number.isFinite(last)||last>now||last<generated)localStorage.setItem(key,text);
     }
-   }catch{/* A full or disabled store must not prevent live use. */}
-  }
-  return new Response(text,{status:response.status,headers:{'Content-Type':'application/json'}});
+   }
+  }catch{/* Storage failure or invalid data must not affect the live response. */}
+  return response;
  };
 })();

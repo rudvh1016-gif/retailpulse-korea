@@ -13,5 +13,5 @@ test('iPhone listing fits App Store Connect and points to the two public routes'
   assert.ok(Buffer.byteLength(listing.keywords)<=100);
   assert.ok(listing.review.notes.trim() && Buffer.byteLength(listing.review.notes)<=4000);
   assert.equal(listing.supportUrl,'https://koretaildata.com/support');
-  assert.equal(listing.privacyPolicyUrl,'https://koretaildata.com/privacy');
+  assert.equal(listing.privacyPolicyUrl,'https://koretaildata.com/privacy/iphone');
 });

@@ -28,7 +28,7 @@ test "$(plutil -extract NSPrivacyTracking raw -o - "$app/PrivacyInfo.xcprivacy")
 for resource in Assets.car Web/device.js Web/offline.html Web/react-LICENSE.txt Web/ionicons-MIT.txt; do
   test -s "$app/$resource"
 done
-if grep -aE -- '-CheckTab|-CheckOfflineCopy|tab-ready' "$app/Koretail" >/dev/null; then
+if grep -aE -- '-CheckTab|-CheckOfflineCopy|-CheckDecline|-CheckReconnect|tab-ready' "$app/Koretail" >/dev/null; then
   echo 'Simulator controls found in release binary' >&2
   exit 1
 fi
