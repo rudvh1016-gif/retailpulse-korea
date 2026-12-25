@@ -1,4 +1,5 @@
 "use client";
+import {useFlightSearchUsage} from './use-flight-search-usage';
 import {trackAction} from '../lib/personal-analytics';
 /**
  * Airport screens that used to live in app/live-signals.tsx: the departure and
@@ -1355,6 +1356,7 @@ export function FlightBoard({ lang, terminal, date = null }: { lang: Lang; termi
   const requestDate = date ?? summary?.serviceDateKst ?? null;
   const [visibleCount, setVisibleCount] = useState(10);
 
+  const usage=useFlightSearchUsage();
   const [query, setQuery] = useState("");
   const [zone, setZone] = useState<"ALL" | GateSide>("ALL");
   const [loaded, setLoaded] = useState<{ date: string; rows: LiveFlightRow[]; failed: boolean; truncated: boolean; basis?: string; retrievedAt?: string | null; terminalFallbacks?:Record<string,TerminalFlightFallback<LiveFlightRow>> } | null>(null);
@@ -1393,6 +1395,7 @@ export function FlightBoard({ lang, terminal, date = null }: { lang: Lang; termi
     });
   }, [flights, terminal, query, zone]);
   if (flights === null || loaded?.failed) return <section className="flight-board" aria-labelledby="flight-board-title"><div className="section-head"><h2 data-heading="section" id="flight-board-title"><span className="heading-marker" aria-hidden="true"/>{flightBoardText.search[lang]}</h2></div><LiveLoadMessage loading={flights === null} lang={lang} /></section>;
+  const searchMatch=scoped.length>0 ? true : (!flights.length || loaded?.truncated || fallback) ? null : false;
   const visible = scoped.slice(0, visibleCount);
   const planned = selected?.basis === 'OFFICIAL_DEPARTURE_SCHEDULE';
   const ranking = planned ? null : terminal === "all" ? summary?.airport.airlineRanking?.all : summary?.airport.airlineRanking?.byTerminal?.[terminal];
@@ -1433,7 +1436,9 @@ export function FlightBoard({ lang, terminal, date = null }: { lang: Lang; termi
     <div className="flight-board-controls">
       <label className="flight-search-field">
         <span>{flightBoardText.search[lang]}</span>
-        <input type="search" value={query} placeholder={flightBoardText.hint[lang]} onChange={(event) => { if (!query.trim() && event.target.value.trim()) trackAction('flight_search'); setQuery(event.target.value); setVisibleCount(10); }} />
+        <input type="search" value={query} placeholder={flightBoardText.hint[lang]} onBlur={()=>usage?.finish(searchMatch)}
+        onKeyDown={event=>{if(event.key==='Enter') usage?.finish(searchMatch,event.nativeEvent.isComposing || event.nativeEvent.keyCode===229);}}
+        onChange={(event) => { usage?.edit(Boolean(query.trim()),Boolean(event.target.value.trim())); setQuery(event.target.value); setVisibleCount(10); }} />
       </label>
     </div>
     {!flights.length ? <p className="airport-empty-line">{flightBoardText.empty[lang]}</p>

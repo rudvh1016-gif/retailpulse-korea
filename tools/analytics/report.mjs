@@ -1,4 +1,4 @@
-import {finite,ratio,featureRows,namedRows,uses,shift,other,entry,parseEvents} from './model.mjs';
+import {finite,ratio,usageChecks,featureRows,namedRows,uses,shift,other,entry,parseEvents} from './model.mjs';
 import {formatChangeRate,spokenRateText} from '../../lib/change-rate.ts';
 
 const el=id=>document.getElementById(id);
@@ -81,7 +81,7 @@ function highlights() {
   const top=[...landing].sort(by('sessions'))[0];
   const rows=featureRows(events);
   const leader=rows.filter(r=>finite(r.users)).sort(by('users'))[0];
-  const long=rows.filter(r=>finite(r.average)&&r.count>=10).sort(by('average'))[0];
+  const long=rows.filter(r=>finite(r.average)&&r.count>=30).sort(by('average'))[0];
   const hour=[...hours].sort(by('screenPageViews'))[0];
   const items=[];
   if (top && t.sessions) items.push('방문 '+num(t.sessions,'회')+' 중 '+num(top.sessions,'회')+'('+pct(top.sessions/t.sessions)+')는 '+pathLabel(top.key)+' 화면에서 시작했습니다.');
@@ -90,7 +90,7 @@ function highlights() {
   const prep=events.find(r=>r.key==='business_prep_viewed');
   if (kind==='archive' && prep) items.push('기존 매장 준비 화면은 '+num(prep.totalUsers,'명')+'이 '+num(prep.eventCount,'회')+' 확인했습니다. 홈의 근무 브리핑과는 별개입니다.');
   if (leader) items.push('이용자가 가장 많은 기능은 '+leader.label+'입니다. '+num(leader.users,'명')+'이 '+num(leader.count,'회')+' 열었습니다.');
-  if (long) items.push('10회 이상 열린 기능 중 평균 표시 시간이 가장 긴 화면은 '+long.label+'입니다. 한 번 열 때 평균 '+duration(long.average)+'입니다.');
+  if (long) items.push('30회 이상 열린 기능 중 평균 표시 시간이 가장 긴 화면은 '+long.label+'입니다. 한 번 열 때 평균 '+duration(long.average)+'입니다.');
   if (hour) items.push('조회가 가장 많았던 시간은 '+hour.key+'시부터 1시간입니다. 공항 이용객 수와는 별개입니다.');
   const metrics=[['sessions','방문 횟수','회','다시 방문하면 추가 집계'],['totalUsers','전체 사용자','명','해당 기간의 GA4 사용자'],
     ['activeUsers','활성 사용자','명','GA4 참여 기준 충족'],['returningUsers','재방문 사용자','명','이전 방문 기록이 있는 사용자'],
@@ -145,7 +145,15 @@ function actionPage() {
   const totals=[saved,failed].every(finite)?saved+failed:null;
   const share=['shift_share_target_chosen','shift_share_cancelled','shift_share_failed'].map(lookup);
   const attempts=share.every(finite)?share.reduce((x,y)=>x+y,0):null;
-  let html=actionPanel('어떤 기능을 직접 조작했나요?',uses,'kt_use_','검색은 빈 칸에 처음 입력했을 때만 집계합니다. 검색어, 날짜, 국가 이름은 보내지 않습니다.');
+  let html=actionPanel('어떤 기능을 직접 조작했나요?',uses,'kt_use_','검색 시작은 빈 칸에 처음 입력했을 때만 집계합니다. 검색어, 날짜, 국가 이름은 보내지 않습니다.');
+  const checks=usageChecks(data.events);
+  html+=panel('항공편 검색 결과',note('엔터를 누르거나 입력창을 벗어날 때 한 번 확인합니다. 목록에 일치하는 항공편이 있어도 원하는 편을 찾았는지는 알 수 없습니다.')+
+    note('결과를 구분한 검색 '+num(checks.classified,'회')+' · 결과 없음 비율 '+pct(checks.emptyRate))+
+    note(!finite(checks.classified)?'두 결과 중 기록이 없는 항목이 있어 비율을 계산하지 않았습니다.':checks.classified<30?'아직 더 지켜봐요.':'검색을 시작한 전체 횟수와 다를 수 있습니다.'));
+  html+=panel('내 근무 브리핑 집계 확인',table(['별도 동의자만 집계','이용자','횟수'],[
+    ['브리핑 열기',num(checks.panel?.totalUsers,'명'),num(checks.panel?.eventCount,'회')],
+    ['화면이 가려지지 않고 활성화된 열기',num(checks.visible?.totalUsers,'명'),num(checks.visible?.eventCount,'회')],
+  ]),checks.briefingNote);
   html+='<div class="cards">'+card('결과 3초 노출',num(lookup('shift_visible_3s'),'회'),'결과가 절반 이상 보인 경우')+
     card('저장 성공률',pct(ratio(saved,totals)),'저장 성공과 실패 횟수 기준')+
     card('공유 대상 선택률',pct(ratio(share[0],attempts)),'선택·취소·실패 합계 기준')+
