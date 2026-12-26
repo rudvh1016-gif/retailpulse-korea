@@ -525,6 +525,11 @@ approvedCanonicalPatches["app/live-summary.tsx"].unshift(
 const summaryStartPatches=JSON.parse(readFileSync('tests/fixtures/summary-start-20261226-approved-patches.json','utf8'));
 assert.deepEqual(Object.keys(summaryStartPatches),['app/[locale]/page.tsx','app/[locale]/[slug]/page.tsx','app/live-summary.tsx']);
 for (const [file,patches] of Object.entries(summaryStartPatches)) approvedCanonicalPatches[file].unshift(...patches);
+// Only normalize the source-cache adapter. All prior byte locks still apply.
+approvedCanonicalPatches['app/api/live/summary/route.ts'].unshift(
+  ["import { readSummaryGroups } from \"../../../../lib/summary-source-cache\";\n", ""],
+  ["  const readResult = scope.cache && scope.origin && !scope.includeSeoul\n    ? await readSummaryGroups(client, groups, shardReads ? 46 : 50, clock, {cache:scope.cache,origin:scope.origin}, !!cached?.totals)\n    : shardReads\n", "  const readResult = shardReads\n"],
+);
 function protectedUiBytes(file){
  const bytes=readFileSync(file);if(!approvedCanonicalPatches[file])return bytes;
  let source=bytes.toString('utf8');

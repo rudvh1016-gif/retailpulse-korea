@@ -2,6 +2,7 @@ import { summarizeAirlineRanking, type AirlineRankingFlightRow, type AirlineRank
 import { lookupAirline } from './airline-country';
 import { kstDayOf,shiftKstDay } from './kst';
 import { dailyFlightProfile } from './airport-day-profile';
+import { airportCloseHealth } from './airport-close-health';
 import { compositionHash, prepareAirportMonths } from './airport-monthly-store';
 import { previousFlightMonth } from './airport-monthly-flights';
 export function compareComposition(current:AirlineRankingForScope,past:AirlineRankingForScope) {
@@ -78,5 +79,12 @@ export async function collectAirportComposition(db:D1Database,now=new Date()) {
     records.set(day,{day,payload:JSON.stringify(payload),sourceHash:hash});
   }
   const monthly=await prepareAirportMonths(db,today,[...records.values()],scans);
-  return {status:'SUCCESS',records:written+monthly.records,monthly};
+  const close=airportCloseHealth(now,records);
+  // Only the scheduled and one-shot collectors should annotate a GitHub run.
+  const collectionRun=process.env.RPK_PRODUCTION_SOURCES||process.env.RPK_ONESHOT_SOURCES;
+  if(collectionRun&&(close.status==='UNAVAILABLE'||close.status==='REDUCED')){
+    const issues=close.checks.filter(c=>c.issue).map(c=>c.day+' '+c.issue+(c.excluded?' ('+c.excluded+' unassigned)':''));
+    console.warn('::warning title=Airport close '+close.status+'::'+issues.join(', '));
+  }
+  return {status:'SUCCESS',records:written+monthly.records,monthly,close};
 }

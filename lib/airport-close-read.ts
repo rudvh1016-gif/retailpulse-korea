@@ -1,7 +1,7 @@
 import { profileOf, type DayProfile } from './airport-day-profile';
 import { countryDayObservations } from './airport-country-day-history';
 import { AIRPORT_SIDES_VERSION } from './airport-sides';
-import { bands, type Brief, type Building, type CloseDay, type Flights, type Forecast } from './airport-close';
+import { bands, settledCloseDay, type Brief, type Building, type CloseDay, type Flights, type Forecast } from './airport-close';
 import { DESTINATIONS_VERSION } from './airport-destinations';
 import {integrationDates,monthWindow,type WindowData,type IntegrationReply} from './close-window';
 import {nextFlightMonth,type AirportMonthlyRollups} from './airport-monthly-metrics';
@@ -36,11 +36,18 @@ function terminal(p: DayProfile, building: Building): Flights {
     west: known ? sides[1] + sides[2] : null,
   };
 }
-function flights(day: string, payload?: string): CloseDay['flights'] {
-  if (!payload) return null;
+// The collector and the API must agree on what can be shown after the close.
+export function closeDayFromPayload(day: string, payload?: string): CloseDay {
+  if (payload == null) return {day,flights:null,issue:'missing'};
+  const invalid:CloseDay={day,flights:null,issue:'invalid'};
   try {
-    const p = profileOf(JSON.parse(payload));
-    if (!p || p.day !== day || p.complete !== true || p.unknownBuilding !== 0 || !valid(p.cancelled)) return null;
+    const stored=JSON.parse(payload);
+    const p = profileOf(stored);
+    if (!p || p.day !== day) return invalid;
+    const stamp=stored.all?.retrievedAt??stored.retrievedAt;
+    const meta=typeof stamp==='string' && Number.isFinite(Date.parse(stamp))?{day,retrievedAt:stamp}:{day};
+    if (p.complete===false) return {...meta,flights:null,issue:'incomplete'};
+    if (p.complete !== true || !valid(p.unknownBuilding) || !valid(p.cancelled)) return {...invalid,...meta};
     for (const a of [p.T1, p.CONCOURSE, p.T2]) {
       if (
         !a ||
@@ -51,11 +58,14 @@ function flights(day: string, payload?: string): CloseDay['flights'] {
         !a.hours.every(valid) ||
         sum(a.hours) !== a.total
       )
-        return null;
+        return {...invalid,...meta};
     }
-    return { T1: terminal(p, 'T1'), T2: terminal(p, 'T2') };
+    const flights={ T1: terminal(p, 'T1'), T2: terminal(p, 'T2') };
+    // Keep legacy totals unavailable when a terminal is unknown. Only an
+    // explicitly labelled assigned-only view may use this separate series.
+    return p.unknownBuilding ? {...meta,flights:null,assigned:{flights,excluded:p.unknownBuilding}} : {...meta,flights};
   } catch {
-    return null;
+    return invalid;
   }
 }
 export const closeSQL = 'SELECT day, payload FROM airport_daily_composition WHERE day IN (?,?,?) LIMIT 3';
@@ -66,7 +76,7 @@ export async function readBrief(db: Reader, keys: string[]): Promise<Brief> {
     .all<{ day: string; payload: string }>();
   if (!data.success || !data.results) throw new Error('BRIEF_UNAVAILABLE');
   const stored = data.results;
-  const days = keys.map((day) => ({ day, flights: flights(day, stored.find((row) => row.day === day)?.payload) }));
+  const days = keys.map(day=>closeDayFromPayload(day, stored.find(row=>row.day===day)?.payload));
   return { day: keys[0], waiting: false, days };
 }
 type Hour = {
@@ -182,14 +192,7 @@ export function createCloseReader() {
     const result = view === 'hours' ? await readForecast(db, keys) : await readBrief(db, keys);
     const incomplete =
       'waiting' in result
-        ? result.days.some(
-            (d) =>
-              !d.flights?.T1?.countries ||
-              !d.flights.T2?.countries ||
-              !d.flights.T1.zones || !d.flights.T2.zones ||
-              d.flights.T1.east === null ||
-              d.flights.T2.east === null,
-          )
+        ? !result.days.every(settledCloseDay)
         : result.days.some((d) => !d.T1 || !d.T2);
     // Missing intervals should recover promptly instead of living in the 30 min cache.
     const ttl = incomplete ? 30_000 : view === 'hours' ? 1_800_000 : 300_000;

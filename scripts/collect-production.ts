@@ -230,6 +230,12 @@ if ((now.getUTCHours() + 9) % 24 === 3) {
 if (!env.A1_REFRESH_RETRY && requested.includes("airport_recent") && !(mode === "daily" && attempt > 1)) {
   try { console.log(JSON.stringify({context:'commercial_months',...await refreshCommercialMonths(env.DB)})); }
   catch { console.error(JSON.stringify({context:'commercial_months',status:'ERROR',lastGoodPreserved:true})); process.exitCode=1; }
+}
+// A successful repair must also update the close comparison from stored rows.
+// Never repeat commercial refresh or rebuild after a refused reservation.
+if (requested.includes("airport_recent") && (
+  (!env.A1_REFRESH_RETRY && !(mode === "daily" && attempt > 1)) || departures?.status === 'SUCCESS'
+)) {
   try { console.log(JSON.stringify({context:'airport_composition',...await collectAirportComposition(env.DB)})); }
   catch (error) {
     console.error(JSON.stringify({context:'airport_composition',status:"ERROR",lastGoodPreserved:true,detail:safeSourceFailureDetail(error)}));

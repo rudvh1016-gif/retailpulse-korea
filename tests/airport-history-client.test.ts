@@ -42,3 +42,24 @@ test('wrong-date responses fail and are not cached as a successful empty history
     assert.equal(calls, 2);
   } finally { globalThis.fetch = original; }
 });
+
+test('history coalesces country trends and terminal reads without skipping the first poll after a slow response',async t=>{
+  let now=0, calls=0;
+  const date='2026-11-05';
+  t.mock.method(Date,'now',()=>now);
+  t.mock.method(globalThis,'fetch',async()=>{
+    calls++;
+    now+=250;
+    return Response.json({mode:'airport-days',date,history:[],countryDays:[{country:'JP',date:'2026-11-04',value:17,scope:'ALL',metric:'departure_flights',complete:true}]});
+  });
+  const [country,terminal]=await Promise.all([loadAirportHistory(date),loadAirportHistory(date)]);
+  assert.equal(calls,1);
+  assert.equal(country,terminal);
+  assert.equal(country.status==='OK'&&country.payload.countryDays?.[0].value,17);
+  now=599999;
+  await loadAirportHistory(date);
+  assert.equal(calls,1);
+  now=600000;
+  await loadAirportHistory(date);
+  assert.equal(calls,2);
+});

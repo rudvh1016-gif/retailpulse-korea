@@ -2,14 +2,15 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import { change, closeClock, closeHeadline, flightLines, forecastLines, reportFor, type Brief } from '../lib/airport-close';
-import { integrationHoursSQL,readIntegration,integrationSQL,readMonthHours,monthHoursSQL,createCloseReader, closeSQL, hoursSQL, readBrief, readForecast } from '../lib/airport-close-read';
+import { closeDayFromPayload, integrationHoursSQL,readIntegration,integrationSQL,readMonthHours,monthHoursSQL,createCloseReader, closeSQL, hoursSQL, readBrief, readForecast } from '../lib/airport-close-read';
+import { dayCounts, dayWindow, partialMetrics, topRoute } from '../lib/close-window';
 import { AIRPORT_MONTH_VERSION } from '../lib/airport-monthly-flights';
 import { dailyFlightProfile } from '../lib/airport-day-profile';
 import { dedupePhysicalFlights } from '../lib/airport-flight-dedupe';
 import { shiftKstDay } from '../lib/kst';
 
 const { day, keys } = closeClock('2026-10-02T03:00:00+09:00');
-function flightDay(date: string) {
+function flightDay(date: string, extraT2 = false) {
   const flight = (id: string, terminal: string, gate: string, codeshare: string | null = null) => ({
     physicalFlightId: id,
     terminal,
@@ -28,6 +29,7 @@ function flightDay(date: string) {
     flight('4', 'T2', '225', 'Y'),
     { ...flight('5', 'T2', '225'), status: 'cancelled' },
     flight('6', 'T2', '250'),
+    ...(extraT2 ? [flight('7', 'T2', '274')] : []),
   ]);
   return dailyFlightProfile(rows, date, true);
 }
@@ -456,4 +458,94 @@ test('Batam departures resolve to Indonesia and retain the terminal matrix',()=>
   retrievedAt:day+'T08:30:00+09:00',status:'departed',
  })),day,true);
  assert.equal(profile.zones?.T1?.routes.ID?.reduce((a,b)=>a+b,0),2);
+});
+
+test('a complete scan with an unassigned departure exposes labelled assigned data only',async()=>{
+ const {db,client,replace}=setup();
+ try{
+  const rows=['T1','T2','CONCOURSE',null].map((terminal,i)=>({
+   physicalFlightId:String(i),terminal,gate:['9','250','107',null][i],airportCode:'베이징/서우두',
+   scheduledAt:day+'T08:00:00+09:00',retrievedAt:day+'T09:00:00+09:00',status:'scheduled'
+  }));
+  const profile=dailyFlightProfile(rows,day,true);
+  replace(JSON.stringify({profile}));
+  const result=(await readBrief(client,keys)).days[0];
+  assert.equal(result.flights,null);
+  assert.equal(result.assigned?.excluded,1);
+  assert.equal(result.assigned?.flights.T1?.total,2);
+  assert.equal(result.assigned?.flights.T2?.total,1);
+  assert.ok(result.assigned?.flights.T1?.zones);
+  assert.ok(result.assigned?.flights.T2?.zones);
+  const read=createCloseReader();
+  assert.equal((await read('brief',keys,5000000,async()=>client,0)).expires,300000);
+  replace(JSON.stringify({profile:{...profile,zones:undefined}}));
+  assert.equal((await read('brief',keys,5000000,async()=>client,300000)).expires,330000);
+  for(const bad of [{complete:false},{unknownBuilding:-1},{unknownBuilding:1.5}]){
+   replace(JSON.stringify({profile:{...profile,...bad}}));
+   assert.equal((await readBrief(client,keys)).days[0].assigned,undefined);
+  }
+ }finally{db.close()}
+});
+
+test('legacy 12/24 profile keeps assigned comparisons in all scopes with one bounded read and no inferred routes', async () => {
+  const dates = closeClock('2026-12-25T20:50:00+09:00').keys;
+  const rows = dates.map((date, i) => {
+    const profile = flightDay(date, i === 1);
+    // Match the legacy writer. The per-terminal marginals exist, but a single
+    // unassigned flight suppressed both route-by-side matrices.
+    if (i === 0) {
+      profile.unknownBuilding = 1;
+      delete profile.zoneVersion;
+      delete profile.zones;
+    }
+    return { day: date, payload: JSON.stringify({ profile }) };
+  });
+  let reads = 0;
+  const client = {
+    prepare(sql: string) {
+      assert.equal(sql, closeSQL);
+      return { bind(...args: string[]) {
+        assert.deepEqual(args, dates);
+        return { async all() { reads++; return { success: true, results: rows }; } };
+      } };
+    },
+  } as unknown as D1Database;
+  const brief = await readBrief(client, dates);
+  assert.equal(reads, 1);
+  const [current, prior] = brief.days;
+  assert.equal(current.flights, null);
+  assert.equal(current.issue, undefined);
+  assert.equal(current.assigned?.excluded, 1);
+  assert.ok(current.assigned);
+  const assigned = { ...current, flights: current.assigned.flights };
+  assert.equal(assigned.flights.T1?.countries, null);
+  assert.equal(assigned.flights.T2?.countries, null);
+  for (const [scope, total, east, west] of [['all', 5, 4, 2], ['T1', 3, 2, 1], ['T2', 2, 2, 1]] as const) {
+    const metrics = partialMetrics(dayCounts(assigned, scope), dayCounts(prior, scope));
+    assert.deepEqual(metrics.map(m => m.now), [total, east, west]);
+    const delta = scope === 'T1' ? 0 : -1;
+    assert.deepEqual(metrics.map(m => m.delta), [delta, delta, 0]);
+    assert.equal(dayWindow(assigned, scope), null);
+    assert.equal(topRoute([assigned, prior], scope), null);
+    assert.equal(flightLines(brief, scope).result.now, null);
+  }
+});
+
+test('an absent, unfinished or corrupt close never supplies a fabricated zero or assigned fallback', () => {
+  const profile = { ...flightDay(day), unknownBuilding: 1 };
+  const json = (patch: object) => JSON.stringify({ profile: { ...profile, ...patch } });
+  for (const [payload, issue] of [
+    [undefined, 'missing'],
+    [json({ complete: false }), 'incomplete'],
+    ['not-json', 'invalid'],
+    [json({ day: keys[1] }), 'invalid'],
+    [json({ unknownBuilding: -1 }), 'invalid'],
+    [json({ T2: { ...profile.T2, hours: Array(24).fill(0) } }), 'invalid'],
+  ] as const) {
+    const result = closeDayFromPayload(day, payload);
+    assert.equal(result.day, day);
+    assert.equal(result.issue, issue);
+    assert.equal(result.flights, null);
+    assert.equal(result.assigned, undefined);
+  }
 });

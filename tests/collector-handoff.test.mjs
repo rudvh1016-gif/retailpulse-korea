@@ -98,11 +98,14 @@ test('home verification checks API data, not pre-hydration HTML or workflow stat
  const day='2026-12-26';
  const airport={forecastCoverage:{all:'COMPLETE',byTerminal:{T1:'COMPLETE',T2:'COMPLETE'}},
    todayExpectedPassengersTotal:42,todayExpectedPassengersByTerminal:{T1:0,T2:42},
-   departuresTrackedToday:2,departuresTrackedTodayByTerminal:{T1:1,T2:1}};
+   flightScope:{total:2,T1:1,T2:1,capped:false},departuresTrackedToday:2,departuresTrackedTodayByTerminal:{T1:1,T2:1}};
  const summary={mode:'live-summary',serviceDateKst:day,todayKst:day,airport};
  const flights={mode:'live-flights',serviceDateKst:day,truncated:false,
    flights:['T1','T2'].map(terminal=>({terminal,direction:'departure',scheduledAt:day+'T12:00:00+09:00',airportCode:'NRT'}))};
  assert.deepEqual(checkHome(summary,flights,day),[]);
+ for(const bad of [{departuresTrackedToday:2.1},{flightScope:{...airport.flightScope,capped:true}},{departuresTrackedToday:3}]){
+   assert.ok(checkHome({...summary,airport:{...airport,...bad}},flights,day).includes('DEPARTURES'));
+ }
  assert.deepEqual(checkHome(summary,{...flights,flights:flights.flights.map(r=>({...r,direction:'arrival'}))},day),['T1_DESTINATIONS','T2_DESTINATIONS']);
  assert.ok(checkHome({...summary,airport:{...airport,todayExpectedPassengersTotal:41}},flights,day).includes('PASSENGER_SUM'));
  assert.ok(checkHome({...summary,readStatus:{status:'DEGRADED'}},flights,day).includes('SUMMARY_DEGRADED'));
@@ -110,4 +113,32 @@ test('home verification checks API data, not pre-hydration HTML or workflow stat
  assert.ok(checkHome({...summary,airport:{}},flights,day).includes('PASSENGERS'));
  assert.ok(checkHome(undefined,undefined,day).includes('FLIGHT_WINDOW'));
  assert.ok(checkHome(summary,flights,'2026-12-27').includes('SUMMARY_DATE'));
+});
+
+test('home observer covers the two closed days across year boundaries and never fabricates unassigned totals',async()=>{
+ const {checkClose,periodicSlot}=await import('../scripts/check-airport-home.mjs');
+ const flights={T1:{total:1},T2:{total:2}};
+ const report={day:'2027-01-01',waiting:false,days:[{day:'2027-01-01',flights},{day:'2026-12-31',assigned:{flights,excluded:1}}]};
+ assert.deepEqual(checkClose(report,'2027-01-02'),[]);
+ assert.deepEqual(checkClose(report,'2027-01-03'),['CLOSE_DATE']);
+ report.days[1].assigned.excluded=0;
+ assert.equal(checkClose(report,'2027-01-02').length,2);
+ const slots=Array.from({length:96},(_,i)=>Date.parse('2026-12-26T00:07:00+09:00')+i*900000).filter(periodicSlot);
+ assert.equal(slots.length,7);
+ assert.equal(slots[0],Date.parse('2026-12-26T05:07:00+09:00'));
+});
+
+test('public probe only repeats transient GETs once and stops on rate limits',async()=>{
+ const {readPublic}=await import('../scripts/check-airport-home.mjs');
+ for(const status of [403,429,500,503]){
+  let calls=0;
+  const request=async()=>++calls===1?new Response(null,{status}):Response.json({ok:true});
+  const pending=readPublic('summary',request,async()=>{});
+  if(status<500)await assert.rejects(pending);
+  else assert.deepEqual(await pending,{ok:true});
+  assert.equal(calls,status<500?1:2);
+ }
+ let calls=0;
+ await assert.rejects(readPublic('summary',async()=>{calls++;throw new TypeError()},async()=>{}));
+ assert.equal(calls,2);
 });

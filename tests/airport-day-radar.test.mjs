@@ -9,6 +9,9 @@ import { dailyFlightProfile, profileOf } from "../lib/airport-day-profile.ts";
 import { radar, sameWeekdayDays, similarDays, standing, terminalDay } from "../lib/airport-day-compare.ts";
 import { radarLine, similarLines } from "../lib/airport-day-copy.ts";
 import { collectAirportComposition } from "../lib/airport-composition-history.ts";
+import { airportCloseHealth } from "../lib/airport-close-health.ts";
+import { readBrief } from "../lib/airport-close-read.ts";
+import { closeClock, flightLines, scopes } from "../lib/airport-close.ts";
 import { readAirportDays } from "../app/api/live/airport-days/route.ts";
 import { summarizeGateSides } from "../lib/airport-sides.ts";
 
@@ -53,7 +56,7 @@ test("the day profile counts exactly what the comparison card counts, plus hours
 class Stmt {
   constructor(db, sql) { this.db = db; this.sql = sql; this.values = []; }
   bind(...values) { this.values = values; return this; }
-  async all() { return { results: this.db.prepare(this.sql).all(...this.values) }; }
+  async all() { return { success: true, results: this.db.prepare(this.sql).all(...this.values) }; }
   async run() { const r = this.db.prepare(this.sql).run(...this.values); return { meta: { changes: Number(r.changes) } }; }
 }
 const d1 = (db) => ({ prepare: (sql) => new Stmt(db, sql) });
@@ -87,6 +90,66 @@ test("the collector stores the profile with the composition, marks completeness 
     const again = await collectAirportComposition(d1(db), now);
     assert.equal(again.records, 0, "unchanged days cost no writes");
   } finally { db.close(); unlinkSync(path); }
+});
+
+test("a single unassigned departure warns without blanking any terminal, then the next scan clears the warning", async t => {
+  const { db, path } = openDb("close");
+  const now = new Date("2026-12-25T06:07:00+09:00");
+  const { keys } = closeClock(now.toISOString());
+  const warning = t.mock.method(console, "warn", () => {});
+  const previous = process.env.RPK_PRODUCTION_SOURCES;
+  process.env.RPK_PRODUCTION_SOURCES = "airport_recent";
+  t.after(() => {
+    if (previous === undefined) delete process.env.RPK_PRODUCTION_SOURCES;
+    else process.env.RPK_PRODUCTION_SOURCES = previous;
+  });
+  try {
+    for (const day of keys) {
+      for (const f of [row(day,"T1","9","07:00"), row(day,"","110","08:00"), row(day,"T2","274","09:00")]) insertFlight(db, f);
+    }
+    const pending = row(keys[0],"",null,"10:00");
+    insertFlight(db, pending);
+    insertFlight(db, row(keys[0],"T2","231","11:00","홍콩",{status:"cancelled"}));
+    db.exec("INSERT INTO collector_runs (run_id,source_id,status,started_at,detail) VALUES ('close','INCHEON_FLIGHT_DETAIL','SUCCESS','2026-12-24T16:00:00.000Z','recent 2026-12-17..2026-12-25; ok')");
+    const first = await collectAirportComposition(d1(db), now);
+    assert.equal(first.status, "SUCCESS");
+    assert.equal(first.close.status, "REDUCED");
+    assert.deepEqual(first.close.checks[0], {day:keys[0], issue:"assigned_only", T1:2, T2:1, excluded:1});
+    assert.match(warning.mock.calls[0].arguments[0], /2026-12-24 assigned_only.*1 unassigned/);
+    const brief = await readBrief(d1(db), keys);
+    assert.equal(brief.days[0].retrievedAt, pending.retrievedAt);
+    assert.equal(brief.days[0].flights, null, "never pass assigned totals off as whole totals");
+    const displayed = {...brief, days:brief.days.map(d=>({...d,flights:d.flights??d.assigned?.flights}))};
+    for (const scope of scopes) {
+      const result = flightLines(displayed, scope).result;
+      assert.equal(result.now, {all:3,T1:2,T2:1}[scope]);
+      assert.equal(result.now, result.prior);
+    }
+    const repeat = await collectAirportComposition(d1(db), now);
+    assert.equal(repeat.records, 0);
+    assert.deepEqual(repeat.close, first.close);
+    db.prepare("UPDATE airport_flights SET terminal='T2',gate='274' WHERE physical_flight_id=?").run(pending.physicalFlightId);
+    const fixed = await collectAirportComposition(d1(db), now);
+    assert.equal(fixed.close.status, "READY");
+    assert.equal(fixed.close.checks[0].T2, 2);
+    assert.equal(warning.mock.callCount(), 2);
+  } finally { db.close(); unlinkSync(path); }
+});
+
+test("the close audit waits for 03:00 KST, then identifies missing, unfinished and damaged dates separately", () => {
+  const now = new Date("2026-12-25T03:00:00+09:00");
+  const { keys } = closeClock(now.toISOString());
+  const records = new Map([
+    [keys[1], {payload: JSON.stringify({profile:dailyFlightProfile([],keys[1],false)})}],
+    [keys[2], {payload:"{"}],
+  ]);
+  const early = airportCloseHealth(new Date(now.valueOf()-1), records);
+  assert.equal(early.status, "WAITING");
+  assert.deepEqual(early.checks, []);
+  const result = airportCloseHealth(now, records);
+  assert.equal(result.status, "UNAVAILABLE");
+  assert.deepEqual(result.checks.map(c=>c.issue), ["missing","incomplete","invalid"]);
+  assert.ok(result.checks.every(c=>c.T1===null && c.T2===null));
 });
 
 test("the history route reads at most 63 stored days before the date, and never the date itself", async () => {
@@ -203,4 +266,25 @@ test("standing reports rank, range and verdict without inventing percentiles", (
   assert.deepEqual(standing(15, [10, 20, 12]), { value: 15, past: [10, 20, 12], rank: 2, of: 4, min: 10, max: 20, verdict: "WITHIN", usual: false });
   assert.equal(standing(25, [10, 20, 12, 11]).verdict, "ABOVE");
   assert.equal(standing(5, []), null);
+});
+
+test('one malformed terminal profile cannot erase other days or leak an unverified country series',async()=>{
+  const day='2026-09-29';
+  const profile=dailyFlightProfile([
+    row(day,'T1','9','07:00'),row(day,'CONCOURSE','107','08:00'),row(day,'T2','250','09:00','베이징/서우두')
+  ],day,true);
+  const valid={day,payload:JSON.stringify({profile})};
+  const damaged={day:'2026-09-28',payload:JSON.stringify({profile:{...profile,day:'2026-09-28',T1:null}})};
+  const result=await readAirportDays({prepare:()=>({bind:()=>({all:async()=>({success:true,results:[damaged,valid]})})})},'2026-09-30');
+  assert.equal(result.withoutProfile,1);
+  assert.equal(result.history.length,1);
+  const {T1,T2}=result.countryDaysByTerminal;
+  for(const series of [T1,T2,result.countryDays]){
+    assert.equal(series.length,12);
+    assert.ok(series.every(record=>record.date===day&&record.complete));
+  }
+  assert.equal(T1.find(r=>r.country==='JP').value,2);
+  assert.equal(T2.find(r=>r.country==='CN').value,1);
+  assert.equal(T2.find(r=>r.country==='JP').value,0);
+  result.countryDays.forEach((r,i)=>assert.equal(r.value,T1[i].value+T2[i].value));
 });

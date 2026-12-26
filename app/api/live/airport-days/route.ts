@@ -2,7 +2,8 @@ import { getDb } from "../../../../db";
 import { CONTENT_API_ROBOTS_TAG } from "../../../../lib/crawl-policy";
 import { isValidKstDay, kstDayOf, shiftKstDay } from "../../../../lib/kst";
 import { profileOf } from "../../../../lib/airport-day-profile";
-import {storedCountryDayObservations,storedTerminalCountryDayObservations} from "../../../../lib/airport-country-day-history";
+import {countryDayReader} from "../../../../lib/airport-country-day-history";
+import type {DailyObservation} from "../../../../lib/holiday-period-comparison.mjs";
 import { terminalDay } from "../../../../lib/airport-day-compare";
 
 export const dynamic = "force-dynamic";
@@ -24,15 +25,22 @@ export async function readAirportDays(client: Pick<D1Database, "prepare">, date:
   if(result.success===false)throw new Error("AIRPORT_DAY_HISTORY_READ_FAILED");
   const rows=result.results??[];
   const history = [];
-  let withoutProfile = 0;
+  const countryDays:DailyObservation[]=[];
+  const countryDaysByTerminal:{T1:DailyObservation[];T2:DailyObservation[]}={T1:[],T2:[]};
   for (const row of rows) {
-    let payload: unknown = null;
-    try { payload = JSON.parse(row.payload); } catch { /* an unreadable day is left out */ }
-    const profile = profileOf(payload);
-    if (!profile || profile.day !== row.day) { withoutProfile++; continue; }
-    history.push({ T1: terminalDay(profile, "T1"), T2: terminalDay(profile, "T2") });
+    // A broken stored day must not take all other dates out of the response.
+    try {
+      const profile=profileOf(JSON.parse(row.payload));
+      if (!profile || profile.day !== row.day) continue;
+      const terminals={ T1: terminalDay(profile, "T1"), T2: terminalDay(profile, "T2") };
+      const read=countryDayReader(profile);
+      history.push(terminals);
+      countryDays.push(...read('ALL'));
+      countryDaysByTerminal.T1.push(...read('T1'));
+      countryDaysByTerminal.T2.push(...read('T2'));
+    } catch { /* malformed profiles count toward withoutProfile below */ }
   }
-  return { rowsRead: rows.length, withoutProfile, history, countryDays:storedCountryDayObservations(rows),countryDaysByTerminal:storedTerminalCountryDayObservations(rows) };
+  return { rowsRead: rows.length, withoutProfile:rows.length-history.length, history, countryDays,countryDaysByTerminal };
 }
 
 export async function GET(request: Request) {

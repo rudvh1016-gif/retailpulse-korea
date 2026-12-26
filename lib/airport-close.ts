@@ -9,7 +9,13 @@ export type Building = Exclude<CloseScope, 'all'>;
 type Count = number | null;
 export type Flights = { total: number; countries: Record<string, number> | null; east: Count; west: Count; zones?: Zones };
 export type Pair<T> = Record<Building, T | null>;
-export type CloseDay = { day: string; flights: Pair<Flights> | null };
+export type CloseDay = {
+  day: string;
+  flights: Pair<Flights> | null;
+  assigned?: {flights:Pair<Flights>; excluded:number};
+  issue?: 'missing'|'incomplete'|'invalid';
+  retrievedAt?: string;
+};
 export type Brief = { day: string; waiting: boolean; days: CloseDay[] };
 export type Forecast = { day: string; days: Pair<number[]>[]; month?:MonthReview; baseline?:string };
 export const countries = {
@@ -42,6 +48,15 @@ export function closeClock(iso: string) {
   const waiting = Number(kstNowIsoOf(iso).slice(11, 13)) < 3;
   const next = Date.parse((waiting ? today : shiftKstDay(today, 1)) + (waiting ? 'T03' : 'T00') + ':00:00+09:00');
   return { day, waiting, next, keys: [day, shiftKstDay(day, -1), shiftKstDay(day, -7)] };
+}
+// Assigned-only reports are stable when both terminal matrices are verified.
+// The legacy whole-airport total still stays null if a terminal is unknown.
+export function settledCloseDay(day:CloseDay){
+  const pair=day.flights??day.assigned?.flights;
+  return (['T1','T2'] as const).every(key=>{
+    const row=pair?.[key];
+    return !!row?.zones && row.east!=null && row.west!=null && (!day.flights || !!row.countries);
+  });
 }
 export type Line = { label: string; now: Count; prior: Count; week: Count };
 export function change(now: Count, base: Count) {

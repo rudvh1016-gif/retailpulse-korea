@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   closeClock,
+  settledCloseDay,
   closeHeadline,
   count,
   flightLines,
@@ -11,8 +12,9 @@ import {
   type Brief,
   type Forecast,
   type CloseScope,
+  type CloseDay,
 } from '../lib/airport-close';
-import { type IntegrationReply,integrationDates,monthLabel,passengerBreakdown,closePair,dayCounts,monthCounts,partialMetrics,dayWindow,monthWindow,compare,topRoute,changeLabel,percent,closeText,reportDetail,display,locations,units } from '../lib/close-window';
+import { type IntegrationReply,completeMonth,integrationDates,monthLabel,passengerBreakdown,closePair,dayCounts,monthCounts,partialMetrics,dayWindow,monthWindow,compare,topRoute,changeLabel,percent,closeText,reportDetail,display,locations,units } from '../lib/close-window';
 import { previousFlightMonth,type AirportFlightMonth } from '../lib/airport-monthly-metrics';
 
 import { GlanceIcon, SheetClose } from './glance-icons';
@@ -22,14 +24,41 @@ import {useAnalyticsConsent} from './analytics-consent';
 import { InkStar } from './ink-star';
 import { tracking } from '../lib/close-zones';
 import {readStoredJson} from '../lib/read-stored-json';
-import { shiftKstDay } from '../lib/kst';
+import { kstNowIsoOf, shiftKstDay } from '../lib/kst';
 
 const label = (scope: CloseScope) => (scope === 'all' ? '전체' : scope);
 const endpoint = '/api/live/airport-close';
-async function load<T extends Brief | Forecast>(path: string, day: string, signal: AbortSignal) {
-  const response = await fetch(path, { signal });
-  if (!response.ok) throw Error('unavailable');
-  const value: T = await response.json();
+// Only public report reads. Keep a pending request alive across quick tab changes.
+// A manual retry skips the prefetch and the browser's cached response.
+const pending=new Map<string,Promise<unknown>>();
+function reportRead<T>(path:string,day:string,retry=false){
+ const key=day+'/'+path;
+ if(!retry&&pending.has(key))return pending.get(key) as Promise<T>;
+ const task=readStoredJson<T>(path,retry?{cache:'reload'}:{},9000)
+  .finally(()=>{if(pending.get(key)===task)pending.delete(key)});
+ pending.set(key,task);
+ return task;
+}
+// Cache just one verified public day per document, never a waiting or partial response.
+let lastBrief:{value:Brief;expires:number}|undefined;
+let early:{day:string;expires:number;task:Promise<Brief>}|undefined;
+export function primeClose(){
+ const {day,waiting}=closeClock(new Date().toISOString());
+ if(waiting)return;
+ const task=reportRead<Brief>(endpoint,day);
+ early={day,expires:Date.now()+10000,task};
+ void task.catch(()=>{if(early?.task===task)early=undefined});
+}
+async function load<T extends Brief | Forecast>(path: string, day: string, signal: AbortSignal, force=false) {
+  const primed=!force&&path===endpoint&&early?.day===day&&early.expires>Date.now()?early.task:null;
+  // Hydration can mount the same home card twice, even after a fast response.
+  // Keep the initial task for that handoff only. Never extend it on reuse.
+  if(path===endpoint&&early){
+    if(primed)early.expires=Math.min(early.expires,Date.now()+2000);
+    else early=undefined;
+  }
+  const value = await (primed??reportRead<T>(path,day,force)) as T;
+  if(signal.aborted)throw Error("cancelled");
   if (value.day !== day || !Array.isArray(value.days) || value.days.length !== 3) throw Error('not-ready');
   return value;
 }
@@ -42,7 +71,10 @@ function useBrief(today: string, open: boolean) {
   const recentHours=useRef({key:'',expires:0});
   const [hoursVersion, setHoursVersion] = useState(0);
   const day = shiftKstDay(today, -1);
-  const reload = () => setVersion((v) => v + 1);
+  const manualDay=useRef('');
+  const checkedOnce=useRef('');
+  const refresh = () => setVersion((v) => v + 1);
+  const reload = () => {manualDay.current=day;refresh()};
   const retryHours = () => setHoursVersion((v) => v + 1);
   useEffect(() => {
     const controller = new AbortController();
@@ -52,13 +84,13 @@ function useBrief(today: string, open: boolean) {
     function schedule(ms: number) {
       expires = Date.now() + ms;
       timer = window.setTimeout(() => {
-        if (!document.hidden) reload();
+        if (!document.hidden) refresh();
       }, ms);
     }
     const wake = (e: Event) => {
       if (!document.hidden && expires && (Date.now() >= expires || e.type === 'online')) {
         expires = 0;
-        reload();
+        refresh();
       }
     };
     document.addEventListener('visibilitychange', wake);
@@ -67,7 +99,9 @@ function useBrief(today: string, open: boolean) {
     const clock = closeClock(new Date().toISOString());
     const remaining = clock.next - Date.now() + 100;
     queueMicrotask(() => {
-      if (!signal.aborted) setFailed(false);
+      if (signal.aborted) return;
+      setFailed(false);
+      if (!clock.waiting) setData(prev=>prev?.waiting?null:prev);
     });
     if (clock.day !== day) {
       queueMicrotask(() => {
@@ -83,22 +117,30 @@ function useBrief(today: string, open: boolean) {
       const timeout = window.setTimeout(() => {
         controller.abort();
         setFailed(true);
-        setData(null);
         schedule(Math.min(900000, remaining));
       }, 12000);
       signal.addEventListener('abort', () => window.clearTimeout(timeout), { once: true });
-      load<Brief>(endpoint, day, signal)
+      const cached=version===0 && lastBrief?.value.day===day && lastBrief.expires>Date.now()?lastBrief.value:null;
+      const force=manualDay.current===day;
+      manualDay.current='';
+      const request=cached?Promise.resolve(cached):load<Brief>(endpoint,day,signal,force);
+      request
         .then((result) => {
           if (signal.aborted) return;
           if (Date.now() >= clock.next || result.days.some((d, i) => d.day !== clock.keys[i]))
             throw Error('stale');
+          const complete = result.days.every(settledCloseDay);
+          // One quick recovery just after the 30s partial cache expires, then
+          // return to the normal interval. Never poll when the tab is hidden.
+          const missing=!result.days[0].flights&&!result.days[0].assigned;
+          const recheck=missing&&checkedOnce.current!==day;
+          checkedOnce.current=missing?day:'';
           setData(result);
-          const complete = result.days.slice(0,2).every(d=>dayWindow(d,'all')) && flightLines(result, 'all').complete;
-          schedule(Math.min(complete ? 3600000 : 300000, Math.max(100, clock.next - Date.now() + 100)));
+          if(!cached)lastBrief=complete?{value:result,expires:Math.min(clock.next,Date.now()+60000)}:undefined;
+          schedule(Math.min(complete ? 3600000 : recheck ? 32000 : 300000, Math.max(100, clock.next - Date.now() + 100)));
         })
         .catch(() => {
           if (!signal.aborted) {
-            setData(null);
             setFailed(true);
             schedule(Math.min(900000, remaining));
           }
@@ -122,7 +164,6 @@ function useBrief(today: string, open: boolean) {
     const controller = new AbortController();
     queueMicrotask(() => {
       if (!controller.signal.aborted) {
-        setPax(null);
         setPaxFailed(false);
       }
     });
@@ -140,7 +181,6 @@ function useBrief(today: string, open: boolean) {
       })
       .catch(() => {
         if (!controller.signal.aborted) {
-          setPax(null);
           setPaxFailed(true);
         }
       })
@@ -150,7 +190,7 @@ function useBrief(today: string, open: boolean) {
       window.clearTimeout(timeout);
     };
   }, [needsHours, day, hoursVersion, version]);
-  return { data: active, pax: pax?.day === day && !paxFailed ? pax : null, failed, paxFailed, reload, retryHours };
+  return { data: active, pax: pax?.day === day ? pax : null, failed, paxFailed, reload, retryHours };
 }
 function RouteLead({route}:{route:NonNullable<ReturnType<typeof topRoute>>}){
  const {side,name,delta,other,bars}=route;
@@ -164,10 +204,20 @@ function RouteLead({route}:{route:NonNullable<ReturnType<typeof topRoute>>}){
  </span></span>;
 }
 
+function unavailable(day?:CloseDay) {
+  if(day?.issue==='invalid')return '출발편 집계에 오류가 있어요';
+  if(day?.issue==='incomplete')return '전일 마감 수집이 끝나지 않았어요';
+  return '전일 출발편 자료가 없어요';
+}
+function lastCollection(stamp?:string) {
+  if(!stamp||!Number.isFinite(Date.parse(stamp)))return null;
+  const kst=kstNowIsoOf(stamp);
+  return '마지막 수집 '+shortDate(kst.slice(0,10))+' '+kst.slice(11,16);
+}
 function Lead({ home }: { home: ReturnType<typeof flightLines> }) {
   const { title, details } = closeHeadline(home);
-  if (home.result.now === null) return <>하루 출발편을 집계하고 있어요</>;
-  if (!title) return <>출발편 {count(home.result.now)}편　전일 자료 확인 중</>;
+  if (home.result.now === null) return null;
+  if (!title) return <>비교일 자료가 없어요</>;
   return (
     <>
       <span className="ac-headline">
@@ -271,58 +321,90 @@ function PassengerView({forecast,scope,base,setBase,failed,retry}:{
 }
 
 type MonthReply={month:string;months:string[];data?:{months:AirportFlightMonth[]};calculatedAt?:string;lastPreparedAt?:string};
-function useMonths(today:string,month:string|null){
+export type CloseMonth={month:string;status:string;data:{months:AirportFlightMonth[]}|null;calculatedAt:string|null;months?:string[]};
+function useMonths(today:string,month:string|null,prepared?:CloseMonth){
  const [reply,set]=useState<MonthReply & {forDay:string}>();
  const recent=useRef({key:'',expires:0});
+ const freshMonth=useRef({key:'',expires:0});
+ const freshHours=useRef({key:'',expires:0});
+ const home=useRef<{value:CloseMonth;expires:number}|null>(null);
+ useEffect(()=>{
+  home.current=prepared?.status==='READY'?{value:prepared,expires:Date.now()+60000}:null;
+ },[prepared]);
  const [review,setReview]=useState<IntegrationReply>();
  const [forecast,setForecast]=useState<Forecast>();
  const [hoursFailed,setHoursFailed]=useState('');
  const [attempt,retry]=useState(0);
  const [failed,setFailed]=useState('');
- const key=today+'/'+month+'/'+attempt;
+ const key=today+'/'+month;
+ const requested=useRef('');
+ const integrationPath=endpoint+'?view=t2-integration&end='+shiftKstDay(today,-1);
+ const intent=useRef<{path:string;expires:number;task:Promise<IntegrationReply>}|null>(null);
+ function startIntegration(){
+  if(review?.day===shiftKstDay(today,-1))return;
+  const task=reportRead<IntegrationReply>(integrationPath,today);
+  intent.current={path:integrationPath,expires:Date.now()+2000,task};
+  void task.catch(()=>{});
+ }
  useEffect(()=>{
   if(!month)return;
-  // Reopen only a complete, still mounted result. Manual retry always has a new key.
-  if(recent.current.key===key&&recent.current.expires>Date.now())return;
+  // A retry bypasses reuse for this request only, never for later selections.
+  const force=requested.current===key;
+  requested.current='';
+  if(!force&&recent.current.key===key&&recent.current.expires>Date.now())return;
   const ac=new AbortController();
-  const timer=setTimeout(()=>ac.abort('timeout'),12000);
+  const active=()=>!ac.signal.aborted;
   if(month==='integration'){
    const end=shiftKstDay(today,-1);
-   void readStoredJson<IntegrationReply>('/api/live/airport-close?view=t2-integration&end='+end,{signal:ac.signal},11000)
+   const started=intent.current;
+   intent.current=null;
+   const task=!force&&started?.path===integrationPath&&started.expires>Date.now()?started.task:reportRead<IntegrationReply>(integrationPath,today,force);
+   void task
     .then(data=>{
-     if(data.day!==end||data.windows?.length!==2||data.forecast?.day!==end)throw Error();
-     if(!ac.signal.aborted){
-      setReview(data);
-      if(data.windows.every(Boolean)&&data.forecast.days.every(d=>d.T2))recent.current={key,expires:Date.now()+60000};
-     }
-    }).catch(()=>{if(!ac.signal.aborted||ac.signal.reason==='timeout')setFailed(key)})
-    .finally(()=>clearTimeout(timer));
-   return ()=>{ac.abort();clearTimeout(timer)};
+     if(data.day!==end||data.windows?.length!==2||data.forecast?.day!==end||data.forecast.days?.length!==2)throw Error();
+     if(!active())return;
+     setReview(data);
+     setFailed('');
+     recent.current={key,expires:data.windows.every(Boolean)&&data.forecast.days.every(d=>d.T2)?Date.now()+60000:0};
+    }).catch(()=>{if(active())setFailed(key)});
+   return ()=>ac.abort();
   }
-  // The two monthly values must belong to the same selection before reuse.
-  const end=closePair(today,month)?.[0];
-  if(end)void readStoredJson<Forecast>('/api/live/airport-close?view=month-hours&month='+month+'&end='+end,{signal:ac.signal},8500)
-   .then(data=>{
-    if(data.day!==end||data.days?.length!==2)throw Error();
-    if(!ac.signal.aborted)setForecast(data);
-   }).catch(()=>{if(!ac.signal.aborted||ac.signal.reason==='timeout')setHoursFailed(key)});
-  fetch('/api/live/airport-months?month='+month,{signal:ac.signal})
-   .then(r=>{if(!r.ok)throw Error();return r.json() as Promise<MonthReply>})
-   .then(r=>{
+  const pair=closePair(today,month);
+  if(!pair)return;
+  const [end]=pair;
+  if(force||freshHours.current.key!==key||freshHours.current.expires<=Date.now()){
+   void reportRead<Forecast>(endpoint+'?view=month-hours&month='+month+'&end='+end,today,force)
+    .then(data=>{
+     if(data.day!==end||data.days?.length!==2)throw Error();
+     if(!active())return;
+     setForecast(data);
+     setHoursFailed('');
+     freshHours.current={key,expires:data.days.every(d=>d.T1&&d.T2)?Date.now()+60000:0};
+    }).catch(()=>{if(active())setHoursFailed(key)});
+  }
+  if(force||freshMonth.current.key!==key||freshMonth.current.expires<=Date.now()){
+   const complete=(r:CloseMonth|MonthReply)=>pair.every(date=>completeMonth(r.data?.months?.find(m=>m.month===date.slice(0,7)),date));
+   const cached=home.current;
+   const useHome=!force&&cached&&cached.expires>Date.now()&&cached.value.month===month&&complete(cached.value);
+   const request=useHome?Promise.resolve({...cached.value,months:cached.value.months??[],data:cached.value.data??undefined,calculatedAt:cached.value.calculatedAt??undefined})
+    :reportRead<MonthReply>('/api/live/airport-months?month='+month,today,force);
+   void request.then(r=>{
     if(r.month!==month)throw Error();
-    if(!ac.signal.aborted)set({...r,forDay:today});
-   })
-   .catch(()=>{if(!ac.signal.aborted||ac.signal.reason==='timeout')setFailed(key)})
-   .finally(()=>clearTimeout(timer));
-  return ()=>{ac.abort();clearTimeout(timer)};
- },[month,key,today]);
- return {review:month==='integration'&&review?.day===shiftKstDay(today,-1)?review:undefined,forecast,hoursFailed:hoursFailed===key,reply:reply?.month===month&&reply.forDay===today?reply:undefined,available:reply?.months??[],error:failed===key,retry:()=>retry(n=>n+1)};
+    if(!active())return;
+    set({...r,forDay:today});
+    setFailed('');
+    freshMonth.current={key,expires:complete(r)?(useHome?cached.expires:Date.now()+60000):0};
+   }).catch(()=>{if(active())setFailed(key)});
+  }
+  return ()=>ac.abort();
+ },[month,key,today,attempt,integrationPath]);
+ return {startIntegration,review:month==='integration'&&review?.day===shiftKstDay(today,-1)?review:undefined,forecast,hoursFailed:hoursFailed===key,reply:reply?.month===month&&reply.forDay===today?reply:undefined,available:reply?.months??[],error:failed===key,retry:()=>{requested.current=key;setFailed('');setHoursFailed('');retry(n=>n+1)}};
 }
 const tint=(n:number)=>n>0?'up':n<0?'down':'flat';
 function Movement({n,prior}:{n:number;prior?:number}){
  return <b data-tone={tint(n)} aria-label={n===0?'변동 없음':display(n)+' '+(n>0?'증가':'감소')}>{display(n)}{prior!==undefined&&prior>0&&<small> ({percent(n,prior)})</small>}</b>;
 }
-export function AirportClose({scope,today}:{scope:CloseScope;today:string}){
+export function AirportClose({scope,today,prepared}:{scope:CloseScope;today:string;prepared?:CloseMonth}){
  const [view,setView]=useState<'closed'|'choose'|'summary'|'report'|'passengers'>('closed');
  const [period,setPeriod]=useState('day');
  const [tab,setTab]=useState(scope);
@@ -352,10 +434,15 @@ export function AirportClose({scope,today}:{scope:CloseScope;today:string}){
  const open=view!=='closed',report=view==='report',passengers=view==='passengers',daily=period==='day',reading=report||passengers||view==='summary';
  const day=shiftKstDay(today,-1),current=today.slice(0,7),last=previousFlightMonth(current);
  const {data,pax,failed,paxFailed,reload,retryHours}=useBrief(today,reading&&daily);
- const ready=data&&!data.waiting&&data.days.length===3?data:null;
+ const ready=data&&!data.waiting&&data.days.length===3?{...data,days:data.days.map(d=>
+  !d.flights&&d.assigned?{...d,flights:d.assigned.flights}:d)}:null;
+ const excluded=ready?.days.slice(0,2).flatMap(d=>d.assigned?[shortDate(d.day)+' 미배정 '+count(d.assigned.excluded)+'편 제외']:[]).join(' · ');
  const route=ready?topRoute(ready.days,scope):null;
  const home=ready?flightLines(ready,scope):null;
- const month=useMonths(today,reading&&!daily?period:null);
+ const emptyDay=ready&&!ready.days[0].flights?ready.days[0]:null;
+ const lastRead=lastCollection(emptyDay?.retrievedAt);
+ const dailyIssue=failed?'전일 마감을 불러오지 못했어요':unavailable(emptyDay??undefined);
+ const month=useMonths(today,reading&&!daily?period:null,prepared);
  const pair=closePair(today,period);
  const mtd=period===current,first=today.endsWith('-01');
  const dates=integrationDates(today),integration=period==='integration';
@@ -381,19 +468,21 @@ export function AirportClose({scope,today}:{scope:CloseScope;today:string}){
   daily?ready?.days.slice(0,2).map(d=>dayCounts(d,tab)):
   pair?.map(end=>monthCounts(month.reply?.data?.months.find(m=>m.month===end.slice(0,7)),end,tab));
  const metrics=partialMetrics(counts?.[0],counts?.[1]);
- const canReport=!!stats||!!metrics.length||hours?.total.now!=null;
+ const loading=!stats&&!metrics.length&&!(daily?data?.waiting||failed||ready:month.error||month.reply||month.review);
+ const canReport=!loading&&(!!stats||!!metrics.length||hours?.total.now!=null);
  const asOf=daily?undefined:integration?month.review?.asOf:month.reply?.calculatedAt??month.reply?.lastPreparedAt;
  const reference=integration?before+' 대비':daily?shortDate(shiftKstDay(day,-1))+' 대비':monthLabel(today,previousFlightMonth(period))+' 대비';
  const scopeNote='중앙은 양쪽에 포함'+(scopeTab==='T2'?'':' · T1 구역은 본관 기준');
  const caption=integration?'T2 대한항공·아시아나 통합 변화':daily?longDate(day):periodTitle+' · 일평균';
  const detail=stats&&report?reportDetail(stats):null;
  const lines=stats&&detail?closeText(stats,caption+' · '+(integration?afterName+' '+after+' 일평균':label(tab))+' · '+reference,!daily,detail,scopeNote):[];
- const missing=metrics.length?(metrics[0].delta===null?'비교일 출발편 확인 중':metrics.length<3?'구역별 배정 확인 중':'목적지별 증감 확인 중'):'출발편 집계 확인 중';
+ const missing=metrics.length?(metrics[0].delta===null?'비교일 출발편 확인 중':metrics.length<3?'구역별 배정 확인 중':'목적지별 증감 확인 중'):daily&&ready?dailyIssue:'출발편 집계 확인 중';
  if(report&&!stats&&canReport){
   lines.push(caption+' · '+label(scopeTab)+' · '+reference,
    ...metrics.map(r=>[r.name,units(r.now),r.label,r.rate==='—'?'':'('+r.rate+')'].filter(Boolean).join('\u00a0')),missing);
   if(metrics.length>1)lines.push(scopeNote);
  }
+ if(daily&&excluded)lines.push('터미널 배정 확인분 기준 · '+excluded);
  if(report)lines.splice(stats?2:lines.length,0,passengerText(hours,expanded));
  if(report&&integration&&stats)lines.push('대한항공·아시아나 운항편 · 일평균 증감\n'+cohort,'출발편과 여객은 T2 전체 기준. 기간 차이가 통합 효과만을 뜻하지는 않아요.');
  if(report&&daily&&tracking(day)&&tab==='T2'&&pax?.baseline)lines.push(pax.baseline);
@@ -421,8 +510,8 @@ export function AirportClose({scope,today}:{scope:CloseScope;today:string}){
  return <>
   <button ref={card} type="button" className="ac-notice" aria-haspopup="dialog" onClick={()=>{if(!open){trackFeature('airport_close','open');setTab(scope);setView('choose')}}}>
    <span className="ac-first"><span className="inktitle"><InkStar/>공항 마감 리포트</span><span className="ac-action">전일 · 월별</span></span>
-   <span className="ac-summary" key={scope}>{route?<RouteLead route={route}/>:home?<Lead home={home}/>:data?.waiting?'전일 마감은 오전 3시에 열려요':'전일 마감 확인 중'}</span>
-   <span className="ac-meta"><span>{shortDate(day)} · {label(scope)}{route?' · 전일 대비':''}</span>{home?.result.now!=null&&<span>총 {count(home.result.now)}편</span>}</span>
+   <span className="ac-summary" key={scope}>{route?<RouteLead route={route}/>:home?.result.now!=null?<Lead home={home}/>:data?.waiting?'전일 마감은 오전 3시에 열려요':ready||failed?dailyIssue:'전일 마감 확인 중'}</span>
+   <span className="ac-meta"><span>{shortDate(day)} · {label(scope)}{route?' · 전일 대비':''}</span>{home?.result.now!=null?<span className="ac-move">{excluded?'배정 확인':'총'} {count(home.result.now)}편</span>:lastRead&&<span className="ac-move">{lastRead}</span>}</span>
    <span className="ac-explore">노선별 증감과 시간대별 여객 보기<GlanceIcon name="right" size={16}/></span>
   </button>
   <dialog className="kr-modal" ref={dialog} data-sheet={view==='choose'} aria-label="공항 마감 리포트" onKeyDown={e=>{
@@ -434,7 +523,7 @@ export function AirportClose({scope,today}:{scope:CloseScope;today:string}){
     <div className="kr-head"><h2 tabIndex={-1} data-heading="subsection"><span className="heading-marker" aria-hidden="true"/>공항 마감 리포트</h2><SheetClose onClose={close}/></div>
     <button className="kr-option" onClick={()=>choose('day')}><i className="kr-note"/><span>전일 마감<small>{longDate(day)}</small></span><GlanceIcon name="right" size={19}/></button>
     <button className="kr-option sand" onClick={()=>choose(first?last:current)}><i className="kr-bag"/><span>전월 마감<small>{first?monthLabel(today,last):shortDate(day)+' MTD'} · 월 선택</small></span><GlanceIcon name="right" size={19}/></button>
-    {dates&&<button className="kr-option kr-integration" onClick={()=>choose('integration')}><i className="kr-pass"/><span>T2 대한항공·아시아나 통합 변화<small>{before} 대비 {after}</small></span><GlanceIcon name="right" size={19}/></button>}
+    {dates&&<button className="kr-option kr-integration" onPointerDown={month.startIntegration} onClick={()=>choose('integration')}><i className="kr-pass"/><span>T2 대한항공·아시아나 통합 변화<small>{before} 대비 {after}</small></span><GlanceIcon name="right" size={19}/></button>}
    </div>:reading&&<div className="kr-page">
     <div className="kr-head"><button className="kr-back" onClick={back}><GlanceIcon name="right" size={17}/>{report?'요약':passengers?'전일 마감':'목록'}</button><h2 tabIndex={-1} data-heading="subsection"><span className="heading-marker" aria-hidden="true"/>{report?'보고 문구':passengers?'시간대별 여객':integration?'T2 통합 변화':daily?'전일 마감':'월별 마감'}</h2><SheetClose onClose={close}/></div>
     {integration?<div className="kr-compare-dates"><span>통합 전 <b>{before}</b></span><span>{afterName} <b>{after}</b></span></div>:<div className="kr-tabs" style={{'--i':scopes.indexOf(tab)} as CSSProperties}>{scopes.map(k=><button key={k} aria-pressed={k===tab} onClick={()=>setTab(k)}>{label(k)}</button>)}</div>}
@@ -445,8 +534,9 @@ export function AirportClose({scope,today}:{scope:CloseScope;today:string}){
        <select aria-label="마감 월 선택" value={period} onChange={e=>{setExpanded(false);setPeriod(e.target.value)}}>{periods.map(k=><option value={k} key={k}>{monthLabel(today,k)}</option>)}</select>
       </label><span>{reference}</span>
      </div>}
+     {daily&&excluded&&!passengers&&<p className="kr-fine">터미널 배정 확인분 기준 · {excluded}</p>}
      <div key={tab+view+period} className="kr-reveal">
-     {passengers?<PassengerView forecast={pax} scope={tab} base={base} setBase={setBase} failed={paxFailed} retry={retryHours}/>:!stats&&canReport?<>
+     {passengers?<PassengerView forecast={pax} scope={tab} base={base} setBase={setBase} failed={paxFailed} retry={retryHours}/>:loading?<div className="kr-loading" role="status" aria-label="마감 리포트 불러오는 중"><div/><div/></div>:!stats&&canReport?<>
       <section className="kr-card kr-partial">
        <div className="kr-line"><strong>{caption} · {label(scopeTab)}</strong><small>{reference}</small></div>
        {metrics.map(r=><div className="kr-metric" key={r.name}>
@@ -454,12 +544,14 @@ export function AirportClose({scope,today}:{scope:CloseScope;today:string}){
        </div>)}
        {metrics.length>1&&<p className="kr-fine">{scopeNote}</p>}
        <div className="kr-missing" role="status">{missing} <button onClick={daily?reload:month.retry}>다시 확인</button></div>
+       {daily&&lastRead&&<small>{lastRead}</small>}
        {asOf&&<small>마지막 집계 {new Date(asOf).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})}</small>}
       </section>
       {daily&&!report?passengerEntry:<section className="kr-card">{hourBlock}</section>}
       {report&&manual===text&&<textarea readOnly aria-label="복사할 보고 문구" value={text} onFocus={e=>e.target.select()}/>}
-     </>:!stats?<section className="kr-card" role="status">{daily&&data?.waiting?'오전 3시부터 전일 마감을 확인할 수 있어요.':'마감 자료 확인 중'}
-      <p>{daily?'전일과 비교일의 집계가 완료되면 표시해요.':(mtd||integration?'어제까지':'월말까지')+' 빠진 날짜가 있으면 비교를 보류해요.'}</p>
+     </>:!stats?<section className="kr-card" role="status">{daily&&data?.waiting?'오전 3시부터 전일 마감을 확인할 수 있어요.':daily?dailyIssue:month.error?'마감 자료를 불러오지 못했어요.':'마감 자료 확인 중'}
+      {daily&&lastRead&&<p>{lastRead}</p>}
+      {!daily&&!month.error&&<p>{mtd||integration?'어제까지':'월말까지'} 빠진 날짜가 있으면 비교를 보류해요.</p>}
       {asOf&&<p>마지막 집계 {new Date(asOf).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})}</p>}
       {(daily?failed||ready:month.error||month.reply||month.review)&&<button onClick={daily?reload:month.retry}>다시 확인</button>}
       {(!daily||!data?.waiting)&&hourBlock}</section>

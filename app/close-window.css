@@ -231,3 +231,9 @@ dialog.kr-modal::backdrop{background:#10203b66}
 .kr-partial .kr-missing button {min-height:44px}
 .kr-partial+.kr-pax-entry {width:100%}
 .kr-reveal>textarea {width:100%;min-height:12em}
+
+.kr-loading>div{height:94px;border-radius:20px;background:var(--sky);margin-bottom:10px}
+.kr-loading>div+div{height:288px;background:var(--card);padding:20px}
+.kr-loading>div+div::after{content:"";display:block;height:100%;background:repeating-linear-gradient(to bottom,currentColor 0 12px,transparent 12px 44px);opacity:.07}
+@media(prefers-reduced-motion:no-preference){.kr-loading{animation:kr-load 1s ease-in-out infinite alternate}}
+@keyframes kr-load{from{opacity:.6}to{opacity:1}}

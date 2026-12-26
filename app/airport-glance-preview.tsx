@@ -13,6 +13,7 @@ import {deviceAirportScope,saveAirportScope} from '../lib/airport-scope-preferen
 import {useChoiceMotion} from './use-choice-motion';
 import type {Lang} from './retailpulse-data';
 import {useLiveSummary} from './live-summary';
+import {primeClose} from './airport-close';
 import {DepartureOverview} from './departure-overview';
 import {HomeCheckpointDetails} from './home-checkpoint-waits';
 import {createPortal} from 'react-dom';
@@ -53,6 +54,7 @@ function startGlanceReads(){
  const requested=new URLSearchParams(window.location.search).get('date');
  const day=requested&&/^\d{4}-\d{2}-\d{2}$/.test(requested)?requested:kstDayOf(new Date(Date.now()).toISOString());
  void loadFlights(day);
+ if(locale==='ko'&&day===kstDayOf(new Date().toISOString()))primeClose();
  primePreparedMonth(`/api/live/airport-months?month=${encodeURIComponent(day.slice(0,7))}`);
 }
 if(typeof window!=='undefined')startGlanceReads();
@@ -312,6 +314,7 @@ export default function AirportGlancePreview({lang,artworkSrc=null,published=fal
  );
  // Render the same dashboard before the stage ref attaches, including server HTML.
  const overview=published&&overviewHeading?<DepartureOverview
+   closeMonth={monthRequest.retained?undefined:monthRequest.reply??undefined}
    verifiedFlightDay={payload?.truncated===false && (payload.basis==='COLLECTED_FLIGHT_RECORDS'||payload.basis==='OFFICIAL_DEPARTURE_SCHEDULE') ? payload.serviceDateKst : undefined}
    afterForecast={flowBelowForecast?flow:null}
    checkpointDetails={checkpointDetails}

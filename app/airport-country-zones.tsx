@@ -1,5 +1,6 @@
 'use client';
 import {trackAction} from '../lib/personal-analytics';
+import {validAirportScope} from '../lib/airport-scope-preference';
 import {terminalActions} from '../lib/feature-catalog';
 import {chineseText} from '../lib/chinese-ui';
 import {useMemo,useState} from 'react';
@@ -19,9 +20,14 @@ export default function AirportCountryZones({date,initialScope,lang='ko'}:{date?
  const [dayChoice,setDayChoice]=useState<{initial:string|null|undefined;value:string}|null>(null);
  const day=dayChoice&&dayChoice.initial===date?dayChoice.value:date??today;
  const setDay=(value:string)=>setDayChoice({initial:date,value});
- const [scopeChoice,setScopeChoice]=useState<{initial:string|null|undefined;value:FlightBuildingScope}|null>(null);
- const scope:FlightBuildingScope=scopeChoice&&scopeChoice.initial===initialScope?scopeChoice.value:initialScope&&['all','T1','T2','CONCOURSE'].includes(initialScope)?initialScope as FlightBuildingScope:'T2';
- const setScope=(value:FlightBuildingScope)=>setScopeChoice({initial:initialScope,value});
+ const scope:FlightBuildingScope=validAirportScope(initialScope)?initialScope:'T2';
+ const setScope=(value:FlightBuildingScope)=>{
+  const url=new URL(location.href);
+  url.searchParams.set('building',value);
+  url.searchParams.delete('terminal');
+  history.replaceState(history.state,'',url);
+  window.dispatchEvent(new Event('koretail:analysis-nav'));
+ };
  const [preset,setPreset]=useState<WindowPreset>('DAY');
  const [hours,setHours]=useState<[number,number]>([9,18]);
  const now=usePresentationClock(new Date().toISOString()),kst=new Date(now+9*3_600_000),isToday=day===kst.toISOString().slice(0,10);

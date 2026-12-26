@@ -11,6 +11,7 @@ export interface AirportHistoryPayload {
   date: string;
   generatedAt?: string;
   history: ShiftHistoryRow[];
+  countryDays?: import("../lib/holiday-period-comparison.mjs").DailyObservation[];
   countryDaysByTerminal?: Partial<Record<"T1"|"T2",import("../lib/holiday-period-comparison.mjs").DailyObservation[]>>;
   rowsRead?: number;
   withoutProfile?: number;
@@ -49,6 +50,8 @@ export function loadAirportHistory(date: string, refresh = false): Promise<Airpo
   if (running) return running;
   const saved = cached.get(date);
   if (saved && Date.now() - saved.at < (refresh ? 5_000 : TTL_MS)) return Promise.resolve(saved.value);
+  // Match the polling clock: a slow response must not skip the next ten-minute refresh.
+  const startedAt = Date.now();
   const request = readStoredJson(`/api/live/airport-days?date=${encodeURIComponent(date)}`, {
     headers: { accept: 'application/json' },
   }).then(value => {
@@ -61,7 +64,7 @@ export function loadAirportHistory(date: string, refresh = false): Promise<Airpo
     if (value.status === 'FAILED') cached.delete(date);
     else {
       cached.delete(date);
-      cached.set(date, { at: Date.now(), value });
+      cached.set(date, { at: startedAt, value });
       if (cached.size > 8) cached.delete(cached.keys().next().value!);
     }
   });

@@ -1,5 +1,7 @@
 import { pathToFileURL } from 'node:url';
 
+const positive = n => Number.isSafeInteger(n) && n > 0;
+
 // HTML contains placeholders before hydration. Check the two public feeds
 // that populate the home screen, without keys, cache busting or provider calls.
 export function checkHome(summary, flights, day) {
@@ -12,28 +14,66 @@ export function checkHome(summary, flights, day) {
   const byTerminal = a?.todayExpectedPassengersByTerminal;
   if (Number.isSafeInteger(byTerminal?.T1) && Number.isSafeInteger(byTerminal?.T2)
     && a.todayExpectedPassengersTotal !== byTerminal.T1 + byTerminal.T2) errors.push('PASSENGER_SUM');
-  if (!(a?.departuresTrackedToday > 0)) errors.push('DEPARTURES');
+  if (!positive(a?.departuresTrackedToday) || a?.flightScope?.capped !== false || a.flightScope.total !== a.departuresTrackedToday) errors.push('DEPARTURES');
   const rows = Array.isArray(flights?.flights) ? flights.flights : [];
   for (const key of ['T1','T2']) {
     const pax = a?.todayExpectedPassengersByTerminal?.[key];
     if (!Number.isSafeInteger(pax) || pax < 0 || a?.forecastCoverage?.byTerminal?.[key] !== 'COMPLETE') errors.push(key+'_PASSENGERS');
-    if (!(a?.departuresTrackedTodayByTerminal?.[key] > 0)) errors.push(key+'_DEPARTURES');
+    if (!positive(a?.departuresTrackedTodayByTerminal?.[key]) || a.flightScope?.[key] !== a.departuresTrackedTodayByTerminal[key]) errors.push(key+'_DEPARTURES');
     if (!rows.some(r=>r?.direction==='departure' && r.terminal===key && typeof r.scheduledAt==='string' && r.scheduledAt.startsWith(day+'T') && typeof r.airportCode==='string' && r.airportCode.trim())) errors.push(key+'_DESTINATIONS');
   }
   return errors;
 }
 
-if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
-  const day = new Date(Date.now()+9*3600000).toISOString().slice(0,10);
-  const read = async path => {
-    const res = await fetch('https://koretaildata.com/api/live/'+path, {signal: AbortSignal.timeout(15000), redirect:'error'});
-    if (!res.ok) throw Error('HTTP '+res.status);
-    return res.json();
-  };
-  const [summary,flights] = await Promise.allSettled([read('summary'),read('flights?date='+day+'&_day='+day)]);
+const kst = now => new Date(now + 9*3600000).toISOString();
+export function periodicSlot(now) {
+  const local = kst(now);
+  return [5,8,11,14,17,20,23].includes(Number(local.slice(11,13))) && Number(local.slice(14,16)) < 15;
+}
+
+export function checkClose(report, today) {
+  const prior = n => new Date(Date.parse(today+'T00:00:00Z')-86400000*n).toISOString().slice(0,10);
+  if (report?.day !== prior(1) || report.waiting !== false || !Array.isArray(report.days)) return ['CLOSE_DATE'];
+  const errors = [];
+  for (const day of [prior(1),prior(2)]) {
+    const row = report.days.find(r=>r?.day===day);
+    const pair = row?.flights ?? (positive(row?.assigned?.excluded) ? row.assigned.flights : null);
+    for (const key of ['T1','T2']) {
+      if (!positive(pair?.[key]?.total)) errors.push(day+'_'+key+'_CLOSE');
+    }
+  }
+  return errors;
+}
+
+// One retry of a failed public GET only. No cache-busting or provider dispatch.
+export async function readPublic(path, request=fetch, pause=()=>new Promise(r=>setTimeout(r,3000))) {
+  for (let attempt=0; attempt<2; attempt++) {
+    let res;
+    try {
+      res = await request('https://koretaildata.com/api/live/'+path, {signal:AbortSignal.timeout(12000),redirect:'error'});
+      if (res.ok) return await res.json();
+      if (res.status < 500) throw Error('HTTP '+res.status);
+    } catch (error) {
+      if (attempt || res || !(error instanceof TypeError || error.name==='TimeoutError')) throw error;
+    }
+    if (attempt) throw Error('HTTP '+res.status);
+    await pause();
+  }
+}
+
+const now = Date.now();
+if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href &&
+    (!process.argv.includes('--periodic') || periodicSlot(now))) {
+  const local = kst(now), day = local.slice(0,10);
+  const includeClose = Number(local.slice(11,13))>=5;
+  const [summary,flights,close] = await Promise.allSettled([
+    readPublic('summary'),readPublic('flights?date='+day+'&_day='+day),
+    ...(includeClose ? [readPublic('airport-close')] : []),
+  ]);
   const errors = checkHome(summary.value,flights.value,day);
+  if (includeClose) errors.push(...checkClose(close.value,day));
   if(errors.length){
-    console.error('::error title=Airport home verification::'+day+' '+errors.join(', '));
+    console.error('::error title=Airport verification::'+day+' '+errors.join(', '));
     process.exitCode=1;
-  }else console.log(day+' airport home OK: all, T1, T2. Public forecast, flight counts and destinations present.');
+  }else console.log(day+' airport home OK: all, T1, T2. Forecast, flights, destinations'+(includeClose?' and prior close comparison':'')+' present.');
 }
