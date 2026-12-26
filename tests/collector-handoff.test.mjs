@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { collectionHandoff, weatherAttemptLimit } from '../lib/congestion-retry.ts';
+import { dailyAirportRecovery, collectionHandoff, weatherAttemptLimit } from '../lib/congestion-retry.ts';
 
 const a4 = ['airport_congestion','airport_congestion_t2'];
 const timeout = source => ({source, status:'ERROR', providerRequests:1, detail:'failureClass=NETWORK causeCode=UND_ERR_CONNECT_TIMEOUT attempts=1'});
@@ -58,4 +58,37 @@ test('A5 delegates only a completely failed, transient first or second attempt',
       assert.equal(collectionHandoff('forecast', [{ ...row, ...change }], 1), '', JSON.stringify(change));
     }
   }
+});
+
+test('daily shared outage uses one new runner, keeps healthy sources and rejects unsafe retries',()=>{
+ const detail='failureClass=NETWORK causeCode=UND_ERR_CONNECT_TIMEOUT attempts=4 elapsedMs=76692 retryExhausted=true';
+ const failed=source=>({source,records:0,status:'ERROR',detail});
+ const monthly=['ROUTE_COUNTRY_PASSENGERS','TIME_BAND_PASSENGERS'].map(name=>name+': ERROR; requests 2; stored 0; unchanged 0; months kept 13 (2025-11..2026-11); failed 2026-11 NETWORK issue=UND_ERR_CONNECT_TIMEOUT retryExhausted').join(' || ');
+ const rows=[{...failed('airport_recent'),transientFetchFailure:true},failed('airport_enrichment'),
+   {...failed('airport_facilities'),detail:detail+'; provider requests 0'},failed('airport_scheduled'),
+   success('subway_ridership'),{...failed('airport_monthly_stats'),detail:monthly}];
+ assert.equal(dailyAirportRecovery(rows,1),'airport_recent,airport_enrichment,airport_facilities,airport_scheduled,airport_monthly_stats');
+ assert.equal(dailyAirportRecovery(rows,2),'');
+ assert.equal(dailyAirportRecovery([success('airport_recent'),rows[1]],1),'airport_enrichment');
+ for(const bad of [{records:1},{status:'NEEDS_KEY'},{executionUncertain:true},{detail:'failureClass=HTTP httpStatus=429'},
+   {source:'subway_ridership'},{detail:'failureClass=AUTH'},{detail:'failureClass=NO_DATA'},
+   {source:'airport_monthly_stats',detail:monthly.replace('NETWORK','SCHEMA')}]){
+   assert.equal(dailyAirportRecovery([rows[0],{...rows[1],...bad}],1),'');
+ }
+});
+
+test('home verification checks API data, not pre-hydration HTML or workflow status',async()=>{
+ const {checkHome}=await import('../scripts/check-airport-home.mjs');
+ const day='2026-12-26';
+ const airport={forecastCoverage:{all:'COMPLETE',byTerminal:{T1:'COMPLETE',T2:'COMPLETE'}},
+   todayExpectedPassengersTotal:42,todayExpectedPassengersByTerminal:{T1:0,T2:42},
+   departuresTrackedToday:2,departuresTrackedTodayByTerminal:{T1:1,T2:1}};
+ const summary={mode:'live-summary',serviceDateKst:day,todayKst:day,airport};
+ const flights={mode:'live-flights',serviceDateKst:day,truncated:false,
+   flights:['T1','T2'].map(terminal=>({terminal,scheduledAt:day+'T12:00:00+09:00',airportCode:'NRT'}))};
+ assert.deepEqual(checkHome(summary,flights,day),[]);
+ assert.deepEqual(checkHome(summary,{...flights,flights:flights.flights.slice(1)},day),['T1_DESTINATIONS']);
+ assert.ok(checkHome({...summary,airport:{}},flights,day).includes('PASSENGERS'));
+ assert.ok(checkHome(undefined,undefined,day).includes('FLIGHT_WINDOW'));
+ assert.ok(checkHome(summary,flights,'2026-12-27').includes('SUMMARY_DATE'));
 });

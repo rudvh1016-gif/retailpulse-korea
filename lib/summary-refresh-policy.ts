@@ -15,7 +15,7 @@ const objectArrays = (value: ObjectValue, names: readonly string[]) => names.eve
 
 /** Validate only the structural contract needed by the reader and its policy.
  * Never repair source values, invent clocks, or turn an invalid success into data. */
-export function isValidSummaryRefreshPayload(value: unknown, requestedDate: string | null): boolean {
+export function isValidSummaryRefreshPayload(value: unknown, requestedDate: string | null, previous?: unknown): boolean {
   if (!object(value) || value.mode !== 'live-summary' || !Number.isFinite(instant(value.generatedAt))
     || !isValidKstDay(value.todayKst) || !isValidKstDay(value.serviceDateKst)
     || (requestedDate !== null && !isValidKstDay(requestedDate))
@@ -27,6 +27,13 @@ export function isValidSummaryRefreshPayload(value: unknown, requestedDate: stri
   if (!Object.values(value.areas).every(area => area == null || (object(area)
     && objectArrays(area, ['realtimeForecast', 'observedSeries', 'weather'])))) return false;
   const airport = value.airport;
+  // Some degraded API responses still have HTTP 200 and a valid envelope.
+  // Retain a same-day snapshot only if the replacement lost all airport signals.
+  if (object(previous) && previous.serviceDateKst === value.serviceDateKst && object(previous.airport)) {
+    const populated = (a:ObjectValue) => a.todayExpectedPassengersTotal != null || a.departuresTrackedToday != null
+      || ['passengerForecastTimeline','passengerForecast','scheduled','congestion','transferForecast'].some(k=>Array.isArray(a[k])&&a[k].length);
+    if (populated(previous.airport) && !populated(airport)) return false;
+  }
   if (!objectArrays(airport, ['passengerForecastTimeline', 'passengerForecast', 'scheduled', 'congestion', 'transferForecast'])
     || !optionalObject(airport.forecastCoverage) || !optionalObject(airport.arrivalForecast)) return false;
   return !object(airport.arrivalForecast) || (optionalObject(airport.arrivalForecast.forecastCoverage)

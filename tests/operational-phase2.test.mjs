@@ -510,6 +510,7 @@ approvedCanonicalPatches["app/airport-live-signals.tsx"].unshift(
 );
 // Reconnect only after an offline summary failure. Keep all other protected bytes locked.
 approvedCanonicalPatches["app/live-summary.tsx"].unshift(
+  ["isValidSummaryRefreshPayload(payload, date, cached?.value)", "isValidSummaryRefreshPayload(payload, date)"],
   ["recheckAt: number; failures: number; failedOffline?: boolean };", "recheckAt: number; failures: number };"],
   ["    // A disconnected phone can reconnect well before the normal retry timer.\n    // Fresh data and failures while online still respect their original cadence.\n    const reconnected = cached.failedOffline && navigator.onLine;\n    if (!reconnected && cached.recheckAt > Date.now()) return cached.value;", "    if (cached.recheckAt > Date.now()) return cached.value;"],
   ["      summaryCache.set(key, { value: retained, failures, failedOffline: typeof navigator !== \"undefined\" && navigator.onLine === false,", "      summaryCache.set(key, { value: retained, failures,"],

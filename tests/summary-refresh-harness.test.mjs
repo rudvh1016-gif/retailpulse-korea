@@ -260,3 +260,16 @@ test('reconnecting rechecks only offline failures immediately and shares the rea
   assert.equal(h.calls.length, 4, 'real HTTP or payload failures still respect backoff');
   a(); b();
 });
+
+test('empty HTTP 200 cannot erase the same-day airport snapshot and a real zero recovers',async()=>{
+ let empty=false;
+ const h=harness(()=>empty?{...good(h.now()),airport:{}}:{...good(h.now()),airport:{todayExpectedPassengersTotal:0}});
+ const initial=await h.load();
+ empty=true; h.due();
+ const retained=await h.load();
+ assert.equal(retained.generatedAt,initial.generatedAt);
+ assert.equal(retained.airport.todayExpectedPassengersTotal,0);
+ assert.ok(retained.clientRefresh.failedAt);
+ empty=false; h.due();
+ assert.equal((await h.load()).clientRefresh,undefined);
+});

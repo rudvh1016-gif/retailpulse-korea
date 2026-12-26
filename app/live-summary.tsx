@@ -83,7 +83,7 @@ async function loadSummary(date: string | null, month: string | undefined, key: 
       const payload = await readStoredJson<unknown>(url, {
         headers: { accept: "application/json" }, cache: cached ? "no-cache" : "default",
       });
-      if (!isValidSummaryRefreshPayload(payload, date)) throw new Error("SUMMARY_INVALID_RESPONSE");
+      if (!isValidSummaryRefreshPayload(payload, date, cached?.value)) throw new Error("SUMMARY_INVALID_RESPONSE");
       const value = payload as LiveSummary;
       const now = Date.now();
       // A malformed/future cached clock must not pin the page forever.

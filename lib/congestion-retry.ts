@@ -260,6 +260,32 @@ export function weatherAttemptLimit(source: string, attempt: number): 1 | 2 | 3 
  * A nonempty output delegates the remaining work to a required job.
  * Read typed results before printing, never infer success from a log or old data.
  */
+export const DAILY_RECOVERY_SOURCES=['airport_recent','airport_enrichment','airport_facilities','airport_scheduled','airport_monthly_stats'] as const;
+// A shared provider outage can affect every airport dataset on one runner.
+// Never relay arbitrary source names, successful writes or mixed failures.
+export function dailyAirportRecovery(rows:readonly (ResultLine & {
+  records:number; executionUncertain?:boolean; transientFetchFailure?:boolean;
+})[], attempt:number) {
+  if(attempt!==1)return '';
+  const allow:readonly string[]=DAILY_RECOVERY_SOURCES;
+  const retry=new Set<string>();
+  for(const row of rows){
+    if(row.status==='NEEDS_KEY')return '';
+    if(row.status!=='ERROR')continue;
+    if(!allow.includes(row.source)||row.records!==0||row.executionUncertain||retry.has(row.source))return '';
+    if(row.source==='airport_recent'){
+      if(!row.transientFetchFailure)return '';
+    }else if(row.source==='airport_monthly_stats'){
+      const parts=row.detail?.split(' || ')??[];
+      if(parts.length!==2||!['ROUTE_COUNTRY_PASSENGERS','TIME_BAND_PASSENGERS'].every(name=>
+        parts.some(part=>part.startsWith(name+': ERROR;')&&/; stored 0; unchanged 0;/.test(part)&&
+          /failed [0-9]{4}-[0-9]{2} NETWORK issue=UND_ERR_(CONNECT_TIMEOUT|SOCKET) retryExhausted$/.test(part))))return '';
+    }else if(!classifiedTransientFailure(row)||!/^failureClass=NETWORK causeCode=UND_ERR_(CONNECT_TIMEOUT|SOCKET) attempts=\d+ elapsedMs=\d+ retryExhausted=true(?:; provider requests 0)?$/.test(row.detail??''))return '';
+    retry.add(row.source);
+  }
+  return allow.filter(name=>retry.has(name)).join(',');
+}
+
 export function collectionHandoff(mode: string | undefined, results: readonly ResultLine[], attempt: number): string {
   if (mode === 'forecast') {
     const [row] = results;
