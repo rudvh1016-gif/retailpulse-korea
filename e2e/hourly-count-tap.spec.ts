@@ -22,7 +22,11 @@ test('each home column shows its own hourly count on touch, including zero and p
   await expect(bars).toHaveCount(24);
   await bars.first().evaluate(el=>el.scrollIntoView({block:'center'}));
   await expect(page.locator('.departure-hours span')).toHaveText(['00','06','12','18','24']);
-  const heights=await bars.locator('i').evaluateAll(ns=>ns.map(n=>n.getBoundingClientRect().height));
+  const heights=await bars.locator('i').evaluateAll(async marks=>{
+    // Measure the actual final proportions, not a frame of the entrance animation.
+    await Promise.all(marks.flatMap(mark=>mark.getAnimations().map(a=>a.finished)));
+    return marks.map(mark=>mark.getBoundingClientRect().height);
+  });
   const peakHeight=Math.max(...heights);
   expect(peakHeight).toBeGreaterThan(100);
   for(const [i,h] of heights.entries()){
@@ -85,6 +89,42 @@ test('mobile shortcuts open the hourly forecast while the only duty-free rate st
   await expect(page.locator('.departure-bars button').nth(7)).toHaveAttribute('aria-pressed','true');
   await rate.tap();
   await expect(page.locator('.k-exchange .duty-free-rate-detail')).toBeVisible();
+});
+
+test('a late close report keeps the forecast under the stationary desktop pointer',async({page})=>{
+  await page.setViewportSize({width:1440,height:900});
+  let release!:()=>void;
+  const hold=new Promise<void>(resolve=>{release=resolve;});
+  const airport=(total:number)=>({
+    total,east:total-5,west:6,
+    zones:{routes:{JP:[total-6,5,1],US:[0,0,0]}},
+    countries:{US:5,JP:total-5,CN:0,VN:0,TW:0,TH:0,HK:0,SG:0,AU:0,CA:0,PH:0,MY:0},
+  });
+  const days=['2026-08-30','2026-08-29','2026-08-23'].map((day,i)=>({
+    day,flights:{T1:airport(18),T2:airport([25,19,22][i])},
+  }));
+  await page.route('**/api/live/airport-close*',async route=>{
+    await hold;
+    await route.fulfill({json:{day:days[0].day,waiting:false,days}});
+  });
+  const bar=page.locator('.k-trend .departure-bars button').first();
+  const tip=page.locator('.k-trend .departure-count-tip');
+  let top:number;
+  try {
+    await page.goto('/ko');
+    await expect(page.locator('.ac-summary')).toHaveText('전일 마감 확인 중');
+    await expect(bar).toBeVisible();
+    await page.evaluate(()=>document.fonts.ready.then(()=>{}));
+    await bar.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+    await bar.hover({position:{x:2,y:8}});
+    await expect(tip).toHaveText('00:00–01:00 0명');
+    top=await bar.evaluate(el=>el.getBoundingClientRect().top);
+  } finally { release(); }
+  await expect(page.locator('.ac-opposite')).toBeVisible();
+  await expect(tip).toHaveText('00:00–01:00 0명');
+  expect(Math.abs(await bar.evaluate(el=>el.getBoundingClientRect().top)-top)).toBeLessThan(1);
+  await page.mouse.move(0,0);
+  await expect(tip).toBeHidden();
 });
 
 test('hover previews all 24 hourly counts without a click and restores the pinned hour on exit',async({page})=>{
