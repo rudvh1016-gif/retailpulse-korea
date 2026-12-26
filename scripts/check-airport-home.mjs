@@ -1,5 +1,21 @@
 import { pathToFileURL } from 'node:url';
 
+import table from '../config/airport-destinations.v1.json' with { type: 'json' };
+
+// Mirror airport-destinations.ts in the dependency-free observer. Never infer
+// a country or log arbitrary text from a new provider label.
+const keyOf = name => name.trim().replace(/\s*\/\s*/g,'/').replace(/\s+/g,' ');
+const names = new Set(table.destinations.map(d=>keyOf(d.name)));
+const codes = new Set(table.destinations.map(d=>d.iata));
+export function unreviewedDepartures(flights, day) {
+  if (!Array.isArray(flights?.flights)) return 0;
+  return flights.flights.filter(row=>{
+    if(row?.direction!=='departure' || typeof row.scheduledAt!=='string' || !row.scheduledAt.startsWith(day+'T')) return false;
+    const key = typeof row.airportCode==='string' ? keyOf(row.airportCode) : '';
+    return !names.has(key) && !codes.has(key.toUpperCase());
+  }).length;
+}
+
 const positive = n => Number.isSafeInteger(n) && n > 0;
 
 // HTML contains placeholders before hydration. Check the two public feeds
@@ -71,6 +87,8 @@ if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href &&
     ...(includeClose ? [readPublic('airport-close')] : []),
   ]);
   const errors = checkHome(summary.value,flights.value,day);
+  const unknown = unreviewedDepartures(flights.value,day);
+  if (unknown) console.warn('::warning title=Airport destination review::'+day+' departures requiring country review before close: '+unknown);
   if (includeClose) errors.push(...checkClose(close.value,day));
   if(errors.length){
     console.error('::error title=Airport verification::'+day+' '+errors.join(', '));
