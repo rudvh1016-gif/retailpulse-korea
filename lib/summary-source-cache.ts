@@ -1,3 +1,5 @@
+import {hourlyDepartureCounts, restoreHourlyDepartures} from './airport-mtd';
+import type {AirportForecastAggregateRow} from './airport-today-summary';
 import {readGroups, type ReadClient, type ReadRow, type ReadStatement} from './d1-read-batch';
 import type {SummaryCache} from './summary-history-cache';
 
@@ -19,6 +21,39 @@ type Snapshot = Partial<Record<Name,Entry>>;
 type Clock = {now:number,kstToday:string,serviceDate:string,kstHourStart:string};
 const ttl = 15 * 60;
 
+// Avoid parsing and rewriting thousands of identical field names and times
+// even on requests that only need the selected day. A gap or a non-hourly
+// terminal keeps its entire original day. Never compress a partial response.
+function packMonth(rows: ReadRow[]) {
+  const packed: ReadRow[] = [];
+  for (let i = 0; i < rows.length;) {
+    const date = rows[i].targetDate;
+    let end = i+1;
+    while (end < rows.length && rows[end].targetDate === date) end++;
+    const day = rows.slice(i,end);
+    const counts = typeof date === 'string'
+      ? hourlyDepartureCounts(day as unknown as AirportForecastAggregateRow[], date) : null;
+    if (counts) packed.push({targetDate:date, hourlyCounts:counts});
+    else packed.push(...day);
+    i = end;
+  }
+  return packed;
+}
+
+function unpackMonth(rows: ReadRow[]) {
+  const result: ReadRow[] = [];
+  for (const row of rows) {
+    if (!('hourlyCounts' in row)) result.push(row);
+    else {
+      const day = restoreHourlyDepartures(String(row.targetDate),row.hourlyCounts);
+      if (!day) return null;
+      result.push(...day);
+    }
+    if (result.length > 3200) return null;
+  }
+  return result;
+}
+
 function version(name:Name, health:ReadRow[], clock:Clock, count:number) {
   const stamps = sources[name].map(id=>health.find(row=>row.sourceId===id));
   if(stamps.some(row=>!row || row.status!=='LIVE' || !Number.isFinite(Date.parse(String(row.retrievedAt))) ||
@@ -31,7 +66,7 @@ export async function readSummaryGroups<K extends string>(
   clock:Clock, scope:{cache:SummaryCache,origin:string}, singleDayMonth=false,
 ) {
   const {cache,origin}=scope;
-  const key=new Request(new URL('/__airport-inputs-v1/'+clock.kstToday+'/'+clock.serviceDate,origin));
+  const key=new Request(new URL('/__airport-inputs-v2/'+clock.kstToday+'/'+clock.serviceDate,origin));
   let saved:Snapshot={};
   try {
     const hit=await cache.match(key);
@@ -57,7 +92,9 @@ export async function readSummaryGroups<K extends string>(
   for(const name of held) {
     const item=saved[name]!;
     if(typeof item.version==='string' && item.version===version(name,health,clock,groups[name as K].length)) {
-      result.rows[name as K]=item.rows;
+      const rows = name === 'monthToDateRows' ? unpackMonth(item.rows) : item.rows;
+      if (!rows) { missed[name as K]=groups[name as K]; continue; }
+      result.rows[name as K]=rows;
       next[name]=item;
     } else missed[name as K]=groups[name as K];
   }
@@ -88,7 +125,7 @@ export async function readSummaryGroups<K extends string>(
     if(!rows?.length)continue;
     const stamp=version(name,health,clock,groups[name as K].length);
     if(!stamp)continue;
-    next[name]={version:stamp,at:clock.now,rows};
+    next[name]={version:stamp,at:clock.now,rows:name==='monthToDateRows'?packMonth(rows):rows};
     changed=true;
   }
   if(changed) {
