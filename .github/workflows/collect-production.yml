@@ -130,11 +130,11 @@ jobs:
   # settled its exact usage. A new reservation is mandatory even on restart.
   retry_population:
     needs: collect
-    if: ${{ vars.ENABLE_PRODUCTION_COLLECTOR == 'true' && needs.collect.outputs.retry_population == 'true' && needs.collect.outputs.target != '' }}
+    if: ${{ !cancelled() && vars.ENABLE_PRODUCTION_COLLECTOR == 'true' && needs.collect.outputs.retry_population == 'true' && needs.collect.outputs.target != '' && needs.collect.outputs.recovery_sources != '' }}
     uses: ./.github/workflows/collect-attempt.yml
     with:
       # Only failed sources. Population drift keeps its original A1-only path.
-      sources: ${{ needs.collect.outputs.recovery_sources || 'airport_recent' }}
+      sources: ${{ needs.collect.outputs.recovery_sources }}
       handoff_mode: daily
       attempt: 2
       timeout_minutes: 25

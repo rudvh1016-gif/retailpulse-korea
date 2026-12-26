@@ -91,6 +91,10 @@ jobs:
       - name: Observe native collector schedule timeliness (read-only)
         run: npx --no-install tsx scripts/check-schedule-timeliness.ts
 
+      - name: Verify airport home and prior close independently on daytime slots
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.run_attempt == '1' }}
+        run: node scripts/check-airport-home.mjs --periodic
+
   collect:
     if: vars.ENABLE_PRODUCTION_COLLECTOR == 'true'
     # Hold the existing lock across BOTH primary and fresh retry, not the A1 child.
@@ -102,7 +106,7 @@ jobs:
 
   airport_refresh_retry:
     needs: airport_today_coverage
-    if: ${{ vars.ENABLE_PRODUCTION_COLLECTOR == 'true' && github.ref == 'refs/heads/main' && needs.airport_today_coverage.outputs.a1_refresh_date != '' }}
+    if: ${{ !cancelled() && vars.ENABLE_PRODUCTION_COLLECTOR == 'true' && github.ref == 'refs/heads/main' && needs.airport_today_coverage.outputs.a1_refresh_date != '' }}
     concurrency:
       group: production-collector
       cancel-in-progress: false

@@ -508,12 +508,27 @@ approvedCanonicalPatches["app/airport-live-signals.tsx"].unshift(
   ["  const searchMatch=scoped.length>0 ? true : (!flights.length || loaded?.truncated || fallback) ? null : false;\n",""],
   ["        <input type=\"search\" value={query} placeholder={flightBoardText.hint[lang]} onBlur={()=>usage?.finish(searchMatch)}\n        onKeyDown={event=>{if(event.key==='Enter') usage?.finish(searchMatch,event.nativeEvent.isComposing || event.nativeEvent.keyCode===229);}}\n        onChange={(event) => { usage?.edit(Boolean(query.trim()),Boolean(event.target.value.trim())); setQuery(event.target.value); setVisibleCount(10); }} />\n","        <input type=\"search\" value={query} placeholder={flightBoardText.hint[lang]} onChange={(event) => { if (!query.trim() && event.target.value.trim()) trackAction('flight_search'); setQuery(event.target.value); setVisibleCount(10); }} />\n"],
 );
+// Reuse only a completed map response. Keep the original board read and UI lock.
+approvedCanonicalPatches["app/airport-live-signals.tsx"].unshift(
+  ["import {cachedBoardFlights} from './flights-client';\n", ""],
+  ["const request = cachedBoardFlights(requestDate) ?? readStoredJson<", "readStoredJson<"],
+  ["signal: controller.signal });\n    request.catch(() => null)", "signal: controller.signal })\n      .catch(() => null)"],
+);
 // Reconnect only after an offline summary failure. Keep all other protected bytes locked.
 approvedCanonicalPatches["app/live-summary.tsx"].unshift(
   ["isValidSummaryRefreshPayload(payload, date, cached?.value)", "isValidSummaryRefreshPayload(payload, date)"],
   ["recheckAt: number; failures: number; failedOffline?: boolean };", "recheckAt: number; failures: number };"],
   ["    // A disconnected phone can reconnect well before the normal retry timer.\n    // Fresh data and failures while online still respect their original cadence.\n    const reconnected = cached.failedOffline && navigator.onLine;\n    if (!reconnected && cached.recheckAt > Date.now()) return cached.value;", "    if (cached.recheckAt > Date.now()) return cached.value;"],
   ["      summaryCache.set(key, { value: retained, failures, failedOffline: typeof navigator !== \"undefined\" && navigator.onLine === false,", "      summaryCache.set(key, { value: retained, failures,"],
+);
+// Reverse only the one-shot summary read to compare against the original UI.
+const summaryStartPatches=JSON.parse(readFileSync('tests/fixtures/summary-start-20261226-approved-patches.json','utf8'));
+assert.deepEqual(Object.keys(summaryStartPatches),['app/[locale]/page.tsx','app/[locale]/[slug]/page.tsx','app/live-summary.tsx']);
+for (const [file,patches] of Object.entries(summaryStartPatches)) approvedCanonicalPatches[file].unshift(...patches);
+// Only normalize the source-cache adapter. All prior byte locks still apply.
+approvedCanonicalPatches['app/api/live/summary/route.ts'].unshift(
+  ["import { readSummaryGroups } from \"../../../../lib/summary-source-cache\";\n", ""],
+  ["  const readResult = scope.cache && scope.origin && !scope.includeSeoul\n    ? await readSummaryGroups(client, groups, shardReads ? 46 : 50, clock, {cache:scope.cache,origin:scope.origin}, !!cached?.totals)\n    : shardReads\n", "  const readResult = shardReads\n"],
 );
 function protectedUiBytes(file){
  const bytes=readFileSync(file);if(!approvedCanonicalPatches[file])return bytes;

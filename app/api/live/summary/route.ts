@@ -54,6 +54,7 @@ import { AIRLINE_COUNTRY_SOURCE, lookupAirline } from "../../../../lib/airline-c
 import { summaryCacheControl, SUMMARY_NO_STORE } from "../../../../lib/summary-cache-policy";
 import { CONTENT_API_ROBOTS_TAG } from "../../../../lib/crawl-policy";
 import { readGroups, type ReadClient } from "../../../../lib/d1-read-batch";
+import { readSummaryGroups } from "../../../../lib/summary-source-cache";
 
 /**
  * One month of official departure aggregate rows, by KST service date.
@@ -600,7 +601,9 @@ export async function summarizeLiveSummary(client: SummaryClient, clock: Summary
   const shardReader=dayRelation === "TODAY" ? scope.readA4Shard : undefined;
   const shardReads=shardReader && new Map(CONGESTION_TERMINALS.map(terminal=>
     [terminal,Promise.resolve().then(()=>shardReader(terminal)).catch(()=>({state:'error' as const}))]));
-  const readResult = shardReads
+  const readResult = scope.cache && scope.origin && !scope.includeSeoul
+    ? await readSummaryGroups(client, groups, shardReads ? 46 : 50, clock, {cache:scope.cache,origin:scope.origin}, !!cached?.totals)
+    : shardReads
     ? await readGroups(client, groups, { maxStatements: 46 })
     : await readGroups(client, groups, { maxStatements: 50 });
   const blocks = readResult.rows;

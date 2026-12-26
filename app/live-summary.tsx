@@ -8,6 +8,7 @@ import type { Lang } from "./retailpulse-data";
 import type { LiveSummary } from "./live-signals";
 import { kstDay } from "../lib/demand-presentation";
 import { shortensSummaryRecheck } from "../lib/summary-recheck";
+import { takeStartedSummary } from "../lib/summary-start";
 import { readStoredJson } from "../lib/read-stored-json";
 import { isValidSummaryRefreshPayload, summaryRefreshDelay, summaryFailureDelay } from "../lib/summary-refresh-policy";
 
@@ -80,9 +81,10 @@ async function loadSummary(date: string | null, month: string | undefined, key: 
     // Keep the first request preload-compatible. Rechecks bypass only the
     // browser's stale copy; the gateway preserves the shared edge-cache TTL.
     pending = Promise.resolve().then(async () => {
-      const payload = await readStoredJson<unknown>(url, {
+      const early = !cached && typeof window !== "undefined" ? takeStartedSummary(url, window, Date.now()) : undefined;
+      const payload = await (early ?? readStoredJson<unknown>(url, {
         headers: { accept: "application/json" }, cache: cached ? "no-cache" : "default",
-      });
+      }));
       if (!isValidSummaryRefreshPayload(payload, date, cached?.value)) throw new Error("SUMMARY_INVALID_RESPONSE");
       const value = payload as LiveSummary;
       const now = Date.now();

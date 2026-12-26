@@ -224,7 +224,7 @@ test("production collector remains gated and only production carries a Worker Cr
  */
 function resolveSourceExpression(value: string): string[] {
   if (!value.includes("${{")) return [value];
-  if (value === "${{ needs.collect.outputs.recovery_sources || 'airport_recent' }}") return [...DAILY_RECOVERY_SOURCES];
+  if (value === "${{ needs.collect.outputs.recovery_sources }}") return ['airport_recent', ...DAILY_RECOVERY_SOURCES];
   if (value.includes("needs.collect.outputs.retry_sources")) return [...RETRYABLE_A4_SOURCES];
   // collect-sales.yml's fresh-runner retries name only the weekly Seoul sources that failed.
   if (/needs\.(?:collect|retry_1)\.outputs\.retry_weekly_seoul/.test(value)) return [...RETRYABLE_WEEKLY_SEOUL_SOURCES];

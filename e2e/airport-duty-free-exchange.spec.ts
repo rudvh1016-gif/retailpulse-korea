@@ -273,11 +273,11 @@ for (const width of [320, 393, 1440]) test(`home header shows a dated rate witho
 test('a quick round trip across tabs reuses only successful same-day airport data',async({page})=>{
  await page.setViewportSize({width:390,height:844});
  await page.clock.setFixedTime(new Date(autoSnapshot.generatedAt));
- let fx=0,months=0,reports=0;
+ let fx=0,months=0,summaries=0,reports=0;
  const flight={total:10,countries:{CN:10},east:10,west:0,zones:{routes:{CN:[10,0,0]}}};
  await page.route('**/api/**',r=>{
   const u=new URL(r.request().url());
-  if(u.pathname.endsWith('/summary'))return r.fulfill({json:{...SUMMARY_FIXTURE,generatedAt:autoSnapshot.generatedAt,todayKst:'2026-10-08',serviceDateKst:'2026-10-08'}});
+  if(u.pathname.endsWith('/summary')){summaries++;return r.fulfill({json:{...SUMMARY_FIXTURE,generatedAt:autoSnapshot.generatedAt,todayKst:'2026-10-08',serviceDateKst:'2026-10-08'}});}
   if(u.pathname.endsWith('/duty-free-exchange')){fx++;return r.fulfill({json:autoSnapshot})}
   if(u.pathname.endsWith('/airport-months')){
    months++;
@@ -301,5 +301,5 @@ test('a quick round trip across tabs reuses only successful same-day airport dat
  await nav.first().click();
  await expect(card).toContainText('총 10편');
  await expect(page.getByTestId('airport-duty-free-exchange')).toHaveAttribute('data-state','VERIFIED_TODAY');
- expect({fx,months,reports}).toEqual({fx:1,months:1,reports:1});
+ expect({fx,months,summaries,reports}).toEqual({fx:1,months:1,summaries:1,reports:1});
 });

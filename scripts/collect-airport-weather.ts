@@ -1,3 +1,5 @@
+import { appendFileSync } from 'node:fs';
+import { dailyQuotaReport } from './d1-daily-report';
 import { CloudflareD1RestDatabase } from '../lib/d1-rest';
 import { resolveProductionDatabaseConfig } from './production-database';
 import { accountUsage,fetchOnce } from './d1-maintenance';
@@ -19,6 +21,12 @@ async function run(){
   const at=new Date().toISOString();
   if(next&&next.next_allowed_at>at)return {status:'NOT_DUE',providerRequests:0};
   const usage=await accountUsage(at.slice(0,10),config);
+  const report=dailyQuotaReport(at.slice(0,10),usage);
+  for(const warning of report.warnings)console.warn(warning);
+  if(env.GITHUB_STEP_SUMMARY) {
+    try { appendFileSync(env.GITHUB_STEP_SUMMARY,report.summary); }
+    catch { console.warn('::warning::D1 usage summary unavailable.'); }
+  }
   if(!usage||usage.rowsRead>4900000||usage.rowsWritten>98000||!new Date().toISOString().startsWith(at.slice(0,10)))
     return {status:'BUDGET_UNVERIFIED_OR_RESERVED',providerRequests:0};
   const now=new Date(),lease=crypto.randomUUID();

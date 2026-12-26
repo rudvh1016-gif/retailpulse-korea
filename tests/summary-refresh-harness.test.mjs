@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import test from 'node:test';
 import ts from 'typescript';
+import * as initialSummary from '../lib/summary-start.ts';
 import * as policy from '../lib/summary-refresh-policy.ts';
 import {shortensSummaryRecheck} from '../lib/summary-recheck.ts';
 import {kstDayOf} from '../lib/kst.ts';
@@ -36,6 +37,7 @@ function harness(read) {
     require(name) {
       if (name.endsWith('/demand-presentation')) return {kstDay: kstDayOf};
       if (name.endsWith('/summary-recheck')) return {shortensSummaryRecheck};
+      if (name.endsWith('/summary-start')) return initialSummary;
       if (name.endsWith('/summary-refresh-policy')) return policy;
       if (name.endsWith('/read-stored-json')) return {readStoredJson(url, init) {calls.push({url, init}); return read(url, init);}};
       if (name === 'react' || name === 'react/jsx-runtime') return {};

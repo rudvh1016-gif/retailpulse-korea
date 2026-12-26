@@ -21,7 +21,7 @@ test("server route retires before summary or today-answer reads; history navigat
   const route = readFileSync(new URL("../app/[locale]/[slug]/page.tsx", import.meta.url), "utf8");
   const redirect=route.indexOf("if (retiredDestination) permanentRedirect");
   assert.ok(redirect>=0);
-  for (const read of ["\n  preloadLiveSummary();", "loadTodayAnswer()", "loadAirportTravelSnapshot()"]) {
+  for (const read of ["__html: summaryStartScript", "loadTodayAnswer()", "loadAirportTravelSnapshot()"]) {
     assert.ok(route.indexOf(read)>redirect,read);
   }
   const shell = readFileSync(new URL("../app/retailpulse-app.tsx", import.meta.url), "utf8");

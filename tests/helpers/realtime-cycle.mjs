@@ -34,7 +34,7 @@ export function expandRealtimeCadence(workflow) {
   assert.equal(retry.needs, 'airport_today_coverage');
   assert.equal(retry.uses, repair.uses);
   assert.deepEqual(retry.concurrency, repair.concurrency);
-  assert.equal(retry.if, "${{ vars.ENABLE_PRODUCTION_COLLECTOR == 'true' && github.ref == 'refs/heads/main' && needs.airport_today_coverage.outputs.a1_refresh_date != '' }}");
+  assert.equal(retry.if, "${{ !cancelled() && vars.ENABLE_PRODUCTION_COLLECTOR == 'true' && github.ref == 'refs/heads/main' && needs.airport_today_coverage.outputs.a1_refresh_date != '' }}");
   assert.equal(root.jobs.airport_today_coverage.outputs.a1_refresh_date, '${{ steps.coverage.outputs.a1_refresh_date }}');
   assert.deepEqual(retry.with, {
     sources: 'airport_recent', a1_refresh_retry: true, a1_rescan_today: true,

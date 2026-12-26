@@ -13,7 +13,15 @@ await writeFile(resolve(icons,'AppIcon.appiconset/Contents.json'),JSON.stringify
 await copyFile(resolve(repo,'assets-src/kori/icon-1024.png'),resolve(icons,'AppIcon.appiconset/icon.png'));
 // Opening the former file origin allows a one-time local read of the old trial preferences.
 await writeFile(resolve(web,'worker-preview/live.html'),'<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'">');
-await copyFile(resolve(root,'device.js'),resolve(web,'device.js'));
+// Bundle the same summary validator used by the live reader and offline view.
+// WebKit injects this script at document start, before any modules are loaded.
+const device=await build({
+ root,configFile:false,publicDir:false,logLevel:'error',
+ build:{write:false,target:'safari16',lib:{entry:resolve(root,'device.js'),formats:['iife'],name:'KoretailDevice'}}
+});
+const deviceEntry=[device].flat().flatMap(x=>x.output).find(x=>x.type==='chunk'&&x.isEntry);
+if(!deviceEntry)throw Error('Incomplete device script');
+await writeFile(resolve(web,'device.js'),deviceEntry.code);
 const css=[...(await readFile(resolve(repo,'app/layout.tsx'),'utf8')).matchAll(/import\s+["'](.+?\.css)["']/g)].map(m=>'import '+JSON.stringify(resolve(repo,'app',m[1]))+';').join('\n');
 const result=await build({
   root,configFile:false,publicDir:false,logLevel:'error',

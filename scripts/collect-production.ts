@@ -164,7 +164,8 @@ const output = process.env.GITHUB_OUTPUT;
 const earlyPair = !mode && requested.length === 2 && requested.join(',') === 'airport_recent,airport_enrichment';
 const outcomes = mode === 'daily' || earlyPair
   ? await dailyFlightFallback(results, env.DB, collectionNow, mode === 'daily') : results;
-const retrySources = mode === 'daily' ? dailyAirportRecovery(results,attempt) : '';
+const retrySources = mode === 'daily' ? dailyAirportRecovery(results, attempt) : '';
+const delegatedSources = new Set(retrySources.split(',').filter(Boolean));
 const handoff = output && (retrySources ? 'true' : collectionHandoff(mode, outcomes, attempt));
 const departures = outcomes.find(r => r.source === 'airport_recent');
 if (departures && process.env.GITHUB_STEP_SUMMARY) {
@@ -176,14 +177,24 @@ if (departures && process.env.GITHUB_STEP_SUMMARY) {
 }
 if (handoff && output) {
   const target = mode === "weather" ? issuance : kstDate(collectionNow);
-  if(retrySources)appendFileSync(output, `recovery_sources=${retrySources}\n`);
+  if (mode === 'daily') {
+    // The existing population-change handoff requests A1 only. A missing
+    // job output must never silently default to another full A1 scan.
+    appendFileSync(output, `recovery_sources=${retrySources || 'airport_recent'}\n`);
+  }
+  if (retrySources) {
+    // If a same-day A1 fallback was not verified, keep that failure visible.
+    // A delegated retry of a different source must not clear the primary alarm.
+    if (hasProductionSourceFailure(outcomes.filter(r => !delegatedSources.has(r.source)))) process.exitCode = 1;
+  }
   appendFileSync(output, `handoff=${handoff}\ntarget=${target}\n`);
 } else if (hasProductionSourceFailure(outcomes)) {
   process.exitCode = 1;
 }
 for (const notice of attentionNotices(outcomes)) {
-  annotate(handoff ? "warning" : notice.level, notice.title,
-    handoff ? `${notice.message} — retry pending on a fresh runner` : notice.message);
+  const delegated = handoff && (!retrySources || delegatedSources.has(notice.title.split(' ')[0]));
+  annotate(delegated ? "warning" : notice.level, notice.title,
+    delegated ? `${notice.message} — retry pending on a fresh runner` : notice.message);
 }
 // A retry must actually repair the failure. A skipped reservation, partial
 // response or empty provider result is not a successful repair.
@@ -219,6 +230,12 @@ if ((now.getUTCHours() + 9) % 24 === 3) {
 if (!env.A1_REFRESH_RETRY && requested.includes("airport_recent") && !(mode === "daily" && attempt > 1)) {
   try { console.log(JSON.stringify({context:'commercial_months',...await refreshCommercialMonths(env.DB)})); }
   catch { console.error(JSON.stringify({context:'commercial_months',status:'ERROR',lastGoodPreserved:true})); process.exitCode=1; }
+}
+// A successful repair must also update the close comparison from stored rows.
+// Never repeat commercial refresh or rebuild after a refused reservation.
+if (requested.includes("airport_recent") && (
+  (!env.A1_REFRESH_RETRY && !(mode === "daily" && attempt > 1)) || departures?.status === 'SUCCESS'
+)) {
   try { console.log(JSON.stringify({context:'airport_composition',...await collectAirportComposition(env.DB)})); }
   catch (error) {
     console.error(JSON.stringify({context:'airport_composition',status:"ERROR",lastGoodPreserved:true,detail:safeSourceFailureDetail(error)}));
