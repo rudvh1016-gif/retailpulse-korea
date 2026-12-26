@@ -1,5 +1,5 @@
 import { encodeHistory, historyBudget } from './d1-history';
-import { maintenanceLimits } from './d1-maintenance-guard';
+import { archiveLimit, archiveMargin, maintenanceLimits } from './d1-maintenance-guard';
 import type { CloudflareD1RestDatabase } from './d1-rest';
 import { decodeReceipt, receiptRows, selectDay, hotDays, type Row } from './history-reader';
 import { isValidKstDay, shiftKstDay } from './kst';
@@ -31,7 +31,7 @@ export async function checkHistoryStore(target: Db, store: typeof placement[Part
       (SELECT 1 FROM sqlite_master WHERE tbl_name='airport_history_v1' AND type='trigger')
     ORDER BY day DESC LIMIT 1`).all<{day:string;role:string}>();
   if (!probe.success || probe.results[0]?.role !== store || probe.meta?.rows_written !== 0 ||
-      !probe.meta.size_after || probe.meta.size_after + 2_000_000 >= 420_000_000 ||
+      !probe.meta.size_after || probe.meta.size_after + archiveMargin >= archiveLimit ||
       target.usageSnapshot().unmeasuredStatements || target.usageSnapshot().rowsRead > 10000) {
     throw Error('HISTORY_STORE_UNAVAILABLE');
   }
@@ -166,7 +166,7 @@ export async function distributePartition(primary: Db, target: Db, name: Partiti
   }
   const saved = await target.prepare(`INSERT OR IGNORE INTO airport_history_v1(day,role,n,sha,payload,saved_at)
     VALUES(?,?,?,?,?,?)`).bind(spec.key,name,rows.length,encoded.sha,encoded.payload,now).run();
-  if (!saved.success || saved.meta?.changes !== 1 || !saved.meta.size_after || saved.meta.size_after >= 420_000_000 ||
+  if (!saved.success || saved.meta?.changes !== 1 || !saved.meta.size_after || saved.meta.size_after >= archiveLimit ||
       !Number.isSafeInteger(saved.meta.rows_written) || saved.meta.rows_written! > 10 ||
       target.usageSnapshot().unmeasuredStatements) throw Error('HISTORY_COMMIT_UNVERIFIED');
   grant.archiveWrites += saved.meta.rows_written!;

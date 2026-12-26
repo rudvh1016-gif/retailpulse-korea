@@ -19,14 +19,50 @@ export function maintenanceLimits(usage: Usage | null, used: number) {
   return { reads, writes, storage, allowCopies };
 }
 
+function identify(entry: Inventory['list'][number], primary: string, overflow: string) {
+  const history = (Object.keys(historyStores) as HistoryRole[]).find(k => historyStores[k] === entry.name);
+  const binding = entry.uuid === primary ? 'DB' : entry.uuid === overflow ? 'A4_OVERFLOW_DB' : null;
+  return { binding, history } as const;
+}
+
+export const archiveLimit = 420_000_000;
+export const archiveMargin = 2_000_000;
+
+// Use a single list snapshot for all proportions. The independent SQL probes
+// remain mandatory before writing. Unassigned capacity is never a reserve.
+export function storageSplit(inventory: Inventory, primary: string, overflow: string) {
+  const percent = (n: number, total: number) => total ? Math.round(n / total * 10000) / 100 : 0;
+  let unassignedBytes = 0, unassignedMax = 0, archiveHeadroomBytes = 0;
+  const stores = inventory.list.flatMap(entry => {
+    const { binding, history } = identify(entry, primary, overflow);
+    const role: 'primary' | 'congestion' | HistoryRole | undefined = binding === 'DB' ? 'primary' : binding ? 'congestion' : history;
+    const listedBytes = entry.file_size;
+    if (!role) {
+      unassignedBytes += listedBytes;
+      unassignedMax = Math.max(unassignedMax, listedBytes);
+      return [];
+    }
+    const { level } = evaluateQuotaUsage(listedBytes, perDatabaseBytes, 'OFFICIAL_USAGE');
+    const archiveStop = !!history && listedBytes + archiveMargin >= archiveLimit;
+    if (history && !archiveStop) archiveHeadroomBytes += archiveLimit - listedBytes;
+    return [{ role, listedBytes, level, fillPercent: percent(listedBytes, perDatabaseBytes),
+      remainingBytes: Math.max(0, perDatabaseBytes - listedBytes), archiveStop }];
+  });
+  const top = stores.reduce((a, b) => a.listedBytes >= b.listedBytes ? a : b);
+  return { event: 'STORAGE_SPLIT', databaseCount: inventory.list.length, accountUsedBytes: inventory.used,
+    largest: { role: top.role, accountSharePercent: percent(top.listedBytes, inventory.used) },
+    stores, archiveHeadroomBytes, belowArchiveReserve: archiveHeadroomBytes < 1_000_000_000,
+    unassignedCount: inventory.list.length - stores.length, unassignedBytes,
+    unassignedLevel: evaluateQuotaUsage(unassignedMax, perDatabaseBytes, 'OFFICIAL_USAGE').level };
+}
+
 // Never print unverified database names or identifiers. A name match outside
 // the three provisioned history stores is not an ownership grant.
 export async function inspectRoles(inventory: Inventory, primary: string, overflow: string,
   probe: (id: string, history?: HistoryRole) => Promise<{ bytes: number; days?: number }>) {
   const rows = [];
   for (const entry of inventory.list) {
-    const history = (Object.keys(historyStores) as HistoryRole[]).find(k => historyStores[k] === entry.name);
-    const binding = entry.uuid === primary ? 'DB' : entry.uuid === overflow ? 'A4_OVERFLOW_DB' : null;
+    const { binding, history } = identify(entry, primary, overflow);
     const role = binding ?? history ?? 'UNVERIFIED';
     let connection = 'NOT_PROBED';
     let measured;
@@ -40,7 +76,7 @@ export async function inspectRoles(inventory: Inventory, primary: string, overfl
         connection = 'UNVERIFIED';
       }
     }
-    const bytes = measured?.bytes ?? entry.file_size;
+    const bytes = Math.max(measured?.bytes ?? 0, entry.file_size);
     rows.push({ role, binding, connection, listBytes: entry.file_size, measuredBytes: measured?.bytes,
       receiptDays: measured?.days, level: evaluateQuotaUsage(bytes, perDatabaseBytes, 'OFFICIAL_USAGE').level });
   }

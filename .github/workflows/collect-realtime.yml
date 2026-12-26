@@ -227,6 +227,8 @@ jobs:
         run: node --import tsx scripts/distribute-history.ts
         env:
           HISTORY_OPERATION: distribute
+          RPK_D1_EXTRA_PIN: ${{ vars.RPK_D1_EXTRA_PIN }}
+          RPK_D1_EXTRA_ENABLED: ${{ vars.RPK_D1_EXTRA_ENABLED }}
           CLOUDFLARE_D1_WRITE_TOKEN: ${{ secrets.CLOUDFLARE_D1_WRITE_TOKEN }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       - name: Measure and retire historical Seoul records within the shared D1 allowance
