@@ -291,7 +291,7 @@ export function attentionNotices(results: readonly ProductionSourceResult[]): At
       level: failing ? "error" : "warning",
       title: `${result.source} ${result.status}`,
       message: `${result.source}: ${result.status}; sourceHealth=${result.sourceHealth ?? "unreported"}; `
-        + `lastGoodPreserved=${result.lastGoodPreserved ?? "unreported"}; failures ${classes}`,
+        + `lastGoodPreserved=${result.lastGoodPreserved ?? (result.detail?.includes("retainedSnapshot=UNVERIFIED") ? "unverified" : "unreported")}; failures ${classes}`,
     }];
   });
 }
