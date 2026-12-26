@@ -48,8 +48,13 @@ export function isValidKstDay(value: unknown): value is string {
   if (typeof value !== "string") return false;
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (!match) return false;
-  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
-  return date.toISOString().slice(0, 10) === value;
+  // This guard runs once per hourly row in the monthly airport comparisons.
+  // Avoid allocating a Date and formatting ISO each time. Match Date.UTC's
+  // previous round-trip behavior, including its remapping of years 00–99.
+  const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
+  if (year < 100 || month < 1 || month > 12 || day < 1) return false;
+  if (month === 2) return day <= (year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 29 : 28);
+  return day <= (month === 4 || month === 6 || month === 9 || month === 11 ? 30 : 31);
 }
 
 /** Day boundaries for a KST service day, in the `+09:00` space rows are stored in. */
