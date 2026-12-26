@@ -21,6 +21,12 @@
 .t2-sheet > .k-between {
   position:sticky; top:-16px; padding-block:8px; margin-top:-8px; background:white; z-index:1;
 }
+@media (forced-colors: none) {
+  .t2-sheet > .k-between .k-round:focus-visible {
+    outline:none;
+    background:color-mix(in srgb, currentColor 14%, var(--k-bg));
+  }
+}
 .t2-guide { font-size:15px; line-height:1.45 }
 .t2-guide :is(button,summary,a) { scroll-margin-block:80px 16px }
 .t2-guide :is(dl,dd) { margin:0 }
