@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { summaryStartScript, takeStartedSummary } from '../lib/summary-start';
 
-function start(body: () => Promise<unknown>, status = 200) {
+function start(body: () => Promise<unknown>, status = 200, timer?: { now: () => number }) {
   const calls: string[] = [];
-  const browser: Window = {} as Window;
+  const browser: Window = {performance:timer} as Window;
   const controller: AbortController[] = [];
   const deadlines: (() => void)[] = [];
   const clock = new Date('2026-12-26T23:59:55+09:00').getTime();
@@ -47,4 +47,13 @@ test('HTTP errors, interrupted bodies and deadline expiry cannot yield successfu
   deadlines[0]();
   assert.equal(controller[0].signal.aborted,true);
   assert.equal(await read,null);
+});
+
+test('elapsed time survives a small device clock correction but not a stale or cross-day request',async()=>{
+  for (const [wall,elapsed,expected] of [[-450,400,true],[-450,15000,false],[-450,-1,false],[5000,400,false],[15000,400,false],[-20000,400,false]] as const) {
+    let tick=800;
+    const {browser,clock}=start(async()=>42,200,{now:()=>tick});
+    tick+=elapsed;
+    assert.equal(await takeStartedSummary('/api/live/summary',browser,clock+wall),expected?42:undefined);
+  }
 });
