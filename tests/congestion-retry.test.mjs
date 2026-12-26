@@ -246,8 +246,8 @@ test("the collect job publishes the decision and the retry job is gated on it", 
     "the hardcoded pair is what re-requested a healthy terminal");
 });
 
-test("the retry is bounded to one provider request per source", () => {
-  assert.match(realtime, /a4_max_attempts_per_request: "1"/);
+test("the fresh retry is bounded to two provider requests per failed source", () => {
+  assert.match(realtime, /a4_max_attempts_per_request: "2"/);
   assert.match(attempt, /RPK_A4_MAX_ATTEMPTS_PER_REQUEST: \$\{\{ inputs\.a4_max_attempts_per_request \}\}/);
   assert.match(attempt, /a4_max_attempts_per_request:/);
 });

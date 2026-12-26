@@ -110,7 +110,7 @@ on:
         description: >-
           Per-request attempt ceiling for the A4 congestion pair on this
           attempt. Set by the realtime fresh-runner retry so one extra runner
-          costs exactly one provider request per source, never the full
+          uses at most two requests per delegated terminal, never the full
           ladder the normal 15-minute cycle is budgeted for. Unset elsewhere,
           so A1, A5 and weather keep their existing policies unchanged.
         required: false

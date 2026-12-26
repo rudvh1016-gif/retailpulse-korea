@@ -172,7 +172,14 @@ for (const count of [22, 31]) {
       await expect(buttons.first()).toHaveAttribute('aria-pressed', 'true');
       await expect(chart.locator('.airport-month-readout')).toContainText('40,000');
       await buttons.last().focus();
+      await expect(buttons.last()).toBeFocused();
       await page.keyboard.press('Enter');
+      // Focusing a distant day scrolls the rail under a stationary mouse.
+      // This is pointer entry, not a deliberate pointer move or selection.
+      if (width === 430) {
+        await buttons.nth(count - 2).dispatchEvent('pointerover', {pointerType:'mouse'});
+        await expect(buttons.last()).toBeFocused();
+      }
       await expect(buttons.last()).toHaveAttribute('aria-pressed', 'true');
       await expect(chart.locator('.airport-month-readout')).toContainText((40_000 + (count - 1) * 100).toLocaleString('ko-KR'));
       const labels = await chart.locator('.airport-month-ticks span').evaluateAll(elements => elements.map(element => { const box = element.getBoundingClientRect(); return { left: box.left, right: box.right }; }));

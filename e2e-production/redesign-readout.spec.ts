@@ -150,6 +150,15 @@ for (const locale of ["ko", "en", "zh", "ja"] as const) {
           await expect(day).toBeInViewport({ ratio: 0.98 });
           expect((await day.boundingBox())!.width).toBeGreaterThanOrEqual(43.9);
         }
+        if (viewport.name === 'mobile') {
+          await days.first().focus();
+          await days.first().press('Enter');
+          await expect(days.first()).toHaveAttribute('aria-pressed','true');
+          await days.last().focus();
+          await days.last().press('Enter');
+          await expect(days.last()).toHaveAttribute('aria-pressed','true');
+          await expect(strip.locator('button[aria-pressed=true]')).toHaveCount(1);
+        }
         expect(await overflowing(page, ".airport-mtd *:not(.airport-month-scroll)"), "no clipped text in the month block").toEqual([]);
       } else {
         console.log(`MTD ${locale} ${viewport.name} "absent"`);

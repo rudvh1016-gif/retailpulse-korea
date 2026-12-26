@@ -304,7 +304,7 @@ test('reusable graph preserves the entire realtime cycle lock and keeps A1 outsi
   const expanded = expandRealtimeCadence(root);
   assert.match(expanded, /RPK_PRODUCTION_SOURCES: airport_congestion,airport_congestion_t2/);
   assert.match(expanded, /needs\.collect\.outputs\.retry_sources != ''/);
-  assert.match(expanded, /a4_max_attempts_per_request: "1"/);
+  assert.match(expanded, /a4_max_attempts_per_request: "2"/);
   assert.match(root, /group: duty-free-exchange-production/);
   assert.match(root, /always\(\).*needs\.airport_today_coverage\.outputs\.a1_recovery_eligible/);
   for (const file of ['collect-realtime.yml', 'collect-realtime-cycle.yml', 'collect-attempt.yml']) {

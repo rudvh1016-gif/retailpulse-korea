@@ -150,12 +150,8 @@ export interface CollectorEnv {
    * Hard per-request attempt ceiling for the A4 congestion pair, set only by
    * the fresh-runner retry in `collect-realtime.yml`.
    *
-   * The normal 15-minute cycle keeps its full ladder. The retry does not need
-   * one: measured on Production, the in-job ladder rescued 0 of 21 connect
-   * timeouts because it keeps the same refused egress address, while the
-   * fresh runner succeeded on its FIRST request every time. Extra attempts on
-   * the retry would therefore buy nothing and spend the quota the next normal
-   * cycle needs, so the retry is bounded to one request per source per cycle.
+   * A source handed off after one connection timeout can retry once
+   * with backoff on the fresh runner. Other jobs keep their own limits.
    */
   A4_MAX_ATTEMPTS_PER_REQUEST?: number;
   /** Primary realtime cycle only: hand its first connect failure to the existing retry job. */
@@ -2037,6 +2033,39 @@ function officialResponseItems(value: unknown): unknown[] {
   throw new SourceFetchError("SCHEMA");
 }
 
+// A failed collection must not replace a checkpoint snapshot or advance its
+// observation clock. Report preservation only after reading retained evidence.
+async function congestionFailure(db: D1Database | undefined, overflow: A4OverflowOptions | undefined,
+  terminal: 'T1' | 'T2', detail: string, providerRequests: number): Promise<CollectorResult> {
+  const sourceId = terminal === 'T1' ? 'INCHEON_DEPARTURE_CONGESTION' : 'INCHEON_DEPARTURE_CONGESTION_T2';
+  await writeCollectorStatus(db, sourceId, 'ERROR', detail);
+  await writeSourceHealth(db, sourceId, 'ERROR', detail);
+  const failure = { status:'ERROR', records:0, sourceHealth:'ERROR', providerRequests, detail } as const;
+  if (!db) return { ...failure, lastGoodPreserved:false };
+  try {
+    if (overflow) {
+      const { createWitnessedA4Reader, projectOverflowA4 } = await import('./a4-overflow-witness');
+      const snapshot = await createWitnessedA4Reader(db, overflow.overflow)(terminal);
+      if (snapshot.state === 'error') throw Error('invalid witness');
+      if (snapshot.rows.length) {
+        const verified = projectOverflowA4(terminal, snapshot.rows, Date.now());
+        return { ...failure, lastGoodPreserved:!!verified?.length };
+      }
+    }
+    // Limit before filtering so even an empty or malformed feed is a single
+    // index probe on (terminal, observed_at), never a scan of all history.
+    const row = await db.prepare(`SELECT source_id,record_origin,quality_status,observed_at,retrieved_at
+      FROM airport_congestion WHERE terminal=? ORDER BY observed_at DESC LIMIT 1`)
+      .bind(terminal).first<{source_id:string;record_origin:string;quality_status:string;observed_at:string;retrieved_at:string}>();
+    const retained = !!row && row.source_id === sourceId && row.record_origin === 'LIVE' && row.quality_status === 'VALID'
+      && Date.parse(row.observed_at) <= Date.parse(row.retrieved_at) && Date.parse(row.retrieved_at) <= Date.now();
+    return { ...failure, lastGoodPreserved:retained };
+  } catch {
+    // An unavailable verification is not proof of loss or of preservation.
+    return { ...failure, detail:detail+'; retainedSnapshot=UNVERIFIED' };
+  }
+}
+
 // A4 — departure-hall congestion; T2 stays N/A unless officially returned.
 export async function collectAirportCongestion(env: CollectorEnv, overflowOptions?: A4OverflowOptions): Promise<CollectorResult> {
   const overflow = overflowOptions ?? (env.A4_OVERFLOW_DB && {overflow:env.A4_OVERFLOW_DB});
@@ -2119,9 +2148,7 @@ export async function collectAirportCongestion(env: CollectorEnv, overflowOption
   if (env.DB && statements.length) written = await runBatches(env.DB, statements);
   const detail = `requestedAt=${requestedAt}; terminals ${terminalCounts.join(", ") || "none"}; ${describeWrites(written)}${rowSkips.length ? `; ${rowSkips.join(" | ")}` : ""}${failures.length ? `; failed ${failures.join(" | ")}` : ""}`;
   if (failures.length === 1) {
-    await writeCollectorStatus(env.DB, sourceId, "ERROR", detail);
-    await writeSourceHealth(env.DB, sourceId, "ERROR", detail);
-    return { status: "ERROR", records: 0, detail, providerRequests };
+    return congestionFailure(env.DB, overflow, 'T1', detail, providerRequests);
   }
   const partial = failures.length > 0 || rowSkips.length > 0;
   await writeCollectorStatus(env.DB, sourceId, partial ? "PARTIAL" : "SUCCESS", detail, terminalCounts.length, written.changedRows);
@@ -2168,8 +2195,8 @@ export async function collectAirportCongestionT2(env: CollectorEnv, overflowOpti
   let totalCount: number | null = null;
   const retrievedAt = nowIso();
   try {
-    // The bounded retry walks one page, not three, so its cost is exactly one
-    // request. Production totalCount has been 8 (one page of 20) throughout,
+    // Keep recovery on page one even when a transient failure earns backoff.
+    // Production totalCount has been 8 (one page of 20) throughout,
     // so this loses nothing today; if the dataset ever outgrows a page, the
     // retry stores the page it got and the next normal cycle collects the
     // rest with its full ladder.
@@ -2223,9 +2250,7 @@ export async function collectAirportCongestionT2(env: CollectorEnv, overflowOpti
     // A provider ERROR here must never touch existing T1/T2 rows already in
     // D1 — only source_health/collector_runs are written, so the last-good
     // congestion rows remain exactly as they were.
-    await writeCollectorStatus(env.DB, sourceId, "ERROR", detail);
-    await writeSourceHealth(env.DB, sourceId, "ERROR", detail);
-    return { status: "ERROR", records: 0, detail, providerRequests };
+    return congestionFailure(env.DB, overflow, 'T2', detail, providerRequests);
   }
   if(overflowRows){
    const publication=await tryA4Overflow(env.DB,overflow,'T2',overflowRows,
@@ -2236,9 +2261,7 @@ export async function collectAirportCongestionT2(env: CollectorEnv, overflowOpti
   const detail = `requestedAt=${requestedAt}; pages ${pagesFetched}; totalCount ${totalCount ?? "unknown"}; normalized ${normalizedCount}; ${describeWrites(written)}${rowFailures.length ? `; row failures ${rowFailures.length}: ${rowFailures[0]}` : ""}`;
   if (normalizedCount === 0) {
     const failure = rowFailures.length ? detail : `${detail}; ${safeSourceFailureDetail(new Error("congestion_t2_no_data"))}`;
-    await writeCollectorStatus(env.DB, sourceId, "ERROR", failure);
-    await writeSourceHealth(env.DB, sourceId, "ERROR", failure);
-    return { status: "ERROR", records: 0, detail: failure };
+    return congestionFailure(env.DB, overflow, 'T2', failure, providerRequests);
   }
   await writeCollectorStatus(env.DB, sourceId, rowFailures.length ? "PARTIAL" : "SUCCESS", detail, normalizedCount, written.changedRows);
   await writeSourceHealth(env.DB, sourceId, "LIVE", detail, lastRow ? { eventAt: lastRow.observedAt, retrievedAt: lastRow.retrievedAt, schemaVersion: lastRow.schemaVersion } : undefined);
@@ -2575,12 +2598,18 @@ export async function pruneOperationalHistory(db: D1Database | undefined, now = 
   if (!db) return 0;
   const flightCutoff = new Date(now.getTime() - 30 * 86_400_000).toISOString();
   const runCutoff = new Date(now.getTime() - 90 * 86_400_000).toISOString();
+  // Inspect a bounded prefix of these append-only logs. The timestamp,
+  // never rowid, decides expiry. The live A4 pointers need their receipts
+  // for digest verification even if an outage outlasts the retention period.
   const results = await db.batch([
-    db.prepare(`DELETE FROM airport_flight_changes WHERE id IN (
-      SELECT id FROM airport_flight_changes WHERE observed_at < ? ORDER BY observed_at LIMIT 1500
+    db.prepare(`DELETE FROM airport_flight_changes WHERE rowid IN (
+      SELECT rid FROM (SELECT rowid AS rid, observed_at FROM airport_flight_changes ORDER BY rowid LIMIT 3000)
+      WHERE observed_at < ? ORDER BY observed_at LIMIT 1500
     )`).bind(flightCutoff),
-    db.prepare(`DELETE FROM collector_runs WHERE run_id IN (
-      SELECT run_id FROM collector_runs WHERE started_at < ? ORDER BY started_at LIMIT 100
+    db.prepare(`DELETE FROM collector_runs WHERE rowid IN (
+      SELECT rid FROM (SELECT rowid AS rid, run_id, started_at FROM collector_runs ORDER BY rowid LIMIT 1000)
+      WHERE started_at < ? AND run_id NOT IN (SELECT 'a4-overflow-v1:' || digest FROM a4_pointer)
+      ORDER BY started_at LIMIT 100
     )`).bind(runCutoff),
   ]);
   return results.reduce((sum, result) => sum + Number(result.meta?.rows_written ?? 0), 0);
