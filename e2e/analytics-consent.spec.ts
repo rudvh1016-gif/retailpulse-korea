@@ -7,6 +7,26 @@ const pageViews=(page:import('@playwright/test').Page)=>page.evaluate(() => ((wi
 // default and can be turned off on 더보기; EU/EEA/UK/Swiss time zones, GPC and DNT start off.
 test.describe('Seoul time zone', () => {
   test.use({ timezoneId: 'Asia/Seoul' });
+  test('iPhone replaces both analytics switches with its policy and contact links', async ({page}) => {
+    await page.route(blockGoogle, route => route.abort());
+    await page.route('**/api/live/summary*', route => route.fulfill({json:SUMMARY_FIXTURE}));
+    await page.addInitScript(() => {
+      Object.defineProperty(window,'__KORETAIL_IPHONE__',{value:true});
+      localStorage.setItem('koretail-analytics-consent-v1','true');
+      localStorage.setItem('koretail-shift-analytics-choice-v1','true');
+    });
+    for (const [lang,width] of [['ko',320],['en',390],['ja',320],['zh',390]] as const) {
+      await page.setViewportSize({width,height:780});
+      await page.goto('/' + lang + '/more');
+      const section=page.locator('section[aria-labelledby="analytics-consent-title"]');
+      await expect(section.locator('#analytics-consent-title')).toContainText('iPhone');
+      await expect(section.getByRole('checkbox')).toHaveCount(0);
+      for (const path of ['/privacy/iphone','/support','/iphone-connection']) await expect(section.locator('a[href="'+path+'"]')).toBeVisible();
+      await expect(page.locator('script[data-koretail-analytics]')).toHaveCount(0);
+      expect(await pageViews(page)).toHaveLength(0);
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+    }
+  });
   test('usage analytics starts on, counts each safe page once and stops immediately after withdrawal', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));

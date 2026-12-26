@@ -1,8 +1,19 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { GET as privacy } from '../app/privacy/route';
 import { GET as support } from '../app/support/route';
 import { serviceDocument } from '../lib/service-documents';
+
+test('the Android policy is reachable from the generic privacy page and offers private feedback', async () => {
+  const webPolicy = await (await privacy()).text();
+  assert.ok(webPolicy.includes('href="/android/privacy.html"'));
+  const androidPolicy = await readFile('public/android/privacy.html', 'utf8');
+  assert.match(androidPolicy, /<h1>코리테일 Android 개인정보처리방침<\/h1>/);
+  assert.match(androidPolicy, /id="feedback"/);
+  assert.match(androidPolicy, /href="mailto:[^"]+"/);
+  assert.doesNotMatch(androidPolicy, /<script|<iframe|<form/i);
+});
 
 test('both public paths work without scripts, accounts or runtime bindings', async () => {
   for (const [route, other] of [[privacy, 'support'], [support, 'privacy']] as const) {
@@ -110,6 +121,10 @@ test('shared mobile screens explain real iPhone deletion controls and keep expor
       for (const term of ['이 양식 삭제', 'Safari', '앱 삭제', '앱 정리하기', '공유한 사본', '기기 데이터 초기화']) {
         assert.ok(body.includes(term), page + ' ' + term);
       }
+      for (const term of ['모두 삭제', '기록 삭제', '사진 제거', '변경 마치기', 'Google Analytics로 이용 통계를 보내지 않습니다']) {
+        assert.ok(body.includes(term), page + ' ' + term);
+      }
+      assert.doesNotMatch(body, /앱은 처음 실행할 때 이용 통계를/);
       assert.doesNotMatch(body, /근무 설정에서 ‘기기 데이터 초기화’/);
       assert.match(body, /https:\/\/support.apple.com\/ko-kr\/108429/);
     }
@@ -134,7 +149,8 @@ test('help separates observed and forecast weather and identifies the online exc
   for (const id of ['15059455', '15084084']) assert.ok(html.includes('https://www.data.go.kr/data/' + id + '/openapi.do'));
   assert.match(html, /인천공항 관측/);
   assert.match(html, /예보 표시/);
-  assert.match(html, /신라인터넷면세점/);
+  assert.match(html, /모바일 웹과 iPhone 앱에서 신라인터넷면세점/);
+  assert.match(html, /환승 예고.*도착 기준/);
   assert.match(html, /오프라인 매장/);
 });
 
@@ -170,4 +186,21 @@ test('transfer caveats anywhere in the policy keep the entire draft private',asy
     assert.match(html,/data-policy="information"/);
     assert.doesNotMatch(html,/desk@koretail.test/);
   }
+});
+
+test('iPhone policy is independent of the web draft and uses only public contacts', async () => {
+  const draft = JSON.stringify({...approved, publish:false, email:'private@example.org'});
+  const html = await (await serviceDocument('iphone-privacy',draft,'help@gmail.com','공개 담당자')).text();
+  for(const text of ['data-policy="published"','data-scope="iphone"','iPhone 앱 개인정보처리방침','시행일','공개 담당자',
+    'mailto:help@gmail.com','국외 이전','처리 정지','동의 철회','온라인 연결 설정','7일','앱 삭제','Gmail','백업','사진 제거',
+    '제28조의8','Cloudflare','대리인','privacyquestions@cloudflare.com']) assert.ok(html.includes(text),text);
+  assert.doesNotMatch(html,/private@example|영구 식별자|미확정|<script|<form|<iframe|웹 출국장 알림|선택적 이용 통계 변경/);
+  for (const [mail,name] of [['help@gmail.com',''],['u@other.example','운영자'],['help@gmail.com?cc=a','홍길동'],['help@gmail.com','<script>']]) {
+    const unavailable = await (await serviceDocument('iphone-privacy',draft,mail,name)).text();
+    assert.match(unavailable,/data-policy="information"/);
+    assert.doesNotMatch(unavailable,/data-policy="published"|private@example|<script>|mailto:|시행일/);
+  }
+  const web = await (await serviceDocument('privacy',draft,'help@gmail.com','공개 담당자')).text();
+  assert.match(web,/data-policy="information"/);
+  assert.match(web,/href="\/privacy\/iphone"/);
 });

@@ -2,6 +2,27 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {safeAnalyticsParams,safeAnalyticsPath,validMeasurementId,trackPersonalEvent} from '../lib/personal-analytics';
+test('the iPhone app never loads or queues GA4 even with an earlier opt-in on the production origin', () => {
+  const script = `
+    import assert from 'node:assert/strict';
+    process.env.NEXT_PUBLIC_GA4_ENABLED='true';
+    process.env.NEXT_PUBLIC_GA4_MEASUREMENT_ID='G-TEST1234';
+    globalThis.window={__KORETAIL_IPHONE__:true,location:new URL('https://koretaildata.com/ko/more')};
+    globalThis.document={createElement:()=>{throw new Error('no app tag');}};
+    const a=await import('./lib/personal-analytics.ts');
+    a.trackPersonalEvent('briefing_viewed');
+    a.setAnalyticsConsent(true,true);
+    a.trackPageView('/ko/more');
+    a.trackPersonalEvent('shift_open');
+    a.trackFeature('briefing','open');
+    assert.equal(a.analyticsAvailable(),false);
+    assert.equal(a.shiftSignalsAllowed(),false);
+    assert.equal(window.dataLayer,undefined);
+    assert.equal(window.gtag,undefined);
+  `;
+  const result=spawnSync(process.execPath,['--import','tsx','--input-type=module','-e',script],{encoding:'utf8'});
+  assert.equal(result.status,0,result.stderr);
+});
 test('analytics accepts only public values and no arbitrary personal data',()=>{
   assert.deepEqual(safeAnalyticsParams({role:'manager',location:'airport',terminal:'T1',email:'secret@example.invalid',name:'private',company:'private',url:'?email=private',interests:['weather','private'],day:'invalid'}),{role:'manager',location:'airport',terminal:'T1',interests:'weather'});
   assert.equal(validMeasurementId(undefined),undefined);
