@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {features,actions} from '../lib/feature-catalog.ts';
-import {integrationRows,comparableScreens,usageChecks,panels,uses,featureRows,parseEvents,namedRows} from '../tools/analytics/model.mjs';
+import {integrationRows,comparableScreens,usageChecks,panels,uses,shift,other,entry,featureRows,parseEvents,namedRows} from '../tools/analytics/model.mjs';
 
 test('the report covers every time and action event, with unique Korean labels',()=>{
   for(const [labels,keys] of [[panels,features],[uses,actions]]) {
@@ -138,4 +138,93 @@ test('report keeps T2 evidence separate even when older exports lack the new row
   assert.deepEqual(rows.slice(0,5).map(x=>[x.users,x.count]),[[32,80],[11,22],[null,null],[3,7],[null,null]]);
   assert.equal(rows.find(x=>x.key==='kt_use_t2_error').count,0);
   assert.equal(rows.find(x=>x.key==='kt_use_t2_copy').count,null);
+});
+
+function dailyReader(run,instant='2026-12-25T15:01:00Z') {
+  const context={
+    Utilities:{formatDate(date,zone,pattern){
+      assert.equal(zone,'Asia/Seoul');
+      assert.equal(pattern,'yyyy-MM-dd');
+      return new Date(date.getTime()+9*3600_000).toISOString().slice(0,10);
+    }},
+    Date:class extends Date {static now(){return Date.parse(instant)}},
+    AnalyticsData:run?{Properties:{runReport:run}}:undefined,
+  };
+  runInNewContext(readFileSync('tools/analytics/daily-checks.gs','utf8'),context);
+  return (day='2026-12-25')=>JSON.parse(JSON.stringify(context.koretailDailyChecks_(day)));
+}
+const signal=(key,people,count,date='20261225')=>({
+  dimensionValues:[{value:date},{value:key}],metricValues:[{value:people},{value:count}],
+});
+const dailyResponse=(...rows)=>({metadata:{timeZone:'Asia/Seoul'},rows,rowCount:rows.length});
+
+test('daily reader isolates six checks, three closing records and new fields in one KST request',()=>{
+  const calls=[];
+  const read=dailyReader((req,property)=>{
+    calls.push({req,property});
+    return dailyResponse(signal('kt_use_close_t2','1','3'),signal('kt_use_close_seen','5','12'),
+      signal('kt_use_flight_empty','0','0'),signal('shift_open','2','4'),
+      signal('kt_use_t2_ready','1','2'),signal('kt_use_nav_home','4','6'));
+  });
+  const out=read();
+  assert.equal(calls.length,1);
+  const {req,property}=calls[0];
+  assert.equal(property,'properties/553077650');
+  assert.equal(req.dateRanges[0].startDate,'2026-12-25');
+  assert.equal(req.dateRanges[0].startDate,req.dateRanges[0].endDate);
+  assert.equal(req.dimensions.map(x=>x.name).join(','),'date,eventName');
+  assert.equal(req.metrics.map(x=>x.name).join(','),'totalUsers,eventCount');
+  const keys=req.dimensionFilter.filter.inListFilter.values;
+  assert.equal(keys.length,new Set(keys).size);
+  assert.ok(keys.every(k=>k in shift || k in other || k in entry || k.startsWith('kt_use_')&&k.slice(7) in uses || k.startsWith('kt_open_')&&k.slice(8) in panels));
+  assert.equal(out.checks.length,6);
+  assert.equal(out.closing.length,3);
+  assert.deepEqual(out.checks[2],['결과 없음',0,0,'2026-12-25','수신 · 배포 후 일부']);
+  assert.equal(out.checks[3][4],'기록 미확인');
+  assert.equal(out.checks[4][2],4);
+  assert.equal(out.checks[5][1],'—');
+  assert.equal(out.closing[0][2],12);
+  assert.equal(out.closing[1][1],'—');
+  assert.deepEqual(out.closing[2],['T2 통합 변화 직접 선택',1,3,'2026-12-25','수신']);
+  assert.equal(out.extra.find(r=>r[0]===uses.t2_ready)[2],2);
+  assert.equal(out.extra.find(r=>r[0]===uses.nav_home)[1],4);
+  assert.equal(out.extra.find(r=>r[0]===uses.t2_option_seen)[2],'—');
+});
+
+test('daily reader never publishes stale, ambiguous, sampled or malformed records',()=>{
+  let calls=0;
+  const read=dailyReader(()=>{calls++;return dailyResponse()});
+  assert.equal(read('2026-12-24').checks[0][4],'날짜 불일치');
+  assert.equal(calls,0);
+  const row=signal('kt_use_flight_search','1','1');
+  for(const [run,status] of [
+    [null,'연결 대기'],[()=>{throw Error('private')},'조회 실패'],
+    [()=>dailyResponse(),'기록 미확인'],
+    [()=>dailyResponse(signal('kt_use_flight_search','1','1','20261224')),'날짜 불일치'],
+    [()=>({...dailyResponse(row),metadata:{timeZone:'UTC'}}),'날짜 불일치'],
+    [()=>({...dailyResponse(row),rowCount:3}),'집계 보류'],
+    [()=>({...dailyResponse(row),metadata:{timeZone:'Asia/Seoul',subjectToThresholding:true}}),'집계 보류'],
+    [()=>dailyResponse(row,row),'집계 보류'],
+    [()=>dailyResponse(signal('kt_use_flight_search','','2')),'집계 보류'],
+    [()=>dailyResponse(signal('kt_use_flight_search','3','2')),'집계 보류'],
+  ]){
+    const out=dailyReader(run)();
+    assert.deepEqual(out.checks[0],['검색 시작','—','—','2026-12-25',status]);
+    assert.doesNotMatch(JSON.stringify(out),/private/);
+  }
+});
+
+test('next day reader distinguishes separate consent records, links, installation and document opens',()=>{
+  const read=dailyReader(()=>dailyResponse(
+    signal('kt_use_flight_match','6','11','20261226'),signal('shift_copied','1','2','20261226'),
+    signal('entry_team_link','6','6','20261226'),signal('kt_use_pwa_open','2','5','20261226'),
+  ),'2026-12-26T15:01:00Z');
+  const out=read('2026-12-26');
+  assert.deepEqual(out.checks[1],['결과 있음',6,11,'2026-12-26','수신']);
+  const value=label=>out.extra.find(r=>r[0]===label)[2];
+  assert.equal(value(shift.shift_copied),2);
+  assert.equal(value(shift.shift_share_target_chosen),'—');
+  assert.equal(value(entry.entry_team_link),6);
+  assert.equal(value(uses.pwa_open),5);
+  assert.equal(value(other.pwa_installed),'—');
 });
