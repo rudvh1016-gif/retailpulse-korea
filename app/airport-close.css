@@ -126,6 +126,13 @@
   font-size: 16px;
   letter-spacing: -0.035em;
 }
+@media (min-width: 821px) {
+  /* Keep the chart under a stationary pointer when the one-line loading
+     message becomes a headline and a second route, 3px apart. */
+  .ac-notice .ac-summary {
+    min-block-size: calc(19px * 1.35 + 3px + 14px * 1.45);
+  }
+}
 .ac-headline {
   display: block;
   font-size: 19px;
