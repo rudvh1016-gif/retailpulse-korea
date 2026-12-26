@@ -235,7 +235,7 @@ export function DepartureOverview(props:Props) {
         </div>
         <section className="k-panel k-trend" aria-label={titles.hours}>
           <div className="k-between"><span className="k-heading">{titles.hours}</span><button className="k-link" onClick={()=>setSheet('hours')}>{t('표로 보기','View table','查看表格','表で見る')}</button></div>
-          <p className="k-hint">{t('공식 예상 승객 · 1시간 단위','Official forecast · Hourly','官方预测 · 每小时','公式予測・1時間単位')}</p>
+          <p className="k-hint">{t('시간별 예상 출국객 · 대기시간은 별도 관측','Hourly passenger forecast · Waits measured separately','每小时预计出境人数 · 等候时间另行测量','時間別の予想出国者数・待ち時間は別途計測')}</p>
           {profile?<div className="departure-chart">
             <div className="departure-bars" onPointerEnter={scrubHour} onPointerDown={scrubHour} onPointerMove={scrubHour}
               onPointerLeave={()=>setHover(undefined)} onPointerCancel={()=>{setHover(undefined);setSelected(undefined);}}>

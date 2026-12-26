@@ -35,7 +35,7 @@ export function buildPersonalBrief(summary: LiveSummary | null | undefined, p: P
     if (p.terminal !== 'CONCOURSE' && coverage === 'COMPLETE' && finite(passengers)) add('passengers',pc('expectedDepartures',lang),num(passengers),pc('forecast',lang),at ?? undefined);
     const peak = all ? a.peakExpectedTimeBand : a.peakExpectedTimeBandByTerminal?.[p.terminal];
     const peakFrom = peak ? clock(peak.targetStartAt) : '', peakTo = peak ? clock(peak.targetEndAt) : '';
-    if (p.terminal !== 'CONCOURSE' && coverage === 'COMPLETE' && peak && kstDay(peak.targetStartAt)===date && peakFrom && peakTo) add('crowding',pc('peak',lang),`${peakFrom} ~ ${peakTo}`,`${pc('forecast',lang)} · KST`,at ?? undefined,finite(peak.expectedPassengers)?[`${num(peak.expectedPassengers)}${pc('peopleUnit',lang)}`]:undefined);
+    if (p.terminal !== 'CONCOURSE' && coverage === 'COMPLETE' && peak && kstDay(peak.targetStartAt)===date && peakFrom && peakTo) add('crowding',pc('passengerHour',lang),`${peakFrom} ~ ${peakTo}`,`${pc('passengerScope',lang)} · KST`,at ?? undefined,finite(peak.expectedPassengers)?[`${num(peak.expectedPassengers)}${pc('peopleUnit',lang)}`]:undefined);
     // Scope counters start at zero even when the date has no collected flights.
     // A real whole-airport count is the evidence gate before exposing any scope.
     const flights = !finite(a.departuresTrackedToday) ? null : p.terminal === 'CONCOURSE' ? a.flightScope?.CONCOURSE : all ? a.departuresTrackedToday : a.departuresTrackedTodayByTerminal?.[p.terminal];
@@ -83,7 +83,9 @@ export function buildPersonalBrief(summary: LiveSummary | null | undefined, p: P
   const card = (interest: Interest) => cards.find(c=>c.interest===interest);
   const work = (key: Parameters<typeof pc>[0], lead: string | null) => actions.push(lead ? `${lead} · ${pc(key,lang)}` : pc(key,lang));
   const busy = card('crowding');
-  if(busy || card('passengers')) work(p.role==='manager'?'managerPrep':p.role==='guide'?'guidePrep':'visitPrep',
+  const managerPrep = p.location==='airport' ? 'airportManagerPrep' : 'managerPrep';
+  const visitPrep = p.location==='airport' ? 'airportVisitPrep' : 'visitPrep';
+  if(busy || card('passengers')) work(p.role==='manager'?managerPrep:p.role==='guide'?'guidePrep':visitPrep,
     busy ? pcValue(p.location==='airport'?'passengerPeakLead':'peakLead',lang,busy.value) : null);
   const flights = card('flights');
   if(flights) work('flightPrep', flights.value);
