@@ -204,6 +204,14 @@ jobs:
           RPK_CENTRAL_RECOVERY_OWNER_APPROVED: ${{ vars.RPK_CENTRAL_RECOVERY_OWNER_APPROVED }}
           RPK_CENTRAL_RECOVERY_RUNTIME_ENABLED: ${{ vars.RPK_CENTRAL_RECOVERY_RUNTIME_ENABLED }}
 
+      - name: Check daily storage receipts without querying D1
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.run_attempt == '1' }}
+        timeout-minutes: 1
+        continue-on-error: true
+        run: node scripts/check-daily-storage.mjs --periodic
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   # Once on the existing 00:37 UTC alarm. No provider calls. The collection
   # job has its own lock and never waits for maintenance. Run history before
   # Seoul so the daily 40k reservation cannot crowd out archive verification.

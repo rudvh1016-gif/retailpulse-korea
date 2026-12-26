@@ -536,6 +536,19 @@ approvedCanonicalPatches['app/api/live/summary/route.ts'].unshift(
   ["import { readSummaryGroups } from \"../../../../lib/summary-source-cache\";\n", ""],
   ["  const readResult = scope.cache && scope.origin && !scope.includeSeoul\n    ? await readSummaryGroups(client, groups, shardReads ? 46 : 50, clock, {cache:scope.cache,origin:scope.origin}, !!cached?.totals)\n    : shardReads\n", "  const readResult = shardReads\n"],
 );
+// The historical fallback changes only API recovery for a failed primary
+// read. Keep the existing SQL, normal responses and all earlier locks pinned.
+(approvedCanonicalPatches['app/api/live/flights/route.ts'] ??= []).unshift(
+  ['import { flightFallback } from "../../../../lib/history-serving";\n', ''],
+  ['\n      .catch(error => flightFallback(error, serviceDate, Date.parse(generatedAt)));', ';'],
+  ["'archiveFallback' in result ? 'no-store' : ", ''],
+);
+approvedCanonicalPatches['app/api/live/summary/route.ts'].unshift(
+  ['import { recoverSummaryDay, type HistoryLookup } from "../../../../lib/history-serving";\n', ''],
+  ['  historyLookup?: HistoryLookup;\n', ''],
+  ["  const archiveFallback = dayRelation === 'PAST' && readResult.failedGroups.length\n    ? await recoverSummaryDay(readResult, serviceDate, now, scope.historyLookup) : undefined;\n", ''],
+  ['    ...(archiveFallback ? { archiveFallback } : {}),\n', ''],
+);
 function protectedUiBytes(file){
  const bytes=readFileSync(file);if(!approvedCanonicalPatches[file])return bytes;
  let source=bytes.toString('utf8');

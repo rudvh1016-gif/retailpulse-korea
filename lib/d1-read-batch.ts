@@ -62,7 +62,7 @@ async function readGroupIsolated(client: ReadClient, statements: ReadStatement[]
 
 // A shared daily limit cannot be isolated to a single SQL statement.
 // D1 sometimes wraps the provider message in the cause of a batch error.
-function exhausted(error: unknown): boolean {
+export function exhausted(error: unknown): boolean {
   for (let depth = 0; error && depth < 4; depth++) {
     const message = (error instanceof Error ? error.message : String(error)).replaceAll('_', ' ');
     if (/exceeded D1.{0,30}daily row read|daily (?:row )?read limit (?:has been )?exceeded/i.test(message)) return true;

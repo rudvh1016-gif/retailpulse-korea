@@ -5,7 +5,7 @@ import test from 'node:test';
 import { CloudflareD1RestDatabase } from '../lib/d1-rest';
 import { scheduledWeatherDay, encodeHistory, historyBudget, readHistory, storeDay } from '../lib/d1-history';
 
-import { compareRange, receiptRows } from '../lib/history-reader';
+import { compareRange, receiptRows, settledReceipt } from '../lib/history-reader';
 import { coverageDates, earlierDates, checkHistoryStore, historyMode, distributePartition, placement, weatherPreview, type Partition } from '../lib/history-distribution';
 import { shiftKstDay } from '../lib/kst';
 import { readFlightsForDate } from '../app/api/live/flights/route';
@@ -151,6 +151,44 @@ function roleFixture() {
   `);
   return {primary,stores,day,passenger};
 }
+
+test('early airport copies need exact cold-day parity and a correction revokes that immutable proof',async()=>{
+  const {primary,stores,day,passenger}=roleFixture();
+  const grant=budget();
+  primary.sqlite.exec(`UPDATE airport_flights SET retrieved_at='${day}T12:00:00+09:00';
+    UPDATE airport_passenger_forecast SET retrieved_at='${passenger}T12:00:00+09:00',
+      target_start_at='${passenger}T01:00:00+09:00',target_end_at='${passenger}T02:00:00+09:00'`);
+  for (const role of ['flights','passengerForecast'] as const) {
+    const target=stores[role], key=role==='flights'?day:passenger;
+    const table=role==='flights'?'airport_flights':'airport_passenger_forecast';
+    const original=encodeHistory(primary.sqlite.prepare('SELECT * FROM '+table).all() as Parameters<typeof encodeHistory>[0]);
+    target.sqlite.prepare('INSERT INTO airport_history_v1(day,role,n,sha,payload,saved_at) VALUES(?,?,1,?,?,?)')
+      .run(key,role,original.sha,original.payload,shiftKstDay(key,5)+'T01:00:00Z');
+    const read=()=>settledReceipt(target.db,role,key,Date.now());
+    const copy=(allow?:typeof grant & {remainingBytes?:number})=>distributePartition(primary.db,target.db,role,today,allow);
+    assert.equal(await read(),null);
+    assert.equal((await copy()).status,'VERIFIED');
+    assert.equal((await copy({...grant,remainingBytes:0})).status,'DEFERRED_STORAGE_RESERVE');
+    await assert.rejects(copy({...grant,archiveWrites:491}),/HISTORY_BUDGET/);
+    assert.equal(await read(),null);
+    const start=grant.archiveWrites;
+    assert.equal((await copy(grant)).status,'SETTLED_VERIFIED');
+    assert.equal((await copy(grant)).status,'VERIFIED');
+    assert.equal(grant.archiveWrites,start+1);
+    assert.equal((await read())?.rows.length,1);
+    target.sqlite.exec("UPDATE airport_history_v1 SET sha='wrong' WHERE role='settled'");
+    assert.equal(await read(),null);
+    target.sqlite.prepare("UPDATE airport_history_v1 SET sha=? WHERE role='settled'").run(original.sha);
+    if(role==='flights') primary.sqlite.exec("UPDATE airport_flights SET status='corrected'");
+    else primary.sqlite.exec('DELETE FROM airport_passenger_forecast');
+    assert.equal((await copy(grant)).status,'CORRECTION_REVIEW');
+    assert.equal((await copy(grant)).status,'CORRECTION_REVIEW');
+    assert.equal(grant.archiveWrites,start+2);
+    assert.equal(await read(),null);
+    assert.equal(target.sqlite.prepare('SELECT payload FROM airport_history_v1 WHERE day=?').get(key)?.payload,original.payload);
+  }
+  assert.equal(primary.db.usageSnapshot().rowsWritten,0);
+});
 
 test('six partitions round-trip through Web streams, never change originals or overwrite a correction', async () => {
   const {primary,stores} = roleFixture();

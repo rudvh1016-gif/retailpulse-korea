@@ -1,9 +1,10 @@
 import { appendFile } from 'node:fs/promises';
 import { historyStores, verifiedInventory, type HistoryRole } from '../lib/d1-free-reserve';
 import { maintenanceLimits } from '../lib/d1-maintenance-guard';
-import { coverageDates, checkHistoryStore, historyMode, distributePartition, placement, type Partition } from '../lib/history-distribution';
+import { airportCoverage, coverageDates, checkHistoryStore, historyMode, distributePartition, placement, type Partition } from '../lib/history-distribution';
 import { scheduledWeatherDay, historyBudget, storeDay, readHistory, historyDate } from '../lib/d1-history';
 import { shiftKstDay } from '../lib/kst';
+import { distributeCongestion } from '../lib/legacy-congestion-history';
 import { rehearseReaders } from './rehearse-history-readers';
 import { CloudflareD1RestDatabase } from '../lib/d1-rest';
 import { dailyMaintenance, accountUsage, fetchOnce, recoveryBookmark } from './d1-maintenance';
@@ -62,6 +63,17 @@ async function distribute() {
     passengerForecast:archives.find(a=>a.role==='passengerForecast')!.db,
   };
   const earlier = weatherOnly ? [] : await coverageDates(readers,day);
+  const samples={flights:[day],passengerForecast:[day]};
+  if (!weatherOnly) {
+    for (const role of ['flights','passengerForecast'] as const) {
+      const {cursors,...coverage}=await airportCoverage(primary,readers[role],role,day);
+      samples[role].push(...cursors);
+      await report({event:'AIRPORT_ARCHIVE_COVERAGE_BEFORE',...coverage});
+      if (coverage.receiptOnlyDays || coverage.missingDays>1 || !coverage.sourceDays) {
+        console.warn('::warning title=Airport history coverage::'+role+' verify source and archive dates');
+      }
+    }
+  }
   let archiveWrites = 0;
   for (const {role, db} of archives) {
     if (weatherOnly && role !== 'weather') continue;
@@ -73,7 +85,13 @@ async function distribute() {
       const bookmark = role === 'weather' ? await recoveryBookmark(config) : undefined;
       const now = new Date().toISOString();
       if (!now.startsWith(day) || now.slice(11,16) >= '23:55') throw Error('HISTORY_BILLING_DAY_CHANGED');
-      await report(await storeDay(primary, db, role, day, bookmark, 39_500 - usage.rowsWritten, candidate ?? undefined));
+      try {
+        await report(await storeDay(primary, db, role, day, bookmark, 39_500 - usage.rowsWritten, candidate ?? undefined));
+      } catch(error) {
+        if (role==='weather' || !(error instanceof Error) || error.message!=='HISTORY_SOURCE_CHANGED') throw error;
+        await report({role,day:date,status:'CORRECTION_REVIEW'});
+        console.warn('::warning title=Airport history correction::'+role+' keep primary and original receipt');
+      }
     } else {
       const result = await readHistory(db,role,date);
       await report({ role, day: date, n: result?.count ?? 0, status: result ? 'DIGEST_VERIFIED' : 'NO_RECEIPT' });
@@ -105,9 +123,11 @@ async function distribute() {
   for (const name of roles) await copyRole(name,day);
   // Older data only. A second run on this UTC day checks the same keys.
   // Stop optional work before the existing hard read and write ceilings.
-  older: for (const cursor of earlier) {
+  older: for (const [i,otherCursor] of earlier.entries()) {
     for (const name of roles) {
       if (name === 'official') continue;
+      const cursor=name==='flights'||name==='passengerForecast' ? samples[name][i+1] : otherCursor;
+      if (!cursor) continue;
       if (Date.now()-startedAt > 165000 || primary.usageSnapshot().rowsRead > 70000 || (grant && grant.archiveWrites > 480)) {
         await report({status:'DEFERRED_BACKFILL_BUDGET'});
         break older;
@@ -120,16 +140,39 @@ async function distribute() {
   if (Date.now()-startedAt <= 165000 && primary.usageSnapshot().rowsRead <= 70000 && (!grant || grant.archiveWrites <= 480)) {
     await copyRole('official',previous);
   }
-  if (!apply) {
-    const parity = await rehearseReaders(primary,readers,[day,...earlier]);
+  if (Date.now()-startedAt<=165000 && primary.usageSnapshot().rowsRead<=50000) {
+    const parity = await rehearseReaders(primary,readers,samples);
     await report({event:'ARCHIVE_READER_REHEARSAL',...parity});
-    if (parity.flights.changed || parity.passengerForecast.changed) {
-      console.warn('::warning title=History correction::Keep original readers');
+    if ([parity.flights,parity.passengerForecast].some(r=>r.changed||r.missing||!r.matched)) {
+      console.warn('::warning title=History parity::Keep original readers');
     }
+  } else {
+    await report({event:'ARCHIVE_READER_REHEARSAL',status:'DEFERRED_REHEARSAL_BUDGET'});
+    console.warn('::warning title=History parity::Rehearsal deferred for budget');
+  }
+  // One older A4 date can move only after the copy survived a UTC boundary.
+  // Manual dispatches can rehearse or copy but never retire congestion rows.
+  const ops=archives.find(a=>a.role==='weather')!.db;
+  const initialWrites=archives.reduce((n,a)=>n+a.db.usageSnapshot().rowsWritten,0);
+  const pending=primary.usageSnapshot();
+  const withinBudget=Date.now()-startedAt<164000 && initialWrites<=480 && pending.rowsWritten<=12000 &&
+    (!grant || grant.remainingBytes>=2_000_000) &&
+    !pending.unmeasuredStatements && archives.every(a=>!a.db.usageSnapshot().unmeasuredStatements);
+  const legacy=withinBudget ? await distributeCongestion(primary,ops,{
+    today:day,copy,automatic,usage,now:()=>new Date().toISOString(),
+    checkpoint:async()=>{
+      if (!dailyMaintenance(process.env)) throw Error('HISTORY_MAINTENANCE_WINDOW');
+      return {usage:await accountUsage(day,config),bookmark:await recoveryBookmark(config)};
+    },
+  }) : {status:'DEFERRED_BUDGET'};
+  await report({event:'CONGESTION_HISTORY',...legacy});
+  if (!['MOVED','MATCH','NO_BACKLOG','PREVIEW','COPIED'].includes(legacy.status)) {
+    console.warn('::warning title=Congestion history::'+legacy.status);
   }
   const source = primary.usageSnapshot();
+  if (source.rowsWritten-pending.rowsWritten>10000 || (!automatic && source.rowsWritten!==pending.rowsWritten)) throw Error('HISTORY_BUDGET');
   const writes = archives.reduce((n,a) => n + a.db.usageSnapshot().rowsWritten,0);
-  if (source.unmeasuredStatements || (!retireWeather && source.rowsWritten) ||
+  if (source.unmeasuredStatements || source.rowsRead>100000 || (!retireWeather && source.rowsWritten) ||
       archives.some(a => a.db.usageSnapshot().unmeasuredStatements) ||
       writes > 500 || (!apply && writes)) throw Error('HISTORY_BUDGET');
   await report({ primaryUnchanged:source.rowsWritten === 0, archiveBudgetVerified:true });

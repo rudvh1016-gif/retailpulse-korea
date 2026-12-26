@@ -38,7 +38,10 @@ try {
 } catch {
   console.warn("::warning::IndexNow preparation failed. No notification will be sent.");
 }
-run("npx", ["--no-install", "wrangler", "deploy", "--config", "wrangler.production.jsonc", "--env", stage], {
+// All schema actions continue to use the original pinned config.
+if (stage === "production") run("node", ["--import", "tsx", "scripts/resolve-history-bindings.ts"]);
+const deployConfig = stage === "production" ? "wrangler.history.generated.jsonc" : "wrangler.production.jsonc";
+run("npx", ["--no-install", "wrangler", "deploy", "--config", deployConfig, "--env", stage], {
   CLOUDFLARE_ENV: stage,
 });
 if (notification) {
