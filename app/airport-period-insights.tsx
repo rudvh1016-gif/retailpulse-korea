@@ -1,6 +1,7 @@
 'use client';
 import {validAirportScope} from '../lib/airport-scope-preference';
 import {CommuteMenu} from './commute';
+import {trackAction} from '../lib/personal-analytics';
 import {useFeatureTime} from './use-feature-time';
 import {useBusinessPreferences} from './business-preferences';
 import {AirportWeather} from './airport-weather';
@@ -67,6 +68,13 @@ function revealFocusedGlanceTab(strip:HTMLDivElement|null){const active=document
 function GlanceTabNavigation({view,lang}:{view:string;lang:Lang}){
  const t=(value:string)=>airportAnalysisText(lang,value);
  const visibleTabs=glanceTabs(lang);
+ function chooseTab(key:string) {
+  if(key!==view){
+   if(key==='overview')trackAction('nav_home');
+   else if(key!=='briefing')trackAction('nav_compare');
+  }
+  navigate('insight',key);
+ }
  const strip=useRef<HTMLDivElement>(null),previousButton=useRef<HTMLButtonElement>(null),nextButton=useRef<HTMLButtonElement>(null);
  const [edges,setEdges]=useState({overflow:false,previous:false,next:false});
  const pendingFocus=useRef<'previous'|'next'|null>(null),keyboardNavigation=useRef(false);
@@ -85,7 +93,7 @@ function GlanceTabNavigation({view,lang}:{view:string;lang:Lang}){
  const scroll=(direction:number)=>{keyboardNavigation.current=false;const element=strip.current;if(element)element.scrollBy({left:direction*Math.max(120,element.clientWidth*.8),behavior:'instant'});};
  return <div className="airport-insight-tab-nav" onPointerDownCapture={()=>{keyboardNavigation.current=false;}} onWheelCapture={()=>{keyboardNavigation.current=false;}}>
   {edges.overflow&&edges.previous&&<button type="button" ref={previousButton} className="airport-insight-scroll" aria-label={t('이전 메뉴 보기')} aria-controls="airport-glance-tabs" onClick={()=>scroll(-1)}><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="m12 4-6 6 6 6"/></svg></button>}
-  <div ref={strip} id="airport-glance-tabs" className="airport-insight-tabs" data-tab-count={visibleTabs.length} role="tablist" aria-label={t('공항 한눈에 보기 선택')}>{visibleTabs.map(([key,label],i)=><button key={key} id={'airport-insight-tab-'+key} aria-label={lang==='ko'&&key==='briefing'?label:undefined} role="tab" aria-selected={view===key} aria-controls={key==='overview'?'airport-insight-overview':key==='briefing'?'airport-insight-briefing':'airport-insight-analysis'} tabIndex={view===key?0:-1} onClick={()=>{navigate('insight',key);window.scrollTo({top:0,behavior:'instant'});}} onKeyDown={e=>{const keyboard=!e.ctrlKey&&!e.metaKey&&!e.altKey&&['ArrowRight','ArrowLeft','Home','End'].includes(e.key);keyboardNavigation.current=keyboard;tabKeys(e,i,visibleTabs.length,n=>navigate('insight',visibleTabs[n][0]));if(keyboard)revealFocusedGlanceTab(strip.current);}}>{lang==='ko'&&key==='briefing'?<ShiftEntry/>:t(label)}</button>)}</div>
+  <div ref={strip} id="airport-glance-tabs" className="airport-insight-tabs" data-tab-count={visibleTabs.length} role="tablist" aria-label={t('공항 한눈에 보기 선택')}>{visibleTabs.map(([key,label],i)=><button key={key} id={'airport-insight-tab-'+key} aria-label={lang==='ko'&&key==='briefing'?label:undefined} role="tab" aria-selected={view===key} aria-controls={key==='overview'?'airport-insight-overview':key==='briefing'?'airport-insight-briefing':'airport-insight-analysis'} tabIndex={view===key?0:-1} onClick={()=>{chooseTab(key);window.scrollTo({top:0,behavior:'instant'});}} onKeyDown={e=>{const keyboard=!e.ctrlKey&&!e.metaKey&&!e.altKey&&['ArrowRight','ArrowLeft','Home','End'].includes(e.key);keyboardNavigation.current=keyboard;tabKeys(e,i,visibleTabs.length,n=>chooseTab(visibleTabs[n][0]));if(keyboard)revealFocusedGlanceTab(strip.current);}}>{lang==='ko'&&key==='briefing'?<ShiftEntry/>:t(label)}</button>)}</div>
   {edges.overflow&&<button type="button" ref={nextButton} className="airport-insight-scroll" aria-label={t('다음 메뉴 보기')} aria-controls="airport-glance-tabs" disabled={!edges.next} onClick={()=>scroll(1)}><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="m8 4 6 6-6 6"/></svg></button>}
  </div>;
 }

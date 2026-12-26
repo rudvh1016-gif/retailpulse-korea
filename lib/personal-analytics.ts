@@ -50,6 +50,9 @@ export function shiftSignalsAllowed() {
 }
 let entry: EntrySource | null = null;
 let lastPage: string | null = null;
+// Document-local only. A later SPA return or consent change cannot re-arm it.
+let firstPage = true;
+let pendingDefault = false;
 const pending: Array<{name: EventName; params: Record<string,string>}> = [];
 // An operator may explicitly mark a single tab before analytics starts. No IP,
 // account or free-form identifier is collected. Storage failure means unmarked.
@@ -89,7 +92,7 @@ export function setAnalyticsConsent(enabled: boolean, briefing = false) {
   const previous = allowShift;
   allowShift = enabled && briefing && shiftSignalsAllowed();
   if (!allowShift) entry = null;
-  if (!enabled) { lastPage = null; entry = null; }
+  if (!enabled) { lastPage = null; entry = null; pendingDefault = false; firstPage = false; }
   consent = enabled;
   if(measurementId && isProductionAnalyticsPage()) {
     const w = window as unknown as AnalyticsWindow;
@@ -129,10 +132,16 @@ export function trackPageView(pathname: string) {
   if (!path) { lastPage = null; return; }
   if (path === lastPage || !init()) return;
   lastPage = path;
+  pendingDefault = firstPage && /^\/(ko|en|zh|ja)$/.test(path) &&
+    !new URLSearchParams(window.location.search).has('insight');
+  const opening = firstPage;
+  firstPage = false;
   (window as unknown as AnalyticsWindow).gtag?.('event','page_view',{
     send_to:measurementId,page_location:window.location.origin + path,
     page_referrer:'',page_title:'KORETAIL',
   });
+  if (opening && (window.matchMedia?.('(display-mode: standalone)')?.matches ||
+      (window.navigator as Navigator & {standalone?:boolean})?.standalone === true)) trackAction('pwa_open');
   // One dispatch per full page load, never a session or unique-person count.
   const source = entry;
   entry = null;
@@ -152,11 +161,16 @@ function sendUsage(name: string, seconds?: number) {
 
 export function trackFeature(feature: Feature, metric: FeatureMetric, seconds?: number) {
   if (!features.includes(feature) || !['open','time','ten'].includes(metric)) return;
+  if (metric === 'open' && feature !== 'airport_close' && pendingDefault) {
+    pendingDefault = false;
+    if (feature === 'overview') trackAction('home_default');
+  }
   if (feature === 'briefing' && !allowShift) return;
   if (metric === 'time' && !(typeof seconds === 'number' && seconds > 0 && seconds <= 60)) return;
   sendUsage(`kt_${metric}_${feature}`, metric === 'time' ? seconds : undefined);
 }
 
 export function trackAction(action: FeatureAction) {
+  if (actions.includes(action) && action.startsWith('nav_')) pendingDefault = false;
   if (actions.includes(action)) sendUsage(`kt_use_${action}`);
 }

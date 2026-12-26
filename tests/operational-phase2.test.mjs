@@ -407,6 +407,12 @@ approvedCanonicalPatches['app/seo-config.ts'].unshift(['"@id": `${siteOrigin}/#w
 approvedCanonicalPatches['app/seo-config.ts'].unshift([
  'siteName: locale === "ko" ? "코리테일 KORETAIL" : "KORETAIL"', 'siteName: "KORETAIL"'
 ]);
+// Reverse only the menu instrumentation, retaining the same original UI hash.
+approvedCanonicalPatches["app/retailpulse-app.tsx"].unshift(
+  ["  function selectMenu(item: View) {\n    if (view !== item) {\n      if (item === 'airport') trackAction('nav_airport');\n      if (item === 'airport-countries') trackAction('nav_countries');\n      if (item === 'airport-prepare') trackAction('nav_prepare');\n      if (item === 'more') trackAction('nav_more');\n    }\n    if (item === 'airport-glance') recordHomeChoice();\n    navigate(item);\n  }\n\n  function recordHomeChoice() {\n    const tab = new URLSearchParams(window.location.search).get('insight');\n    if (view !== 'airport-glance' || (tab && tab !== 'overview')) trackAction('nav_home');\n  }\n\n  function goHome() {\n    recordHomeChoice();","  function goHome() {"],
+  ["event.preventDefault(); selectMenu(item);","event.preventDefault(); navigate(item);"],
+  ["event.preventDefault();selectMenu(item);","event.preventDefault();navigate(item);"],
+);
 // Reverse only the fixed analytics hooks. Preserve the locked surface hashes.
 approvedCanonicalPatches["app/retailpulse-app.tsx"].unshift(
   ["import {trackAction} from '../lib/personal-analytics';\n", ""],

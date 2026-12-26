@@ -610,7 +610,24 @@ export default function Home({ initialLang = "ko", initialView = "airport-glance
         </div>
   );
 
+  function selectMenu(item: View) {
+    if (view !== item) {
+      if (item === 'airport') trackAction('nav_airport');
+      if (item === 'airport-countries') trackAction('nav_countries');
+      if (item === 'airport-prepare') trackAction('nav_prepare');
+      if (item === 'more') trackAction('nav_more');
+    }
+    if (item === 'airport-glance') recordHomeChoice();
+    navigate(item);
+  }
+
+  function recordHomeChoice() {
+    const tab = new URLSearchParams(window.location.search).get('insight');
+    if (view !== 'airport-glance' || (tab && tab !== 'overview')) trackAction('nav_home');
+  }
+
   function goHome() {
+    recordHomeChoice();
     setHomeVisible(true);
     setBusinessEntry('airport');
     setView('airport-glance');
@@ -631,7 +648,7 @@ export default function Home({ initialLang = "ko", initialView = "airport-glance
         </button>
         <nav className="top-nav" aria-label="Primary">
           {(["airport-glance", "airport", "airport-countries", "airport-prepare", "more"] as View[]).map((item) => (
-            <a key={item} href={navigationHref(item)} className={view === item || (item === "more" && ["today","where-to","consumption","business","tourism-desk","forecast","about"].includes(view)) ? "active" : ""} onClick={(event) => { event.preventDefault(); navigate(item); }} onPointerEnter={item === "airport" ? prepareAirport : item === "airport-glance" ? prepareAirportGlance : item === "business" ? prepareBusinessView : item === "today" ? prepareTodaySignals : item === "where-to" || item === "consumption" ? prepareSeoulComparison : undefined} onFocus={item === "airport" ? prepareAirport : item === "airport-glance" ? prepareAirportGlance : item === "business" ? prepareBusinessView : item === "today" ? prepareTodaySignals : item === "where-to" || item === "consumption" ? prepareSeoulComparison : undefined} aria-current={view === item ? "page" : item === "more" && ["today","where-to","consumption","business","tourism-desk","forecast","about"].includes(view) ? "location" : undefined}>{navLabel(item)}</a>
+            <a key={item} href={navigationHref(item)} className={view === item || (item === "more" && ["today","where-to","consumption","business","tourism-desk","forecast","about"].includes(view)) ? "active" : ""} onClick={(event) => { event.preventDefault(); selectMenu(item); }} onPointerEnter={item === "airport" ? prepareAirport : item === "airport-glance" ? prepareAirportGlance : item === "business" ? prepareBusinessView : item === "today" ? prepareTodaySignals : item === "where-to" || item === "consumption" ? prepareSeoulComparison : undefined} onFocus={item === "airport" ? prepareAirport : item === "airport-glance" ? prepareAirportGlance : item === "business" ? prepareBusinessView : item === "today" ? prepareTodaySignals : item === "where-to" || item === "consumption" ? prepareSeoulComparison : undefined} aria-current={view === item ? "page" : item === "more" && ["today","where-to","consumption","business","tourism-desk","forecast","about"].includes(view) ? "location" : undefined}>{navLabel(item)}</a>
           ))}
         </nav>
         {view === "airport-glance" && <div className="k-header-actions" ref={setGlanceActions} />}
@@ -717,7 +734,7 @@ export default function Home({ initialLang = "ko", initialView = "airport-glance
             key={item}
             href={navigationHref(item)}
             className={(view === item || (["today","where-to","consumption","business","tourism-desk","forecast","about"].includes(view) && item === "more")) ? "active" : ""}
-            onClick={(event) => { if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;event.preventDefault();navigate(item); }}
+            onClick={(event) => { if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;event.preventDefault();selectMenu(item); }}
             onPointerEnter={item === "airport" ? prepareAirport : item === "airport-glance" ? prepareAirportGlance : item === "today" ? prepareTodaySignals : item === "where-to" || item === "consumption" ? prepareSeoulComparison : undefined}
             onFocus={item === "airport" ? prepareAirport : item === "airport-glance" ? prepareAirportGlance : item === "today" ? prepareTodaySignals : item === "where-to" || item === "consumption" ? prepareSeoulComparison : undefined}
             aria-current={view === item ? "page" : ["today","where-to","consumption","business","tourism-desk","forecast","about"].includes(view) && item === "more" ? "location" : undefined}

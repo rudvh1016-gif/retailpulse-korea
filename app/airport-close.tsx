@@ -19,6 +19,8 @@ import { previousFlightMonth,type AirportFlightMonth } from '../lib/airport-mont
 
 import { GlanceIcon, SheetClose } from './glance-icons';
 import {onShiftVisibility,shiftUncovered} from '../lib/shift-visibility';
+import {comparisonState,observeIntegration} from '../lib/close-exposure';
+import type {FeatureAction} from '../lib/feature-catalog';
 import {trackAction,trackFeature} from '../lib/personal-analytics';
 import {useAnalyticsConsent} from './analytics-consent';
 import { InkStar } from './ink-star';
@@ -415,6 +417,7 @@ export function AirportClose({scope,today,prepared}:{scope:CloseScope;today:stri
  const dialog=useRef<HTMLDialogElement>(null);
  const card=useRef<HTMLButtonElement>(null);
  const seen=useRef(false);
+ const t2Seen=useRef(new Set<FeatureAction>());
  const {ready:consentReady,enabled,permitted}=useAnalyticsConsent();
  useEffect(()=>{
   const button=card.current;
@@ -490,7 +493,7 @@ export function AirportClose({scope,today,prepared}:{scope:CloseScope;today:stri
  const text=lines.filter(Boolean).join('\n\n');
  const close=()=>setView('closed');
  const back=()=>setView(report||passengers?'summary':reading?'choose':'closed');
- function choose(p:string){trackAction(p==='day'?'close_daily':p==='integration'?'close_t2':'close_monthly');setExpanded(false);setBase('prior');setPeriod(p);setView('summary');setCopied('');setManual('')}
+ function choose(p:string){if(p==='integration')t2Seen.current.clear();trackAction(p==='day'?'close_daily':p==='integration'?'close_t2':'close_monthly');setExpanded(false);setBase('prior');setPeriod(p);setView('summary');setCopied('');setManual('')}
  useEffect(()=>{
   const el=dialog.current;if(!open||!el)return;
   const saved=document.body.style.overflow;
@@ -504,11 +507,19 @@ export function AirportClose({scope,today,prepared}:{scope:CloseScope;today:stri
   // Keep keyboard focus in the dialog when the action that opened this view unmounts.
   if(!el.contains(document.activeElement))el.querySelector('h2')?.focus({preventScroll:true});
  },[period,tab,view]);
+ const exposure=view==='choose'&&dates?'t2_option_seen':view==='summary'&&integration
+  ?comparisonState(!!stats,loading,canReport,month.error):null;
+ const airlines=!!month.review?.cohort;
+ useEffect(()=>{
+  const el=dialog.current;
+  if(!el||!exposure||!consentReady||!enabled||!permitted)return;
+  return observeIntegration(el,exposure,airlines,t2Seen.current,trackAction);
+ },[exposure,airlines,consentReady,enabled,permitted]);
  async function copy(){
-  try{await navigator.clipboard.writeText(text);setCopied(text);trackAction('close_copy')}catch{setManual(text)}
+  try{await navigator.clipboard.writeText(text);setCopied(text);trackAction('close_copy');if(integration)trackAction('t2_copy')}catch{setManual(text)}
  }
  return <>
-  <button ref={card} type="button" className="ac-notice" aria-haspopup="dialog" onClick={()=>{if(!open){trackFeature('airport_close','open');setTab(scope);setView('choose')}}}>
+  <button ref={card} type="button" className="ac-notice" aria-haspopup="dialog" onClick={()=>{if(!open){t2Seen.current.clear();trackFeature('airport_close','open');setTab(scope);setView('choose')}}}>
    <span className="ac-first"><span className="inktitle"><InkStar/>공항 마감 리포트</span><span className="ac-action">전일 · 월별</span></span>
    <span className="ac-summary" key={scope}>{route?<RouteLead route={route}/>:home?.result.now!=null?<Lead home={home}/>:data?.waiting?'전일 마감은 오전 3시에 열려요':ready||failed?dailyIssue:'전일 마감 확인 중'}</span>
    <span className="ac-meta"><span>{shortDate(day)} · {label(scope)}{route?' · 전일 대비':''}</span>{home?.result.now!=null?<span className="ac-move">{excluded?'배정 확인':'총'} {count(home.result.now)}편</span>:lastRead&&<span className="ac-move">{lastRead}</span>}</span>
@@ -580,7 +591,7 @@ export function AirportClose({scope,today,prepared}:{scope:CloseScope;today:stri
      {stats&&!passengers&&<p className="kr-fine">{integration&&<>출발편과 여객은 T2 전체 기준이에요. 기간 차이가 통합 효과만을 뜻하지는 않아요.<br/></>}{scopeNote}{!daily&&' · 구역이나 목적지 미확인 편 제외'}</p>}
      </div>
     </div>
-    {!passengers&&<button disabled={!canReport} className="kr-cta" onClick={()=>{if(report)void copy();else{trackAction('close_text');setView('report')}}}>{report?copied===text?'복사했어요':expanded&&hours?.total.now!=null?'6개 구간 포함해 복사':'보고 문구 복사':'보고 문구 보기'}{!report&&<GlanceIcon name="right" size={18}/>}</button>}
+    {!passengers&&<button disabled={!canReport} className="kr-cta" onClick={()=>{if(report)void copy();else{trackAction('close_text');if(integration)trackAction('t2_text');setView('report')}}}>{report?copied===text?'복사했어요':expanded&&hours?.total.now!=null?'6개 구간 포함해 복사':'보고 문구 복사':'보고 문구 보기'}{!report&&<GlanceIcon name="right" size={18}/>}</button>}
    </div>}
   </dialog>
  </>

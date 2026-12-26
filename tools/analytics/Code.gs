@@ -12,7 +12,7 @@ function openReport() {
 }
 
 function loadReport(days, device) {
-  if (![7,28,90].includes(days) || !['all','mobile','desktop','tablet'].includes(device)) {
+  if (![1,7,28,90].includes(days) || !['all','mobile','desktop','tablet'].includes(device)) {
     throw new Error('기간과 기기를 다시 선택해 주세요.');
   }
   if (typeof AnalyticsData === 'undefined') throw new Error('Google Analytics Data API 서비스를 추가해 주세요.');
@@ -29,6 +29,7 @@ function loadReport(days, device) {
     if (device!=='all') req.dimensionFilter={filter:{fieldName:'deviceCategory',stringFilter:{matchType:'EXACT',value:device}}};
     const data = AnalyticsData.Properties.runReport(req,'properties/553077650');
     const meta = data.metadata || {};
+    if (days===1 && meta.timeZone!=='Asia/Seoul') throw new Error('한국 시간 기준의 일일 자료를 확인할 수 없습니다.');
     if (meta.timeZone && meta.timeZone!=='Asia/Seoul') warnings.add('속성 시간대가 한국과 다릅니다. 날짜와 시간대는 속성 기준입니다.');
     if (meta.subjectToThresholding || meta.dataLossFromOtherRow || (meta.samplingMetadatas||[]).length) {
       warnings.add(label+'에 표본 추출, 기준점 또는 일부 행 묶음이 적용될 수 있습니다.');
