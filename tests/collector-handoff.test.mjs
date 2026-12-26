@@ -142,3 +142,12 @@ test('public probe only repeats transient GETs once and stops on rate limits',as
  await assert.rejects(readPublic('summary',async()=>{calls++;throw new TypeError()},async()=>{}));
  assert.equal(calls,2);
 });
+
+test('pre-close review checks the whole feed including concourse but never assigns an unknown destination',async()=>{
+ const {unreviewedDepartures}=await import('../scripts/check-airport-home.mjs');
+ const day='2026-12-26';
+ const row={direction:'departure',terminal:'CONCOURSE',scheduledAt:day+'T10:00:00+09:00'};
+ const flights=['씨엠립  앙코르 국제공항','sai','오사카/ 간사이','미등록',null].map(airportCode=>({...row,airportCode}));
+ flights.push({...row,direction:'arrival'},{...row,scheduledAt:'2026-12-27T10:00:00+09:00'});
+ assert.equal(unreviewedDepartures({flights},day),2);
+});

@@ -549,3 +549,17 @@ test('an absent, unfinished or corrupt close never supplies a fabricated zero or
     assert.equal(result.assigned, undefined);
   }
 });
+
+test('Siem Reap Angkor at the concourse must not blank both terminal country comparisons',()=>{
+ const rows=['T1','T2','CONCOURSE','CONCOURSE'].map((terminal,i)=>({
+  physicalFlightId:String(i),terminal,gate:['9','250','107','108'][i],
+  airportCode:['베이징/서우두','도쿄/나리타','씨엠립 앙코르 국제공항','SAI'][i],
+  scheduledAt:day+'T08:00:00+09:00',retrievedAt:day+'T09:00:00+09:00',status:'scheduled'
+ }));
+ const profile=dailyFlightProfile(rows,day,true);
+ const result=closeDayFromPayload(day,JSON.stringify({profile}));
+ assert.ok(result.flights?.T1 && result.flights.T2);
+ assert.equal(result.flights.T1.countries?.CN,1);
+ assert.equal(result.flights.T2.countries?.JP,1);
+ assert.equal(result.flights.T1.total,3);
+});

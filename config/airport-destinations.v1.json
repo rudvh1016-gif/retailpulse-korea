@@ -9,6 +9,11 @@
   "A stored name that is not in this list is shown as region not confirmed."
  ],
  "sources": {
+  "icao-sai": {
+   "title": "ICAO MET SG/27 WP/24, Cambodia, Siem Reap Angkor International Airport (SAI)",
+   "url": "https://www.icao.int/sites/default/files/APAC/Meetings/2023/2023%20MET%20SG%2027/3-Working%20Papers/WP24_A.I.5_KHM_SIEM-REAP-ANGKOR-INTERNATIONAL-AIRPORT-VDSA.pdf",
+   "checkedOn": "2026-12-26"
+  },
   "bp-batam": {
    "title": "BP Batam, Hang Nadim airport (BTH), Indonesia",
    "url": "https://data.bpbatam.go.id/organization/about/bubu",
@@ -90,6 +95,13 @@
   "SS": "AFRICA"
  },
  "destinations": [
+  {
+   "name": "씨엠립 앙코르 국제공항",
+   "iata": "SAI",
+   "en": "Siem Reap Angkor International Airport",
+   "country": "KH",
+   "source": "icao-sai"
+  },
   {
    "name": "가고시마",
    "iata": "KOJ",
