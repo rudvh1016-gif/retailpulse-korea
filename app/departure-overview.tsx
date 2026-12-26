@@ -297,7 +297,10 @@ export function DepartureOverview(props:Props) {
           {profile?profile.counts.map((n,i)=><button className="k-option" key={i} onClick={()=>{setSelected(i);dialog.current?.close();document.querySelector('.departure-chart')?.scrollIntoView({block:'center'});}}><span>{range(i)}</span><b>{format(n)}{c.people}</b></button>):missing}</div>}
         {sheet==='date'&&<>
           <p className="k-note">{t('조회일을 바꿔도 면세환율은 최근 확인 기준입니다.','Duty-free rates always show the latest verified rate.','免税汇率始终显示最近确认的数据。','免税レートは常に直近の確認値です。')}</p>
-          <input className="k-search-input" aria-label={titles.date} type="date" value={day} onChange={e=>{if(e.currentTarget.value){setSelected(undefined);props.onDate?.(e.currentTarget.value);dialog.current?.close();}}}/>
+          <div className="k-lookup-date">
+            <input className="k-search-input" aria-label={titles.date} type="date" value={day} onChange={e=>{if(e.currentTarget.value){setSelected(undefined);props.onDate?.(e.currentTarget.value);dialog.current?.close();}}}/>
+            <Icon name="date" size={20}/>
+          </div>
           <button className="k-option" onClick={()=>{props.onDate?.(null);setSelected(undefined);dialog.current?.close();}}>{t('오늘로 돌아가기','Today','回到今天','今日に戻る')}<Icon name="right"/></button>
         </>}
         {sheet==='settings'&&<>
