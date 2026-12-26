@@ -13,6 +13,23 @@ export const actions = [
   'country_sort','country_month_change','country_quick_find','zone_window',
   'close_seen','close_daily','close_monthly','close_t2','close_hours','close_text','close_copy',
   'flight_match','flight_empty',
+  'home_default',
+  'nav_home',
+  'nav_compare',
+  'nav_airport',
+  'nav_countries',
+  'nav_prepare',
+  'nav_more',
+  't2_option_seen',
+  't2_ready',
+  't2_partial',
+  't2_missing',
+  't2_error',
+  't2_routes_seen',
+  't2_airlines_seen',
+  't2_text',
+  't2_copy',
+  'pwa_open',
 ] as const;
 export type FeatureAction = typeof actions[number];
 export type FeatureMetric = 'open' | 'time' | 'ten';

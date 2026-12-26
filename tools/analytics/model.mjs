@@ -13,9 +13,26 @@ export const uses = {
   store_search:'매장·시설 검색 시작',flight_list:'항공편 목록 펼치기',flight_search:'항공편 검색 시작',flight_detail:'개별 항공편 펼치기',
   allowance_lookup:'면세한도 국가 선택',country_sort:'목적지 정렬 변경',country_month_change:'항공편 비교 월 변경',
   country_quick_find:'변동이 큰 목적지 선택',zone_window:'출발 구역 시간대 변경',
-  close_seen:'마감 카드 노출',close_daily:'전일 마감 열기',close_monthly:'월별 마감 열기',close_t2:'T2 통합 변화 열기',
+  close_seen:'마감 카드 노출',close_daily:'전일 마감 열기',close_monthly:'월별 마감 열기',close_t2:'T2 통합 변화 직접 선택',
   close_hours:'마감 시간대별 여객 열기',close_text:'마감 보고 문구 보기',close_copy:'마감 보고 문구 복사 성공',
   flight_match:'항공편 검색 결과 있음',flight_empty:'항공편 검색 결과 없음',
+  home_default:'공항 한눈에 기본 진입 후 첫 표시',
+  nav_home:'공항 한눈에 직접 선택',
+  nav_compare:'출발편 비교 직접 선택',
+  nav_airport:'공항현황 직접 선택',
+  nav_countries:'국가별 흐름 직접 선택',
+  nav_prepare:'미리 준비 직접 선택',
+  nav_more:'더보기 직접 선택',
+  t2_option_seen:'T2 통합 선택지 노출',
+  t2_ready:'T2 통합 출발편 비교 표시',
+  t2_partial:'T2 통합 일부 수치 표시',
+  t2_missing:'T2 통합 비교 자료 부족 안내',
+  t2_error:'T2 통합 조회 오류 안내',
+  t2_routes_seen:'T2 통합 구역별 노선 표 노출',
+  t2_airlines_seen:'T2 통합 두 항공사 증감 노출',
+  t2_text:'T2 통합 보고 문구 선택',
+  t2_copy:'T2 통합 보고 문구 복사 성공',
+  pwa_open:'설치형 웹으로 문서 열기',
 };
 export const shift = {
   shift_airport_view:'공항현황 바로가기 노출',shift_airport_click:'바로가기 누름',shift_from_airport:'공항현황에서 도착',
@@ -51,7 +68,7 @@ export function featureRows(events=[],previous=[]) {
     const seconds=current.get('kt_time_'+id)?.eventValue;
     const ten=current.get('kt_ten_'+id)?.eventCount;
     const count=view?.eventCount;
-    return {label,users:view?.totalUsers,count,seconds,
+    return {id,label,users:view?.totalUsers,count,seconds,
       average:ratio(seconds,count),ten,retained:ten<=count?ratio(ten,count):null,
       before:prev.get('kt_open_'+id)?.eventCount};
   }).filter(r=>finite(r.count)||finite(r.seconds)||finite(r.ten)||finite(r.before));
@@ -128,14 +145,35 @@ export function parseEvents(text) {
   return {events:[...events.values()],period,warnings};
 }
 
-export function usageChecks(events=[]) {
+// Fixed event rows stay visible even if a whole day has no result.
+export function integrationRows(events=[]) {
+  return ['close_seen','airport_close','t2_option_seen','close_t2','t2_ready','t2_partial',
+    't2_missing','t2_error','t2_routes_seen','t2_airlines_seen','t2_text','t2_copy'].map(id=>{
+    const key=id==='airport_close'?'kt_open_airport_close':'kt_use_'+id;
+    const row=events.find(item=>item.key===key);
+    return {key,label:id==='airport_close'?'마감 리포트 열기':uses[id],
+      users:row?.totalUsers??null,count:row?.eventCount??null};
+  });
+}
+export function comparableScreens(rows) {
+  return rows.filter(r=>r.id!=='overview' && r.count>=30 && r.users>=5);
+}
+export function usageChecks(events=[],period) {
   const get=key=>events.find(row=>row.key===key);
   const panel=get('shift_open'), visible=get('kt_open_briefing');
   const match=get('kt_use_flight_match')?.eventCount;
   const empty=get('kt_use_flight_empty')?.eventCount;
   const classified=finite(match)&&finite(empty)?match+empty:null;
+  const search=get('kt_use_flight_search'),start=search?.eventCount;
+  const fullDays=period?.startDate>'2026-12-25' && period.endDate>=period.startDate;
+  const usable=fullDays && finite(start) && finite(classified) && classified<=start;
   return {
-    panel,visible,classified,emptyRate:ratio(empty,classified),
+    panel,visible,classified,emptyRate:usable?ratio(empty,classified):null,
+    resultNote:!fullDays?'집계 시작일이 포함됐거나 날짜를 확인할 수 없어 비율을 보류해요.'
+      :!finite(start)||!finite(classified)?'시작 또는 결과 기록이 빠져 비율을 보류해요.'
+      :classified>start?'결과 합계가 검색 시작보다 많아 집계를 확인해 주세요.'
+      :classified<30||!(search?.totalUsers>=5)?'아직 더 지켜봐요.'
+      :'결과가 확인된 검색만 포함합니다. 차이를 검색 실패로 해석하지 마세요.',
     briefingNote:!finite(panel?.eventCount)||!finite(visible?.eventCount)
       ? '일부 기록을 확인할 수 없어요. 별도 동의 여부와 두 기록의 수집 상태를 확인하세요.'
       : '두 횟수는 겹칠 수 있어요. 차이를 누락 인원으로 계산하지 않습니다.',

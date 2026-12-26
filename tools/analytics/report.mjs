@@ -1,4 +1,4 @@
-import {finite,ratio,usageChecks,featureRows,namedRows,uses,shift,other,entry,parseEvents} from './model.mjs';
+import {finite,ratio,usageChecks,comparableScreens,integrationRows,featureRows,namedRows,uses,shift,other,entry,parseEvents} from './model.mjs';
 import {formatChangeRate,spokenRateText} from '../../lib/change-rate.ts';
 
 const el=id=>document.getElementById(id);
@@ -79,7 +79,7 @@ function trendView() {
 function highlights() {
   const {landing=[],breakdown,totals:t={},prev:p={},daily=[],events=[],hours=[]}=data;
   const top=[...landing].sort(by('sessions'))[0];
-  const rows=featureRows(events);
+  const rows=comparableScreens(featureRows(events));
   const leader=rows.filter(r=>finite(r.users)).sort(by('users'))[0];
   const long=rows.filter(r=>finite(r.average)&&r.count>=30).sort(by('average'))[0];
   const hour=[...hours].sort(by('screenPageViews'))[0];
@@ -89,7 +89,7 @@ function highlights() {
   if ([t.activeUsers,p.activeUsers,t.screenPageViews,p.screenPageViews].every(finite) && t.activeUsers<p.activeUsers && t.screenPageViews>p.screenPageViews) items.push('활성 사용자는 줄었지만 조회수는 늘었습니다. 한 사람의 반복 조회나 운영 점검이 포함됐을 수 있습니다.');
   const prep=events.find(r=>r.key==='business_prep_viewed');
   if (kind==='archive' && prep) items.push('기존 매장 준비 화면은 '+num(prep.totalUsers,'명')+'이 '+num(prep.eventCount,'회')+' 확인했습니다. 홈의 근무 브리핑과는 별개입니다.');
-  if (leader) items.push('이용자가 가장 많은 기능은 '+leader.label+'입니다. '+num(leader.users,'명')+'이 '+num(leader.count,'회')+' 열었습니다.');
+  if (leader) items.push('기본 화면을 제외하고 30회 이상, 5명 이상이 연 화면 중 이용자가 가장 많은 곳은 '+leader.label+'입니다. '+num(leader.users,'명')+'이 '+num(leader.count,'회')+' 열었습니다.');
   if (long) items.push('30회 이상 열린 기능 중 평균 표시 시간이 가장 긴 화면은 '+long.label+'입니다. 한 번 열 때 평균 '+duration(long.average)+'입니다.');
   if (hour) items.push('조회가 가장 많았던 시간은 '+hour.key+'시부터 1시간입니다. 공항 이용객 수와는 별개입니다.');
   const metrics=[['sessions','방문 횟수','회','다시 방문하면 추가 집계'],['totalUsers','전체 사용자','명','해당 기간의 GA4 사용자'],
@@ -98,6 +98,9 @@ function highlights() {
   const cards=metrics.filter(([key])=>finite(t[key])).map(([key,label,unit,tip])=>card(label,num(t[key],unit),
     finite(p[key])?'직전 '+num(p[key],unit)+' · '+change(t[key],p[key]):tip));
   if (finite(t.userEngagementDuration)&&t.sessions) cards.push(card('방문당 참여 시간',duration(t.userEngagementDuration/t.sessions),'GA4 참여 시간 ÷ 방문 횟수'));
+  const depth=ratio(t.screenPageViews,t.sessions), priorDepth=ratio(p.screenPageViews,p.sessions);
+  if (finite(depth)) cards.push(card('방문당 조회수',depth.toFixed(2)+'회',
+    finite(priorDepth)?'직전 '+priorDepth.toFixed(2)+'회 · 같은 화면 재조회 포함':'같은 화면 재조회 포함'));
   if (finite(t.bounceRate)) cards.push(card('이탈률',pct(t.bounceRate),'GA4 참여 기준에 못 미친 방문'));
   let html=cards.length?'<div class="cards">'+cards.join('')+'</div>':'';
   if (kind==='csv') html+=note('이벤트 파일에는 전체 방문과 중복을 뺀 전체 사용자가 없습니다. 기능과 행동별 집계를 확인하세요.');
@@ -105,22 +108,37 @@ function highlights() {
   if (landing.length) html+=pair(panel('어디에서 시작했나요?',bars(landing,'sessions',pathLabel,t.sessions),'첫 화면 기준 · 전체 방문 중 비중'),insights);
   else if (items.length) html+=insights;
   if (daily.length) html+=trendView();
-  if (rows.length) html+=panel('자주 연 기능',bars(rows.map(r=>({key:r.label,count:r.count})),'count'),'‘기능별 이용’에서 사용 시간과 10초 이상 본 비율을 확인하세요.');
+  html+=integrationPanel(events);
+  if (rows.length) html+=panel('기본 화면 외 열기 · 30회 이상, 5명 이상',bars(rows.map(r=>({key:r.label,count:r.count})),'count'),'‘기능별 이용’에서 사용 시간과 10초 이상 본 비율을 확인하세요.');
   if (!rows.length && kind==='archive') html+=panel('이 기간에 알 수 없는 것',note('기존 기록에는 기능별 표시 시간이 없습니다. 홈 방문 수만으로 근무 브리핑을 연 횟수나 머문 시간을 추정할 수 없습니다.'));
   if (kind==='empty') html=empty('GA4의 이벤트 CSV를 열어 주세요. ‘보는 법’에서 내보내는 방법을 확인할 수 있습니다.');
   if (kind==='live'&&!cards.length) html+=empty('이 기간과 기기에 해당하는 전체 통계가 없습니다. 다른 조건을 선택해 보세요.');
   return html;
 }
+function integrationPanel(events) {
+  const rows=integrationRows(events);
+  const pick=rows.find(r=>r.key==='kt_use_close_t2');
+  return panel('대한항공·아시아나 통합 변화',table(['확인한 단계','이용자','횟수'],
+    rows.map(r=>[r.label,num(r.users,'명'),num(r.count,'회')]))+
+    note(!finite(pick.count)||!finite(pick.users)?'직접 선택 기록 미확인':
+      pick.count<30||pick.users<5?'아직 더 지켜봐요.':'직접 선택과 실제 표시를 따로 확인하세요.'),
+    '마감 카드와 그 안의 선택지는 따로 봅니다. 같은 사람이 여러 행에 포함될 수 있어 합산하거나 전환율을 계산하지 않습니다. 표시는 정독을 뜻하지 않아요.');
+}
 function featureTable() {
   const rows=featureRows(data.events,data.previousEvents).filter(r=>r.label.includes(search)).sort(by(sort));
   if (!rows.length) return empty(search?'해당 기능을 찾지 못했습니다.':'기능별 새 측정값이 없습니다. 개편 이후의 이벤트가 수집되면 이 표에 표시됩니다.');
-  return table(['기능','이용자','열기','한 번에 평균','10초 이상','10초 이상 비율','누적 시간','직전 대비 열기'],
-    rows.map(r=>[r.label,num(r.users,'명'),num(r.count,'회'),duration(r.average),num(r.ten,'회'),pct(r.retained),duration(r.seconds),change(r.count,r.before)]));
+  const overview=rows.find(r=>r.id==='overview');
+  const home=overview?note('공항 한눈에 · 자동 표시 포함 '+num(overview.users,'명')+' / '+num(overview.count,'회')+
+    ' · 한 번에 평균 '+duration(overview.average)+' · 10초 이상 '+num(overview.ten,'회')+' ('+pct(overview.retained)+') · 누적 '+duration(overview.seconds)):'';
+  const screens=rows.filter(r=>r.id!=='overview');
+  if (!screens.length) return home;
+  return home+table(['기능','이용자','열기','한 번에 평균','10초 이상','10초 이상 비율','누적 시간','직전 대비 열기'],
+    screens.map(r=>[r.label,num(r.users,'명'),num(r.count,'회'),duration(r.average),num(r.ten,'회'),pct(r.retained),duration(r.seconds),change(r.count,r.before)]));
 }
 function featurePage() {
   const all=featureRows(data.events,data.previousEvents);
-  const leader=all.filter(r=>finite(r.count)).sort(by('count'))[0];
-  return (leader?'<div class="msg"><b>'+esc(leader.label)+' · '+num(leader.count,'회')+' 열림</b>가장 많이 열린 화면입니다. 이용자 한 명이 여러 번 열 수 있습니다.</div>':'')+
+  const leader=comparableScreens(all).sort(by('count'))[0];
+  return (leader?'<div class="msg"><b>'+esc(leader.label)+' · '+num(leader.count,'회')+' 열림</b>기본 화면 외 30회 이상, 5명 이상인 화면 중 열기가 가장 많아요.</div>':'')+
   '<article><div class="row"><h2>기능별 이용과 머문 시간</h2><div class="controls"><input type="search" aria-label="기능 찾기" id="find" placeholder="기능 찾기" value="'+esc(search)+'"><select aria-label="정렬" id="sort">'+
   Object.entries({users:'이용자 많은 순',count:'많이 연 순',average:'평균 시간 긴 순',retained:'10초 이상 비율순',seconds:'누적 시간 긴 순'}).map(([k,v])=>'<option value="'+k+'" '+(sort===k?'selected':'')+'>'+v+'</option>').join('')+
   '</select></div></div><div id="featureRows">'+featureTable()+'</div>'+
@@ -145,11 +163,14 @@ function actionPage() {
   const totals=[saved,failed].every(finite)?saved+failed:null;
   const share=['shift_share_target_chosen','shift_share_cancelled','shift_share_failed'].map(lookup);
   const attempts=share.every(finite)?share.reduce((x,y)=>x+y,0):null;
-  let html=actionPanel('어떤 기능을 직접 조작했나요?',uses,'kt_use_','검색 시작은 빈 칸에 처음 입력했을 때만 집계합니다. 검색어, 날짜, 국가 이름은 보내지 않습니다.');
-  const checks=usageChecks(data.events);
+  let html=actionPanel('기본 진입과 직접 선택',Object.fromEntries(Object.entries(uses).filter(([k])=>k==='home_default'||k.startsWith('nav_'))),'kt_use_',
+    '기본 진입은 첫 표시, 직접 선택은 메뉴를 바꾼 동작입니다. 화면 열기에서 둘을 빼거나 더하지 마세요.');
+  html+=integrationPanel(data.events);
+  html+=actionPanel('그 밖의 이용 기록',Object.fromEntries(Object.entries(uses).filter(([k])=>!k.startsWith('nav_')&&!k.startsWith('t2_')&&!['home_default','close_t2','close_seen'].includes(k))),'kt_use_','검색 시작은 빈 칸에 처음 입력했을 때만 집계합니다. 검색어, 날짜, 국가 이름은 보내지 않습니다.');
+  const checks=usageChecks(data.events,data.period);
   html+=panel('항공편 검색 결과',note('엔터를 누르거나 입력창을 벗어날 때 한 번 확인합니다. 목록에 일치하는 항공편이 있어도 원하는 편을 찾았는지는 알 수 없습니다.')+
     note('결과를 구분한 검색 '+num(checks.classified,'회')+' · 결과 없음 비율 '+pct(checks.emptyRate))+
-    note(!finite(checks.classified)?'두 결과 중 기록이 없는 항목이 있어 비율을 계산하지 않았습니다.':checks.classified<30?'아직 더 지켜봐요.':'검색을 시작한 전체 횟수와 다를 수 있습니다.'));
+    note(checks.resultNote));
   html+=panel('내 근무 브리핑 집계 확인',table(['별도 동의자만 집계','이용자','횟수'],[
     ['브리핑 열기',num(checks.panel?.totalUsers,'명'),num(checks.panel?.eventCount,'회')],
     ['화면이 가려지지 않고 활성화된 열기',num(checks.visible?.totalUsers,'명'),num(checks.visible?.eventCount,'회')],
