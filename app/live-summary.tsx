@@ -8,12 +8,13 @@ import type { Lang } from "./retailpulse-data";
 import type { LiveSummary } from "./live-signals";
 import { kstDay } from "../lib/demand-presentation";
 import { shortensSummaryRecheck } from "../lib/summary-recheck";
+import { takeStartedSummary } from "../lib/summary-start";
 import { readStoredJson } from "../lib/read-stored-json";
 import { isValidSummaryRefreshPayload, summaryRefreshDelay, summaryFailureDelay } from "../lib/summary-refresh-policy";
 
 // Rechecks use only the existing summary read API. Each date/month shares one
 // request; an unsuccessful refresh keeps the previous payload and source times.
-type SummaryCacheEntry = { value: LiveSummary | null; recheckAt: number; failures: number };
+type SummaryCacheEntry = { value: LiveSummary | null; recheckAt: number; failures: number; failedOffline?: boolean };
 const summaryCache = new Map<string, SummaryCacheEntry>();
 const summaryPending = new Map<string, Promise<LiveSummary | null>>();
 let initialUndatedSummaryDay: string | undefined;
@@ -57,7 +58,10 @@ async function loadSummary(date: string | null, month: string | undefined, key: 
   if (cached) {
     summaryCache.delete(key);
     summaryCache.set(key, cached);
-    if (cached.recheckAt > Date.now()) return cached.value;
+    // A disconnected phone can reconnect well before the normal retry timer.
+    // Fresh data and failures while online still respect their original cadence.
+    const reconnected = cached.failedOffline && navigator.onLine;
+    if (!reconnected && cached.recheckAt > Date.now()) return cached.value;
   }
   let pending = summaryPending.get(key);
   if (!pending) {
@@ -77,10 +81,11 @@ async function loadSummary(date: string | null, month: string | undefined, key: 
     // Keep the first request preload-compatible. Rechecks bypass only the
     // browser's stale copy; the gateway preserves the shared edge-cache TTL.
     pending = Promise.resolve().then(async () => {
-      const payload = await readStoredJson<unknown>(url, {
+      const early = !cached && typeof window !== "undefined" ? takeStartedSummary(url, window, Date.now()) : undefined;
+      const payload = await (early ?? readStoredJson<unknown>(url, {
         headers: { accept: "application/json" }, cache: cached ? "no-cache" : "default",
-      });
-      if (!isValidSummaryRefreshPayload(payload, date)) throw new Error("SUMMARY_INVALID_RESPONSE");
+      }));
+      if (!isValidSummaryRefreshPayload(payload, date, cached?.value)) throw new Error("SUMMARY_INVALID_RESPONSE");
       const value = payload as LiveSummary;
       const now = Date.now();
       // A malformed/future cached clock must not pin the page forever.
@@ -101,7 +106,7 @@ async function loadSummary(date: string | null, month: string | undefined, key: 
       const retained = cached?.value
         ? { ...cached.value, clientRefresh: { failedAt: new Date(now).toISOString() } }
         : null;
-      summaryCache.set(key, { value: retained, failures,
+      summaryCache.set(key, { value: retained, failures, failedOffline: typeof navigator !== "undefined" && navigator.onLine === false,
         recheckAt: Math.min(now + summaryFailureDelay(failures), nextKstMidnight(now)) });
       return retained;
     }).finally(() => {

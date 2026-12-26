@@ -1,5 +1,5 @@
 import { appendFileSync } from "node:fs";
-import { collectionHandoff, weatherAttemptLimit } from "../lib/congestion-retry";
+import { dailyAirportRecovery, collectionHandoff, weatherAttemptLimit } from "../lib/congestion-retry";
 import { kstDate } from "../lib/airport-today";
 import { safeSourceFailureDetail } from "../lib/source-adapters";
 import { collectAirportComposition } from "../lib/airport-composition-history";
@@ -112,6 +112,9 @@ if (mode === "weather" && attempt > 1 && issuance !== process.env.RPK_EXPECTED_I
 if (mode === "forecast" && attempt > 1 && kstDate(collectionNow) !== process.env.RPK_EXPECTED_FORECAST_DATE) {
   throw new Error("forecast_retry_date_changed");
 }
+if(mode==='daily' && attempt>1 && kstDate(collectionNow)!==env.A1_EXPECTED_TARGET_DATE){
+  throw new Error('daily_retry_date_changed');
+}
 const usage = () => {
   const primary = database.usageSnapshot(), shard = overflow?.usageSnapshot();
   return {
@@ -161,10 +164,9 @@ const output = process.env.GITHUB_OUTPUT;
 const earlyPair = !mode && requested.length === 2 && requested.join(',') === 'airport_recent,airport_enrichment';
 const outcomes = mode === 'daily' || earlyPair
   ? await dailyFlightFallback(results, env.DB, collectionNow, mode === 'daily') : results;
-const retryRefresh = mode === 'daily' && attempt === 1 &&
-  outcomes.some(r => r.source === 'airport_recent' && r.transientFetchFailure && !r.executionUncertain) &&
-  !hasProductionSourceFailure(outcomes.filter(r => r.source !== 'airport_recent'));
-const handoff = output && (retryRefresh ? 'true' : collectionHandoff(mode, outcomes, attempt));
+const retrySources = mode === 'daily' ? dailyAirportRecovery(results, attempt) : '';
+const delegatedSources = new Set(retrySources.split(',').filter(Boolean));
+const handoff = output && (retrySources ? 'true' : collectionHandoff(mode, outcomes, attempt));
 const departures = outcomes.find(r => r.source === 'airport_recent');
 if (departures && process.env.GITHUB_STEP_SUMMARY) {
   const retained = departures.lastGoodPreserved ? ' · 당일 정상본 보존, 갱신 지연' : '';
@@ -175,13 +177,24 @@ if (departures && process.env.GITHUB_STEP_SUMMARY) {
 }
 if (handoff && output) {
   const target = mode === "weather" ? issuance : kstDate(collectionNow);
+  if (mode === 'daily') {
+    // The existing population-change handoff requests A1 only. A missing
+    // job output must never silently default to another full A1 scan.
+    appendFileSync(output, `recovery_sources=${retrySources || 'airport_recent'}\n`);
+  }
+  if (retrySources) {
+    // If a same-day A1 fallback was not verified, keep that failure visible.
+    // A delegated retry of a different source must not clear the primary alarm.
+    if (hasProductionSourceFailure(outcomes.filter(r => !delegatedSources.has(r.source)))) process.exitCode = 1;
+  }
   appendFileSync(output, `handoff=${handoff}\ntarget=${target}\n`);
 } else if (hasProductionSourceFailure(outcomes)) {
   process.exitCode = 1;
 }
 for (const notice of attentionNotices(outcomes)) {
-  annotate(handoff ? "warning" : notice.level, notice.title,
-    handoff ? `${notice.message} — retry pending on a fresh runner` : notice.message);
+  const delegated = handoff && (!retrySources || delegatedSources.has(notice.title.split(' ')[0]));
+  annotate(delegated ? "warning" : notice.level, notice.title,
+    delegated ? `${notice.message} — retry pending on a fresh runner` : notice.message);
 }
 // A retry must actually repair the failure. A skipped reservation, partial
 // response or empty provider result is not a successful repair.

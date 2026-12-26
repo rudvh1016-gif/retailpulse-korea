@@ -69,15 +69,29 @@ test('retired Seoul archive: records show the preserved limited scorecard and ex
  expect(retiredReads).toEqual([]);
 });
 
-test('first load preloads one shared summary and uses the small Korean shell font',async({page})=>{
+test('first load starts one shared summary before hydration and uses the small Korean shell font',async({page})=>{
  let requests=0;
+ await page.addInitScript(()=>{
+   const states:boolean[]=[];
+   Reflect.set(window,'__summaryAtHydration',states);
+   const read=window.fetch.bind(window);
+   window.fetch=(input,options)=>{
+     if(new URL(input instanceof Request?input.url:input,location.href).pathname==='/api/live/summary'){
+       states.push(!!document.querySelector('.app[data-hydrated=true]'));
+     }
+     return read(input,options);
+   };
+ });
  // Establish the fixture day before the first cache key, not during its response.
  await page.clock.setFixedTime(new Date(SUMMARY_FIXTURE.generatedAt));
  await page.route('**/api/live/summary*',async route=>{requests++;await routeSummary(SUMMARY_FIXTURE)(route);});
  await page.goto('/ko/airport');
  await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
  await expect(page.locator('.airport-current-brief')).toBeVisible();
- await expect(page.locator('link[rel="preload"][as="fetch"][href="/api/live/summary"]')).toHaveCount(1);
+ // The former preload issued a second request in WebKit. Require one early
+ // fetch on the wire and rule out the competing preload, even on Chromium.
+ await expect(page.locator('link[rel="preload"][as="fetch"][href="/api/live/summary"]')).toHaveCount(0);
+ expect(await page.evaluate(()=>Reflect.get(window,'__summaryAtHydration'))).toEqual([false]);
  expect(requests).toBe(1);
  const family=await page.locator('.app').evaluate(el=>getComputedStyle(el).fontFamily);
  expect(family.split(',')[0]).toContain('Pretendard Variable');

@@ -39,6 +39,7 @@ jobs:
     # keeps a slow provider day from false-failing the whole daily group.
     outputs:
       customs_spent: ${{ steps.customs.outputs.spent }}
+      recovery_sources: ${{ steps.daily.outputs.recovery_sources }}
       retry_population: ${{ steps.daily.outputs.handoff }}
       target: ${{ steps.daily.outputs.target }}
     timeout-minutes: 30
@@ -129,10 +130,11 @@ jobs:
   # settled its exact usage. A new reservation is mandatory even on restart.
   retry_population:
     needs: collect
-    if: ${{ vars.ENABLE_PRODUCTION_COLLECTOR == 'true' && needs.collect.outputs.retry_population == 'true' && needs.collect.outputs.target != '' }}
+    if: ${{ !cancelled() && vars.ENABLE_PRODUCTION_COLLECTOR == 'true' && needs.collect.outputs.retry_population == 'true' && needs.collect.outputs.target != '' && needs.collect.outputs.recovery_sources != '' }}
     uses: ./.github/workflows/collect-attempt.yml
     with:
-      sources: airport_recent
+      # Only failed sources. Population drift keeps its original A1-only path.
+      sources: ${{ needs.collect.outputs.recovery_sources }}
       handoff_mode: daily
       attempt: 2
       timeout_minutes: 25
@@ -162,3 +164,17 @@ jobs:
           RPK_CUSTOMS_NEWS_COLLECTION_ENABLED: "true"
           RPK_CUSTOMS_RSS_LINKS_ENABLED: "true"
           CLOUDFLARE_D1_WRITE_TOKEN: ${{ secrets.CLOUDFLARE_D1_WRITE_TOKEN }}
+
+  verify_airport_home:
+    needs: [collect, retry_population]
+    if: ${{ !cancelled() && vars.ENABLE_PRODUCTION_COLLECTOR == 'true' && needs.collect.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.13.1
+      - run: node scripts/check-airport-home.mjs

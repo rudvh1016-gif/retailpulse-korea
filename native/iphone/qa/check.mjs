@@ -3,6 +3,7 @@ import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {chromium,webkit} from '@playwright/test';
 import {SUMMARY_FIXTURE} from '../../../e2e/summary-fixture.ts';
+import {DUTY_FREE_CACHE_KEY,dutyFreeSources} from '../../../lib/duty-free-exchange.ts';
 const root=new URL('../generated/Web/',import.meta.url);
 const pageHtml=await readFile(new URL('offline.html',root),'utf8');
 const script=await readFile(new URL('device.js',root),'utf8');
@@ -11,9 +12,54 @@ const origin='https://koretaildata.com';
 const prefs={configured:true,shift:{open:'07:00',close:'15:00'},place:'T2'};
 const template={version:1,title:'검사용',fixed:'열기',choices:['peak','compare'],entries:{'2026-08-31/T2':{request:'다음 조 확인'}}};
 const trial={'koretail-worker-preview-preferences-v1':JSON.stringify(prefs),'koretail-writer-team-v1':JSON.stringify(template)};
-const summary={...SUMMARY_FIXTURE,readStatus:{status:'COMPLETE'},airport:{...SUMMARY_FIXTURE.airport,transferForecast:[{terminal:'T2',expectedPassengers:98765}]}};
+const day=SUMMARY_FIXTURE.todayKst,at=SUMMARY_FIXTURE.generatedAt;
+const transferForecast=[{terminal:'T2',serviceDate:day,expectedTransferPassengers:10485,retrievedAt:at}];
+const summary={...SUMMARY_FIXTURE,readStatus:{status:'COMPLETE'},airport:{...SUMMARY_FIXTURE.airport,transferForecast}};
+const observation={vendor:'shilla',serviceDateKst:day,currency:'USD',krwPerUnit:1332.1,verifiedAt:at,sourceUrl:dutyFreeSources.shilla,scope:'INTERNET_SHOP',verified:true,dateEvidence:'CURRENT_WIDGET'};
+const rate={mode:'duty-free-exchange',collectionMode:'AUTOMATED',generatedAt:at,todayKst:day,sources:[{vendor:'shilla',observation,lastAttemptAt:at,lastAttemptStatus:'SUCCESS',errorCode:null,nextAttemptAt:null}]};
 const browser=await (process.argv.includes('--webkit')?webkit:chromium).launch();
 try{
+ // A streaming response must reach the live reader before its body finishes.
+ // A later malformed "success" must not replace the last usable offline copy.
+ const stream=await browser.newPage();
+ await stream.clock.setFixedTime(new Date('2026-08-31T05:12:00Z'));
+ await stream.route('**/*',route=>route.fulfill({contentType:'text/html',body:'<title>summary stream</title>'}));
+ await stream.goto(origin+'/stream');
+ await stream.evaluate(()=>{
+  window.fetch=async()=>new Response(new ReadableStream({start(controller){
+   window.finishBody=value=>{
+    controller.enqueue(new TextEncoder().encode(JSON.stringify(value)));
+    controller.close();
+   };
+  }}),{headers:{'content-type':'application/json','x-test':'unchanged'}});
+ });
+ await stream.addScriptTag({content:'((trial)=>{'+script+'})({})'});
+ const early=await stream.evaluate(async value=>{
+  const request=fetch('/api/live/summary');
+  const headers=await Promise.race([request.then(response=>response.headers.get('x-test')),
+    new Promise(resolve=>setTimeout(()=>resolve('blocked'),150))]);
+  window.finishBody(value);
+  const body=await (await request).json();
+  return {headers,forecast:body.airport.transferForecast};
+ },summary);
+ await stream.waitForFunction(()=>localStorage.getItem('koretail-device-forecast-v2'),null,{timeout:3000});
+ await stream.evaluate(async value=>{
+  const request=fetch('/api/live/summary');
+  window.finishBody({...value,generatedAt:'2026-08-31T05:11:00Z',airport:{...value.airport,transferForecast:'invalid'}});
+  await (await request).json();
+ },summary);
+ // A valid refresh between those two timestamps must still be accepted.
+ const newer={...summary,generatedAt:'2026-08-31T05:10:30Z'};
+ await stream.evaluate(async value=>{
+  const request=fetch('/api/live/summary');
+  window.finishBody(value);
+  await (await request).json();
+ },newer);
+ await stream.waitForFunction(at=>JSON.parse(localStorage.getItem('koretail-device-forecast-v2'))?.generatedAt===at,newer.generatedAt,{timeout:3000});
+ assert.deepEqual(await stream.evaluate(()=>JSON.parse(localStorage.getItem('koretail-device-forecast-v2'))),newer);
+ assert.equal(early.headers,'unchanged','offline caching blocked the live response headers');
+ assert.deepEqual(early.forecast,summary.airport.transferForecast);
+ await stream.close();
  for (const width of [320,375,390,393,430]){
   const page=await browser.newPage({viewport:{width,height:788},locale:'ko-KR',timezoneId:'Asia/Seoul'});
   const errors=[];
@@ -21,7 +67,7 @@ try{
   await page.clock.setFixedTime(new Date('2026-08-31T05:12:00Z'));
   await page.route('**/*',route=>{
    const url=route.request().url();
-   if(url===origin+'/api/live/duty-free-exchange')return route.fulfill({json:{mode:'duty-free-exchange'}});
+   if(url===origin+'/api/live/duty-free-exchange')return route.fulfill({json:rate});
    if(url===origin+'/api/live/summary')return route.fulfill({json:summary});
    if(url===origin+'/record')return route.fulfill({contentType:'text/html',body:'<!doctype html><title>test</title><a class="guide-install" href="/ko/more?install=1">Install</a>'});
    if(url===origin+'/ko')return route.fulfill({contentType:'text/html; charset=utf-8',body:pageHtml});
@@ -45,7 +91,9 @@ try{
   assert.deepEqual(before.settings.hours,prefs.shift);
   assert.equal(before.report.entries['2026-08-31/T2/all'].request,'다음 조 확인');
   await page.evaluate(()=>localStorage.removeItem('koretail-report-v1-team'));
-  assert.equal(await page.evaluate(()=>fetch('/api/live/duty-free-exchange').then(r=>r.status)),200);
+  const onlineRate=await page.evaluate(()=>fetch('/api/live/duty-free-exchange').then(r=>r.json()));
+  assert.deepEqual(onlineRate,rate);
+  if(width===390)await page.evaluate(([key,value])=>localStorage.setItem(key,JSON.stringify(value)),[DUTY_FREE_CACHE_KEY,onlineRate]);
   if(width!==320){
    const current=await page.evaluate(()=>fetch('/api/live/summary').then(res=>res.json()));
    assert.deepEqual(current.airport.transferForecast,summary.airport.transferForecast);
@@ -66,6 +114,7 @@ try{
   const status=await page.locator('#root>[role=status]').innerText();
   assert.match(status,[320,430].includes(width)?/저장된 예보가 없습니다/:/저장본/);
   assert.equal(await page.locator('#root>[role=status] a').getAttribute('href'),'/ko');
+  if(width===390)await page.getByTestId('duty-free-rate').filter({hasText:'1,332.10'}).first().waitFor({timeout:6000});
   if(![320,430].includes(width)){
    await page.locator('.departure-reading').filter({hasText:'17,220'}).first().waitFor({timeout:6000});
    const offline=await page.evaluate(()=>fetch('/api/live/summary').then(r=>r.json()));
@@ -77,6 +126,7 @@ try{
   for(const i of [1,2,3,4,0]){
    await links.nth(i).click({timeout:8000});
    await page.locator('.bottom-nav a.active').filter({hasText:labels[i]}).waitFor({timeout:6000});
+   if(i===1&&width===390)await page.getByTestId('transfer-forecast').filter({hasText:'10,485'}).first().waitFor({timeout:6000});
    assert.equal(await links.nth(i).locator('svg').count(),1);
    assert.equal(await page.locator('.install-app-button:visible').count(),0);
    if(i===4){

@@ -1,6 +1,30 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FLIGHTS_TTL_MS, loadFlights } from '../app/flights-client';
+import { FLIGHTS_TTL_MS, cachedBoardFlights, loadFlights } from '../app/flights-client';
+
+test('the flight board reuses only a completed same-day map read, with its unfiltered rows and fallback',async()=>{
+ const originalFetch=globalThis.fetch,originalNow=Date.now,day='2026-12-19';
+ let now=Date.parse('2026-12-19T03:00:00Z'),reads=0;
+ const reply={mode:'live-flights',serviceDateKst:day,flights:[{flightNumber:'TEST1',terminal:'T1'}],
+  terminalFallbacks:{T2:{flights:[{flightNumber:'TEST2'}],basis:'OFFICIAL_DEPARTURE_SCHEDULE',truncated:false,retrievedAt:null}}};
+ Date.now=()=>now;
+ globalThis.fetch=async()=>{reads++;return Response.json(reply);};
+ try{
+  const first=loadFlights(day);
+  assert.equal(cachedBoardFlights(day),undefined,'an uncached board must retain its own deadline and cancellation');
+  await first;
+  assert.equal(cachedBoardFlights('2026-12-20'),undefined);
+  now+=FLIGHTS_TTL_MS-1;
+  assert.deepEqual(await cachedBoardFlights(day),reply);
+  assert.equal(reads,1);
+  now++;
+  assert.equal(cachedBoardFlights(day),undefined);
+  now=Date.parse('2026-12-19T14:59:59Z');
+  await loadFlights(day);
+  now+=2000;
+  assert.equal(cachedBoardFlights(day),undefined,'a new KST day must not reuse yesterday’s snapshot');
+ }finally{globalThis.fetch=originalFetch;Date.now=originalNow;}
+});
 
 test('a pre-collection response expires, focus refreshes, parallel views share requests, and dates stay independent', async () => {
   const originalFetch=globalThis.fetch, originalNow=Date.now;

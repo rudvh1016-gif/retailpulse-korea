@@ -1,0 +1,52 @@
+{
+  "app/[locale]/page.tsx": [
+    [
+      "import { summaryStartScript } from \"../../lib/summary-start\";",
+      "import { preload } from \"react-dom\";"
+    ],
+    [
+      "\n/**\n * No shell-font preload on the home, unlike travel-records and airport-news.\n",
+      "/**\n * Starts the summary request from the HTML head, so it overlaps the JS\n * download instead of waiting for hydration. Every view mounts a summary\n * reader (the KST date chip in the top bar at least), so the fetch is never\n * wasted; `crossorigin` makes the preload match the client's `fetch()`\n * (mode \"cors\", credentials \"same-origin\") so the browser reuses it rather\n * than requesting twice.\n */\nfunction preloadLiveSummary() {\n  preload(\"/api/live/summary\", { as: \"fetch\", crossOrigin: \"anonymous\" });\n}\n\n/**\n * No shell-font preload on the home, unlike travel-records and airport-news.\n"
+    ],
+    [
+      "    <script dangerouslySetInnerHTML={{ __html: summaryStartScript }} />\n",
+      ""
+    ],
+    [
+      "  return <>\n    <RetailPulseApp",
+      "  preloadLiveSummary();\n  return <>\n    <RetailPulseApp"
+    ]
+  ],
+  "app/[locale]/[slug]/page.tsx": [
+    [
+      "import { summaryStartScript } from \"../../../lib/summary-start\";",
+      "import { preload } from \"react-dom\";"
+    ],
+    [
+      "\nconst areaSlugs = [\"myeongdong\", \"hongdae\", \"seongsu\", \"itaewon\"] as const;\n",
+      "/**\n * Starts the summary request from the HTML head, so it overlaps the JS\n * download instead of waiting for hydration. Every view mounts a summary\n * reader (the KST date chip in the top bar at least), so the fetch is never\n * wasted; `crossorigin` makes the preload match the client's `fetch()`\n * (mode \"cors\", credentials \"same-origin\") so the browser reuses it rather\n * than requesting twice.\n */\nfunction preloadLiveSummary() {\n  preload(\"/api/live/summary\", { as: \"fetch\", crossOrigin: \"anonymous\" });\n}\n\nconst areaSlugs = [\"myeongdong\", \"hongdae\", \"seongsu\", \"itaewon\"] as const;\n"
+    ],
+    [
+      "    <script dangerouslySetInnerHTML={{ __html: summaryStartScript }} />\n",
+      ""
+    ],
+    [
+      "  // Only the pages whose question this answers pay for the read.",
+      "  preloadLiveSummary();\n  // Only the pages whose question this answers pay for the read."
+    ]
+  ],
+  "app/live-summary.tsx": [
+    [
+      "import { takeStartedSummary } from \"../lib/summary-start\";\n",
+      ""
+    ],
+    [
+      "const early = !cached && typeof window !== \"undefined\" ? takeStartedSummary(url, window, Date.now()) : undefined;\n      const payload = await (early ?? readStoredJson<unknown>(url, {",
+      "const payload = await readStoredJson<unknown>(url, {"
+    ],
+    [
+      "cache: cached ? \"no-cache\" : \"default\",\n      }));",
+      "cache: cached ? \"no-cache\" : \"default\",\n      });"
+    ]
+  ]
+}
