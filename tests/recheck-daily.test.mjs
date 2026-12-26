@@ -251,3 +251,31 @@ test('facility and route failures stay open until both terminal samples and the 
   assert.equal(result.remaining,0,JSON.stringify(result));
   assert.deepEqual(await f.open(),[]);
 });
+
+test('preserved rows cannot certify a facility refresh without the exact current membership',async t=>{
+  const {recordMembership}=await import('../lib/facility-membership.ts');
+  const f=await fixture(t), db=f.db;
+  await f.check();
+  const sourceId='INCHEON_FACILITY_DIRECTORY',schema_version='airport-facility-v1';
+  const detail='facilities 2; terminals T1:1,T2:1; groups SHOP:2';
+  const put=(table,row)=>db.raw.prepare(`INSERT INTO ${table}(${Object.keys(row)}) VALUES(${Object.keys(row).map(()=>'?')})`).run(...Object.values(row));
+  f.summary.sources.push({sourceId,status:'LIVE',retrievedAt:at,detail});
+  put('source_health',{source_id:sourceId,status:'LIVE',last_retrieved_at:at,schema_version,detail,updated_at:at});
+  put('collector_runs',{source_id:sourceId,run_id:'new-directory',started_at:at,finished_at:at,status:'SUCCESS',records_read:2,records_written:0,detail});
+  await new OperationalMemory(db).recordEvent({parts:{sourceId,failureClass:'EXECUTION_ERROR',logicalJob:'collect-production.yml',contractVersion:schema_version},kind:'FAILURE',runId:'old',at:earlier,evidence:'timeout'});
+  const members=['T1','T2'].map(terminal=>({terminal,facilityId:terminal,sourceHash:'a'.repeat(64)}));
+  for(const row of [...members,{...members[0],facilityId:'old'}])put('airport_facility',{facility_id:row.facilityId,terminal:row.terminal,source_id:sourceId,name_ko:row.facilityId,category_group:'SHOP',retrieved_at:earlier,schema_version,quality_status:'VALID',source_hash:row.sourceHash});
+  const check=()=>recheckDaily(db,now,f.summary,{rowsRead:10,rowsWritten:2},async url=>{
+    const terminal=new URL(url).searchParams.get('terminal');
+    const facilities=(terminal==='T1'?['old','T1']:['T2']).map(id=>({terminal,facilityId:id,nameKo:id,retrievedAt:earlier}));
+    return Response.json({mode:'airport-facilities',basis:'OFFICIAL_PUBLISHED_HOURS',scope:{terminal},hasMore:false,facilities});
+  });
+  assert.equal((await check()).remaining,1);
+  await recordMembership(db,at,members);
+  db.raw.exec("UPDATE airport_facility SET source_hash='wrong' WHERE facility_id='T2'");
+  assert.equal((await check()).remaining,1);
+  db.raw.prepare("UPDATE airport_facility SET source_hash=? WHERE facility_id='T2'").run(members[1].sourceHash);
+  const result=await check();
+  assert.equal(result.remaining,0,JSON.stringify(result));
+  assert.equal(db.raw.prepare('SELECT COUNT(*) AS n FROM airport_facility').get().n,3);
+});
