@@ -18,6 +18,7 @@ private struct MobileWeb: UIViewControllerRepresentable {
 @MainActor
 final class SiteController: UIViewController, WKNavigationDelegate, WKUIDelegate {
     private var page: WKWebView!
+    private static let noticeKey = "koretail.connection.accepted.1.1"
     private var connection = ConnectionChoice.read()
     private var connectionPanel: UIScrollView?
     private var pageRules: WKContentRuleList?
@@ -38,6 +39,8 @@ final class SiteController: UIViewController, WKNavigationDelegate, WKUIDelegate
         progress.center = view.center
         progress.autoresizingMask = [.flexibleLeftMargin,.flexibleRightMargin,.flexibleTopMargin,.flexibleBottomMargin]
         view.addSubview(progress)
+        // A prior refusal still applies. Get a fresh choice before reusing an older online grant.
+        if connection == .online && !UserDefaults.standard.bool(forKey: Self.noticeKey) { connection = nil }
         if connection == nil { showConnectionChoices() } else { preparePage() }
     }
 
@@ -88,7 +91,7 @@ final class SiteController: UIViewController, WKNavigationDelegate, WKUIDelegate
 
         미국과 유럽(룩셈부르크 등)에서 처리하며, 접속 지역에 따라 전 세계 전송망을 이용합니다.
 
-        Workers 진단 로그는 최대 7일, 그 밖의 보안 로그는 보호에 필요한 기간 동안 보관합니다.
+        Cloudflare 무료 요금제에서 Workers 진단 로그는 최대 7일, 보안 이벤트와 보안 분석 화면의 기록은 각각 최대 31일 동안 보관됩니다. 그 밖의 보안 기록은 전송과 보안에 필요한 기간 동안 처리합니다.
 
         동의하지 않아도 기기에 저장한 자료와 로컬 기능을 쓸 수 있습니다. 새 온라인 자료를 받으려면 동의가 필요합니다. 더보기 › 온라인 연결 설정에서 언제든 동의를 철회할 수 있습니다.
         """, .body)
@@ -104,6 +107,7 @@ final class SiteController: UIViewController, WKNavigationDelegate, WKUIDelegate
             stack.addArrangedSubview(item)
             return item
         }
+        _ = button("개인정보처리방침 전문 읽기 · 인터넷 연결 없음", action: #selector(readLocalNotice))
         let online = button("동의하고 온라인 사용", action: #selector(chooseOnline))
         let offline = button(connection == .online ? "동의 철회하고 오프라인 사용" : "동의 안 하고 오프라인 사용",
                              action: #selector(chooseOffline))
@@ -114,6 +118,28 @@ final class SiteController: UIViewController, WKNavigationDelegate, WKUIDelegate
         #endif
     }
 
+    @objc private func readLocalNotice() {
+        guard presentedViewController == nil else { return }
+        guard let text = BridgePolicy.localResource("privacy.txt"), !text.isEmpty else {
+            message("앱에 포함된 개인정보처리방침을 열 수 없습니다. 오프라인 사용을 선택할 수 있습니다.")
+            return
+        }
+        let sheet = UIViewController()
+        sheet.title = "개인정보처리방침"
+        sheet.navigationItem.rightBarButtonItem = UIBarButtonItem(
+            barButtonSystemItem: .done, target: self, action: #selector(closeLocalNotice))
+        let body = UITextView()
+        body.isEditable = false
+        body.dataDetectorTypes = []
+        body.font = .preferredFont(forTextStyle: .body)
+        body.adjustsFontForContentSizeCategory = true
+        body.textContainerInset = UIEdgeInsets(top: 16, left: 16, bottom: 32, right: 16)
+        body.text = text
+        body.selectedRange = NSRange(location: 0, length: 0)
+        sheet.view = body
+        present(UINavigationController(rootViewController: sheet), animated: true)
+    }
+    @objc private func closeLocalNotice() { dismiss(animated: true) }
     @objc private func chooseOnline() { selectConnection(.online) }
     @objc private func chooseOffline() { selectConnection(.offline) }
 
@@ -122,6 +148,7 @@ final class SiteController: UIViewController, WKNavigationDelegate, WKUIDelegate
         let previous = connection
         connection = next
         UserDefaults.standard.set(next.rawValue, forKey: ConnectionChoice.key)
+        UserDefaults.standard.set(next == .online, forKey: Self.noticeKey)
         panel.removeFromSuperview()
         connectionPanel = nil
         if page == nil {
@@ -329,6 +356,12 @@ final class SiteController: UIViewController, WKNavigationDelegate, WKUIDelegate
             decisionHandler(.allow)
             return
         }
+        if showingSaved && action.navigationType == .linkActivated && action.sourceFrame.isMainFrame &&
+            url.absoluteString == "https://koretaildata.com/privacy/iphone" {
+            decisionHandler(.cancel)
+            readLocalNotice()
+            return
+        }
         if connection != .online {
             decisionHandler(.cancel)
             if showingSaved && direct && url == BridgePolicy.home {
@@ -391,10 +424,10 @@ final class SiteController: UIViewController, WKNavigationDelegate, WKUIDelegate
 
         미국·대만·싱가포르·아일랜드·네덜란드·덴마크·핀란드 등 Google 데이터센터에서 처리될 수 있습니다.
 
-        문의와 회신에만 쓰며 처리가 끝나면 운영자 메일함에서 지체 없이 삭제합니다. 메일을 보내지 않아도 앱을 쓸 수 있습니다.
+        문의와 회신에만 쓰며 처리가 끝나면 운영자 메일함과 휴지통에서 지체 없이 삭제합니다. Google의 삭제 절차는 보통 약 2개월이며 백업에는 최대 6개월간 남을 수 있습니다. 메일을 보내지 않아도 앱을 쓸 수 있습니다.
 
-        Google 개인정보처리방침 및 문의
-        policies.google.com/privacy
+        Google 개인정보 보호 고객센터
+        https://support.google.com/policies/troubleshooter/7575787?hl=ko
         """
         let alert = UIAlertController(title: "메일로 문의", message: text, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "취소", style: .cancel))
