@@ -146,13 +146,17 @@ test('the work list leads with the value that produced it, and falls back to the
   // The airport band is the hour with the most expected departure-hall
   // passengers — a head count, not a queue length — so it must not be
   // called 혼잡. The busiest hour for people is not the longest wait.
-  assert.equal(led[0],'07:00 ~ 08:00 예상 이용객 최다 · 붐비는 시간대 인력 배치와 주요 상품 재고 확인 권장');
+  assert.equal(led[0],'07:00 ~ 08:00 예상 이용객 최다 · 인력 배치와 주요 상품 재고를 확인하세요');
   assert.ok(!led[0].includes('혼잡'));
+  const hour=buildPersonalBrief(s,p,'2026-09-09','ko').cards.find(c=>c.interest==='crowding');
+  assert.equal(hour.label,'예상 출국객이 가장 많은 시간');
+  assert.equal(hour.note,'출국장 이용 인원 예보 · 대기시간은 별도 관측 · KST');
+  assert.doesNotMatch([hour.label,hour.note,...led].join(' '),/혼잡|붐비|붐빌/);
   // Without a published peak the same reader keeps the general sentence
   // rather than a lead invented to fill the gap.
   const bare=buildPersonalBrief({...base,airport:{...base.airport,peakExpectedTimeBandByTerminal:{}}},p,'2026-09-09','ko').actions;
-  assert.equal(bare[0],'붐비는 시간대 인력 배치와 주요 상품 재고 확인 권장');
-  assert.equal(buildPersonalBrief(s,p,'2026-09-09','en').actions[0],'most expected passengers around 07:00 ~ 08:00 · Review staffing and key stock for busy hours');
+  assert.equal(bare[0],'인력 배치와 주요 상품 재고를 확인하세요');
+  assert.equal(buildPersonalBrief(s,p,'2026-09-09','en').actions[0],'most expected passengers around 07:00 ~ 08:00 · Check staffing and key stock');
 });
 
 test('rain chance and the official event name reach the work list from their own cards',()=>{
