@@ -9,18 +9,29 @@ import {readStoredJson} from '../lib/read-stored-json';
 import {scopedFlightPayload,type TerminalFlightFallback} from '../lib/airport-flight-scope';
 import {kstDayOf,shiftKstDay} from '../lib/kst';
 import type { MapFlightRow } from '../lib/airport-departure-map';
+import type { LiveFlightRow } from './live-signals';
 
-export interface FlightsPayload { mode: string; generatedAt?:string; serviceDateKst?:string; basis?: string; flights: MapFlightRow[]; retrievedAt?: string | null; truncated?: boolean; terminalFallbacks?:Record<string,TerminalFlightFallback<MapFlightRow>> }
-export type Loaded = { status: 'OK'; payload: FlightsPayload } | { status: 'FAILED' };
+export interface FlightsPayload<Row = MapFlightRow> { mode: string; generatedAt?:string; serviceDateKst?:string; basis?: string; flights: Row[]; retrievedAt?: string | null; truncated?: boolean; terminalFallbacks?:Record<string,TerminalFlightFallback<Row>> }
+type StoredFlights = FlightsPayload<MapFlightRow & LiveFlightRow>;
+export type Loaded = { status: 'OK'; payload: StoredFlights } | { status: 'FAILED' };
 
 const pending = new Map<string, Promise<Loaded>>();
 const cached = new Map<string, { at: number; value: Loaded }>();
 export const FLIGHTS_TTL_MS = 120_000;
 
+// The board can reuse the map's full, unscoped response. On a miss it owns
+// its download so leaving the tab still cancels it, including in older WebViews.
+export function cachedBoardFlights(date:string):Promise<StoredFlights> | undefined {
+  const now=Date.now(), key=`${date}:${kstDayOf(new Date(now).toISOString())}`;
+  const saved=cached.get(key);
+  if (!saved || pending.has(key) || now < saved.at || now - saved.at >= FLIGHTS_TTL_MS) return;
+  if (saved.value.status==='OK' && saved.value.payload.serviceDateKst===date) return Promise.resolve(saved.value.payload);
+}
+
 async function readFlights(url:string,date:string):Promise<Loaded>{
   for(let attempt=0;attempt<2;attempt++){
     try{
-      const payload=await readStoredJson<FlightsPayload>(url,{headers:{accept:'application/json'},cache:'no-cache'});
+      const payload=await readStoredJson<StoredFlights>(url,{headers:{accept:'application/json'},cache:'no-cache'});
       return payload?.mode==='live-flights'&&(!payload.serviceDateKst||payload.serviceDateKst===date)&&Array.isArray(payload.flights)?{status:'OK',payload}:{status:'FAILED'};
     }catch(error){
       // A 200 header is not a completed body. Retry one interrupted transport

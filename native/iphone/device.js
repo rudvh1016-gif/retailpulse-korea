@@ -1,4 +1,6 @@
 /* global trial */
+import {isValidSummaryRefreshPayload} from '../../lib/summary-refresh-policy';
+import {kstDayOf} from '../../lib/kst';
 (()=>{
  if(location.origin!=='https://koretaildata.com')return;
  window.__KORETAIL_IPHONE__=true;
@@ -46,28 +48,28 @@
    localStorage.setItem(migrated,'1');
   }
  }catch{/* Keep the file origin and all existing drafts on storage failure. */}
+ async function saveSummary(response){
+  try{
+   const text=await response.clone().text();
+   if(text.length>600000)return;
+   const now=Date.now(),today=kstDayOf(new Date(now).toISOString());
+   const usable=value=>isValidSummaryRefreshPayload(value,today)&&value.todayKst===today&&
+    value.readStatus?.status==='COMPLETE'&&Date.parse(value.generatedAt)<=now;
+   const body=JSON.parse(text);
+   if(!usable(body))return;
+   let previous;
+   try{previous=JSON.parse(localStorage.getItem(key)||'null');}catch{/* Replace an unreadable copy. */}
+   if(!usable(previous)||Date.parse(previous.generatedAt)<Date.parse(body.generatedAt))localStorage.setItem(key,text);
+  }catch{/* Storage failure or invalid data must not affect the live response. */}
+ }
  const read=window.fetch.bind(window);
  window.fetch=async function(input,init){
   const url=new URL(input instanceof Request?input.url:input,location.href);
   const response=await read(input,init);
-  if(!response.ok||url.origin!==location.origin||url.pathname!=='/api/live/summary')return response;
-  if(!/^(?:\?_day=\d{4}-\d{2}-\d{2})?$/.test(url.search))return response;
-  // Cache an intact copy without replacing the live response or its headers.
-  try{
-   const text=await response.clone().text();
-   if(text.length<=600000){
-    const body=JSON.parse(text);
-    const now=Date.now(),today=new Date(now+9*3600000).toISOString().slice(0,10);
-    const generated=Date.parse(body.generatedAt);
-    if(body.mode==='live-summary'&&body.readStatus?.status==='COMPLETE'&&body.airport&&body.areas&&
-       body.serviceDateKst===today&&body.todayKst===today&&Number.isFinite(generated)&&generated<=now){
-     let previous;
-     try{previous=JSON.parse(localStorage.getItem(key)||'null');}catch{/* Replace an unreadable copy. */}
-     const last=Date.parse(previous?.generatedAt);
-     if(previous?.serviceDateKst!==today||!Number.isFinite(last)||last>now||last<generated)localStorage.setItem(key,text);
-    }
-   }
-  }catch{/* Storage failure or invalid data must not affect the live response. */}
+  // Start the copy before the live reader consumes the original stream.
+  // Never hold its headers or body behind the separate offline write.
+  if(response.ok&&url.origin===location.origin&&url.pathname==='/api/live/summary'&&
+     /^(?:\?_day=\d{4}-\d{2}-\d{2})?$/.test(url.search))void saveSummary(response);
   return response;
  };
 })();

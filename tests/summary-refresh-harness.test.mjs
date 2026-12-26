@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import test from 'node:test';
 import ts from 'typescript';
+import * as initialSummary from '../lib/summary-start.ts';
 import * as policy from '../lib/summary-refresh-policy.ts';
 import {shortensSummaryRecheck} from '../lib/summary-recheck.ts';
 import {kstDayOf} from '../lib/kst.ts';
@@ -29,19 +30,21 @@ function harness(read) {
   const timers = new Set();
   const document = Object.assign(new EventTarget(), {visibilityState:'visible'});
   const window = new EventTarget();
-  vm.runInNewContext(compiled, {exports, Date: Clock, URLSearchParams, document, window,
+  const navigator = {onLine: true};
+  vm.runInNewContext(compiled, {exports, Date: Clock, URLSearchParams, document, window, navigator,
     setTimeout(fn) { timers.add(fn); return fn; },
     clearTimeout(fn) { timers.delete(fn); },
     require(name) {
       if (name.endsWith('/demand-presentation')) return {kstDay: kstDayOf};
       if (name.endsWith('/summary-recheck')) return {shortensSummaryRecheck};
+      if (name.endsWith('/summary-start')) return initialSummary;
       if (name.endsWith('/summary-refresh-policy')) return policy;
       if (name.endsWith('/read-stored-json')) return {readStoredJson(url, init) {calls.push({url, init}); return read(url, init);}};
       if (name === 'react' || name === 'react/jsx-runtime') return {};
       throw new Error(`Unexpected module: ${name}`);
     },
   });
-  return {...exports, calls, timers, window, advance(ms) {now += ms;}, now: () => now,
+  return {...exports, calls, timers, window, navigator, document, advance(ms) {now += ms;}, now: () => now,
     load: (date = null, key = 'today') => exports.loadSummary(date, undefined, key),
     due(key = 'today') {now = exports.summaryCache.get(key).recheckAt;},
   };
@@ -206,4 +209,77 @@ test('one clock per key, cleanup after the last card, and bounded idle snapshots
   h.window.dispatchEvent(new Event('online'));
   await flush();
   assert.equal(h.timers.size, 0);
+});
+
+test('reconnecting rechecks only offline failures immediately and shares the read across cards', async () => {
+  const flush = () => new Promise(resolve => setImmediate(resolve));
+  let response = 'offline';
+  const h = harness(() => {
+    if (response === 'offline') throw new TypeError('offline');
+    if (response === 'invalid') return {...good(), sources: {}};
+    return good(h.now());
+  });
+  const key = '2026-11-04|';
+  const first = [], second = [];
+  h.navigator.onLine = false;
+  const a = h.watchSummary('2026-11-04', undefined, key, entry => first.push(entry.value));
+  const b = h.watchSummary('2026-11-04', undefined, key, entry => second.push(entry.value));
+  await flush();
+  assert.equal(h.calls.length, 1);
+  assert.equal(first.at(-1), null);
+  h.advance(1_000);
+  h.window.dispatchEvent(new Event('pageshow'));
+  await flush();
+  assert.equal(h.calls.length, 1);
+  h.navigator.onLine = true;
+  response = 'valid';
+  for (let i = 0; i < 5; ++i) h.window.dispatchEvent(new Event('online'));
+  await flush();
+  assert.equal(h.calls.length, 2);
+  assert.equal(first.at(-1).airport.todayExpectedPassengersTotal, 42);
+  assert.equal(first.at(-1), second.at(-1));
+  const previous = first.at(-1);
+  response = 'offline';
+  h.navigator.onLine = false;
+  h.due(key);
+  h.window.dispatchEvent(new Event('pageshow'));
+  await flush();
+  assert.equal(h.calls.length, 3);
+  assert.equal(first.at(-1).airport, previous.airport);
+  h.navigator.onLine = true;
+  h.document.visibilityState = 'hidden';
+  h.window.dispatchEvent(new Event('online'));
+  await flush();
+  assert.equal(h.calls.length, 3);
+  response = 'invalid';
+  h.document.visibilityState = 'visible';
+  h.document.dispatchEvent(new Event('visibilitychange'));
+  await flush();
+  assert.equal(h.calls.length, 4);
+  assert.equal(first.at(-1).airport, previous.airport);
+  h.window.dispatchEvent(new Event('online'));
+  await flush();
+  assert.equal(h.calls.length, 4, 'real HTTP or payload failures still respect backoff');
+  a(); b();
+});
+
+test('degraded empty HTTP 200 cannot erase the same-day airport snapshot and a real zero recovers',async()=>{
+ let empty=false;
+ const h=harness(()=>empty?{...good(h.now()),readStatus:{status:'DEGRADED'},airport:{}}:{...good(h.now()),airport:{todayExpectedPassengersTotal:0}});
+ const initial=await h.load();
+ empty=true; h.due();
+ const retained=await h.load();
+ assert.equal(retained.generatedAt,initial.generatedAt);
+ assert.equal(retained.airport.todayExpectedPassengersTotal,0);
+ assert.ok(retained.clientRefresh.failedAt);
+ empty=false; h.due();
+ assert.equal((await h.load()).clientRefresh,undefined);
+});
+
+test('a verified empty result still clears prior data even after a degraded response',()=>{
+ const prior=good();
+ const empty={...good(),airport:{}};
+ assert.equal(policy.isValidSummaryRefreshPayload({...empty,readStatus:{status:'COMPLETE'}},null,prior),true);
+ assert.equal(policy.isValidSummaryRefreshPayload({...empty,readStatus:{status:'DEGRADED'}},null,prior),false);
+ assert.equal(policy.isValidSummaryRefreshPayload({...empty,readStatus:{status:'DEGRADED'}},null,{...prior,serviceDateKst:'2026-11-03'}),true);
 });

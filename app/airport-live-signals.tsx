@@ -1,5 +1,6 @@
 "use client";
 import {useFlightSearchUsage} from './use-flight-search-usage';
+import {cachedBoardFlights} from './flights-client';
 import {trackAction} from '../lib/personal-analytics';
 /**
  * Airport screens that used to live in app/live-signals.tsx: the departure and
@@ -1372,9 +1373,9 @@ export function FlightBoard({ lang, terminal, date = null }: { lang: Lang; termi
     if (!requestDate) return;
     const controller = new AbortController();
     const url = `/api/live/flights?date=${encodeURIComponent(requestDate)}`;
-    readStoredJson<{ mode?: string; serviceDateKst?: string; flights?: LiveFlightRow[]; truncated?: boolean; basis?: string; retrievedAt?: string | null; terminalFallbacks?:Record<string,TerminalFlightFallback<LiveFlightRow>> }>(
-      url, { headers: { accept: "application/json" }, signal: controller.signal })
-      .catch(() => null)
+    const request = cachedBoardFlights(requestDate) ?? readStoredJson<{ mode?: string; serviceDateKst?: string; flights?: LiveFlightRow[]; truncated?: boolean; basis?: string; retrievedAt?: string | null; terminalFallbacks?:Record<string,TerminalFlightFallback<LiveFlightRow>> }>(
+      url, { headers: { accept: "application/json" }, signal: controller.signal });
+    request.catch(() => null)
       .then((payload) => {
         if (controller.signal.aborted) return;
         const failed = !payload || payload.mode !== 'live-flights' || (payload.serviceDateKst && payload.serviceDateKst !== requestDate);

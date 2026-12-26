@@ -36,6 +36,9 @@ export function DutyFreeDayRates({snapshot,now,readFailed,lang,verified}:{snapsh
  </div>;
 }
 
+// The header portal remounts across tabs. A recent verified response can be
+// reused in this document only. Never trust the age of a localStorage entry.
+let recentRate:{at:number;value:DutyFreeExchangeSnapshot}|undefined;
 // The header always follows the current KST day, independently of the airport date filter.
 export function AirportDutyFreeExchange({lang,initialRate,initialAt,slot}:{lang:Lang;slot?:HTMLDivElement|null;date:string|null;initialRate?:AirportTravelSnapshot['rate'];initialAt?:number}) {
   const [now,setNow]=useState<number|null>(initialAt??null);
@@ -53,6 +56,12 @@ export function AirportDutyFreeExchange({lang,initialRate,initialAt,slot}:{lang:
         retained=mergeDutyFreeSnapshot(null,cached,at);queueMicrotask(()=>{if(!disposed)setSnapshot(retained);});
       }
     }catch{/* Private browsing or corrupt cache cannot prevent the stored API read. */}
+    const warm=recentRate&&at>=recentRate.at&&at-recentRate.at<60_000&&kstExchangeDate(recentRate.at)===readDay?recentRate:null;
+    if(warm){
+      retained=mergeDutyFreeSnapshot(retained,warm.value,at);
+      lastRequestAt=warm.at;
+      queueMicrotask(()=>{if(!disposed){setNow(at);setSnapshot(retained)}});
+    }
     const hasToday=()=>dutyFreeDatedPresentation(retained,Date.now()).some(row=>row.current);
     const schedule=()=>{
       clearTimeout(timer);
@@ -91,13 +100,21 @@ export function AirportDutyFreeExchange({lang,initialRate,initialAt,slot}:{lang:
         retained=mergeDutyFreeSnapshot(retained,{...data,sources},Date.now());failures=0;readRetryAt=0;
         missingReads=hasToday()?0:missingReads+1;
         if(!disposed) {
+          recentRate=hasToday()&&sources.every(source=>source.lastAttemptStatus==='SUCCESS')?{at:current,value:retained}:undefined;
           setSnapshot(retained);setReadFailed(false);
           try{localStorage.setItem(DUTY_FREE_CACHE_KEY,JSON.stringify(retained));}catch{/* Retain in memory if persistence is unavailable. */}
         }
       }catch{failures++;if(!disposed)setReadFailed(true);}
       finally{clearTimeout(timeout);inFlight=false;if(!disposed)setNow(Date.now());schedule();}
     };
-    armRollover();void refresh(true);
+    armRollover();
+    // The home header moves into its portal on mount. Skip the discarded mount.
+    void Promise.resolve().then(()=>{
+      if(disposed)return;
+      if(warm&&hasToday()){
+        timer=setTimeout(()=>void refresh(true),Math.max(0,warm.at+dutyFreeReadDelay(at,true,0,0)-Date.now()));
+      }else void refresh(true);
+    });
     const focused=()=>void refresh();
     const visible=()=>{if(document.visibilityState==='visible')void refresh();else clearTimeout(timer);};
     window.addEventListener('focus',focused);document.addEventListener('visibilitychange',visible);

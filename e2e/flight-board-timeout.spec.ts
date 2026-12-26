@@ -1,5 +1,21 @@
 import {test,expect} from '@playwright/test';
-import {SUMMARY_FIXTURE,routeSummary} from './summary-fixture';
+import {FLIGHT_ROWS,SUMMARY_FIXTURE,routeSummary} from './summary-fixture';
+
+test('opening flight search after departures reuses the completed airport map read',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.route('**/api/live/summary*',routeSummary(SUMMARY_FIXTURE));
+ const reads:string[]=[];
+ await page.route('**/api/live/flights*',route=>{
+  reads.push(route.request().url());
+  return route.fulfill({json:{mode:'live-flights',serviceDateKst:SUMMARY_FIXTURE.serviceDateKst,
+   flights:FLIGHT_ROWS.map(row=>({...row,physicalFlightId:row.flightNumber})),truncated:false}});
+ });
+ await page.goto('/ko/airport');
+ await expect(page.getByTestId('departure-map')).toBeVisible();
+ await page.locator('.airport-context-nav').getByRole('button',{name:'항공편',exact:true}).click();
+ await expect(page.locator('.flight-rows')).toContainText(FLIGHT_ROWS[0].flightNumber);
+ expect(reads).toHaveLength(1);
+});
 
 test('older WebViews load the flight tab and leaving it cancels its pending download',async({page})=>{
  await page.addInitScript(()=>{
