@@ -207,7 +207,6 @@ jobs:
       - name: Check daily storage receipts without querying D1
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.run_attempt == '1' }}
         timeout-minutes: 1
-        continue-on-error: true
         run: node scripts/check-daily-storage.mjs --periodic
         env:
           GH_TOKEN: ${{ github.token }}

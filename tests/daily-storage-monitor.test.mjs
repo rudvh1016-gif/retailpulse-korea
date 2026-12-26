@@ -24,7 +24,8 @@ test('the observer runs independently of maintenance on an existing read-only tr
   assert.equal(steps.length,1);
   assert.equal(steps[0].run,'node scripts/check-daily-storage.mjs --periodic');
   assert.deepEqual(steps[0].env,{GH_TOKEN:'${{ github.token }}'});
-  assert.equal(steps[0]['continue-on-error'],true);
+  assert.equal(steps[0]['continue-on-error'],undefined);
+  assert.equal(steps[0]['timeout-minutes'],1);
   assert.match(steps[0].if,/!cancelled\(\).*refs\/heads\/main.*run_attempt == '1'/);
 });
 
