@@ -16,11 +16,22 @@ const objectArrays = (value: ObjectValue, names: readonly string[]) => names.eve
 /** Validate only the structural contract needed by the reader and its policy.
  * Never repair source values, invent clocks, or turn an invalid success into data. */
 export function isValidSummaryRefreshPayload(value: unknown, requestedDate: string | null, previous?: unknown): boolean {
-  if (!object(value) || value.mode !== 'live-summary' || !Number.isFinite(instant(value.generatedAt))
+  if (!object(value) || !Number.isFinite(instant(value.generatedAt))
     || !isValidKstDay(value.todayKst) || !isValidKstDay(value.serviceDateKst)
     || (requestedDate !== null && !isValidKstDay(requestedDate))
     || value.serviceDateKst !== (requestedDate ?? value.todayKst)
     || !object(value.areas) || !object(value.airport)) return false;
+  if (value.mode !== 'live-summary') {
+    // A dated archive may fill an empty view. Keep a previous primary result
+    // until a fresh primary response arrives, even across consecutive errors.
+    const copy = value.archiveFallback;
+    if (value.mode !== 'degraded' || requestedDate === null || requestedDate >= value.todayKst ||
+        (object(previous) && previous.serviceDateKst === requestedDate) ||
+        !object(value.readStatus) || value.readStatus.status !== 'DEGRADED' ||
+        !object(copy) || copy.freshness !== 'STALE' || copy.day !== requestedDate ||
+        !object(copy.archivedAt) || !Object.entries(copy.archivedAt).some(([role,at]) =>
+          (role === 'flights' || role === 'passengerForecast') && instant(at) <= instant(value.generatedAt))) return false;
+  }
   if (value.sources !== undefined && (!Array.isArray(value.sources) || !value.sources.every(source =>
     object(source) && typeof source.sourceId === 'string' && source.sourceId.length > 0
     && typeof source.status === 'string' && source.status.length > 0))) return false;

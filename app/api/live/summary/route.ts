@@ -55,6 +55,7 @@ import { summaryCacheControl, SUMMARY_NO_STORE } from "../../../../lib/summary-c
 import { CONTENT_API_ROBOTS_TAG } from "../../../../lib/crawl-policy";
 import { readGroups, type ReadClient } from "../../../../lib/d1-read-batch";
 import { readSummaryGroups } from "../../../../lib/summary-source-cache";
+import { recoverSummaryDay, type HistoryLookup } from "../../../../lib/history-serving";
 
 /**
  * One month of official departure aggregate rows, by KST service date.
@@ -273,6 +274,7 @@ export async function summarizeLiveSummary(client: SummaryClient, clock: Summary
   cache?: SummaryCache;
   origin?: string;
   readA4Shard?: Awaited<ReturnType<typeof getPublicA4ShardReader>>;
+  historyLookup?: HistoryLookup;
 } = { includeSeoul: true }): Promise<Response> {
   const { generatedAt, now, kstNowIso, kstToday, kstHourStart, serviceDate, dayRelation, dayStartAt } = clock;
   const selectedDayEndAt = kstDayBounds(serviceDate).endAt;
@@ -607,6 +609,8 @@ export async function summarizeLiveSummary(client: SummaryClient, clock: Summary
     ? await readGroups(client, groups, { maxStatements: 46 })
     : await readGroups(client, groups, { maxStatements: 50 });
   const blocks = readResult.rows;
+  const archiveFallback = dayRelation === 'PAST' && readResult.failedGroups.length
+    ? await recoverSummaryDay(readResult, serviceDate, now, scope.historyLookup) : undefined;
   if (cached?.flights) blocks.historicalFlightCounts = cached.flights;
   // Optional overflow failures must not invalidate an otherwise refreshable main snapshot.
   const mainReadDegraded = readResult.failedGroups.length > 0 || readResult.skippedGroups.length > 0;
@@ -893,6 +897,7 @@ export async function summarizeLiveSummary(client: SummaryClient, clock: Summary
 
   return Response.json({
     mode: mainReadDegraded ? "degraded" : "live-summary",
+    ...(archiveFallback ? { archiveFallback } : {}),
     readStatus: { status: readDegraded ? 'DEGRADED' : 'COMPLETE', failedGroups, skippedGroups: readResult.skippedGroups, statementsAttempted: readResult.statementsAttempted },
     generatedAt,
     todayKst: kstToday,

@@ -3,6 +3,7 @@ import { CONTENT_API_ROBOTS_TAG } from "../../../../lib/crawl-policy";
 import { getDb } from "../../../../db";
 import { isValidKstDay, kstDayOf, relateKstDay, shiftKstDay } from "../../../../lib/kst";
 import { readDepartureSchedule } from "../../../../lib/departure-schedule";
+import { flightFallback } from "../../../../lib/history-serving";
 
 export const dynamic = "force-dynamic";
 
@@ -77,7 +78,8 @@ export async function GET(request: Request) {
 
   try {
     const db = await getDb();
-    const result = await readFlightsForDate(db.$client, serviceDate, kstToday);
+    const result = await readFlightsForDate(db.$client, serviceDate, kstToday)
+      .catch(error => flightFallback(error, serviceDate, Date.parse(generatedAt)));
 
     return Response.json({
       mode: "live-flights",
@@ -85,7 +87,7 @@ export async function GET(request: Request) {
       serviceDateKst: serviceDate,
       todayKst: kstToday,
       ...result,
-    }, { headers: { "cache-control": serviceDayCacheControl("public, max-age=120, stale-while-revalidate=600",generatedAt), "x-robots-tag": CONTENT_API_ROBOTS_TAG } });
+    }, { headers: { "cache-control": 'archiveFallback' in result ? 'no-store' : serviceDayCacheControl("public, max-age=120, stale-while-revalidate=600",generatedAt), "x-robots-tag": CONTENT_API_ROBOTS_TAG } });
   } catch {
     // A failure here must not read as "no flights operated" — the board says
     // the record is unavailable rather than rendering an empty day.

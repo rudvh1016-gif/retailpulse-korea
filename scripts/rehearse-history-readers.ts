@@ -33,16 +33,22 @@ function passengerSummary(rows:Row[],day:string) {
   return (['departure','arrival'] as const).map(direction=>summarizePassengerForecast(entries,day,direction));
 }
 
-export async function rehearseReaders(primary:Db, stores:Record<Role,Db>, dates:string[]) {
-  if (!dates.length || dates.length > 7 || new Set(dates).size !== dates.length ||
-      !dates.every(isValidKstDay)) throw Error('HISTORY_RANGE');
-  const today = dates[0];
+export async function rehearseReaders(primary:Db, stores:Record<Role,Db>, dates:string[] | Record<Role,string[]>) {
+  const selected=Array.isArray(dates)?{flights:dates,passengerForecast:dates}:dates;
+  const today=selected.flights[0];
+  for (const range of [selected.flights,selected.passengerForecast]) {
+    if (!range.length || range[0]!==today || range.length>7 || new Set(range).size!==range.length ||
+        !range.every(day=>isValidKstDay(day)&&day<=today)) throw Error('HISTORY_RANGE');
+  }
+  // An automatic run may have already moved verified expired weather.
+  // Reader rehearsal itself must never write a row.
+  const baseline=primary.usageSnapshot().rowsWritten;
   const local = new DatabaseSync(':memory:');
   const result = { flights:counts(), passengerForecast:counts(), months:0 };
   const passengers = new Set<string>();
   const checkBudget = () => {
     const usage = primary.usageSnapshot();
-    if (usage.rowsRead > 90_000 || usage.rowsWritten || usage.unmeasuredStatements) throw Error('HISTORY_BUDGET');
+    if (usage.rowsRead > 90_000 || usage.rowsWritten!==baseline || usage.unmeasuredStatements) throw Error('HISTORY_BUDGET');
   };
   try {
     // Use the same SQL and LIMIT as the live flight lookup. For a monthly
@@ -62,7 +68,7 @@ export async function rehearseReaders(primary:Db, stores:Record<Role,Db>, dates:
       return {success:true,results:[...other,...restored]};
     }})})} as unknown as Client;
     for (const role of ['flights','passengerForecast'] as const) {
-      for (const cursor of dates) {
+      for (const cursor of selected[role]) {
         const day=shiftKstDay(cursor,-hotDays[role]);
         const spec=selectDay(role,day);
         const source=await primary.prepare(spec.sql).bind(...spec.args).all<Row>();
@@ -97,7 +103,7 @@ export async function rehearseReaders(primary:Db, stores:Record<Role,Db>, dates:
         result[role].matched++;
       }
     }
-    for (const month of new Set([...passengers].map(d=>d.slice(0,7)))) {
+    for (const month of [...new Set([...passengers].map(d=>d.slice(0,7)))].slice(0,2)) {
       const live=await readPassengerReferenceMonth(primary as unknown as Client,month);
       checkBudget();
       const restored=await readPassengerReferenceMonth(replay,month);

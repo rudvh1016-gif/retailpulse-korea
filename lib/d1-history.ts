@@ -41,7 +41,7 @@ export function encodeHistory(rows: Row[]) {
   return { raw, payload, sha: digest(raw), keys, values };
 }
 
-export async function readHistory(db: Db, role: HistoryRole, day: string) {
+export async function readHistory(db: Db, role: HistoryRole|'congestion'|'congestion-move', day: string) {
   const result = await db.prepare('SELECT role,n,sha,payload,recovery FROM airport_history_v1 WHERE day=?').bind(day)
     .all<{ role: string; n: number; sha: string; payload: string; recovery: string | null }>();
   if (!result.success || result.meta?.rows_written !== 0 || result.results.length > 1) throw Error('HISTORY_READ_FAILED');

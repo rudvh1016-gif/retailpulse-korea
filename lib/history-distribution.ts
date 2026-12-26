@@ -1,7 +1,7 @@
 import { encodeHistory, historyBudget } from './d1-history';
 import { maintenanceLimits } from './d1-maintenance-guard';
 import type { CloudflareD1RestDatabase } from './d1-rest';
-import { decodeReceipt, receiptRows, selectDay, hotDays, type Row } from './history-reader';
+import { decodeReceipt, receiptRecord, receiptRows, selectDay, hotDays, type Row } from './history-reader';
 import { isValidKstDay, shiftKstDay } from './kst';
 import { resolveDiagnosticSourceIds, DIAGNOSTIC_SOURCE_NAMES } from './production-diagnostics';
 
@@ -85,6 +85,50 @@ export async function coverageDates(stores:Record<keyof typeof hotDays,Db>, toda
   return [...new Set([...repair,...older])].slice(0,6);
 }
 
+// A receipt cursor alone eventually points before the airport opened its
+// dataset. Probe one indexed key per calendar day, independently per role.
+// Presence counts are not proof of row or reader parity.
+export async function airportCoverage(primary: Db, archive: Db, role: keyof typeof hotDays, today: string) {
+  if (primary === archive || !isValidKstDay(today) || !Object.hasOwn(hotDays,role)) throw Error('HISTORY_INVALID_TARGET');
+  const end=shiftKstDay(today,-hotDays[role]), start=shiftKstDay(end,-365);
+  const probe=role==='flights'
+    ? `SELECT 1 FROM airport_flights INDEXED BY airport_flights_direction_scheduled_idx
+       WHERE direction IN ('departure','arrival') AND scheduled_at >= d.day || 'T00:00:00+09:00'
+       AND scheduled_at < date(d.day,'+1 day') || 'T00:00:00+09:00'`
+    : `SELECT 1 FROM airport_passenger_forecast INDEXED BY airport_passenger_forecast_target_idx
+       WHERE target_date=d.day`;
+  const source=await primary.prepare(`WITH RECURSIVE days(day) AS (
+    SELECT ? UNION ALL SELECT date(day,'+1 day') FROM days WHERE day < ? LIMIT 366
+  ) SELECT day FROM days d WHERE EXISTS (${probe}) ORDER BY day LIMIT 366`)
+    .bind(start,end).all<{day:string}>();
+  const receipts=await archive.prepare(`SELECT day,saved_at FROM airport_history_v1
+    WHERE day BETWEEN ? AND ? AND role=? ORDER BY day LIMIT 367`)
+    .bind(start,end,role).all<{day:string;saved_at:string}>();
+  for(const r of [source,receipts]) {
+    if (!r.success || r.meta?.rows_written!==0 || !Number.isSafeInteger(r.meta.rows_read) || r.meta.rows_read!>5000 ||
+        r.results.length>366 || r.results.some(x=>!isValidKstDay(x.day)||x.day<start||x.day>end)) throw Error('HISTORY_READ_FAILED');
+  }
+  if ([primary,archive].some(db=>db.usageSnapshot().unmeasuredStatements || db.usageSnapshot().rowsRead>10000)) {
+    throw Error('HISTORY_BUDGET');
+  }
+  const days=source.results.map(r=>r.day);
+  const saved=new Map(receipts.results.map(r=>[r.day,r.saved_at]));
+  const coveredDays=days.filter(d=>saved.has(d)).length;
+  // The cutoff is always checked separately. Ignore receipts written today
+  // when planning work so retries cannot consume another six copy slots.
+  const older=days.filter(d=>d<end);
+  const gaps=older.filter(d=>!saved.has(d)||saved.get(d)!>=today);
+  const selected=new Set(gaps.slice(0,6));
+  if (older.length) {
+    selected.add(older[0]);
+    const offset=Math.floor(Date.parse(today)/86400000)*5%older.length;
+    for (let i=0;i<older.length && selected.size<6;i++) selected.add(older[(offset+i)%older.length]);
+  }
+  return { role,start,end,firstSource:days[0]??null,lastSource:days.at(-1)??null,
+    sourceDays:days.length,coveredDays,missingDays:days.length-coveredDays,receiptOnlyDays:saved.size-coveredDays,
+    cursors:[...selected].slice(0,6).map(d=>shiftKstDay(d,hotDays[role])) };
+}
+
 // Reuse the existing receipt format. Namespaced keys never collide with bare
 // YYYY-MM-DD keys. No schema change, new binding, or replacement of prior data.
 function partition(name: Partition, today: string) {
@@ -130,29 +174,48 @@ export async function distributePartition(primary: Db, target: Db, name: Partiti
   if (!source.success || source.meta?.rows_written !== 0 || !Number.isSafeInteger(source.meta.rows_read)
       || source.meta.rows_read! > 10000 || source.results.length > 2000 || primary.usageSnapshot().unmeasuredStatements
       || primary.usageSnapshot().rowsRead > 90000) throw Error('HISTORY_SOURCE_UNVERIFIED');
-  if (!source.results.length) {
-    const existing = await receiptRows(target,spec.key,name);
-    return { ...base, status:existing ? 'CORRECTION_REVIEW' : 'EMPTY', n:0 };
-  }
+  const prior = await receiptRecord(target,spec.key,name);
+  if (!source.results.length && !prior) return { ...base, status:'EMPTY', n:0 };
   const rows = source.results.map(row => {
     const id = row[spec.identity];
     if (typeof id !== 'string' || !id) throw Error('HISTORY_INVALID_ROW');
     return spec.identity === 'id' ? row : { ...row, id: spec.key + '/' + id };
   });
-  const encoded = encodeHistory(rows);
-  const report = { ...base, n:rows.length, payloadBytes:encoded.payload.length };
-  const same = (saved: Row[]) => JSON.stringify(saved.map(row => encoded.keys.map(k => row[k]))) === JSON.stringify(encoded.values)
+  const encoded = rows.length ? encodeHistory(rows) : null;
+  const report = { ...base, n:rows.length, payloadBytes:encoded?.payload.length ?? 0 };
+  const same = (saved: Row[]) => !!encoded && JSON.stringify(saved.map(row => encoded.keys.map(k => row[k]))) === JSON.stringify(encoded.values)
     && saved.every(row => Object.keys(row).length === encoded.keys.length);
-  const prior = await receiptRows(target,spec.key,name);
-  if (prior) return { ...report, status:same(prior) ? 'VERIFIED' : 'CORRECTION_REVIEW' };
-  if (!same(await decodeReceipt({ ...encoded, role:name, n:rows.length }, name))) throw Error('HISTORY_VERIFY_FAILED');
+  let marker: 'settled' | 'withdrawn' | undefined;
+  if (prior) {
+    const match = encoded?.sha === prior.sha && same(prior.rows);
+    const status = match ? 'VERIFIED' : 'CORRECTION_REVIEW';
+    if (!grant || (name !== 'flights' && name !== 'passengerForecast')) return { ...report, status };
+    if (match && Date.parse(prior.savedAt) >= Date.parse(today)) return { ...report, status };
+    marker = match ? 'settled' : 'withdrawn';
+  } else if (!encoded || !same(await decodeReceipt({ ...encoded, role:name, n:rows.length }, name))) {
+    throw Error('HISTORY_VERIFY_FAILED');
+  }
   if (!grant) return { ...report, status:'DRY_RUN' };
+  // Never replace a T-5 receipt. A later exact match gets a tiny proof;
+  // a correction permanently vetoes that digest, even if a proof exists.
+  const key = marker ? [marker,name,spec.key,prior!.sha].join('/') : spec.key;
+  const existingMarker = async () => {
+    const check = await target.prepare('SELECT role,n,sha,saved_at FROM airport_history_v1 WHERE day=? LIMIT 1')
+      .bind(key).all<{role:string;n:number;sha:string;saved_at:string}>();
+    if (!check.success || check.meta?.rows_written!==0 || !Number.isSafeInteger(check.meta.rows_read) ||
+        check.meta.rows_read!>16 || target.usageSnapshot().unmeasuredStatements) throw Error('HISTORY_READ_FAILED');
+    const proof=check.results[0];
+    if (proof && (proof.role!==marker || proof.sha!==prior!.sha || proof.n!==prior!.rows.length ||
+        !(Date.parse(proof.saved_at)>=Date.parse(today)))) throw Error('HISTORY_VERIFY_FAILED');
+    return !!proof;
+  };
+  if (marker && await existingMarker()) return { ...report, status:marker==='settled'?'VERIFIED':'CORRECTION_REVIEW' };
   if (!historyBudget(grant.usage) || !maintenanceLimits(grant.usage,grant.accountBytes).allowCopies ||
       !Number.isSafeInteger(grant.archiveWrites) || grant.archiveWrites < 0 || grant.archiveWrites > 490 ||
       target.usageSnapshot().unmeasuredStatements) throw Error('HISTORY_BUDGET');
   // Include conservative SQLite page and key overhead. All writes share
   // one grant, including backfill. Never spend this reserve on retries.
-  const bytes = Buffer.byteLength(encoded.payload) + 32_768;
+  const bytes = (marker ? 0 : Buffer.byteLength(encoded!.payload)) + 32_768;
   if (grant.remainingBytes !== undefined) {
     if (!Number.isSafeInteger(grant.remainingBytes) || grant.remainingBytes < bytes) {
       return { ...report, status:'DEFERRED_STORAGE_RESERVE' };
@@ -164,12 +227,20 @@ export async function distributePartition(primary: Db, target: Db, name: Partiti
   if (!isValidKstDay(grant.utcDay) || !now.startsWith(grant.utcDay) || now.slice(11,16) >= '23:55') {
     throw Error('HISTORY_BILLING_DAY_CHANGED');
   }
-  const saved = await target.prepare(`INSERT OR IGNORE INTO airport_history_v1(day,role,n,sha,payload,saved_at)
-    VALUES(?,?,?,?,?,?)`).bind(spec.key,name,rows.length,encoded.sha,encoded.payload,now).run();
+  const saved = marker
+    ? await target.prepare(`INSERT OR IGNORE INTO airport_history_v1(day,role,n,sha,payload,saved_at)
+      SELECT ?,?,n,sha,'',? FROM airport_history_v1 WHERE day=? AND role=? AND n=? AND sha=?`)
+      .bind(key,marker,now,spec.key,name,prior!.rows.length,prior!.sha).run()
+    : await target.prepare(`INSERT OR IGNORE INTO airport_history_v1(day,role,n,sha,payload,saved_at)
+      VALUES(?,?,?,?,?,?)`).bind(spec.key,name,rows.length,encoded!.sha,encoded!.payload,now).run();
   if (!saved.success || saved.meta?.changes !== 1 || !saved.meta.size_after || saved.meta.size_after >= 420_000_000 ||
       !Number.isSafeInteger(saved.meta.rows_written) || saved.meta.rows_written! > 10 ||
       target.usageSnapshot().unmeasuredStatements) throw Error('HISTORY_COMMIT_UNVERIFIED');
   grant.archiveWrites += saved.meta.rows_written!;
+  if (marker) {
+    if (!await existingMarker()) throw Error('HISTORY_VERIFY_FAILED');
+    return { ...report, status:marker==='settled'?'SETTLED_VERIFIED':'CORRECTION_REVIEW' };
+  }
   const proof = await receiptRows(target,spec.key,name);
   if (!proof || !same(proof)) throw Error('HISTORY_VERIFY_FAILED');
   return { ...report, status:'COPIED' };

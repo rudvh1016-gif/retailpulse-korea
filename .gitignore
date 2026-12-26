@@ -51,3 +51,4 @@ production-visual-results/
 # Read-only release verification outputs
 /critical-ui-results/
 /deployment-revision.json
+/wrangler.history.generated.jsonc
