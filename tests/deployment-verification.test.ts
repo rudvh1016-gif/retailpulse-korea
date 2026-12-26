@@ -36,3 +36,16 @@ test('public mismatch fails without provider requests or retries',async()=>{
  await assert.rejects(()=>inspectPublicRevision('https://koretaildata.com',sha,async(input:Parameters<typeof fetch>[0])=>{const url=new URL(input instanceof Request?input.url:String(input));paths.push(url.pathname);return url.pathname==='/api/build'?Response.json({sha:old,dirty:false}):new Response(html);}),/does not match/);
  assert.deepEqual(paths,['/api/build','/ko']);
 });
+
+test('only a fresh production upload waits for propagation before the first read',async()=>{
+ const {revisionDelay}=await import('../scripts/production-revision-setup.mjs');
+ const deploy={GITHUB_ACTIONS:'true',GITHUB_WORKFLOW:'Deploy Cloudflare'};
+ const start=Date.parse('2026-12-16T14:43:26.000Z');
+ assert.equal(revisionDelay(deploy,start,start),60_000);
+ assert.equal(revisionDelay(deploy,start,start+24_000),36_000);
+ assert.equal(revisionDelay(deploy,start,start+60_000),0);
+ assert.equal(revisionDelay(deploy,start,start+65_000),0);
+ assert.equal(revisionDelay(deploy,start,start-10_000),60_000);
+ assert.equal(revisionDelay({...deploy,GITHUB_WORKFLOW:'Production Visual Check'},start,start),0);
+ assert.equal(revisionDelay({...deploy,GITHUB_ACTIONS:'false'},start,start),0);
+});
