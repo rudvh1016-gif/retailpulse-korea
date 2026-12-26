@@ -20,13 +20,19 @@ test('each home column shows its own hourly count on touch, including zero and p
   const bars = page.locator('.departure-bars button');
   const tip = page.locator('.departure-count-tip');
   await expect(bars).toHaveCount(24);
-  await bars.first().evaluate(el=>el.scrollIntoView({block:'center'}));
+  await bars.first().evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+  await expect(bars.first()).toBeInViewport();
   await expect(page.locator('.departure-hours span')).toHaveText(['00','06','12','18','24']);
-  const heights=await bars.locator('i').evaluateAll(async marks=>{
-    // Measure the actual final proportions, not a frame of the entrance animation.
-    await Promise.all(marks.flatMap(mark=>mark.getAnimations().map(a=>a.finished)));
-    return marks.map(mark=>mark.getBoundingClientRect().height);
-  });
+  // Scrolling can start a visibility-triggered replay after the CSS reveal.
+  // Check the current marks and measure them together, in the same frame.
+  let heights:number[]=[];
+  await expect.poll(async()=>{
+    heights=await bars.locator('i').evaluateAll(marks=>{
+      if(marks.some(mark=>mark.getAnimations().length || getComputedStyle(mark).transform!=='none'))return [];
+      return marks.map(mark=>mark.getBoundingClientRect().height);
+    });
+    return heights.length;
+  }).toBe(24);
   const peakHeight=Math.max(...heights);
   expect(peakHeight).toBeGreaterThan(100);
   for(const [i,h] of heights.entries()){
