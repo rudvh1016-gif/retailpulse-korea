@@ -558,7 +558,8 @@ test('Siem Reap Angkor at the concourse must not blank both terminal country com
  }));
  const profile=dailyFlightProfile(rows,day,true);
  const result=closeDayFromPayload(day,JSON.stringify({profile}));
- assert.equal(result.flights?.T1.countries?.CN,1);
- assert.equal(result.flights?.T2.countries?.JP,1);
- assert.equal(result.flights?.T1.total,3);
+ assert.ok(result.flights?.T1 && result.flights.T2);
+ assert.equal(result.flights.T1.countries?.CN,1);
+ assert.equal(result.flights.T2.countries?.JP,1);
+ assert.equal(result.flights.T1.total,3);
 });
