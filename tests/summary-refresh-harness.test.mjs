@@ -261,9 +261,9 @@ test('reconnecting rechecks only offline failures immediately and shares the rea
   a(); b();
 });
 
-test('empty HTTP 200 cannot erase the same-day airport snapshot and a real zero recovers',async()=>{
+test('degraded empty HTTP 200 cannot erase the same-day airport snapshot and a real zero recovers',async()=>{
  let empty=false;
- const h=harness(()=>empty?{...good(h.now()),airport:{}}:{...good(h.now()),airport:{todayExpectedPassengersTotal:0}});
+ const h=harness(()=>empty?{...good(h.now()),readStatus:{status:'DEGRADED'},airport:{}}:{...good(h.now()),airport:{todayExpectedPassengersTotal:0}});
  const initial=await h.load();
  empty=true; h.due();
  const retained=await h.load();
@@ -272,4 +272,12 @@ test('empty HTTP 200 cannot erase the same-day airport snapshot and a real zero 
  assert.ok(retained.clientRefresh.failedAt);
  empty=false; h.due();
  assert.equal((await h.load()).clientRefresh,undefined);
+});
+
+test('a verified empty result still clears prior data even after a degraded response',()=>{
+ const prior=good();
+ const empty={...good(),airport:{}};
+ assert.equal(policy.isValidSummaryRefreshPayload({...empty,readStatus:{status:'COMPLETE'}},null,prior),true);
+ assert.equal(policy.isValidSummaryRefreshPayload({...empty,readStatus:{status:'DEGRADED'}},null,prior),false);
+ assert.equal(policy.isValidSummaryRefreshPayload({...empty,readStatus:{status:'DEGRADED'}},null,{...prior,serviceDateKst:'2026-11-03'}),true);
 });

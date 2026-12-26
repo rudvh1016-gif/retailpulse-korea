@@ -29,7 +29,8 @@ export function isValidSummaryRefreshPayload(value: unknown, requestedDate: stri
   const airport = value.airport;
   // Some degraded API responses still have HTTP 200 and a valid envelope.
   // Retain a same-day snapshot only if the replacement lost all airport signals.
-  if (object(previous) && previous.serviceDateKst === value.serviceDateKst && object(previous.airport)) {
+  if (object(value.readStatus) && value.readStatus.status === 'DEGRADED'
+    && object(previous) && previous.serviceDateKst === value.serviceDateKst && object(previous.airport)) {
     const populated = (a:ObjectValue) => a.todayExpectedPassengersTotal != null || a.departuresTrackedToday != null
       || ['passengerForecastTimeline','passengerForecast','scheduled','congestion','transferForecast'].some(k=>Array.isArray(a[k])&&a[k].length);
     if (populated(previous.airport) && !populated(airport)) return false;
