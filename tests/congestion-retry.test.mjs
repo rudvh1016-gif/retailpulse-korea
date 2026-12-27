@@ -318,11 +318,12 @@ test("the weekly Seoul retry is at most two fresh runners, each gated on the pre
   assert.match(job("retry_2"), /needs: \[collect, retry_1\]/);
 });
 
-test("collect-attempt spaces the weekly Seoul retries and scopes the Seoul key to them", () => {
+test("collect-attempt spaces the weekly Seoul retries and limits the Seoul key to weekly sources and daily subway recovery", () => {
   assert.match(attempt, /retry_weekly_seoul:\n\s+description: [^\n]+\n\s+value: \$\{\{ jobs\.collect\.outputs\.retry_weekly_seoul \}\}/);
   assert.match(attempt, /retry_weekly_seoul: \$\{\{ steps\.weekly_seoul_retry_decision\.outputs\.retry_weekly_seoul \}\}/);
   assert.match(attempt, /if: \$\{\{ inputs\.attempt > 1 && \(contains\(inputs\.sources, 'seoul_sales'\) \|\| contains\(inputs\.sources, 'store_dynamics'\)\) \}\}\n\s+run: sleep \$\{\{ inputs\.attempt == 2 && 60 \|\| 300 \}\}/);
-  assert.match(attempt, /SEOUL_OPEN_DATA_KEY: \$\{\{ \(contains\(inputs\.sources, 'seoul_sales'\) \|\| contains\(inputs\.sources, 'store_dynamics'\)\) && secrets\.SEOUL_OPEN_DATA_KEY \|\| '' \}\}/,
+  assert.equal(attempt.split("\n").find(line=>line.includes("SEOUL_OPEN_DATA_KEY:"))?.trim(),
+    "SEOUL_OPEN_DATA_KEY: ${{ (contains(inputs.sources, 'seoul_sales') || contains(inputs.sources, 'store_dynamics') || (inputs.handoff_mode == 'daily' && inputs.attempt == 2 && contains(format(',{0},', inputs.sources), ',subway_ridership,'))) && secrets.SEOUL_OPEN_DATA_KEY || '' }}",
     "every other caller of the shared attempt must keep receiving no Seoul key");
   assert.equal((attempt.match(/SEOUL_OPEN_DATA_KEY:/g) ?? []).length, 1, "the key is assigned only by that one scoped line");
 });

@@ -95,9 +95,6 @@ test('daily shared outage uses one new runner, keeps healthy sources and rejects
 });
 
 test('a missing daily source list never defaults to a second full departure scan',()=>{
- const retry=readFileSync(new URL('../.github/workflows/collect-attempt.yml',import.meta.url),'utf8');
- const key=retry.split('\n').find(line=>line.includes('SEOUL_OPEN_DATA_KEY:'));
- assert.ok(key.includes("inputs.handoff_mode == 'daily' && inputs.attempt == 2 && contains(format(',{0},', inputs.sources), ',subway_ridership,')"));
  const flow=readFileSync(new URL('../.github/workflows/collect-production.yml',import.meta.url),'utf8');
  assert.ok(flow.includes("needs.collect.outputs.recovery_sources != ''"));
  assert.ok(flow.includes('sources: ${{ needs.collect.outputs.recovery_sources }}'));
