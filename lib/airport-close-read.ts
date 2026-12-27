@@ -226,11 +226,15 @@ export const monthZoneSQL=`SELECT day,json_extract(payload,'$.profile') AS profi
 export const baseZoneSQL=`SELECT day,json_extract(payload,'$.profile') AS profile FROM airport_daily_composition
  WHERE day IN (?,?,?,?,?) LIMIT 5`;
 type ZoneRow={day:string;profile:string};
-function fromRow(row:ZoneRow,key:Building){
+function verifiedProfile(row:ZoneRow){
  try {
   const p=profileOf({profile:JSON.parse(row.profile)});
-  if(p?.complete===true&&p.day===row.day&&p.unknownBuilding===0)return checkedZones(p,key);
+  if(p?.complete===true&&p.day===row.day&&p.unknownBuilding===0)return p;
  }catch{ /* Never substitute other days. */ }
+}
+function fromRow(row:ZoneRow,key:Building){
+ const profile=verifiedProfile(row);
+ return profile&&checkedZones(profile,key);
 }
 export async function readMonthZones(db:Reader,day:string):Promise<MonthReview|undefined>{
  if(!closesMonth(day))return;
@@ -262,7 +266,7 @@ export async function readPreIntegration(db:Reader,day:string){
 // and a bounded pair of existing month snapshots are read, never raw flights.
 export const integrationSQL=`SELECT day,json_extract(payload,'$.profile') AS profile,calculated_at AS stamp
  FROM airport_daily_composition WHERE day>=? AND day<=? ORDER BY day LIMIT 32`;
-type Segment={window:WindowData|null;hours:number[]|null;integrated?:Matrix;stamp?:string;days:number};
+type Segment={unverifiedGates?:number;window:WindowData|null;hours:number[]|null;integrated?:Matrix;stamp?:string;days:number};
 async function snapshot(db:Reader,end:string){
  const data=await db.prepare(`SELECT json_extract(payload,'$.monthlyRollups') AS value FROM airport_daily_composition
  WHERE day IN (?,?) LIMIT 2`).bind(shiftKstDay(end,1),end).all<{value:string}>();
@@ -284,11 +288,11 @@ function subtract(a:WindowData,b:WindowData):WindowData|null{
   routes[code]=[values[0],values[1],values[2]];
  }
  const total=a.total-b.total,area=a.area.map((n,i)=>n-b.area[i]);
- return total>0&&area.every(valid)?{total,area,days:a.days-b.days,routes}:null;
+ return total>0&&sum(Object.values(routes).map(sum))<=total&&area.every(valid)?{total,area,days:a.days-b.days,routes}:null;
 }
 async function segment(db:Reader,start:string,end:string,url?:string):Promise<Segment>{
  const cache=url&&typeof caches!=='undefined'?(caches as CacheStorage & {default?:Cache}).default:undefined;
- const key=new Request(new URL('/__koretail/t2-comparison-v1/'+start+'/'+end,url??'https://localhost'));
+ const key=new Request(new URL('/__koretail/t2-comparison-v2/'+start+'/'+end,url??'https://localhost'));
  const cached=await cache?.match(key).catch(()=>undefined);
  if(cached)return cached.json() as Promise<Segment>;
  const days=Number(end.slice(-2))-Number(start.slice(-2))+1;
@@ -297,12 +301,15 @@ async function segment(db:Reader,start:string,end:string,url?:string):Promise<Se
   readMonthHours(db,end,start,true).catch(()=>null),
  ]);
  const rows=result.results??[];
- const zones=rows.map((row,i)=>row.day===shiftKstDay(start,i)?fromRow(row,'T2'):undefined);
+ const profiles=rows.map((row,i)=>row.day===shiftKstDay(start,i)?verifiedProfile(row):undefined);
+ const zones=profiles.map(p=>p&&checkedZones(p,'T2',true));
  const s:Segment={days,window:null,hours:null,stamp:rows.map(r=>r.stamp).filter(Boolean).sort().at(-1)};
  if(result.success&&rows.length===days&&zones.every((z):z is Zones=>!!z)){
   const {routes,integrated}=combine(zones);
   const counts=Object.values(routes);
-  s.window={days,routes,total:sum(counts.map(sum)),area:[0,1].map(i=>sum(counts.map(v=>v[i]+v[2])))};
+  // Gate exclusions affect the matrix, never the airport departure denominator.
+  s.unverifiedGates=sum(profiles.map(p=>p!.T2.sides[3]));
+  s.window={days,routes,total:sum(counts.map(sum))+s.unverifiedGates,area:[0,1].map(i=>sum(counts.map(v=>v[i]+v[2])))};
   s.integrated=integrated;
  }else{
   // The monthly rollup retains confirmed gates even on days with unassigned flights.
@@ -349,5 +356,5 @@ export async function readIntegration(db:Reader,today:string,url?:string):Promis
  const cohort=base.integrated&&parts.every(s=>s.integrated)
   ?cohortReview(combine(parts.map(s=>({routes:{},integrated:s.integrated}))),{routes:{},integrated:base.integrated},days,base.days):null;
  return {day:end,windows:[current,base.window],forecast:{day:end,days:[{T1:null,T2:hours},{T1:null,T2:base.hours}]},
-  cohort,asOf:parts.at(-1)?.stamp};
+  cohort,unverifiedGates:sum([base,...parts].map(s=>s.unverifiedGates??0)),asOf:parts.at(-1)?.stamp};
 }

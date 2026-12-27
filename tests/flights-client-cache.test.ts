@@ -101,3 +101,18 @@ test('repeated transport failure stays FAILED and HTTP/invalid JSON never trigge
   reads=0;globalThis.fetch=async()=>{reads++;return new Response('invalid');};assert.equal((await loadFlights('2026-11-04')).status,'FAILED');assert.equal(reads,1);
  }finally{globalThis.fetch=saved;}
 });
+
+test('failed focus reads keep a complete same-day board only until original expiry',async()=>{
+ const fetchBefore=globalThis.fetch,nowBefore=Date.now;
+ const date='2026-12-27',start=Date.parse(date+'T04:00:00Z');
+ let now=start;
+ try{
+  Date.now=()=>now;
+  globalThis.fetch=async()=>Response.json({mode:'live-flights',serviceDateKst:date,truncated:false,flights:[{gate:'27'}]});
+  assert.equal((await loadFlights(date)).status,'OK');
+  globalThis.fetch=async()=>new Response('',{status:503});
+  now+=6000;assert.equal((await loadFlights(date,true)).status,'OK');
+  now=start+FLIGHTS_TTL_MS;
+  assert.equal((await loadFlights(date,true)).status,'FAILED');
+ }finally{globalThis.fetch=fetchBefore;Date.now=nowBefore;}
+});

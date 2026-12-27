@@ -1,3 +1,4 @@
+import {missingPanels} from '../lib/airport-panel-health.mjs';
 import { pathToFileURL } from 'node:url';
 
 import table from '../config/airport-destinations.v1.json' with { type: 'json' };
@@ -85,14 +86,19 @@ if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href &&
     (!process.argv.includes('--periodic') || periodicSlot(now))) {
   const local = kst(now), day = local.slice(0,10);
   const includeClose = Number(local.slice(11,13))>=5;
-  const [summary,flights,close] = await Promise.allSettled([
+  const [summary,flights,close,hours,recent] = await Promise.allSettled([
     readPublic('summary'),readPublic('flights?date='+day+'&_day='+day),
-    ...(includeClose ? [readPublic('airport-close')] : []),
+    ...(includeClose ? [readPublic('airport-close'), readPublic('airport-close?view=hours'), readPublic('duty-free-exchange/recent')] : []),
   ]);
   const errors = checkHome(summary.value,flights.value,day);
   const unknown = unreviewedDepartures(flights.value,day);
   if (unknown) console.warn('::warning title=Airport destination review::'+day+' departures requiring country review before close: '+unknown);
   if (includeClose) errors.push(...checkClose(close.value,day));
+  if(includeClose){
+    // Keep secondary feeds distinct from the core home availability result.
+    const gaps=missingPanels(summary.value,hours.value,recent.value,now);
+    if(gaps.length)console.warn('::warning title=Airport panel coverage::'+day+' '+gaps.join(', '));
+  }
   if(errors.length){
     console.error('::error title=Airport verification::'+day+' '+errors.join(', '));
     process.exitCode=1;

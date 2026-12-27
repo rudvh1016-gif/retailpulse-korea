@@ -1,8 +1,9 @@
 'use client';
+import {recoverPanel} from '../lib/recover-panel';
 import {CommuteChart} from './commute';
 import {displayDate} from '../lib/display-date';
 import {readStoredJson} from '../lib/read-stored-json';
-import {useEffect,useId,useRef,useState} from 'react';
+import {useCallback,useEffect,useId,useRef,useState} from 'react';
 import {UiLineIcon} from './ui-line-icon';
 import type {Lang} from './retailpulse-data';
 import {validDutyFreeRecent,type DutyFreeRecent} from '../lib/duty-free-recent';
@@ -14,12 +15,26 @@ const copy={
  ja:{title:'直近7日間の為替グラフを見る',expand:'開く',collapse:'閉じる',loading:'読み込み中…',failed:'直近の為替を取得できません',missing:'データなし',choose:'グラフで日付を選択してください'}
 };
 export function DutyFreeMonthlyTrend({lang}:{lang:Lang}){
+ const [basic,setBasic]=useState(false);
+ const showBasic=useCallback(()=>setBasic(true),[]);
  const words=copy[lang],id=useId(),dragging=useRef(false);
  const [open,setOpen]=useState(false),[data,setData]=useState<DutyFreeRecent|null>(null),[failed,setFailed]=useState(false),[active,setActive]=useState<number|null>(null),[refresh,setRefresh]=useState(0);
- useEffect(()=>{if(!open)return;const controller=new AbortController();
+ useEffect(()=>{if(!open)return;
   const timer=setTimeout(()=>{setData(null);setFailed(false);setActive(null);setRefresh(value=>value+1);},nextKstExchangeMidnight(Date.now())-Date.now()+10);
-  readStoredJson<unknown>('/api/live/duty-free-exchange/recent',{signal:controller.signal,cache:'no-store'}).then(value=>{if(!validDutyFreeRecent(value)||value.asOfDateKst!==kstExchangeDate(Date.now()))throw Error('INVALID_DATA');if(!controller.signal.aborted)setData(value);}).catch(()=>{if(!controller.signal.aborted)setFailed(true);});
-  return()=>{controller.abort();clearTimeout(timer);};
+  const stop=recoverPanel(async signal=>{
+   try{
+    const value=await readStoredJson<unknown>('/api/live/duty-free-exchange/recent',{signal,cache:'no-store'});
+    if(signal.aborted)return true;
+    if(!validDutyFreeRecent(value)||value.asOfDateKst!==kstExchangeDate(Date.now()))throw Error('INVALID_DATA');
+    setFailed(false);
+    setData(prev=>prev?.asOfDateKst===value.asOfDateKst&&prev.observedDays>value.observedDays?prev:value);
+    return value.days[6].krwPerUsd!==null;
+   }catch(error){
+    if(!signal.aborted)setFailed(true);
+    throw error;
+   }
+  });
+  return()=>{stop();clearTimeout(timer);};
  },[open,refresh]);
  const number=new Intl.NumberFormat(({ko:'ko-KR',en:'en-US',zh:'zh-CN',ja:'ja-JP'})[lang],{minimumFractionDigits:2,maximumFractionDigits:2});
  const values=data?.days.flatMap(row=>row.krwPerUsd===null?[]:[row.krwPerUsd])??[];
@@ -32,7 +47,7 @@ export function DutyFreeMonthlyTrend({lang}:{lang:Lang}){
   <button type="button" data-disclosure-trigger className="duty-free-monthly-toggle" aria-expanded={open} aria-controls={id} onClick={()=>{setOpen(!open);setData(null);setFailed(false);setActive(null);dragging.current=false;}}><UiLineIcon kind="chart"/><span className="duty-free-monthly-title">{words.title}</span><span className="duty-free-monthly-state">{open?words.collapse:words.expand}</span></button>
   {open&&<div id={id}>
    {!data&&<p className="prep-note" role="status">{failed?words.failed:words.loading}</p>}
-   {data&&lang==='ko'&&values.length===7?<CommuteChart recent={data}/>:data&&<figure className="duty-free-monthly-chart">
+   {data&&lang==='ko'&&values.length===7&&!basic?<CommuteChart recent={data} onFailure={showBasic}/>:data&&<figure className="duty-free-monthly-chart">
     {values.length===0&&<p role="status">{words.missing}</p>}
     <div className="duty-free-monthly-plot duty-free-recent-plot" role="slider" tabIndex={0} aria-label={words.title} aria-valuemin={0} aria-valuemax={6} aria-valuenow={active??6} aria-valuetext={active===null?words.choose:label(active)} aria-describedby={`${id}-readout`}
      onFocus={()=>setActive(current=>current??6)} onPointerDown={event=>{dragging.current=true;event.currentTarget.setPointerCapture(event.pointerId);select(event.clientX,event.currentTarget);}}

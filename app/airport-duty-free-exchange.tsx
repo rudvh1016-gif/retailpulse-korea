@@ -116,9 +116,10 @@ export function AirportDutyFreeExchange({lang,initialRate,initialAt,slot}:{lang:
       }else void refresh(true);
     });
     const focused=()=>void refresh();
+    const online=()=>{if(failures||!hasToday())void refresh(true);};
     const visible=()=>{if(document.visibilityState==='visible')void refresh();else clearTimeout(timer);};
-    window.addEventListener('focus',focused);document.addEventListener('visibilitychange',visible);
-    return()=>{disposed=true;clearTimeout(timer);clearTimeout(rollover);controller?.abort();window.removeEventListener('focus',focused);document.removeEventListener('visibilitychange',visible);};
+    window.addEventListener('online',online);window.addEventListener('focus',focused);document.addEventListener('visibilitychange',visible);
+    return()=>{disposed=true;clearTimeout(timer);clearTimeout(rollover);controller?.abort();window.removeEventListener('online',online);window.removeEventListener('focus',focused);document.removeEventListener('visibilitychange',visible);};
   },[]);
   const rows=now===null?[]:dutyFreeDatedPresentation(snapshot,now);
   const stored=rows.filter(row=>now!==null&&row.serviceDateKst<=kstExchangeDate(now)!).at(-1);

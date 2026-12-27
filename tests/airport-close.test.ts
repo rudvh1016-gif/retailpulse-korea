@@ -415,6 +415,13 @@ test('T2 launch windows count complete KST days, retain the baseline and weight 
  const hour=db.prepare("INSERT INTO airport_passenger_forecast VALUES ('departure',1,?,'T2',?,?,?)");
  for(let i=0;i<33;i++){
   const date=shiftKstDay('2026-12-01',i),profile=flightDay(date);
+  // One day has a third departure with no known gate. Keep both confirmed routes.
+  profile.zones!.T2!.integrated=profile.zones!.T2!.routes;
+  if(i===20){
+   profile.T2.sides[3]++;
+   profile.T2.total++;
+   profile.T2.hours[23]++;
+  }
   const n=i<16?10:i<31?20:40;
   add.run(date,JSON.stringify({profile}),date);
   for(let h=0;h<24;h++){
@@ -429,7 +436,10 @@ test('T2 launch windows count complete KST days, retain the baseline and weight 
  assert.equal(first?.windows[0]?.days,1);
  const result=await readIntegration(client,'2026-12-22');
  assert.equal(result?.day,'2026-12-21');
- assert.deepEqual(result?.windows.map(w=>[w?.total,w?.days]),[[10,5],[32,16]]);
+ assert.deepEqual(result?.windows.map(w=>[w?.total,w?.days]),[[11,5],[32,16]]);
+ assert.ok(result?.cohort);
+ assert.equal(result?.unverifiedGates,1);
+ assert.equal(Object.values(result!.windows[0]!.routes).flat().reduce((a,b)=>a+b,0),10);
  assert.deepEqual(result?.forecast.days.map(d=>d.T2?.[0]),[120,60]);
  const next=await readIntegration(client,'2027-01-02');
  assert.equal(next?.windows[0]?.days,16);
@@ -443,7 +453,7 @@ test('T2 launch windows count complete KST days, retain the baseline and weight 
  const monthlyRollups={version:AIRPORT_MONTH_VERSION,sidesVersion:profile.sidesVersion,destinationsVersion:profile.zoneVersion,
   months:[{month:'2026-12',from:'2026-12-01',through:'2026-12-21',eligibleDays:21,excludedDays:[],
    includedDays:Array.from({length:21},(_,i)=>shiftKstDay('2026-12-01',i)),
-   scopes:{T2:{total:42,sides:{EAST:21,WEST:0,CENTER:21},destinationSides:{CN:{EAST:21,WEST:0,CENTER:21}}}}}]};
+   scopes:{T2:{total:43,sides:{EAST:21,WEST:0,CENTER:21,UNVERIFIED:1},destinationSides:{CN:{EAST:21,WEST:0,CENTER:21}}}}}]};
  const update=db.prepare('UPDATE airport_daily_composition SET payload=? WHERE day=?');
  update.run(JSON.stringify({profile,monthlyRollups}),profile.day);
  const restored=await readIntegration(client,'2026-12-22');

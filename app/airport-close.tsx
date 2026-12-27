@@ -23,6 +23,8 @@ import {comparisonState,observeIntegration} from '../lib/close-exposure';
 import type {FeatureAction} from '../lib/feature-catalog';
 import {trackAction,trackFeature} from '../lib/personal-analytics';
 import {useAnalyticsConsent} from './analytics-consent';
+import {checkedHours} from '../lib/airport-panel-health.mjs';
+import {recoverPanel} from '../lib/recover-panel';
 import { InkStar } from './ink-star';
 import { tracking } from '../lib/close-zones';
 import {readStoredJson} from '../lib/read-stored-json';
@@ -99,6 +101,11 @@ function useBrief(today: string, open: boolean) {
     window.addEventListener('pageshow', wake);
     window.addEventListener('online', wake);
     const clock = closeClock(new Date().toISOString());
+    function afterFailure(){
+      const first=checkedOnce.current!==day;
+      checkedOnce.current=day;
+      schedule(Math.min(first?32000:300000,Math.max(100,clock.next-Date.now()+100)));
+    }
     const remaining = clock.next - Date.now() + 100;
     queueMicrotask(() => {
       if (signal.aborted) return;
@@ -119,7 +126,7 @@ function useBrief(today: string, open: boolean) {
       const timeout = window.setTimeout(() => {
         controller.abort();
         setFailed(true);
-        schedule(Math.min(900000, remaining));
+        afterFailure();
       }, 12000);
       signal.addEventListener('abort', () => window.clearTimeout(timeout), { once: true });
       const cached=version===0 && lastBrief?.value.day===day && lastBrief.expires>Date.now()?lastBrief.value:null;
@@ -134,7 +141,7 @@ function useBrief(today: string, open: boolean) {
           const complete = result.days.every(settledCloseDay);
           // One quick recovery just after the 30s partial cache expires, then
           // return to the normal interval. Never poll when the tab is hidden.
-          const missing=!result.days[0].flights&&!result.days[0].assigned;
+          const missing=!result.days.slice(0,2).every(settledCloseDay);
           const recheck=missing&&checkedOnce.current!==day;
           checkedOnce.current=missing?day:'';
           setData(result);
@@ -144,7 +151,7 @@ function useBrief(today: string, open: boolean) {
         .catch(() => {
           if (!signal.aborted) {
             setFailed(true);
-            schedule(Math.min(900000, remaining));
+            afterFailure();
           }
         })
         .finally(() => window.clearTimeout(timeout));
@@ -163,34 +170,28 @@ function useBrief(today: string, open: boolean) {
     if (!needsHours) return;
     const key=day+'/'+hoursVersion+'/'+version;
     if(recentHours.current.key===key&&recentHours.current.expires>Date.now())return;
-    const controller = new AbortController();
-    queueMicrotask(() => {
-      if (!controller.signal.aborted) {
+    let retry=false;
+    return recoverPanel(async signal=>{
+      try{
+        let result=await load<Forecast>(endpoint+'?view=hours',day,signal,retry);
+        if(signal.aborted)return true;
+        const days=checkedHours(result);
+        if(!days)throw Error('INVALID_HOURS');
+        result={...result,days};
+        const complete=result.days.every(d=>d.T1&&d.T2);
+        setPax(prev=>{
+          if(prev?.day!==day||complete)return result;
+          // Only fill same-date gaps. Do not mix dates or replace a verified terminal with null.
+          return {...result,days:result.days.map((d,i)=>({T1:d.T1??prev.days[i].T1,T2:d.T2??prev.days[i].T2}))};
+        });
         setPaxFailed(false);
-      }
+        if(complete)recentHours.current={key,expires:Date.now()+60000};
+        return complete;
+      }catch(error){
+        if(!signal.aborted)setPaxFailed(true);
+        throw error;
+      }finally{retry=true;}
     });
-    const timeout = window.setTimeout(() => {
-      controller.abort();
-      setPaxFailed(true);
-    }, 12000);
-    controller.signal.addEventListener('abort', () => window.clearTimeout(timeout), { once: true });
-    load<Forecast>(endpoint + '?view=hours', day, controller.signal)
-      .then((result) => {
-        if (!controller.signal.aborted){
-          setPax(result);
-          if(result.days.every(d=>d.T1&&d.T2))recentHours.current={key,expires:Date.now()+60000};
-        }
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) {
-          setPaxFailed(true);
-        }
-      })
-      .finally(() => window.clearTimeout(timeout));
-    return () => {
-      controller.abort();
-      window.clearTimeout(timeout);
-    };
   }, [needsHours, day, hoursVersion, version]);
   return { data: active, pax: pax?.day === day ? pax : null, failed, paxFailed, reload, retryHours };
 }
@@ -354,51 +355,67 @@ function useMonths(today:string,month:string|null,prepared?:CloseMonth){
   const force=requested.current===key;
   requested.current='';
   if(!force&&recent.current.key===key&&recent.current.expires>Date.now())return;
-  const ac=new AbortController();
-  const active=()=>!ac.signal.aborted;
+  // Each endpoint owns its retries. A failed passenger read never repeats the month query.
+  function watch<T>(read:()=>Promise<T>,apply:(data:T)=>boolean,fail:(key:string)=>void){
+   return recoverPanel(async signal=>{
+    try{
+     const data=await read();
+     return signal.aborted||apply(data);
+    }catch(error){
+     if(!signal.aborted)fail(key);
+     throw error;
+    }
+   });
+  }
   if(month==='integration'){
    const end=shiftKstDay(today,-1);
    const started=intent.current;
    intent.current=null;
-   const task=!force&&started?.path===integrationPath&&started.expires>Date.now()?started.task:reportRead<IntegrationReply>(integrationPath,today,force);
-   void task
-    .then(data=>{
-     if(data.day!==end||data.windows?.length!==2||data.forecast?.day!==end||data.forecast.days?.length!==2)throw Error();
-     if(!active())return;
-     setReview(data);
-     setFailed('');
-     recent.current={key,expires:data.windows.every(Boolean)&&data.forecast.days.every(d=>d.T2)?Date.now()+60000:0};
-    }).catch(()=>{if(active())setFailed(key)});
-   return ()=>ac.abort();
+   let primed=!force&&started?.path===integrationPath&&started.expires>Date.now()?started.task:null;
+   return watch(()=>{
+    const task=primed??reportRead<IntegrationReply>(integrationPath,today,force);
+    primed=null;
+    return task;
+   },data=>{
+    if(data.day!==end||data.windows?.length!==2||data.forecast?.day!==end||data.forecast.days?.length!==2)throw Error();
+    const days:Forecast["days"]=checkedHours(data.forecast,true)??[{T1:null,T2:null},{T1:null,T2:null}];
+    setReview({...data,forecast:{...data.forecast,days}});
+    setFailed('');
+    const ready=data.windows.every(Boolean)&&days.every(d=>d.T2);
+    recent.current={key,expires:ready?Date.now()+60000:0};
+    return ready;
+   },setFailed);
   }
   const pair=closePair(today,month);
   if(!pair)return;
   const [end]=pair;
+  const stops:Array<()=>void>=[];
   if(force||freshHours.current.key!==key||freshHours.current.expires<=Date.now()){
-   void reportRead<Forecast>(endpoint+'?view=month-hours&month='+month+'&end='+end,today,force)
-    .then(data=>{
-     if(data.day!==end||data.days?.length!==2)throw Error();
-     if(!active())return;
-     setForecast(data);
-     setHoursFailed('');
-     freshHours.current={key,expires:data.days.every(d=>d.T1&&d.T2)?Date.now()+60000:0};
-    }).catch(()=>{if(active())setHoursFailed(key)});
+   stops.push(watch(()=>reportRead<Forecast>(endpoint+'?view=month-hours&month='+month+'&end='+end,today,force),data=>{
+    const days:Forecast["days"]|null=checkedHours(data,true);
+    if(data.day!==end||!days)throw Error();
+    setForecast({...data,days});
+    setHoursFailed('');
+    const ready=days.every(d=>d.T1&&d.T2);
+    freshHours.current={key,expires:ready?Date.now()+60000:0};
+    return ready;
+   },setHoursFailed));
   }
   if(force||freshMonth.current.key!==key||freshMonth.current.expires<=Date.now()){
    const complete=(r:CloseMonth|MonthReply)=>pair.every(date=>completeMonth(r.data?.months?.find(m=>m.month===date.slice(0,7)),date));
    const cached=home.current;
    const useHome=!force&&cached&&cached.expires>Date.now()&&cached.value.month===month&&complete(cached.value);
-   const request=useHome?Promise.resolve({...cached.value,months:cached.value.months??[],data:cached.value.data??undefined,calculatedAt:cached.value.calculatedAt??undefined})
-    :reportRead<MonthReply>('/api/live/airport-months?month='+month,today,force);
-   void request.then(r=>{
+   stops.push(watch<MonthReply>(()=>useHome?Promise.resolve({...cached.value,months:cached.value.months??[],data:cached.value.data??undefined,calculatedAt:cached.value.calculatedAt??undefined})
+    :reportRead<MonthReply>('/api/live/airport-months?month='+month,today,force),r=>{
     if(r.month!==month)throw Error();
-    if(!active())return;
     set({...r,forDay:today});
     setFailed('');
-    freshMonth.current={key,expires:complete(r)?(useHome?cached.expires:Date.now()+60000):0};
-   }).catch(()=>{if(active())setFailed(key)});
+    const ready=complete(r);
+    freshMonth.current={key,expires:ready?(useHome?cached.expires:Date.now()+60000):0};
+    return ready;
+   },setFailed));
   }
-  return ()=>ac.abort();
+  return ()=>stops.forEach(stop=>stop());
  },[month,key,today,attempt,integrationPath]);
  return {startIntegration,review:month==='integration'&&review?.day===shiftKstDay(today,-1)?review:undefined,forecast,hoursFailed:hoursFailed===key,reply:reply?.month===month&&reply.forDay===today?reply:undefined,available:reply?.months??[],error:failed===key,retry:()=>{requested.current=key;setFailed('');setHoursFailed('');retry(n=>n+1)}};
 }
@@ -475,7 +492,8 @@ export function AirportClose({scope,today,prepared}:{scope:CloseScope;today:stri
  const canReport=!loading&&(!!stats||!!metrics.length||hours?.total.now!=null);
  const asOf=daily?undefined:integration?month.review?.asOf:month.reply?.calculatedAt??month.reply?.lastPreparedAt;
  const reference=integration?before+' 대비':daily?shortDate(shiftKstDay(day,-1))+' 대비':monthLabel(today,previousFlightMonth(period))+' 대비';
- const omitted=daily&&ready?gateExclusion(ready.days,scopeTab):'';
+ const omitted=daily&&ready?gateExclusion(ready.days,scopeTab):
+  integration&&month.review?.unverifiedGates?'두 기간 탑승구 미확인\u00a0'+count(month.review.unverifiedGates)+'편':'';
  const scopeNote='중앙은 양쪽에 포함'+(scopeTab==='T2'?'':' · T1 구역은 본관 기준')+(omitted?' · '+omitted+' 구역 비교에서만 제외':'');
  const caption=integration?'T2 대한항공·아시아나 통합 변화':daily?longDate(day):periodTitle+' · 일평균';
  const detail=stats&&report?reportDetail(stats):null;
@@ -589,7 +607,7 @@ export function AirportClose({scope,today,prepared}:{scope:CloseScope;today:stri
      </>}
      {stats&&integration&&<section className="kr-card kr-cohort"><strong>대한항공·아시아나 운항편</strong><small>통합 전 대비 일평균 증감</small>
       {cohort.split('\n').map((line,i)=><p key={i}>{line.replace(/([\p{Script=Hangul}·]+) (△ )?([+\d.]+편)/gu,(_,name,sign,n)=>name+'\u00a0'+(sign?'△\u00a0':'')+n)}</p>)}</section>}
-     {stats&&!passengers&&<p className="kr-fine">{integration&&<>출발편과 여객은 T2 전체 기준이에요. 기간 차이가 통합 효과만을 뜻하지는 않아요.<br/></>}{scopeNote}{!daily&&' · 구역이나 목적지 미확인 편 제외'}</p>}
+     {stats&&!passengers&&<p className="kr-fine">{integration&&<>출발편과 여객은 T2 전체 기준이에요. 기간 차이가 통합 효과만을 뜻하지는 않아요.<br/></>}{scopeNote}{!daily&&!omitted&&' · 구역이나 목적지 미확인 편 제외'}</p>}
      </div>
     </div>
     {!passengers&&<button disabled={!canReport} className="kr-cta" onClick={()=>{if(report)void copy();else{trackAction('close_text');if(integration)trackAction('t2_text');setView('report')}}}>{report?copied===text?'복사했어요':expanded&&hours?.total.now!=null?'6개 구간 포함해 복사':'보고 문구 복사':'보고 문구 보기'}{!report&&<GlanceIcon name="right" size={18}/>}</button>}

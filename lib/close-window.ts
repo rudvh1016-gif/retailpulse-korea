@@ -8,7 +8,7 @@ import type {Matrix} from './close-zones';
 import destinations from '../config/airport-destinations.v1.json' with {type:'json'};
 
 export type WindowData={total:number;days:number;area:number[];routes:Matrix};
-export type IntegrationReply={day:string;windows:(WindowData|null)[];forecast:Forecast;cohort:string|null;asOf?:string};
+export type IntegrationReply={unverifiedGates?:number;day:string;windows:(WindowData|null)[];forecast:Forecast;cohort:string|null;asOf?:string};
 export function integrationDates(today:string){
  const end=shiftKstDay(today,-1);
  if(!tracking(end))return null;
