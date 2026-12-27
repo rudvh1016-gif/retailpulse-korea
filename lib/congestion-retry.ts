@@ -261,9 +261,9 @@ export function weatherAttemptLimit(source: string, attempt: number): 1 | 2 | 3 
  * Read typed results before printing, never infer success from a log or old data.
  */
 export const DAILY_RECOVERY_SOURCES = [
-  'airport_enrichment', 'airport_facilities', 'airport_scheduled', 'airport_monthly_stats',
+  'airport_enrichment', 'airport_facilities', 'airport_scheduled', 'subway_ridership', 'airport_monthly_stats',
 ] as const;
-// A shared provider outage can affect every airport dataset on one runner.
+// A runner can lose connectivity to both airport and Seoul providers.
 // Never relay arbitrary source names, successful writes or mixed failures.
 export function dailyAirportRecovery(rows:readonly (ResultLine & {
   records:number; executionUncertain?:boolean; transientFetchFailure?:boolean;
@@ -281,6 +281,8 @@ export function dailyAirportRecovery(rows:readonly (ResultLine & {
     // immediate scan would compete with its rolling budget and midnight reserve.
     if (row.source === 'airport_recent' && row.transientFetchFailure) continue;
     if (!allow.includes(row.source)) return '';
+    // Only restart Seoul on its first station request, before any batch progress.
+    if (row.source === 'subway_ridership' && row.providerRequests !== 1) return '';
     if (row.source === 'airport_monthly_stats') {
       const parts=row.detail?.split(' || ')??[];
       if(parts.length!==2||!['ROUTE_COUNTRY_PASSENGERS','TIME_BAND_PASSENGERS'].every(name=>
