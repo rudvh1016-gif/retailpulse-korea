@@ -7,7 +7,7 @@ export const scopes = ['all', 'T1', 'T2'] as const;
 export type CloseScope = (typeof scopes)[number];
 export type Building = Exclude<CloseScope, 'all'>;
 type Count = number | null;
-export type Flights = { total: number; countries: Record<string, number> | null; east: Count; west: Count; zones?: Zones };
+export type Flights = { total: number; countries: Record<string, number> | null; east: Count; west: Count; zones?: Zones; unverifiedGates?: number };
 export type Pair<T> = Record<Building, T | null>;
 export type CloseDay = {
   day: string;
@@ -51,6 +51,14 @@ export function closeClock(iso: string) {
 }
 // Assigned-only reports are stable when both terminal matrices are verified.
 // The legacy whole-airport total still stays null if a terminal is unknown.
+export function gateExclusion(days: CloseDay[], scope: CloseScope) {
+  return days.slice(0, 2).flatMap(d => {
+    const pair = d.flights ?? d.assigned?.flights;
+    const n = (['T1','T2'] as const).reduce((sum,key) =>
+      sum + (scope === 'all' || scope === key ? pair?.[key]?.unverifiedGates ?? 0 : 0), 0);
+    return n ? [shortDate(d.day) + ' 탑승구 미확인\u00a0' + n + '편'] : [];
+  }).join(' · ');
+}
 export function settledCloseDay(day:CloseDay){
   const pair=day.flights??day.assigned?.flights;
   return (['T1','T2'] as const).every(key=>{

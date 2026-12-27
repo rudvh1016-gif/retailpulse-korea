@@ -8,7 +8,7 @@ import {
   flightLines,
   longDate,
   scopes,
-  shortDate,
+  gateExclusion, shortDate,
   type Brief,
   type Forecast,
   type CloseScope,
@@ -440,7 +440,7 @@ export function AirportClose({scope,today,prepared}:{scope:CloseScope;today:stri
  const ready=data&&!data.waiting&&data.days.length===3?{...data,days:data.days.map(d=>
   !d.flights&&d.assigned?{...d,flights:d.assigned.flights}:d)}:null;
  const excluded=ready?.days.slice(0,2).flatMap(d=>d.assigned?[shortDate(d.day)+' 미배정 '+count(d.assigned.excluded)+'편 제외']:[]).join(' · ');
- const route=ready?topRoute(ready.days,scope):null;
+ const route=ready&&!gateExclusion(ready.days,scope)?topRoute(ready.days,scope):null;
  const home=ready?flightLines(ready,scope):null;
  const emptyDay=ready&&!ready.days[0].flights?ready.days[0]:null;
  const lastRead=lastCollection(emptyDay?.retrievedAt);
@@ -475,7 +475,8 @@ export function AirportClose({scope,today,prepared}:{scope:CloseScope;today:stri
  const canReport=!loading&&(!!stats||!!metrics.length||hours?.total.now!=null);
  const asOf=daily?undefined:integration?month.review?.asOf:month.reply?.calculatedAt??month.reply?.lastPreparedAt;
  const reference=integration?before+' 대비':daily?shortDate(shiftKstDay(day,-1))+' 대비':monthLabel(today,previousFlightMonth(period))+' 대비';
- const scopeNote='중앙은 양쪽에 포함'+(scopeTab==='T2'?'':' · T1 구역은 본관 기준');
+ const omitted=daily&&ready?gateExclusion(ready.days,scopeTab):'';
+ const scopeNote='중앙은 양쪽에 포함'+(scopeTab==='T2'?'':' · T1 구역은 본관 기준')+(omitted?' · '+omitted+' 구역 비교에서만 제외':'');
  const caption=integration?'T2 대한항공·아시아나 통합 변화':daily?longDate(day):periodTitle+' · 일평균';
  const detail=stats&&report?reportDetail(stats):null;
  const lines=stats&&detail?closeText(stats,caption+' · '+(integration?afterName+' '+after+' 일평균':label(tab))+' · '+reference,!daily,detail,scopeNote):[];

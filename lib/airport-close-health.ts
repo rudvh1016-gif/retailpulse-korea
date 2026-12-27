@@ -10,8 +10,9 @@ export function airportCloseHealth(now: Date, records: ReadonlyMap<string, {payl
     const result = closeDayFromPayload(date, records.get(date)?.payload);
     const pair = result.flights ?? result.assigned?.flights;
     const T1 = pair?.T1?.total ?? null, T2 = pair?.T2?.total ?? null;
-    const issue = result.issue ?? (!settledCloseDay(result) ? 'partial' : result.assigned ? 'assigned_only' : null);
-    return { day: date, issue, T1, T2, excluded: result.assigned?.excluded ?? null };
+    const unverifiedGates=(pair?.T1?.unverifiedGates??0)+(pair?.T2?.unverifiedGates??0);
+    const issue = result.issue ?? (!settledCloseDay(result) ? 'partial' : result.assigned ? 'assigned_only' : unverifiedGates ? 'gate_partial' : null);
+    return { day: date, issue, ...(unverifiedGates?{unverifiedGates}:{}), T1, T2, excluded: result.assigned?.excluded ?? null };
   });
   const status = checks.slice(0, 2).some(check => check.T1 === null || check.T2 === null)
     ? 'UNAVAILABLE' : checks.some(check => check.issue) ? 'REDUCED' : 'READY';

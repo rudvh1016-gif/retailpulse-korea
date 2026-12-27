@@ -55,7 +55,10 @@ export function checkClose(report, today) {
     const row = report.days.find(r=>r?.day===day);
     const pair = row?.flights ?? (positive(row?.assigned?.excluded) ? row.assigned.flights : null);
     for (const key of ['T1','T2']) {
-      if (!positive(pair?.[key]?.total)) errors.push(day+'_'+key+'_CLOSE');
+      const row=pair?.[key];
+      if (!positive(row?.total)) errors.push(day+'_'+key+'_CLOSE');
+      else if (![row.east,row.west].every(n=>Number.isInteger(n)&&n>=0) ||
+               !Object.keys(row.zones?.routes??{}).length) errors.push(day+'_'+key+'_ZONES');
     }
   }
   return errors;

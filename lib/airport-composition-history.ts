@@ -83,7 +83,7 @@ export async function collectAirportComposition(db:D1Database,now=new Date()) {
   // Only the scheduled and one-shot collectors should annotate a GitHub run.
   const collectionRun=process.env.RPK_PRODUCTION_SOURCES||process.env.RPK_ONESHOT_SOURCES;
   if(collectionRun&&(close.status==='UNAVAILABLE'||close.status==='REDUCED')){
-    const issues=close.checks.filter(c=>c.issue).map(c=>c.day+' '+c.issue+(c.excluded?' ('+c.excluded+' unassigned)':''));
+    const issues=close.checks.filter(c=>c.issue).map(c=>c.day+' '+c.issue+(c.unverifiedGates?' ('+c.unverifiedGates+' unverified gates)':'')+(c.excluded?' ('+c.excluded+' unassigned)':''));
     console.warn('::warning title=Airport close '+close.status+'::'+issues.join(', '));
   }
   return {status:'SUCCESS',records:written+monthly.records,monthly,close};

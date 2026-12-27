@@ -21,17 +21,19 @@ function terminal(p: DayProfile, building: Building): Flights {
       ? Object.fromEntries(counts.map((x) => [x.country, x.value!]))
       : null;
   const sides = area.sides;
+  const zones = checkedZones(p, building, true);
   const known =
     p.sidesVersion === AIRPORT_SIDES_VERSION &&
     Array.isArray(sides) &&
     sides.length === 4 &&
     sides.every(valid) &&
     sum(sides) === area.total &&
-    sides[3] === 0;
+    (sides[3] === 0 || !!zones);
   return {
     total: area.total + (building === 'T1' ? p.CONCOURSE.total : 0),
     countries,
-    ...(known?{zones:checkedZones(p,building)}:{}),
+    ...(zones ? {zones} : {}),
+    ...(known && sides[3] ? {unverifiedGates:sides[3]} : {}),
     east: known ? sides[0] + sides[2] : null,
     west: known ? sides[1] + sides[2] : null,
   };
@@ -202,10 +204,11 @@ export function createCloseReader() {
   };
 }
 
-function checkedZones(p:DayProfile,key:Building):Zones|undefined{
+function checkedZones(p:DayProfile,key:Building,allowPartial=false):Zones|undefined{
  const zone=p.zones?.[key],area=p[key];
  if(!zone||p.zoneVersion!==DESTINATIONS_VERSION||p.sidesVersion!==AIRPORT_SIDES_VERSION||
-    !area?.total||area.sides?.length!==4||area.sides[3]!==0||sum(area.sides)!==area.total)return;
+    !area?.total||!Array.isArray(area.sides)||area.sides.length!==4||!area.sides.every(valid)||
+    area.sides[3]>=area.total||(!allowPartial&&area.sides[3]!==0)||sum(area.sides)!==area.total)return;
  function validMatrix(matrix:Matrix,all?:Matrix){
   if(!matrix||typeof matrix!=='object'||Array.isArray(matrix))return false;
   const totals=[0,0,0];

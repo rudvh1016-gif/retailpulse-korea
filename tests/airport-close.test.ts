@@ -563,3 +563,34 @@ test('Siem Reap Angkor at the concourse must not blank both terminal country com
  assert.equal(result.flights.T2.countries?.JP,1);
  assert.equal(result.flights.T1.total,3);
 });
+import {gateExclusion} from '../lib/airport-close';
+import {airportCloseHealth} from '../lib/airport-close-health';
+
+test('missing gates keep totals and verified routes in both terminals and in all',()=>{
+ const build=(date:string,missing:boolean,allMissing=false)=>{
+  const rows=['T1','T1','CONCOURSE','T2','T2'].map((terminal,i)=>({
+    physicalFlightId:String(i),terminal,airportCode:'NRT',
+    gate:allMissing&&i!==2||missing&&(i===1||i===4)?null:['9','27','107','274','250'][i],
+    scheduledAt:date+'T08:00:00+09:00',retrievedAt:date+'T09:00:00+09:00',status:'scheduled'
+  }));
+  return JSON.stringify({profile:dailyFlightProfile(rows,date,true)});
+ };
+ const records=new Map(keys.map((date,i)=>[date,{payload:build(date,i===0)}]));
+ const days=keys.map(date=>closeDayFromPayload(date,records.get(date)!.payload));
+ for(const scope of ['all','T1','T2'] as const){
+  const window=dayWindow(days[0],scope);
+  assert.equal(window?.total,scope==='all'?5:scope==='T1'?3:2);
+  const verified=scope==='all'?2:1;
+  assert.equal(window?.routes.JP.reduce((a,b)=>a+b,0),verified);
+  assert.equal(gateExclusion(days,scope),'10/01 탑승구 미확인\u00a0'+verified+'편');
+  assert.equal(gateExclusion(days.slice(1),scope),'');
+ }
+ const health=airportCloseHealth(new Date('2026-10-02T03:00:00+09:00'),records);
+ assert.equal(health.status,'REDUCED');
+ assert.equal(health.checks[0].issue,'gate_partial');
+ assert.equal(health.checks[0].unverifiedGates,2);
+ const unknown=closeDayFromPayload(day,build(day,true,true));
+ assert.equal(unknown.flights?.T2?.total,2);
+ assert.equal(unknown.flights?.T2?.east,null);
+ assert.equal(dayWindow(unknown,'all'),null);
+});
