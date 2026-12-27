@@ -1,5 +1,6 @@
 'use client';
-import {useEffect,useRef,useState} from 'react';
+import {weatherReading, verifyWeather} from '../lib/airport-weather-reading.mjs';
+import {useEffect,useState} from 'react';
 import type { Lang } from './retailpulse-data';
 import type {AirportMetarSnapshot} from '../lib/airport-metar-store';
 // Styles are supplied by the existing global CSS, so Node renderers can import this component.
@@ -29,60 +30,84 @@ function clock(value:string|null,lang:Lang){return value&&Number.isFinite(Date.p
 export function AirportWeather({ lang, compact=false }: { lang: Lang; compact?: boolean }) {
   const [snapshot,setSnapshot]=useState<AirportMetarSnapshot|null>(null);
   const [loading,setLoading]=useState(true),[now,setNow]=useState(0);
-  const receipt=useRef<{at:number;monotonic:number}|null>(null);
   useEffect(()=>{
-    const controller=new AbortController();let active=true;
-    const timeout=setTimeout(()=>controller.abort(),8000);
-    fetch('/api/airport/weather',{signal:controller.signal}).then(async response=>{
-      if(!response.ok)throw Error('READ_FAILED');const body=await response.json();
-      if(body.mode!=='airport-metar'||body.station!=='RKSI'||body.sourceId!=='KMA_RKSI_METAR'||!Number.isFinite(Date.parse(body.generatedAt)))throw Error('UNVERIFIED_RESPONSE');
-      const sourceUrl=new URL(body.sourceUrl);
-      if(sourceUrl.protocol!=='https:'||sourceUrl.username||sourceUrl.password)throw Error('UNVERIFIED_SOURCE');
-      const observation=body.observation;
-      const units:Record<string,string[]>={airTemperature:['Cel'],dewpointTemperature:['Cel'],qnh:['hPa'],meanWindDirection:['deg'],meanWindSpeed:['[kn_i]','m/s'],windGustSpeed:['[kn_i]','m/s'],prevailingVisibility:['m']};
-      if(observation!=null&&(observation.station!=='RKSI'||observation.measurementScope!=='GROUND_OBSERVATION'
-        ||typeof observation.observedAt!=='string'||!Number.isFinite(Date.parse(observation.observedAt))
-        ||!observation.measurements||typeof observation.measurements!=='object'
-        ||Object.entries(observation.measurements).some(([field,reading])=>{
-          const value=reading as {value?:unknown;unit?:unknown};return !value||typeof value.value!=='number'||!Number.isFinite(value.value)||!units[field]?.includes(String(value.unit));
-        })))throw Error('UNVERIFIED_OBSERVATION');
-      if(active){receipt.current={at:Date.parse(body.generatedAt),monotonic:performance.now()};setSnapshot(body);setNow(receipt.current.at);}
-    }).catch(()=>{if(active)setSnapshot(null);}).finally(()=>{clearTimeout(timeout);if(active)setLoading(false);});
-    const tick=setInterval(()=>{if(document.visibilityState==='visible'&&receipt.current)setNow(receipt.current.at+performance.now()-receipt.current.monotonic);},60000);
-    return()=>{active=false;controller.abort();clearTimeout(timeout);clearInterval(tick);};
+    let active=true, busy=false, failures=0, lastRead=-Infinity;
+    let controller:AbortController, timer:ReturnType<typeof setTimeout>;
+    let saved:AirportMetarSnapshot|null=null, offset=0;
+    const clockNow=()=>Date.now()+offset;
+    const refresh=async()=>{
+      if(!active||busy||document.hidden)return;
+      busy=true;
+      lastRead=Date.now();
+      clearTimeout(timer);
+      controller=new AbortController();
+      const timeout=setTimeout(()=>controller.abort(),8000);
+      try {
+        const response=await fetch('/api/airport/weather',{signal:controller.signal,cache:'no-store'});
+        if(!response.ok)throw Error('READ_FAILED');const body=await response.json();
+        verifyWeather(body);
+        const at=Date.parse(body.generatedAt);
+        if(!active)return;
+        offset=at-Date.now();
+        const reading=weatherReading(body,at);
+        if(!reading||reading.kind==='previous')failures++;
+        else failures=0;
+        if(reading||!weatherReading(saved,at)){
+          saved=body;
+          setSnapshot(body);
+        }
+      }catch{failures++;}
+      finally{
+        clearTimeout(timeout);
+        busy=false;
+        if(active){
+          const time=clockNow(), value=weatherReading(saved,time);
+          setNow(time);
+          setLoading(false);
+          const delay=failures===1?5000:failures===2?30000:failures?300000:1800000;
+          const boundary=Math.min(value?.until??Infinity,Math.floor(time/3600000+1)*3600000);
+          timer=setTimeout(resume,Math.min(delay,boundary-time+1000));
+        }
+      }
+    };
+    function resume(){
+      if(document.hidden||!active||busy)return;
+      setNow(clockNow());
+      clearTimeout(timer);
+      const wait=5000-(Date.now()-lastRead);
+      if(wait>0)timer=setTimeout(refresh,wait);
+      else void refresh();
+    }
+    void refresh();
+    document.addEventListener('visibilitychange',resume);
+    window.addEventListener('online',resume);
+    return()=>{
+      active=false;controller?.abort();clearTimeout(timer);
+      document.removeEventListener('visibilitychange',resume);
+      window.removeEventListener('online',resume);
+    };
   },[]);
-  useEffect(()=>{
-    const observedAt=snapshot?.observation?.observedAt;if(!observedAt)return;
-    const received=receipt.current;if(!received)return;
-    const remaining=Date.parse(observedAt)+90*60000-received.at-(performance.now()-received.monotonic);
-    const expiry=setTimeout(()=>setNow(received.at+performance.now()-received.monotonic),Math.max(0,remaining)+1);
-    return()=>clearTimeout(expiry);
-  },[snapshot]);
   const t=copy[lang],observation=snapshot?.observation;
   const current=snapshot?.status==='CURRENT'&&observation&&now<Date.parse(observation.observedAt)+90*60000;
   const state=loading?'LOADING':observation?current?'CURRENT':'STALE':'UNAVAILABLE';
   const number=(value:number|undefined)=>typeof value==='number'&&Number.isFinite(value)?value.toLocaleString(locales[lang],{maximumFractionDigits:3}):'—';
   const wind=observation?.measurements.meanWindSpeed,temp=observation?.measurements.airTemperature;
   if(compact){
-    const outlook=(snapshot as (AirportMetarSnapshot & {forecast?:{condition:string;temperature:number;issuedAt:string;targetAt:string}})|null)?.forecast;
-    const hour=Date.parse(outlook?.targetAt??''),issued=Date.parse(outlook?.issuedAt??'');
-    const observed=current&&temp&&Math.abs(temp.value)<=100&&Date.parse(observation.observedAt)<=now&&
-      new Date(Date.parse(observation.observedAt)+9*3600000).toISOString().slice(0,10)===new Date(now+9*3600000).toISOString().slice(0,10);
-    const projected=!observed&&outlook&&Number.isFinite(outlook.temperature)&&Math.abs(outlook.temperature)<=60
-      &&hour<=now&&now<hour+3600000&&issued<=now&&now-issued<12*3600000;
-    const condition=observed?observation.condition:projected?outlook.condition:undefined;
-    const reading=observed?temp.value:projected?outlook.temperature:null;
-    const display=reading===null?'—°C':(Math.round(reading*10)/10).toLocaleString('ko-KR')+'°C';
+    const point=weatherReading(snapshot,now);
+    const observed=point?.kind==='observed',projected=point?.kind==='forecast';
+    const condition=point?.condition,reading=point?.value??null;
+    const display=reading===null?({ko:'확인 중',en:'Checking',zh:'确认中',ja:'確認中'}[lang]):(Math.round(reading*10)/10).toLocaleString('ko-KR')+'°C';
+    const time=point?new Date(point.at+9*3600000).toISOString().slice(11,16):'';
     const symbol=condition==='rain'?'rain':condition==='snow'?'snow':condition==='mixed'?'mixed':
       condition==='clear'?'clear':condition==='cloudy'?'cloudy':'unknown';
     const label={clear:'맑음',cloudy:'구름',rain:'비',snow:'눈',mixed:'비와 눈',unknown:''}[symbol];
-    const detail=observed?clock(observation.observedAt,lang)+' 관측':projected?clock(outlook.targetAt,lang)+' 예보':'관측 자료 확인 중';
+    const detail=point?time+(projected?' 예보':' 관측'):'관측 자료 확인 중';
     const caption=['인천공항 날씨',label,reading===null?'':display,detail,'항공기상청에서 보기 (새 창)'].filter(Boolean).join(' · ');
     return <a className="glance-weather-entry" href={airportPage} rel="noopener noreferrer" target="_blank"
       aria-label={caption} title={caption} data-testid={observed?'glance-weather':projected?'glance-forecast':undefined}
-      data-condition={symbol}>
-      <WeatherMark sky={symbol}/>
-      <b>{display}</b>{projected&&<small>예보</small>}
+      data-condition={symbol} data-weather={point?.kind??'missing'}>
+      {point?.kind!=='previous'&&<WeatherMark sky={symbol}/>}
+      <b>{display}</b>{projected&&<small>예보</small>}{point?.kind==='previous'&&<small>{time} 관측</small>}
       <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="1.7" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg>
     </a>;
   }
