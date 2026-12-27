@@ -69,6 +69,15 @@ test('daily shared outage uses one new runner, keeps healthy sources and rejects
    {...failed('airport_facilities'),detail:detail+'; provider requests 0'},failed('airport_scheduled'),
    success('subway_ridership'),{...failed('airport_monthly_stats'),detail:monthly}];
  assert.equal(dailyAirportRecovery(rows,1),'airport_enrichment,airport_facilities,airport_scheduled,airport_monthly_stats');
+ // Dec 27: the Seoul endpoint timed out on the same runner as all airport feeds.
+ const subway={...failed('subway_ridership'),providerRequests:1,detail:detail.replace('attempts=4','attempts=2')};
+ const outage=rows.map(r=>r.source===subway.source?subway:r);
+ assert.equal(dailyAirportRecovery(outage,1),'airport_enrichment,airport_facilities,airport_scheduled,subway_ridership,airport_monthly_stats');
+ assert.equal(dailyAirportRecovery([subway],1),'subway_ridership');
+ assert.equal(dailyAirportRecovery(outage,2),'');
+ for(const change of [{providerRequests:0},{providerRequests:2},{records:1},{detail:'failureClass=AUTH'},{detail:'failureClass=HTTP httpStatus=429'}]){
+   assert.equal(dailyAirportRecovery([{...subway,...change}],1),'');
+ }
  // The independent realtime owner, with its own cooldown and rolling budget,
  // handles transient A1 failures even when all five sources were offline.
  assert.equal(dailyAirportRecovery([rows[0]],1),'');
@@ -86,6 +95,9 @@ test('daily shared outage uses one new runner, keeps healthy sources and rejects
 });
 
 test('a missing daily source list never defaults to a second full departure scan',()=>{
+ const retry=readFileSync(new URL('../.github/workflows/collect-attempt.yml',import.meta.url),'utf8');
+ const key=retry.split('\n').find(line=>line.includes('SEOUL_OPEN_DATA_KEY:'));
+ assert.ok(key.includes("inputs.handoff_mode == 'daily' && inputs.attempt == 2 && contains(format(',{0},', inputs.sources), ',subway_ridership,')"));
  const flow=readFileSync(new URL('../.github/workflows/collect-production.yml',import.meta.url),'utf8');
  assert.ok(flow.includes("needs.collect.outputs.recovery_sources != ''"));
  assert.ok(flow.includes('sources: ${{ needs.collect.outputs.recovery_sources }}'));
