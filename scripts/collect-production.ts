@@ -243,3 +243,17 @@ if (requested.includes("seoul_realtime")) {
   try { console.log(JSON.stringify({context:"population_predictions",...await runPopulationPredictions(env.DB)})); }
   catch { console.error(JSON.stringify({context:"population_predictions",status:"ERROR",lastGoodPreserved:true})); process.exitCode=1; }
 }
+
+// Post-collection bookkeeping must never start another collection or mask a failure.
+if (mode === 'daily' && attempt === 1 && process.env.GITHUB_EVENT_NAME === 'schedule' &&
+    results.length === requested.length && results.every(r => r.status === 'SUCCESS') && !process.exitCode) {
+  try {
+    const {recheckAfterCollection} = await import('./recheck-daily');
+    const {accountUsage} = await import('./d1-maintenance');
+    const postCollectionRecheck = await recheckAfterCollection(env.DB, process.env, collectionNow.getTime(),
+      usage(), () => accountUsage(collectionNow.toISOString().slice(0,10), config));
+    console.log(JSON.stringify({postCollectionRecheck}));
+  } catch {
+    console.warn(JSON.stringify({postCollectionRecheck:{state:'UNVERIFIED'}}));
+  }
+}
