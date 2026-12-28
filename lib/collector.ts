@@ -2051,6 +2051,7 @@ export async function collectAirportCongestion(env: CollectorEnv, overflowOption
   const failures: string[] = [];
   const terminalCounts: string[] = [];
   const rowSkips: string[] = [];
+  const seen = new Set<string>();
   const overflowRows=overflow?[] as CanonicalAirportCongestion[]:null;
   let sourceCount:number|null=null;
   let lastRow: CanonicalAirportCongestion | undefined;
@@ -2073,8 +2074,11 @@ export async function collectAirportCongestion(env: CollectorEnv, overflowOption
       if (resultCode !== "00") throw new Error(`congestion_result_${String(resultCode ?? "missing")}`);
       if (!root.response?.body || root.response.body.items === undefined) throw new SourceFetchError("SCHEMA");
       const items = officialResponseItems(root.response.body.items);
-      if(overflowRows)sourceCount=a4DeclaredCount(root.response.body.totalCount);
+      sourceCount = a4DeclaredCount(root.response.body.totalCount);
       if (items.length === 0) throw new Error("congestion_no_data");
+      if (root.response.body.totalCount !== undefined && sourceCount !== items.length) {
+        rowSkips.push(`P01 incomplete count: received ${items.length}, declared ${sourceCount ?? "invalid"}`);
+      }
       terminalCounts.push(`${terminalId}:${items.length}`);
       const retrievedAt = nowIso();
       // As in A4-T2, one refused row (a gate whose count is not reported) is
@@ -2085,6 +2089,9 @@ export async function collectAirportCongestion(env: CollectorEnv, overflowOption
         let canonical: CanonicalAirportCongestion;
         try { canonical = await normalizeAirportCongestion(item, retrievedAt); }
         catch (error) { rowFailures.push(safeSourceFailureDetail(error)); continue; }
+        const key = `${canonical.zone}|${Date.parse(canonical.observedAt)}`;
+        if (seen.has(key)) { rowFailures.push("duplicate observation"); continue; }
+        seen.add(key);
         lastRow = canonical;
         overflowRows?.push(canonical);
         if (!env.DB) continue;
@@ -2150,12 +2157,14 @@ export async function collectAirportCongestionT2(env: CollectorEnv, overflowOpti
   if (!env.DATA_GO_KR_SERVICE_KEY) {
     await writeCollectorStatus(env.DB, sourceId, "NEEDS_KEY", "DATA_GO_KR_SERVICE_KEY is not configured");
     await writeSourceHealth(env.DB, sourceId, "MISSING", "DATA_GO_KR_SERVICE_KEY is not configured");
-    return { status: "NEEDS_KEY", records: 0 };
+    return { status: "NEEDS_KEY", records: 0, providerRequests: 0 };
   }
   const statements: D1PreparedStatement[] = [];
   const rowFailures: string[] = [];
   const overflowRows=overflow?[] as CanonicalAirportCongestion[]:null;
-  let declaredOverflowTotal:number|null=null,overflowCountConsistent=true;
+  let countConsistent = true;
+  const seen = new Set<string>();
+  let unverified = 0;
   let lastRow: CanonicalAirportCongestion | undefined;
   let written: D1WriteCounts = NO_D1_WRITES;
   let pagesFetched = 0;
@@ -2181,22 +2190,27 @@ export async function collectAirportCongestionT2(env: CollectorEnv, overflowOpti
         { pageNo: String(pageNo), numOfRows: String(A4_T2_PAGE_SIZE), type: "json" },
       );
       const payload = await fetchOfficialJson(url, {...boundedA4Policy(DATA_GO_KR_PAGED_POLICY, env, pageNo === 1),fetchImpl:countedFetch});
-      const root = payload as { response?: { header?: { resultCode?: string }; body?: { items?: unknown[] | { item?: unknown[] | unknown }; totalCount?: number } } };
+      const root = payload as { response?: { header?: { resultCode?: string }; body?: { items?: unknown[] | { item?: unknown[] | unknown }; totalCount?: unknown } } };
       const resultCode = root?.response?.header?.resultCode;
       if (resultCode !== "00") throw new Error(`congestion_t2_result_${String(resultCode ?? "missing")}`);
       if (!root.response?.body || root.response.body.items === undefined) throw new SourceFetchError("SCHEMA");
       const items = officialResponseItems(root.response.body.items);
       pagesFetched += 1;
-      if(overflowRows){
-       const declared=a4DeclaredCount(root.response.body.totalCount);
-       if(declared===null||pagesFetched>1&&declared!==declaredOverflowTotal)overflowCountConsistent=false;
-       if(pagesFetched===1)declaredOverflowTotal=declared;
-       if(declared!==null&&items.length!==Math.min(A4_T2_PAGE_SIZE,Math.max(0,declared-(pageNo-1)*A4_T2_PAGE_SIZE)))overflowCountConsistent=false;
+      // Pin the first total. A capped or drifting page must not turn a
+      // partial capture into a successful repair on either storage path.
+      const declared = a4DeclaredCount(root.response.body.totalCount);
+      if (pageNo === 1) totalCount = declared;
+      if (declared === null || declared !== totalCount ||
+          items.length !== Math.min(A4_T2_PAGE_SIZE, declared - (pageNo - 1) * A4_T2_PAGE_SIZE)) {
+        countConsistent = false;
       }
-      totalCount = typeof root?.response?.body?.totalCount === "number" ? root.response.body.totalCount : totalCount;
       for (const item of items) {
         try {
           const canonical = await normalizeAirportCongestionT2(item, retrievedAt);
+          const key = `${canonical.zone}|${Date.parse(canonical.observedAt)}`;
+          if (seen.has(key)) { rowFailures.push("duplicate observation"); continue; }
+          seen.add(key);
+          if (canonical.qualityStatus !== "VALID") unverified++;
           normalizedCount += 1;
           lastRow = canonical;
           overflowRows?.push(canonical);
@@ -2216,7 +2230,7 @@ export async function collectAirportCongestionT2(env: CollectorEnv, overflowOpti
           rowFailures.push(safeSourceFailureDetail(error));
         }
       }
-      if (totalCount === null || pageNo * A4_T2_PAGE_SIZE >= totalCount || items.length < A4_T2_PAGE_SIZE) break;
+      if (!countConsistent || totalCount === null || pageNo * A4_T2_PAGE_SIZE >= totalCount) break;
     }
   } catch (error) {
     const detail = `requestedAt=${requestedAt}; ${safeSourceFailureDetail(error)}`;
@@ -2227,22 +2241,27 @@ export async function collectAirportCongestionT2(env: CollectorEnv, overflowOpti
     await writeSourceHealth(env.DB, sourceId, "ERROR", detail);
     return { status: "ERROR", records: 0, detail, providerRequests };
   }
+  const complete = countConsistent && !rowFailures.length && !unverified && totalCount === normalizedCount;
   if(overflowRows){
    const publication=await tryA4Overflow(env.DB,overflow,'T2',overflowRows,
-    !rowFailures.length&&overflowCountConsistent&&declaredOverflowTotal===overflowRows.length,requestedAt,providerRequests);
+    complete,requestedAt,providerRequests);
    if(publication)return publication;
   }
   if (env.DB && statements.length) written = await runBatches(env.DB, statements);
-  const detail = `requestedAt=${requestedAt}; pages ${pagesFetched}; totalCount ${totalCount ?? "unknown"}; normalized ${normalizedCount}; ${describeWrites(written)}${rowFailures.length ? `; row failures ${rowFailures.length}: ${rowFailures[0]}` : ""}`;
+  const detail = `requestedAt=${requestedAt}; pages ${pagesFetched}; totalCount ${totalCount ?? "unknown"}; normalized ${normalizedCount}; ${describeWrites(written)}`
+    + (!countConsistent ? "; inconsistent page count" : "")
+    + (unverified ? `; unverified gates ${unverified}` : "")
+    + (rowFailures.length ? `; row failures ${rowFailures.length}: ${rowFailures[0]}` : "");
   if (normalizedCount === 0) {
     const failure = rowFailures.length ? detail : `${detail}; ${safeSourceFailureDetail(new Error("congestion_t2_no_data"))}`;
     await writeCollectorStatus(env.DB, sourceId, "ERROR", failure);
     await writeSourceHealth(env.DB, sourceId, "ERROR", failure);
-    return { status: "ERROR", records: 0, detail: failure };
+    return { status: "ERROR", records: 0, detail: failure, providerRequests };
   }
-  await writeCollectorStatus(env.DB, sourceId, rowFailures.length ? "PARTIAL" : "SUCCESS", detail, normalizedCount, written.changedRows);
+  const status = complete ? "SUCCESS" : "PARTIAL";
+  await writeCollectorStatus(env.DB, sourceId, status, detail, normalizedCount, written.changedRows);
   await writeSourceHealth(env.DB, sourceId, "LIVE", detail, lastRow ? { eventAt: lastRow.observedAt, retrievedAt: lastRow.retrievedAt, schemaVersion: lastRow.schemaVersion } : undefined);
-  return { status: rowFailures.length ? "PARTIAL" : "SUCCESS", records: written.changedRows, detail };
+  return { status, records: written.changedRows, detail, providerRequests };
 }
 
 const A5_PAGE_SIZE = 50;

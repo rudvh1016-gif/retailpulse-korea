@@ -247,6 +247,26 @@ test("one collection reads every language once and writes changed rows only", as
     "an unchanged facility must not be rewritten");
 });
 
+test("facility recovery distinguishes first-page outage from a timeout after page progress", async context => {
+  const {dailyAirportRecovery}=await import("../lib/congestion-retry.ts");
+  const original=globalThis.fetch;
+  context.after(()=>{globalThis.fetch=original;});
+  for (const completed of [0,1]) {
+    let calls=0;
+    globalThis.fetch=async()=>{
+      if (++calls<=completed) return Response.json({response:{header:{resultCode:"00"},body:{
+        items:Array.from({length:FACILITY_PAGE_SIZE},()=>({})),totalCount:FACILITY_PAGE_SIZE+1,
+      }}});
+      throw new TypeError("fixture",{cause:{code:"UND_ERR_CONNECT_TIMEOUT"}});
+    };
+    const result=await collectAirportFacilities({DATA_GO_KR_SERVICE_KEY:"fixture"},fixedNow);
+    assert.equal(result.status,"ERROR");
+    assert.equal(calls,completed+2);
+    assert.equal(result.providerRequests,calls);
+    assert.equal(dailyAirportRecovery([{source:"airport_facilities",...result}],1),completed?"":"airport_facilities");
+  }
+});
+
 test("a provider failure preserves the stored directory and never deletes or empties it", async () => {
   const { client, written } = fakeDb({ facilityCount: 1232 });
   const statuses = [];

@@ -164,9 +164,9 @@ const output = process.env.GITHUB_OUTPUT;
 const earlyPair = !mode && requested.length === 2 && requested.join(',') === 'airport_recent,airport_enrichment';
 const outcomes = mode === 'daily' || earlyPair
   ? await dailyFlightFallback(results, env.DB, collectionNow, mode === 'daily') : results;
-const retrySources = mode === 'daily' ? dailyAirportRecovery(results, attempt) : '';
-const delegatedSources = new Set(retrySources.split(',').filter(Boolean));
-const handoff = output && (retrySources ? 'true' : collectionHandoff(mode, outcomes, attempt));
+const retrySources = mode === 'daily' ? dailyAirportRecovery(outcomes, attempt) : '';
+const handoff = output && (mode === 'daily' ? (retrySources ? 'true' : '') : collectionHandoff(mode, outcomes, attempt));
+const delegatedSources = new Set((mode === 'realtime' ? handoff || '' : retrySources).split(',').filter(Boolean));
 const departures = outcomes.find(r => r.source === 'airport_recent');
 if (departures && process.env.GITHUB_STEP_SUMMARY) {
   const retained = departures.lastGoodPreserved ? ' · 당일 정상본 보존, 갱신 지연' : '';
@@ -178,11 +178,8 @@ if (departures && process.env.GITHUB_STEP_SUMMARY) {
 if (handoff && output) {
   const target = mode === "weather" ? issuance : kstDate(collectionNow);
   if (mode === 'daily') {
-    // The existing population-change handoff requests A1 only. A missing
-    // job output must never silently default to another full A1 scan.
-    appendFileSync(output, `recovery_sources=${retrySources || 'airport_recent'}\n`);
-  }
-  if (retrySources) {
+    // Never fill a missing list with a full departure scan.
+    appendFileSync(output, `recovery_sources=${retrySources}\n`);
     // If a same-day A1 fallback was not verified, keep that failure visible.
     // A delegated retry of a different source must not clear the primary alarm.
     if (hasProductionSourceFailure(outcomes.filter(r => !delegatedSources.has(r.source)))) process.exitCode = 1;
@@ -192,7 +189,7 @@ if (handoff && output) {
   process.exitCode = 1;
 }
 for (const notice of attentionNotices(outcomes)) {
-  const delegated = handoff && (!retrySources || delegatedSources.has(notice.title.split(' ')[0]));
+  const delegated = handoff && (delegatedSources.size ? delegatedSources.has(notice.title.split(' ')[0]) : notice.level === 'error');
   annotate(delegated ? "warning" : notice.level, notice.title,
     delegated ? `${notice.message} — retry pending on a fresh runner` : notice.message);
 }

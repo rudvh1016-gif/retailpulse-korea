@@ -1,7 +1,7 @@
 import test from 'node:test';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
-import { dailyAirportRecovery, collectionHandoff, weatherAttemptLimit } from '../lib/congestion-retry.ts';
+import { DAILY_RECOVERY_SOURCES, dailyAirportRecovery, collectionHandoff, weatherAttemptLimit } from '../lib/congestion-retry.ts';
 
 const a4 = ['airport_congestion','airport_congestion_t2'];
 const timeout = source => ({source, status:'ERROR', providerRequests:1, detail:'failureClass=NETWORK causeCode=UND_ERR_CONNECT_TIMEOUT attempts=1'});
@@ -11,8 +11,9 @@ test('handoff requires a complete result set and covers every failed terminal',(
  const [t1,t2]=a4.map(timeout);
  assert.equal(collectionHandoff('realtime',[t1,t2],1),a4.join(','));
  assert.equal(collectionHandoff('realtime',[success(a4[0]),t2],1),a4[1]);
+ assert.equal(collectionHandoff('realtime',[{...t1,status:'PARTIAL',detail:'incomplete page'},t2],1),a4[1]);
  for(const results of [[t1],[t1,t1],[t1,{...t2,providerRequests:undefined}],[t1,{...t2,status:'NEEDS_KEY'}],[t1,{...t2,detail:'failureClass=AUTH'}],
-   [t1,{...t2,status:'PARTIAL'}],[t1,{...t2,detail:t2.detail+' retryDeferred=true'}],a4.map(success)]) {
+   [t1,{...t2,detail:t2.detail+' retryDeferred=true'}],a4.map(success)]) {
    assert.equal(collectionHandoff('realtime',results,1),'');
  }
  assert.equal(collectionHandoff('realtime',[t1,t2],2),'');
@@ -39,6 +40,14 @@ test('daily restart is restricted to the exact pre-storage population change',()
  assert.equal(collectionHandoff('daily',[row],2),'');
  assert.equal(collectionHandoff('daily',[{...row,detail:row.detail.replace('FETCH','STORE')}],1),'');
  assert.equal(collectionHandoff('daily',[timeout('airport_recent')],1),'');
+ const drift={...row,records:0};
+ const subway={...timeout('subway_ridership'),records:0,detail:'failureClass=NETWORK causeCode=UND_ERR_CONNECT_TIMEOUT attempts=2 elapsedMs=21000 retryExhausted=true'};
+ assert.equal(dailyAirportRecovery([drift,subway],1),'airport_recent,subway_ridership');
+ assert.equal(dailyAirportRecovery([drift,{...subway,status:'NEEDS_KEY'}],1),'airport_recent');
+ assert.equal(dailyAirportRecovery([drift,subway],2),'');
+ for(const change of [{records:1},{executionUncertain:true}]){
+   assert.equal(dailyAirportRecovery([{...drift,...change}],1),'');
+ }
 });
 
 test('A5 delegates only a completely failed, transient first or second attempt', () => {
@@ -61,12 +70,33 @@ test('A5 delegates only a completely failed, transient first or second attempt',
   }
 });
 
+test('daily retries isolate providers and leave non-delegated failures fatal',async()=>{
+ const {hasProductionSourceFailure}=await import('../lib/production-runner.ts');
+ const failed=source=>({...timeout(source),records:0,detail:'failureClass=NETWORK causeCode=UND_ERR_CONNECT_TIMEOUT attempts=2 elapsedMs=21000 retryExhausted=true'});
+ const airport=failed('airport_scheduled'), subway=failed('subway_ridership');
+ for(const [rows,want] of [
+   [[airport,{...subway,providerRequests:2}],airport.source],
+   [[{...subway,status:'NEEDS_KEY'},airport],airport.source],
+   [[subway,{...airport,detail:'failureClass=HTTP httpStatus=429'}],subway.source],
+   [[subway,{...airport,executionUncertain:true}],subway.source],
+   [[airport,{...subway,records:1}],airport.source],
+ ]){
+   const retry=dailyAirportRecovery(rows,1);
+   assert.equal(retry,want);
+   assert.equal(hasProductionSourceFailure(rows.filter(r=>!retry.split(',').includes(r.source))),true);
+   assert.equal(dailyAirportRecovery(rows,2),'');
+ }
+ assert.equal(dailyAirportRecovery([airport,subway,subway],1),'');
+ assert.equal(dailyAirportRecovery([airport,failed('unknown')],1),'');
+ assert.equal(dailyAirportRecovery([airport,{...failed('airport_enrichment'),detail:'failureClass=AUTH'}],1),'');
+});
+
 test('daily shared outage uses one new runner, keeps healthy sources and rejects unsafe retries',()=>{
  const detail='failureClass=NETWORK causeCode=UND_ERR_CONNECT_TIMEOUT attempts=4 elapsedMs=76692 retryExhausted=true';
  const failed=source=>({source,records:0,status:'ERROR',detail});
  const monthly=['ROUTE_COUNTRY_PASSENGERS','TIME_BAND_PASSENGERS'].map(name=>name+': ERROR; requests 2; stored 0; unchanged 0; months kept 13 (2025-11..2026-11); failed 2026-11 NETWORK issue=UND_ERR_CONNECT_TIMEOUT retryExhausted').join(' || ');
  const rows=[{...failed('airport_recent'),transientFetchFailure:true},failed('airport_enrichment'),
-   {...failed('airport_facilities'),detail:detail+'; provider requests 0'},failed('airport_scheduled'),
+   {...failed('airport_facilities'),providerRequests:2,detail:detail.replace('attempts=4','attempts=2')+'; provider requests 2'},failed('airport_scheduled'),
    success('subway_ridership'),{...failed('airport_monthly_stats'),detail:monthly}];
  assert.equal(dailyAirportRecovery(rows,1),'airport_enrichment,airport_facilities,airport_scheduled,airport_monthly_stats');
  // Dec 27: the Seoul endpoint timed out on the same runner as all airport feeds.
@@ -96,6 +126,7 @@ test('daily shared outage uses one new runner, keeps healthy sources and rejects
 
 test('a missing daily source list never defaults to a second full departure scan',()=>{
  const flow=readFileSync(new URL('../.github/workflows/collect-production.yml',import.meta.url),'utf8');
+ assert.deepEqual(flow.match(/RPK_PRODUCTION_SOURCES: (\S+)/)[1].split(','),['airport_recent',...DAILY_RECOVERY_SOURCES]);
  assert.ok(flow.includes("needs.collect.outputs.recovery_sources != ''"));
  assert.ok(flow.includes('sources: ${{ needs.collect.outputs.recovery_sources }}'));
  assert.ok(flow.includes('a1_expected_target_date: ${{ needs.collect.outputs.target }}'));

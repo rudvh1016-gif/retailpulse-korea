@@ -16,7 +16,7 @@
  *     failed or empty run never deletes, closes or zeroes a facility and
  *     never overwrites last-good rows.
  *   · Bounded: at most FACILITY_MAX_PAGES pages of FACILITY_PAGE_SIZE rows
- *     per language, so one run is ≤ 4 × FACILITY_MAX_PAGES requests.
+ *     per language, each with at most two transport attempts.
  */
 import { recordMembership } from "./facility-membership";
 import { buildDataGoKrUrl } from "./data-go-kr.mjs";
@@ -389,7 +389,7 @@ export interface FacilityCollectionOptions {
 export async function collectAirportFacilities(
   env: CollectorEnv,
   now = new Date(),
-  fetcher: Fetcher = fetchOfficialJson,
+  fetcher?: Fetcher,
   options: FacilityCollectionOptions = {},
 ): Promise<FacilityCollectorResult> {
   if (!env.DATA_GO_KR_SERVICE_KEY) {
@@ -401,10 +401,21 @@ export async function collectAirportFacilities(
     return { status: "SKIPPED_NO_NEW_PUBLICATION", records: 0, providerRequests: 0, detail: `facility directory refreshed within ${FACILITY_REFRESH_DAYS} days; no provider request` };
   }
   let providerRequests = 0;
+  // Count at the transport boundary. A thrown page never returns its page
+  // count, and a successful page may itself have required a second attempt.
+  const readPage: Fetcher = (url, options) => {
+    if (fetcher) {
+      providerRequests++;
+      return fetcher(url, options);
+    }
+    return fetchOfficialJson(url, { ...options, fetchImpl: (input, init) => {
+      providerRequests++;
+      return fetch(input, init);
+    } });
+  };
   try {
     const retrievedAt = now.toISOString();
-    const korean = await fetchFacilityLanguage(env.DATA_GO_KR_SERVICE_KEY, "K", fetcher);
-    providerRequests += korean.requests;
+    const korean = await fetchFacilityLanguage(env.DATA_GO_KR_SERVICE_KEY, "K", readPage);
     if (!korean.items.length) throw new Error("facility_no_data");
     if (korean.items.length !== korean.totalCount) throw new Error("facility_incomplete_pages");
     const rows = new Map<string, CanonicalAirportFacility>();
@@ -415,8 +426,7 @@ export async function collectAirportFacilities(
     let unmatched = 0;
     const translations: string[] = [];
     for (const lang of FACILITY_LANGS.filter((value) => value !== "K")) {
-      const page = await fetchFacilityLanguage(env.DATA_GO_KR_SERVICE_KEY, lang, fetcher);
-      providerRequests += page.requests;
+      const page = await fetchFacilityLanguage(env.DATA_GO_KR_SERVICE_KEY, lang, readPage);
       const merged = mergeFacilityLanguage(rows, lang, page.items);
       unmatched += merged.unmatched;
       translations.push(`${lang}:${merged.matched}/${page.items.length}`);

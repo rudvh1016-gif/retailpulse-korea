@@ -622,7 +622,7 @@ test("A4-T2 bounded retry: a total outage costs exactly one request, not the ful
   assert.equal(requests, 1, "the bounded retry must stop at its ceiling instead of walking the 3-attempt ladder");
 });
 
-test("A4-T2 bounded retry: a multi-page dataset still costs one request", async (context) => {
+test("A4-T2 bounded retry: a capped page costs one request and cannot claim complete recovery", async (context) => {
   const { database, databasePath } = freshDatabase("t2-bounded-pages");
   const originalFetch = globalThis.fetch;
   context.after(() => { globalThis.fetch = originalFetch; database.close(); unlinkSync(databasePath); });
@@ -631,14 +631,56 @@ test("A4-T2 bounded retry: a multi-page dataset still costs one request", async 
   let requests = 0;
   globalThis.fetch = async () => {
     requests += 1;
-    return Response.json(t2Page(Array.from({ length: 20 }, (_, index) => t2Item({ gateId: `DG${requests}_${index}` })), 60));
+    return Response.json(t2Page(Array.from({ length: 20 }, (_, index) =>
+      t2Item({ occurtime: `2026083011${String(index).padStart(2,"0")}` })), 60));
   };
 
   const result = await collectAirportCongestionT2({
     DB: new LocalD1Database(database), DATA_GO_KR_SERVICE_KEY: "fixture", A4_MAX_ATTEMPTS_PER_REQUEST: 1,
   });
-  assert.equal(result.status, "SUCCESS");
+  assert.equal(result.status, "PARTIAL");
+  assert.equal(result.providerRequests, 1);
+  assert.equal(result.records, 20);
+  assert.equal(database.prepare("SELECT status FROM collector_runs WHERE source_id='INCHEON_DEPARTURE_CONGESTION_T2'").get().status,"PARTIAL");
   assert.equal(requests, 1, "the retry stores the page it got; the next normal cycle collects the rest");
+});
+
+test("A4 reports truncated or contradictory counts and follows numeric string totals", async context => {
+  const original = globalThis.fetch;
+  context.after(()=>{globalThis.fetch=original;});
+  const env = {DATA_GO_KR_SERVICE_KEY:"fixture"};
+  for (const [collector,item] of [
+    [collectAirportCongestion,{...t2Item(),terminalId:"P01",gateId:"DG1_E"}],
+    [collectAirportCongestionT2,t2Item()],
+  ]) {
+    for(const count of [2,"2",0,"invalid"]){
+      globalThis.fetch=async()=>Response.json(t2Page([item],count));
+      const result=await collector(env);
+      assert.equal(result.status,"PARTIAL");
+      assert.equal(result.providerRequests,1);
+    }
+  }
+  for(const lastTotal of ["21",22]){
+    let requests=0;
+    globalThis.fetch=async()=>Response.json(++requests===1
+      ? t2Page(Array.from({length:20},(_,i)=>t2Item({occurtime:"2026083011"+String(i).padStart(2,"0")})),"21")
+      : t2Page([t2Item()],lastTotal));
+    const result=await collectAirportCongestionT2(env);
+    assert.equal(result.status,lastTotal==="21"?"SUCCESS":"PARTIAL");
+    assert.equal(result.providerRequests,2);
+    assert.equal(requests,2);
+  }
+});
+
+test("A4-T2 duplicate observations or unverified gates cannot certify full coverage",async context=>{
+  const original=globalThis.fetch;
+  context.after(()=>{globalThis.fetch=original;});
+  for (const items of [[t2Item(),t2Item()],[t2Item({gateId:"UNVERIFIED"})]]) {
+    globalThis.fetch=async()=>Response.json(t2Page(items,items.length));
+    const result=await collectAirportCongestionT2({DATA_GO_KR_SERVICE_KEY:"fixture"});
+    assert.equal(result.status,"PARTIAL");
+    assert.equal(result.providerRequests,1);
+  }
 });
 
 test("A4-T1 bounded retry: one request instead of its four-attempt ladder", async (context) => {
