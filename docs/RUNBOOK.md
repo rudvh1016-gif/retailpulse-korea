@@ -166,6 +166,16 @@ still carries a warning. Check freshness independently of the workflow badge.
 
 - A4 hands off only a first-request connect timeout. The cycle remains
   serialized and allows one request per affected terminal on one fresh runner.
+  A partial terminal is never replayed and does not block the other terminal's
+  timeout recovery. A capped T2 page, inconsistent totals, duplicate observations
+  or unverified T2 gates cannot certify a complete retry. Check the next regular
+  cycle's source lines if both runners time out. Do not replay the whole workflow.
+- Daily airport and subway recovery share one successor but evaluate their
+  credentials independently. An unresolved error keeps the original job red
+  even if the other provider recovers. Facility requests include failed HTTP
+  attempts. Only a network failure on the first page may restart the directory.
+  For subway, only the first station request qualifies. The existing date and
+  request limits still apply.
 - W1 keeps four sequential grids and a 15s client deadline with failure phase
   diagnostics. Per grid the primary uses up to 2 + 1 requests, each recovery
   up to 2 + 2 + 3. At eight primary and sixteen recovery windows, the

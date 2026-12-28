@@ -263,35 +263,54 @@ export function weatherAttemptLimit(source: string, attempt: number): 1 | 2 | 3 
 export const DAILY_RECOVERY_SOURCES = [
   'airport_enrichment', 'airport_facilities', 'airport_scheduled', 'subway_ridership', 'airport_monthly_stats',
 ] as const;
-// A runner can lose connectivity to both airport and Seoul providers.
-// Never relay arbitrary source names, successful writes or mixed failures.
-export function dailyAirportRecovery(rows:readonly (ResultLine & {
-  records:number; executionUncertain?:boolean; transientFetchFailure?:boolean;
-})[], attempt:number) {
-  if(attempt!==1)return '';
-  const allow:readonly string[]=DAILY_RECOVERY_SOURCES;
-  const retry = new Set<string>();
-  const seen = new Set<string>();
+type DailyResult = ResultLine & {
+  records: number; executionUncertain?: boolean; transientFetchFailure?: boolean;
+};
+
+// Keep mixed failures on one credential fail-closed, without cancelling
+// independent work on the other provider. The caller still fails unhandled errors.
+export function dailyAirportRecovery(rows: readonly DailyResult[], attempt: number) {
+  if (attempt !== 1 || new Set(rows.map(r => r.source)).size !== rows.length) return '';
+  const allow: readonly string[] = DAILY_RECOVERY_SOURCES;
+  if (rows.some(r => r.source !== 'airport_recent' && !allow.includes(r.source))) return '';
+  const airport = rows.filter(r => r.source !== 'subway_ridership');
+  const subway = rows.filter(r => r.source === 'subway_ridership');
+  const restart = airport.some(r => r.source === 'airport_recent' && r.records === 0 && !r.executionUncertain)
+    && collectionHandoff('daily', airport, attempt);
+  const retry = new Set([...dailyProviderRetry(airport), ...dailyProviderRetry(subway)]);
+  return [...(restart ? ['airport_recent'] : []), ...allow.filter(name => retry.has(name))].join(',');
+}
+
+function dailyProviderRetry(rows: readonly DailyResult[]): string[] {
+  const retry: string[] = [];
   for (const row of rows) {
-    if (seen.has(row.source) || row.status === 'NEEDS_KEY' || row.executionUncertain) return '';
-    seen.add(row.source);
+    if (row.status === 'NEEDS_KEY' || row.executionUncertain) return [];
     if (row.status !== 'ERROR') continue;
-    if (row.records !== 0) return '';
+    if (row.records !== 0) return [];
     // A1 already has an independent recovery after 20 minutes. A second
     // immediate scan would compete with its rolling budget and midnight reserve.
-    if (row.source === 'airport_recent' && row.transientFetchFailure) continue;
-    if (!allow.includes(row.source)) return '';
+    if (row.source === 'airport_recent') {
+      if (row.transientFetchFailure) continue;
+      return [];
+    }
     // Only restart Seoul on its first station request, before any batch progress.
-    if (row.source === 'subway_ridership' && row.providerRequests !== 1) return '';
+    if (row.source === 'subway_ridership' && row.providerRequests !== 1) return [];
     if (row.source === 'airport_monthly_stats') {
       const parts=row.detail?.split(' || ')??[];
       if(parts.length!==2||!['ROUTE_COUNTRY_PASSENGERS','TIME_BAND_PASSENGERS'].every(name=>
         parts.some(part=>part.startsWith(name+': ERROR;')&&/; stored 0; unchanged 0;/.test(part)&&
-          /failed [0-9]{4}-[0-9]{2} NETWORK issue=UND_ERR_(CONNECT_TIMEOUT|SOCKET) retryExhausted$/.test(part))))return '';
-    }else if(!classifiedTransientFailure(row)||!/^failureClass=NETWORK causeCode=UND_ERR_(CONNECT_TIMEOUT|SOCKET) attempts=\d+ elapsedMs=\d+ retryExhausted=true(?:; provider requests 0)?$/.test(row.detail??''))return '';
-    retry.add(row.source);
+          /; failed [0-9]{4}-[0-9]{2} NETWORK issue=UND_ERR_(CONNECT_TIMEOUT|SOCKET) retryExhausted$/.test(part))))return [];
+    } else {
+      const match = /^failureClass=NETWORK causeCode=UND_ERR_(?:CONNECT_TIMEOUT|SOCKET) attempts=([1-9]\d*) elapsedMs=\d+ retryExhausted=true(?:; provider requests (\d+))?$/.exec(row.detail ?? '');
+      if (!match) return [];
+      // Only a failed first facility page can consume every request so far.
+      if (row.source === 'airport_facilities') {
+        if (row.providerRequests !== Number(match[1]) || match[2] !== match[1]) return [];
+      } else if (match[2] !== undefined) return [];
+    }
+    retry.push(row.source);
   }
-  return allow.filter(name=>retry.has(name)).join(',');
+  return retry;
 }
 
 export function collectionHandoff(mode: string | undefined, results: readonly ResultLine[], attempt: number): string {
@@ -325,7 +344,7 @@ export function collectionHandoff(mode: string | undefined, results: readonly Re
   const retry = [];
   for (const source of RETRYABLE_A4_SOURCES) {
     const row = results.find(r => r.source === source);
-    if (row?.status === 'SUCCESS') continue;
+    if (row?.status === 'SUCCESS' || row?.status === 'PARTIAL') continue;
     if (row?.status !== 'ERROR' || row.providerRequests !== 1 || !isFreshRunnerFailure(row.detail)) return '';
     retry.push(source);
   }
