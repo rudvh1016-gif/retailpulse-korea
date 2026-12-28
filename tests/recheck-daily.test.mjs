@@ -279,3 +279,55 @@ test('preserved rows cannot certify a facility refresh without the exact current
   assert.equal(result.remaining,0,JSON.stringify(result));
   assert.equal(db.raw.prepare('SELECT COUNT(*) AS n FROM airport_facility').get().n,3);
 });
+
+test('public symptoms are separate from recovery and never expose private details',async t=>{
+  const f=await fixture(t);
+  for(const source of f.summary.sources)source.status=source.sourceId===subway?'STALE':'ERROR';
+  f.summary.airport.scheduledBriefing.basis='OFFICIAL_DEPARTURE_SCHEDULE';
+  const result=await f.check();
+  assert.equal(result.remaining,7);
+  assert.equal(result.publicStatus[subway],'STALE');
+  assert.equal(result.publicStatus[enrich],'ERROR');
+  assert.equal(result.officialScheduleSelected,true);
+  assert.equal(result.results[enrich],'NEWER_RECEIPT_UNVERIFIED');
+  assert.equal((await f.open()).length,7);
+  assert.ok(!JSON.stringify(result).includes('today unique physical'));
+});
+test('ambiguous or unexpected public data cannot pass as live',async t=>{
+  const f=await fixture(t);
+  f.summary.sources.push({...f.summary.sources.find(r=>r.sourceId===flight)});
+  f.summary.sources.find(r=>r.sourceId===subway).status='sensitive text';
+  f.summary.sources=f.summary.sources.filter(r=>r.sourceId!==enrich);
+  const r=await f.check();
+  assert.equal(r.publicStatus[flight],'DUPLICATE');
+  assert.equal(r.publicStatus[enrich],'MISSING');
+  assert.equal(r.publicStatus[subway],'UNKNOWN');
+  assert.ok(!JSON.stringify(r).includes('sensitive text'));
+  assert.ok(r.remaining>=5);
+});
+
+test('late scheduled collection gets one bounded reconciliation after the early morning check',async t=>{
+ const {recheckAfterCollection}=await import('../scripts/recheck-daily.ts');
+ const f=await fixture(t), when=Date.parse(day+'T01:00:00Z');
+ const job={GITHUB_EVENT_NAME:'schedule',GITHUB_REF:'refs/heads/main',GITHUB_RUN_ATTEMPT:'1',RPK_HANDOFF:'daily',
+   GITHUB_WORKFLOW_REF:'rudvh1016-gif/retailpulse-korea/.github/workflows/collect-production.yml@refs/heads/main'};
+ let reads=0;
+ const get=async url=>{
+   reads++;
+   if(url==='https://koretaildata.com/api/live/summary')return Response.json(f.summary);
+   assert.equal(url,'https://koretaildata.com/api/live/airport-passenger-stats?month=2026-12');
+   return Response.json(f.stats);
+ };
+ const run=(override={},budget=current,clock=()=>when,local=observed)=>recheckAfterCollection(
+   f.db,{...job,...override},when-60000,local,async()=>budget,get,clock);
+ for(const env of [{GITHUB_RUN_ATTEMPT:'2'},{GITHUB_REF:'refs/heads/other'},{GITHUB_EVENT_NAME:'workflow_dispatch'},
+   {GITHUB_WORKFLOW_REF:'other'},{RPK_HANDOFF:'weather'}])assert.equal((await run(env)).state,'OUTSIDE_WINDOW');
+ assert.equal((await run({},current,()=>when+86400000)).state,'OUTSIDE_WINDOW');
+ assert.equal((await run({},null)).reason,'ACCOUNT_USAGE_UNAVAILABLE');
+ assert.equal((await run({},{...current,rowsWritten:30000})).reason,'WRITE_RESERVE');
+ assert.equal((await run({},current,()=>when,{...observed,unmeasuredStatements:1})).reason,'LOCAL_USAGE_UNAVAILABLE');
+ assert.equal(reads,0);assert.equal((await f.open()).length,7);
+ assert.equal((await run()).remaining,0);assert.equal(reads,2);
+ assert.equal((await run()).remaining,0);assert.equal(reads,2);
+ assert.equal(f.db.raw.prepare('SELECT count(*) n FROM operational_recovery_attempts').get().n,0);
+});
