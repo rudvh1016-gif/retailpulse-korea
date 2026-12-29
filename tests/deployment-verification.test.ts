@@ -3,6 +3,28 @@ import {parseBuildRevision} from '../lib/build-revision';
 import {htmlRevision,verifyRevision,operationalEvidence,inspectPublicRevision} from '../lib/deployment-verification.mjs';
 const sha='a'.repeat(40),old='b'.repeat(40),clean={sha,dirty:false};
 const html=`<html><head><meta content="${sha}" name="koretail-build-sha"><meta name='koretail-build-dirty' content='false'></head></html>`;
+test('only preflight can wait for clean stale HTML, never accept a different build',async()=>{
+ for(const mode of ['propagated','stale','dirty','invalid','api-changed','strict']){
+  const waits:number[]=[];
+  let apis=0,screens=0,health=0;
+  const check=()=>inspectPublicRevision('https://koretaildata.com',sha,async input=>{
+   const path=new URL(input instanceof Request?input.url:String(input)).pathname;
+   if(path==='/api/build')return Response.json(++apis>1&&mode==='api-changed'?{sha:old,dirty:false}:clean);
+   if(path==='/ko'){
+    screens++;
+    const stale=html.replace(sha,old);
+    return new Response(mode==='dirty'?stale.replace('false','true'):mode==='invalid'?'':mode==='propagated'&&screens===3?html:stale);
+   }
+   health++;return Response.json({});
+  },{waitForHtml:mode!=='strict',sleep:async(ms:number)=>{waits.push(ms);}});
+  if(mode==='propagated')assert.equal((await check()).revisionVerified,true);
+  else await assert.rejects(check,/does not match|dirty or unverified/);
+  assert.deepEqual(waits,mode==='propagated'?[15000,30000]:mode==='stale'?[15000,30000,45000]:mode==='api-changed'?[15000]:[]);
+  assert.equal(apis,waits.length+1);
+  assert.equal(screens,apis);
+  assert.equal(health,mode==='propagated'?1:0);
+ }
+});
 test('matching clean API and HTML identifies exactly the expected revision',()=>{
  assert.deepEqual(htmlRevision(html),clean);assert.equal(verifyRevision(sha,clean,htmlRevision(html)).revisionVerified,true);
  assert.deepEqual(parseBuildRevision(JSON.stringify(clean)),clean);

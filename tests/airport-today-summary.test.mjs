@@ -39,6 +39,22 @@ function arrivalDayBands(terminal, passengersPerBand) {
   return fullDayBands(terminal, passengersPerBand).map((row) => ({ ...row, direction: "arrival" }));
 }
 
+test("a missing or invalid count cannot complete a day or a paired band, but zero is valid", () => {
+  for (const value of [null, "", -1, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1, 0]) {
+    const rows = [...fullDayBands("T1", 1), ...fullDayBands("T2", 2)];
+    rows[0].expectedPassengers = value;
+    const daily = summarizePassengerForecast(rows, SERVICE_DATE);
+    assert.equal(daily.coverage.all, value === 0 ? "COMPLETE" : "PARTIAL");
+    assert.equal(daily.total, value === 0 ? 71 : null);
+    assert.equal(daily.totalByTerminal.T2, 48);
+    const pair = [rows[0], rows[24]];
+    const next = () => summarizeNextPassengerForecastBand(pair, "departure", rows[0].targetStartAt);
+    assert.equal(next()?.expectedPassengers ?? null, value === 0 ? 2 : null);
+    pair.push({...rows[0], expectedPassengers:1});
+    assert.equal(next(), null, "invalid duplicates still disqualify the band");
+  }
+});
+
 // ---------------------------------------------------------------------------
 // FIX 2 — A5 full-day coverage must be proven, never assumed from row count.
 // ---------------------------------------------------------------------------

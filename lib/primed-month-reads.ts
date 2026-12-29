@@ -13,20 +13,25 @@ export function createPrimedMonthReads(now = () => Date.now(), freshnessMs = 10_
   return {
     prime(url: string) {
       const saved = entries.get(url);
-      if (saved && now() - saved.at < freshnessMs) return;
+      const at = now();
+      if (saved && at >= saved.at && at - saved.at < freshnessMs) return;
       if (saved) discard(url);
       while (entries.size >= capacity) discard(entries.keys().next().value!);
       const controller = new AbortController();
       const value = readStoredJson<unknown>(url, {cache: 'no-store', signal: controller.signal});
-      // A view may never consume a primed failure. Keep it handled either way.
-      void value.catch(() => {});
-      entries.set(url, {at: now(), controller, value});
+      entries.set(url, {at, controller, value});
+      // A failed prefetch is a miss. A late rejection of an evicted request
+      // must not remove a newer read for the same URL.
+      void value.catch(() => {
+        if (entries.get(url)?.value === value) entries.delete(url);
+      });
     },
     take(url: string, signal: AbortSignal): Promise<unknown> | null {
       const entry = entries.get(url);
       if (!entry) return null;
       entries.delete(url);
-      if (now() - entry.at >= freshnessMs) { entry.controller.abort(); return null; }
+      const age = now() - entry.at;
+      if (age < 0 || age >= freshnessMs) { entry.controller.abort(); return null; }
       const cancel = () => entry.controller.abort(signal.reason);
       if (signal.aborted) { cancel(); return Promise.reject(signal.reason); }
       else signal.addEventListener('abort', cancel, {once: true});

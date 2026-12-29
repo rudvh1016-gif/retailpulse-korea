@@ -1,3 +1,4 @@
+import { isValidKstDay, shiftKstDay } from "./kst";
 import { rangeChange, type RangeChange } from "./period-comparison";
 import { summarizePassengerForecast, type AirportForecastAggregateRow } from "./airport-today-summary";
 
@@ -100,6 +101,47 @@ export function datesBetween(start: string, end: string): string[] {
 
 export type MtdScope = "all" | "T1" | "T2";
 
+const hourSuffixes = Array.from({length:24}, (_, h) => 'T' + String(h).padStart(2, '0') + ':00:00+09:00');
+
+// Restrict this shortcut to exact integer sums. Other values keep the daily rules.
+function isBandCount(n: unknown): n is number {
+  return typeof n === 'number' && Number.isSafeInteger(n) && n >= 0 && n <= Number.MAX_SAFE_INTEGER / 48;
+}
+
+// The indexed monthly read is ordered by date, terminal, start. Prove each
+// boundary, not just a row count. Other grids still use the full day evaluator.
+export function hourlyDepartureCounts(rows: AirportForecastAggregateRow[], date: string): number[] | null {
+  if (rows.length !== 48 || !isValidKstDay(date)) return null;
+  const counts = new Array<number>(48);
+  let start = date + hourSuffixes[0];
+  for (let h = 0; h < 24; h++) {
+    const end = h === 23 ? shiftKstDay(date, 1) + hourSuffixes[0] : date + hourSuffixes[h+1];
+    for (let i=h; i<48; i+=24) {
+      const row = rows[i];
+      if (row.terminal !== (i < 24 ? 'T1' : 'T2') || row.targetDate !== date ||
+          row.direction !== 'departure' || row.isAggregate !== 1 ||
+          row.targetStartAt !== start || row.targetEndAt !== end ||
+          !isBandCount(row.expectedPassengers)) return null;
+      counts[i] = row.expectedPassengers;
+    }
+    start = end;
+  }
+  return counts;
+}
+
+// Only used on cache hits when the one-hour comparison history was evicted.
+// Preserve all 48 counts so an hourly comparison never sees synthetic day totals.
+export function restoreHourlyDepartures(date: string, counts: unknown): Record<string, unknown>[] | null {
+  if (!isValidKstDay(date) || !Array.isArray(counts) || counts.length !== 48 || !counts.every(isBandCount)) return null;
+  const grid = hourSuffixes.map(suffix => date + suffix);
+  grid.push(shiftKstDay(date, 1) + hourSuffixes[0]);
+  return counts.map((expectedPassengers,i) => ({
+    terminal: i < 24 ? 'T1' : 'T2', targetDate: date,
+    targetStartAt: grid[i%24], targetEndAt: grid[i%24 + 1],
+    expectedPassengers, direction: 'departure', isAggregate: 1,
+  }));
+}
+
 /**
  * Per-day totals for the three scopes, using the daily screen's own completeness rule.
  *
@@ -108,6 +150,12 @@ export type MtdScope = "all" | "T1" | "T2";
  * wearing an all-airport label.
  */
 export function dayTotals(rows: AirportForecastAggregateRow[], date: string): Record<MtdScope, number | null> {
+  const counts = hourlyDepartureCounts(rows, date);
+  if (counts) {
+    let T1 = 0, T2 = 0;
+    for (let h=0; h<24; h++) { T1 += counts[h]; T2 += counts[h+24]; }
+    return { all: T1 + T2, T1, T2 };
+  }
   const summary = summarizePassengerForecast(rows, date, "departure");
   return {
     all: summary.coverage.all === "COMPLETE" ? summary.total : null,
@@ -121,10 +169,13 @@ export function summarizeRange(
   start: string,
   end: string,
   scope: MtdScope,
-  past?: Record<string, Record<MtdScope, number>>,
+  totalsByDate?: Record<string, Record<MtdScope, number | null>>,
 ): MtdRange & { days: MtdDay[] } {
   const dates = datesBetween(start, end);
-  const days: MtdDay[] = dates.map((date) => ({ date, total: past?.[date]?.[scope] ?? dayTotals(rowsByDate.get(date) ?? [], date)[scope] }));
+  // A null scope is a known gap. Only a missing day needs evaluation.
+  const days: MtdDay[] = dates.map((date) => ({
+    date, total: (totalsByDate?.[date] ?? dayTotals(rowsByDate.get(date) ?? [], date))[scope],
+  }));
   const complete = days.filter((day) => day.total !== null);
   const missingDates = days.filter((day) => day.total === null).map((day) => day.date);
   const status: MtdStatus = dates.length === 0 || complete.length === 0
@@ -148,13 +199,13 @@ export function buildMonthToDate(
   rowsByDate: Map<string, AirportForecastAggregateRow[]>,
   serviceDate: string,
   scope: MtdScope,
-  past?: Record<string, Record<MtdScope, number>>,
+  totalsByDate?: Record<string, Record<MtdScope, number | null>>,
 ): MonthToDate {
-  const current = summarizeRange(rowsByDate, monthStartOf(serviceDate), serviceDate, scope, past);
+  const current = summarizeRange(rowsByDate, monthStartOf(serviceDate), serviceDate, scope, totalsByDate);
   const previousEnd = previousMonthSameDay(serviceDate);
   // The previous span needs no per-day series — only its total and whether it
   // is whole — so the days are dropped rather than shipped to every client.
-  const previousFull = previousEnd ? summarizeRange(rowsByDate, monthStartOf(previousEnd), previousEnd, scope, past) : null;
+  const previousFull = previousEnd ? summarizeRange(rowsByDate, monthStartOf(previousEnd), previousEnd, scope, totalsByDate) : null;
   const previous: MtdRange | null = previousFull
     ? {
       start: previousFull.start, end: previousFull.end, total: previousFull.total,

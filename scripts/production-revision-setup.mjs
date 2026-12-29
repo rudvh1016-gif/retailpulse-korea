@@ -8,7 +8,12 @@ export function expectedRevision(){
 }
 export default async function revisionSetup(){
  const expected=expectedRevision(),origin=process.env.PLAYWRIGHT_BASE_URL??'https://koretaildata.com';
- const inspect=async phase=>{const result=await inspectPublicRevision(origin,expected);fs.mkdirSync('production-visual-results',{recursive:true});fs.writeFileSync(path.join('production-visual-results',`revision-${phase}.json`),JSON.stringify(result,null,2));console.log(`PUBLIC_REVISION ${phase}: ${expected}; operational evidence ${result.operation.state}; full recovery not inferred.`);};
+ const inspect=async phase=>{
+  const result=await inspectPublicRevision(origin,expected,fetch,{waitForHtml:phase==='before'});
+  fs.mkdirSync('production-visual-results',{recursive:true});
+  fs.writeFileSync(path.join('production-visual-results',`revision-${phase}.json`),JSON.stringify(result,null,2));
+  console.log(`PUBLIC_REVISION ${phase}: ${expected}; operational evidence ${result.operation.state}; full recovery not inferred.`);
+ };
  await inspect('before');
  // A deployment changing during the screen suite invalidates the comparison.
  return async()=>inspect('after');

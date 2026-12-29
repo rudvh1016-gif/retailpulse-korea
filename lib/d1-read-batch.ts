@@ -24,15 +24,16 @@
  */
 
 export type ReadRow = Record<string, unknown>;
+type ReadResult<T> = { success?: boolean; results?: T[]; error?: unknown };
 
 /** The slice of a D1 prepared statement a read needs. */
 export interface ReadStatement {
-  all<T = ReadRow>(): Promise<{ results?: T[] }>;
+  all<T = ReadRow>(): Promise<ReadResult<T>>;
 }
 
 /** The slice of a D1 database a batched read needs. */
 export interface ReadClient {
-  batch<T = ReadRow>(statements: ReadStatement[]): Promise<Array<{ results?: T[] }>>;
+  batch<T = ReadRow>(statements: ReadStatement[]): Promise<Array<ReadResult<T>>>;
 }
 
 export interface ReadGroupsResult<K extends string> {
@@ -46,15 +47,25 @@ export interface ReadGroupsResult<K extends string> {
   skippedGroups: K[];
 }
 
+// A resolved request can still carry an error. Keep successful sibling groups
+// without retrying a reported failure or publishing a partial multi-query group.
+function groupRows(results: ReadResult<ReadRow>[]): ReadRow[] | null {
+  for (const result of results) {
+    if (!result || result.success === false || result.error || !Array.isArray(result.results) ||
+        !result.results.every(row => row && typeof row === "object" && !Array.isArray(row))) return null;
+  }
+  return results.length === 1 ? results[0].results! : results.flatMap(result => result.results!);
+}
+
 async function readGroupIsolated(client: ReadClient, statements: ReadStatement[]): Promise<{ rows: ReadRow[]; failed: boolean }> {
   // Each group fails independently: one broken table or statement must never
   // take down the whole response.
   try {
     if (!statements.length) return { rows: [], failed: false };
-    if (statements.length === 1) return { rows: (await statements[0].all<ReadRow>()).results ?? [], failed: false };
-    const results = await client.batch<ReadRow>(statements);
+    const results = statements.length === 1 ? [await statements[0].all<ReadRow>()] : await client.batch<ReadRow>(statements);
     if (results.length !== statements.length) throw new Error('batch result count mismatch');
-    return { rows: results.flatMap((result) => result.results ?? []), failed: false };
+    const rows = groupRows(results);
+    return { rows: rows ?? [], failed: rows === null };
   } catch {
     return { rows: [], failed: true };
   }
@@ -94,7 +105,9 @@ export async function readGroups<K extends string>(
       let cursor = 0;
       for (const name of names) {
         const count = groups[name].length;
-        rows[name] = results.slice(cursor, cursor + count).flatMap((result) => result.results ?? []);
+        const group = groupRows(results.slice(cursor, cursor + count));
+        if (group === null) failedGroups.push(name);
+        rows[name] = group ?? [];
         cursor += count;
       }
       return { rows, mode: "batch", roundTrips, statementsAttempted, failedGroups, skippedGroups };

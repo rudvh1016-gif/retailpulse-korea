@@ -71,6 +71,28 @@ function clockFor(generatedAt = GENERATED_AT) {
   };
 }
 
+test('independent regional cache reads start together and still use one bounded D1 batch', async () => {
+  const keys = [];
+  let release;
+  const gate = new Promise(resolve => {release = resolve;});
+  const cache = {
+    async match(key) { keys.push(new URL(key.url).pathname); await gate; },
+    async put() {},
+  };
+  const {database,databasePath} = openDatabase("cache-wave");
+  try {
+    const client = new LocalD1Database(database);
+    const read = summarizeLiveSummary(client,clockFor(),{includeSeoul:false,origin:"https://example.com",cache});
+    await new Promise(resolve => setImmediate(resolve));
+    const started = keys.length;
+    release();
+    assert.equal((await read).status,200);
+    assert.equal(started,2);
+    assert.equal(new Set(keys).size,2);
+    assert.equal(client.trips.length,1);
+  } finally { database.close(); unlinkSync(databasePath); }
+});
+
 function seed(database) {
   database.prepare(`INSERT INTO source_health (source_id, status, last_event_at, last_retrieved_at, schema_version, detail)
     VALUES ('SEOUL_CITYDATA_PPLTN', 'LIVE', '2026-09-04T12:40:00+09:00', '2026-09-04T04:11:05.638Z', 'v1', 'areas ok 3/3')`).run();

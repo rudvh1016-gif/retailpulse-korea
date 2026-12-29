@@ -3,6 +3,24 @@ import test from "node:test";
 
 import { readGroups } from "../lib/d1-read-batch.ts";
 
+test("returned D1 errors and malformed results are not successful empty reads", async () => {
+  for (const bad of [{success:false,error:"daily read limit exceeded",results:[]}, {}, {results:[null]}, {results:"wrong"}]) {
+    const ok = {results:[{ok:1}]};
+    const group = value => ({all:async()=>value});
+    const groups = {a:[group(ok)], b:[group(bad)], c:[group(ok),group(bad)], off:[]};
+    for (const isolate of [false,true]) {
+      let calls = 0;
+      const result = await readGroups({batch:async statements => {
+        if (++calls === 1 && isolate) throw new Error('batch rejected');
+        return Promise.all(statements.map(s => s.all()));
+      }},groups);
+      assert.deepEqual(result.failedGroups.sort(), ['b','c']);
+      assert.deepEqual(result.rows, {a:ok.results,b:[],c:[],off:[]});
+      assert.equal(result.roundTrips,isolate ? 4 : 1);
+    }
+  }
+});
+
 /**
  * A counting D1 double. Every `all()` on a statement and every `batch()` on
  * the client is one Worker → D1 round trip, which is the only cost this
