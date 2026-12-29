@@ -128,6 +128,7 @@ function a4DeclaredCount(value:unknown):number|null {
 }
 
 export interface CollectorEnv {
+  AIRPORT_FETCH?: typeof fetch;
   DB?: D1Database;
   A4_OVERFLOW_DB?: D1Database;
   DATA_GO_KR_SERVICE_KEY?: string;
@@ -365,7 +366,7 @@ export async function collectAirportFlights(env: CollectorEnv): Promise<{ status
   );
 
   try {
-    const payload = await fetchOfficialJson(url, { timeoutMs: 30_000, retries: 0 });
+    const payload = await fetchOfficialJson(url, { timeoutMs: 30_000, retries: 0, fetchImpl: env.AIRPORT_FETCH });
     const root = payload as { response?: { header?: { resultCode?: string }; body?: { items?: unknown[] | { item?: unknown[] | unknown } } } };
     if (root?.response?.header?.resultCode !== "00") throw new Error(`airport_result_${String(root?.response?.header?.resultCode ?? "missing")}`);
     const items = dataGoKrItems(root?.response?.body);
@@ -403,7 +404,7 @@ export async function collectAirportFlightEnrichment(env: CollectorEnv): Promise
     { type: "json", numOfRows: "6000", pageNo: "1" },
   );
   try {
-    const payload = await fetchOfficialJson(url, DATA_GO_KR_LOW_CALL_POLICY);
+    const payload = await fetchOfficialJson(url, { ...DATA_GO_KR_LOW_CALL_POLICY, fetchImpl: env.AIRPORT_FETCH });
     const root = payload as { response?: { header?: { resultCode?: string }; body?: { items?: unknown[] | { item?: unknown[] | unknown } } } };
     if (root?.response?.header?.resultCode !== "00") throw new Error(`airport_a2_result_${String(root?.response?.header?.resultCode ?? "missing")}`);
     const items = dataGoKrItems(root?.response?.body);
@@ -467,7 +468,7 @@ export async function collectScheduledAirportFlights(env: CollectorEnv): Promise
     { type: "json", numOfRows: "100", pageNo: "1" },
   );
   try {
-    const payload = await fetchOfficialJson(url, DATA_GO_KR_LOW_CALL_POLICY);
+    const payload = await fetchOfficialJson(url, { ...DATA_GO_KR_LOW_CALL_POLICY, fetchImpl: env.AIRPORT_FETCH });
     const root = payload as { response?: { header?: { resultCode?: string }; body?: { items?: unknown[] | { item?: unknown[] | unknown } } } };
     if (root?.response?.header?.resultCode !== "00") throw new Error(`airport_a3_result_${String(root?.response?.header?.resultCode ?? "missing")}`);
     const items = dataGoKrItems(root?.response?.body);
@@ -2059,7 +2060,7 @@ export async function collectAirportCongestion(env: CollectorEnv, overflowOption
   let providerRequests = 0;
   const countedFetch: typeof fetch = async (input, init) => {
     providerRequests += 1;
-    return fetch(input, init);
+    return (env.AIRPORT_FETCH ?? fetch)(input, init);
   };
   for (const terminalId of ["P01"]) {
     const url = buildDataGoKrUrl(
@@ -2171,7 +2172,7 @@ export async function collectAirportCongestionT2(env: CollectorEnv, overflowOpti
   let providerRequests = 0;
   const countedFetch:typeof fetch=(input,init)=>{
     providerRequests++;
-    return fetch(input,init);
+    return (env.AIRPORT_FETCH ?? fetch)(input,init);
   };
   let normalizedCount = 0;
   let totalCount: number | null = null;
@@ -2461,7 +2462,7 @@ export async function collectAirportPassengerForecast(
   let responseCount = 0;
   const countedFetch: typeof fetch = (input, init) => {
     requestCount += 1;
-    return fetch(input, init);
+    return (env.AIRPORT_FETCH ?? fetch)(input, init);
   };
   const collectedAt = options.now ?? new Date();
   const retrievedAt = collectedAt.toISOString();

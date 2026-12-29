@@ -23,6 +23,12 @@ on:
   schedule:
     - cron: "7 21 * * *"
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      daily_watch_utc:
+        type: string
+        description: Original realtime alarm for missing-event recovery
+        required: true
 
 permissions:
   contents: read
@@ -32,8 +38,28 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  collect:
+  admit_daily:
     if: vars.ENABLE_PRODUCTION_COLLECTOR == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      admitted: ${{ steps.guard.outputs.admitted }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: guard
+        run: node scripts/daily-collection-guard.mjs admit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DAILY_WATCH_UTC: ${{ inputs.daily_watch_utc }}
+
+  collect:
+    needs: admit_daily
+    if: vars.ENABLE_PRODUCTION_COLLECTOR == 'true' && needs.admit_daily.outputs.admitted == 'true'
     runs-on: ubuntu-latest
     # A1's bounded scan can read up to 150 sequential pages; generous margin
     # keeps a slow provider day from false-failing the whole daily group.
@@ -88,7 +114,8 @@ jobs:
   customs-allowance-check:
     # Shares the existing daily event, but another collector's failure cannot skip it.
     # No new cron, credentials, paid APIs, LLM, raw-page retention or legal auto-publication.
-    if: vars.ENABLE_PRODUCTION_COLLECTOR == 'true'
+    needs: admit_daily
+    if: vars.ENABLE_PRODUCTION_COLLECTOR == 'true' && needs.admit_daily.outputs.admitted == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     environment: production
@@ -109,7 +136,8 @@ jobs:
   official-calendar-refresh:
     # Daily stored-metadata eligibility check; successful provider refresh is monthly.
     # Failed attempts wait 7 days. Customs cadence and the existing cron are unchanged.
-    if: vars.ENABLE_PRODUCTION_COLLECTOR == 'true'
+    needs: admit_daily
+    if: vars.ENABLE_PRODUCTION_COLLECTOR == 'true' && needs.admit_daily.outputs.admitted == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment: production

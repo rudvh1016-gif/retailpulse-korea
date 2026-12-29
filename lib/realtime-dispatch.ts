@@ -200,7 +200,9 @@ async function dispatchAllowedWorkflow(
   const transfer = realtime && transferAlarm(alarm);
   const inputs = realtime && alarm.getUTCHours() === 0 && alarm.getUTCMinutes() === 37
     ? { maintenance_utc: alarm.toISOString().slice(0, 16) + 'Z' }
-    : transfer ? { transfer_utc: transfer } : undefined;
+    : transfer ? { transfer_utc: transfer }
+    : realtime && alarm.getUTCHours() === 22 && [22,52].includes(alarm.getUTCMinutes())
+      ? { daily_watch_utc: alarm.toISOString().slice(0, 16) + 'Z' } : undefined;
   const body = JSON.stringify({ ref: DISPATCH_REF, inputs });
   let attempts = 0;
   let last: DispatchClassification = { outcome: "dispatch_network_error", retryable: true };

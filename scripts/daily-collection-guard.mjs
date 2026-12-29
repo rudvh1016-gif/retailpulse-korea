@@ -1,0 +1,121 @@
+// Native cron owns the daily slot. The existing realtime clock can reuse the
+// same locked workflow if missing. Only read GitHub metadata here.
+import { appendFile } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
+
+const workflow = 'collect-production.yml';
+const minute = 60_000;
+const repo = 'rudvh1016-gif/retailpulse-korea';
+const positive = n => Number.isSafeInteger(n) && n > 0;
+const validEvents = new Set(['schedule','workflow_dispatch']);
+const waiting = new Set(['requested','pending','queued','waiting']);
+
+function serviceSlot(now) {
+  // 06:07 KST. Do not admit yesterday's delayed alarm after local midnight.
+  const kst = new Date(now.valueOf() + 9 * 60 * minute);
+  if (kst.getUTCHours() * 60 + kst.getUTCMinutes() < 367) return;
+  kst.setUTCDate(kst.getUTCDate() - 1);
+  return kst.toISOString().slice(0,10) + 'T21:07Z';
+}
+
+function completePage(data, key) {
+  const rows = data?.[key];
+  if (!Array.isArray(rows) || rows.length !== data.total_count || rows.length > 100) throw Error('INCOMPLETE_PAGE');
+  return rows;
+}
+
+async function runsSince(slot, api, file=workflow) {
+  const daily = file === workflow;
+  const since = daily ? slot.slice(0,16)+':00Z' : slot.slice(0,10)+'T22:20:00Z';
+  const range = daily ? '>='+since : since+'..'+slot.slice(0,10)+'T23:17:00Z';
+  const page = await api('workflows/'+file+'/runs?branch=main&created='+encodeURIComponent(range)+'&per_page=100');
+  const rows = completePage(page,'workflow_runs');
+  for (const row of rows) {
+    if (!positive(row?.id) || row.head_branch !== 'main' || !validEvents.has(row.event) ||
+        row.path !== '.github/workflows/'+file || !(Date.parse(row.created_at) >= Date.parse(since)) ||
+        (!waiting.has(row.status) && !['completed','in_progress'].includes(row.status))) throw Error('UNVERIFIED_RUN');
+  }
+  return rows;
+}
+
+async function attempted(rows, id, name, api) {
+  for (const row of rows) {
+    if (row.id === id || !['completed','in_progress'].includes(row.status)) continue;
+    const jobs = completePage(await api('runs/'+row.id+'/jobs?filter=all&per_page=100'),'jobs');
+    if (jobs.some(job => job.name === name && job.conclusion !== 'skipped')) return true;
+  }
+  return false;
+}
+
+export async function watchDailyRun(ticket, now, api, id) {
+  const age = now.valueOf() - Date.parse(ticket);
+  const slot = serviceSlot(now);
+  if (!slot || ![22,52].some(m => ticket === slot.slice(0,10)+'T22:'+m+'Z') ||
+      !(age >= 0 && age < 25 * minute)) return 'INVALID_TICKET';
+  const runs = await runsSince(slot,api);
+  if (runs.length) {
+    if (runs.every(r => waiting.has(r.status) && now.valueOf() - Date.parse(r.created_at) >= 25 * minute)) {
+      return 'START_UNCONFIRMED';
+    }
+    return 'PRESENT';
+  }
+  const realtime = await runsSince(slot,api,'collect-realtime.yml');
+  if (!realtime.some(row=>row.id===id && row.event==='workflow_dispatch')) throw Error('UNKNOWN_WATCH');
+  return await attempted(realtime,id,'recover_missing_daily / collect',api) ? 'RECOVERY_PRESENT' : 'MISSING';
+}
+
+export async function decideDailyRun({id,event,ticket,now}, api) {
+  if (!positive(id) || !validEvents.has(event)) throw Error('INVALID_CONTEXT');
+  if (event === 'workflow_dispatch') {
+    if (!ticket) return true; // explicit operator action
+    return await watchDailyRun(ticket,now,api,id) === 'MISSING';
+  }
+  const slot = serviceSlot(now);
+  if (!slot || ticket) return false;
+  const rows = await runsSince(slot,api);
+  if (!rows.some(r => r.id === id && r.event === event)) throw Error('CURRENT_RUN_UNKNOWN');
+  // The workflow-level lock covers admission AND all workers. Queued records
+  // can be stale even for days. Only real, non-skipped jobs prove an attempt.
+  if (await attempted(rows,id,'collect',api)) return false;
+  if (now.valueOf() < Date.parse(slot.slice(0,10)+'T22:22Z')) return true;
+  return !await attempted(await runsSince(slot,api,'collect-realtime.yml'),id,'recover_missing_daily / collect',api);
+}
+
+async function main(env) {
+  if (env.GITHUB_REPOSITORY !== repo || env.GITHUB_REF !== 'refs/heads/main' || !env.GH_TOKEN) throw Error();
+  const api = async path => {
+    const response = await fetch('https://api.github.com/repos/'+repo+'/actions/'+path,{
+      redirect:'error', signal:AbortSignal.timeout(12_000),
+      headers:{authorization:'Bearer '+env.GH_TOKEN,accept:'application/vnd.github+json'},
+    });
+    if (!response.ok) throw Error();
+    return response.json();
+  };
+  const now = new Date();
+  if (process.argv[2] === 'watch' && env.GITHUB_RUN_ATTEMPT === '1' && env.GITHUB_EVENT_NAME === 'workflow_dispatch') {
+    const status = await watchDailyRun(env.DAILY_WATCH_UTC,now,api,Number(env.GITHUB_RUN_ID));
+    console.log(JSON.stringify({event:'DAILY_RUN_CHECK',slot:serviceSlot(now),status}));
+    if (!['PRESENT','RECOVERY_PRESENT'].includes(status)) console.warn('::warning title=Daily schedule::'+status);
+    await appendFile(env.GITHUB_OUTPUT,'missing='+(status==='MISSING')+'\n');
+    return;
+  }
+  if (process.argv[2] !== 'admit') throw Error();
+  if (env.GITHUB_WORKFLOW === 'Collect Realtime Signals' && !env.DAILY_WATCH_UTC) throw Error();
+  // The new run may take a moment to appear in GitHub's list. Retry the
+  // read-only admission check once, never a dispatch or a collection step.
+  const decide = () => decideDailyRun({id:Number(env.GITHUB_RUN_ID),event:env.GITHUB_EVENT_NAME,
+    ticket:env.DAILY_WATCH_UTC,now:new Date()},api);
+  const admitted = await decide().catch(async () => {
+    await new Promise(resolve => setTimeout(resolve, 5000));
+    return decide();
+  });
+  console.log(JSON.stringify({event:'DAILY_RUN_ADMISSION',slot:serviceSlot(now),admitted}));
+  await appendFile(env.GITHUB_OUTPUT,'admitted='+admitted+'\n');
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main(process.env).catch(() => {
+    console.error('::error title=Daily schedule::DAILY_EVIDENCE_UNVERIFIED');
+    process.exitCode = 1;
+  });
+}
