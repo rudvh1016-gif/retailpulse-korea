@@ -23,7 +23,7 @@ export interface ShiftHistoryRow { T1: TerminalDay; T2: TerminalDay }
 export type ShiftReason =
   | 'INVALID_SELECTION' | 'PENDING' | 'READ_FAILED' | 'MISSING_RECORDS'
   | 'TRUNCATED_RECORDS' | 'INVALID_RECORDS' | 'STALE_RECORDS'
-  | 'CURRENT_UNVERIFIED' | 'UNVERIFIED_LOCATION'
+  | 'CURRENT_UNVERIFIED' | 'DETAIL_COUNT_MISMATCH' | 'UNVERIFIED_LOCATION'
   | 'UNSUPPORTED_SIDE_HISTORY' | 'UNSUPPORTED_MINUTE_HISTORY' | 'UNSUPPORTED_OVERNIGHT'
   | 'MINUTE_HISTORY_MISSING'
   | 'BASELINE_MISSING' | 'BASELINE_INVALID' | 'PARTIAL_MONTH';
@@ -195,10 +195,10 @@ function retainedScanMatches(input: ShiftBriefingInput, rows: readonly MapFlight
 }
 
 /** The exact scan certifies all-day terminal totals, not retained rows, time bins or gates. */
-function witnessedWholeTerminalTotal(input: ShiftBriefingInput, window: ShiftWindow, at: number, now: number, unassigned: number) {
+function witnessedWholeTerminalTotal(input: ShiftBriefingInput, at: number, now: number, unassigned: number) {
   const { day, terminal, weekReference: reference } = input;
   const snapshot = reference?.selectedCardSnapshot;
-  if (!window.wholeDay || input.side !== null || input.day !== kstDayOf(input.nowIso)
+  if (input.side !== null || input.day !== kstDayOf(input.nowIso)
     || input.flights?.basis !== 'COLLECTED_FLIGHT_RECORDS' || reference?.day !== day
     || reference.previousDay !== shiftKstDay(day, -7) || snapshot?.day !== day || snapshot.provisional !== true
     || !Number.isFinite(at) || at > now || Date.parse(snapshot.retrievedAt) !== at || kstDayOf(snapshot.retrievedAt) !== day) return null;
@@ -247,8 +247,12 @@ function currentShift(input: ShiftBriefingInput, window: ShiftWindow | null): Sh
     selected.push(row);
   }
   const complete = witnessed && unverified === 0 && unknownBuilding === 0;
-  const exact = !complete && (!unknownBuilding || (witnessed && !retained))
-    ? witnessedWholeTerminalTotal(input, window, at, now, unknownBuilding) : null;
+  // A same-run, airport-wide difference explains why a shift is unavailable.
+  // Never assign the extra/missing row to a time bin or use a day total for a shift.
+  const daily = !complete && (!unknownBuilding || (witnessed && !retained))
+    ? witnessedWholeTerminalTotal(input, at, now, window.wholeDay ? unknownBuilding :
+      rows.filter(row => boardingAreaOf(row) === 'UNKNOWN').length) : null;
+  const exact = window.wholeDay ? daily : null;
   const exactTotal = exact?.terminal ?? null;
   const aggregateOnly = exactTotal !== null;
   const total = complete ? selected.length : exactTotal;
@@ -265,10 +269,12 @@ function currentShift(input: ShiftBriefingInput, window: ShiftWindow | null): Sh
     endAt: kstNowIsoOf(new Date(Math.min(end, dayStart + (peakHour + 1) * 3_600_000)).toISOString()),
     count: maximum, ties: peakHours.length,
   } : null;
-  return { status: complete ? 'READY' : 'PARTIAL', reason: complete || aggregateOnly ? null : unverified || unknownBuilding ? 'UNVERIFIED_LOCATION' : 'CURRENT_UNVERIFIED',
+  const difference = daily ? rows.length - daily.all : undefined;
+  return { status: complete ? 'READY' : 'PARTIAL', reason: complete || aggregateOnly ? null
+    : unverified || unknownBuilding ? 'UNVERIFIED_LOCATION' : difference ? 'DETAIL_COUNT_MISMATCH' : 'CURRENT_UNVERIFIED',
     ...(retained ? {retained: true as const} : {}),
     total, confirmed: exactTotal ?? selected.length,
-    ...(exact ? { airportDetailDifference: rows.length - exact.all } : {}), unverified, unknownBuilding, peak,
+    ...(difference !== undefined ? { airportDetailDifference: difference } : {}), unverified, unknownBuilding, peak,
     destinations: aggregateOnly && exactTotal !== selected.length ? null : destinationCounts(selected, complete),
     retrievedAt: payload.retrievedAt!, checkedAt, basis: payload.basis as ShiftCurrent['basis'],
     provisional: input.day >= kstDayOf(input.nowIso), comparisonEligible: total !== null };

@@ -315,6 +315,16 @@ test('whole-terminal all-day comparisons use a verified exact scan even when ret
   assert.equal(aggregate.total, 2);
   assert.equal(aggregate.destinations, null);
   assert.equal(aggregate.airportDetailDifference, 1);
+  const shift={...sameTerminalMismatch,hours:{open:'06:30',close:'15:30'}};
+  const partial=buildShiftBriefing(shift);
+  assert.equal(partial.current.airportDetailDifference,1);
+  assert.equal(partial.current.total,null);
+  assert.equal(partial.current.comparisonEligible,false);
+  assert.equal(partial.current.peak,null);
+  assert.equal(partial.comparisons.week.reason,'DETAIL_COUNT_MISMATCH');
+  assert.equal(partial.comparisons.month.baseline,null);
+  const previous={...shift.weekReference!.selectedCardSnapshot!,retrievedAt:`${day}T06:01:00+09:00`};
+  assert.equal(buildShiftBriefing({...shift,weekReference:{...shift.weekReference!,selectedCardSnapshot:previous}}).current.airportDetailDifference,undefined);
   const missingDetail = withFlights([row('a', '07:00')], value);
   assert.equal(buildShiftBriefing(missingDetail).current.airportDetailDifference, -1);
   assert.equal(buildShiftBriefing(missingDetail).current.total, 2);
