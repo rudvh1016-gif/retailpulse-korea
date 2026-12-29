@@ -63,6 +63,27 @@ for(const width of [390,1440]){
  });
 }
 
+for(const width of [320,390,1440])test(`a known extra detail row explains withheld shifts without inventing a baseline ${width}`,async({page})=>{
+ await page.setViewportSize({width,height:1000});
+ await fixtures(page,true);
+ await page.route('**/api/live/glance-week-reference*',route=>route.fulfill({json:{status:'READY',month:'2026-11',
+   data:{day,previousDay:'2026-10-28',passengers:{all:null,T1:null,T2:null},flights:null,selectedFlights:null,
+     selectedCardSnapshot:{day,retrievedAt,provisional:true,totals:{all:5,T1:0,T2:5,CONCOURSE:0}}}}}));
+ await page.goto(`/ko?insight=briefing&date=${day}&terminal=T2`);
+ const brief=page.getByTestId('shift-briefing');
+ await expect(brief.getByTestId('shift-coverage-note')).toContainText('공항 전체 상세 목록에 1편 더 있음');
+ await expect(brief).not.toContainText('자동으로 다시 조회하고 있어요');
+ for(const kind of ['week','month']){
+  const card=brief.locator('.shift-comparisons').getByTestId(`shift-comparison-${kind}`);
+  await expect(card).toHaveAttribute('data-status','UNAVAILABLE');
+  await expect(card).toHaveAttribute('data-reason','DETAIL_COUNT_MISMATCH');
+  await expect(card.locator('strong')).toHaveText('선택일 전체 자료 확인 전');
+  await expect(card).not.toHaveAttribute('data-baseline',/./);
+  await expect(card).not.toHaveAttribute('data-delta',/./);
+ }
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});
+
 test('a missing scan witness recovers without reloading, then switches from saved to live',async({page})=>{
  await page.clock.install({time:new Date(now)});
  await fixtures(page,true);

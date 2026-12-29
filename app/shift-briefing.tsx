@@ -81,6 +81,7 @@ const copy={
  partialMonthLabel:row('② 전월 확인일 평균','② Mean of verified previous-month days','② 上月已确认日期的日均','② 前月の確認日の平均'),
  zeroDifference:row('확인일 기준 차이 0편','0-flight difference on verified days','已确认日期差值为0班','確認日基準の差0便'),
  noComparison:row('비교자료 없음','Comparison unavailable','暂无比较资料','比較資料なし'),
+ currentUnverified:row('선택일 전체 자료 확인 전','Selected day not fully verified','所选日期的完整数据待确认','選択日の全データは確認前です'),
  minuteMissing:row('30분 비교자료 미확인','Half-hour history unverified','半小时比较资料未确认','30分単位の比較資料が未確認'),
  baselineMissing:row('해당 날짜 자료 없음','No data for those dates','对应日期暂无资料','該当日の資料なし'),
  baselineInvalid:row('과거 자료 검증 필요','Historical data needs verification','历史资料需验证','過去資料の検証が必要'),
@@ -128,7 +129,8 @@ function hoursText(preferences:BusinessPreferences,lang:Lang){const h=preference
 function reasonText(reason:ShiftReason|null|undefined,lang:Lang){
  return reason==='UNSUPPORTED_OVERNIGHT'?copy.overnight[lang]:reason==='UNSUPPORTED_MINUTE_HISTORY'?copy.minutes[lang]
   :reason==='MINUTE_HISTORY_MISSING'?copy.minuteMissing[lang]:reason==='BASELINE_MISSING'?copy.baselineMissing[lang]
-  :reason==='BASELINE_INVALID'?copy.baselineInvalid[lang]:reason==='PENDING'?copy.loading[lang]:copy.noComparison[lang];
+  :reason==='BASELINE_INVALID'?copy.baselineInvalid[lang]:reason==='DETAIL_COUNT_MISMATCH'?copy.currentUnverified[lang]
+  :reason==='PENDING'?copy.loading[lang]:copy.noComparison[lang];
 }
 
 function ShiftSettings({chooseTerminal,lang,preferences,industry,configured,onSave,onCancel,preview=false}:{chooseTerminal?:boolean;lang:Lang;preferences:BusinessPreferences;industry:IndustryId|null;configured:boolean;onSave:(preferences:BusinessPreferences,industry:IndustryId|null,slot?:ShiftSlot|null)=>void;onCancel:()=>void;preview?:boolean}){
