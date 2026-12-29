@@ -149,6 +149,24 @@ test('expired and excess read-ahead entries abort their actual network requests'
   assert.equal(signals[2].aborted, true);
 });
 
+test('failed read-ahead never poisons a selection or evicts a newer request', async t => {
+  let calls = 0, now = 100;
+  t.mock.method(globalThis, 'fetch', async () => ++calls === 1 ? new Response(null, {status:503}) : Response.json({calls}));
+  const cache = createPrimedMonthReads(() => now);
+  const signal = new AbortController().signal;
+  cache.prime('a');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(cache.take('a', signal), null);
+  cache.prime('a');
+  now--;
+  cache.prime('a');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(await cache.take('a', signal), {calls:3});
+  cache.prime('a');
+  now--;
+  assert.equal(cache.take('a', signal), null);
+});
+
 test('unused read-ahead also ends after fifteen seconds and a later prime can recover', async t => {
   t.mock.timers.enable({apis: ['setTimeout']});
   let now = 0, calls = 0;

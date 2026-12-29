@@ -549,6 +549,17 @@ approvedCanonicalPatches['app/api/live/summary/route.ts'].unshift(
   ["  const archiveFallback = dayRelation === 'PAST' && readResult.failedGroups.length\n    ? await recoverSummaryDay(readResult, serviceDate, now, scope.historyLookup) : undefined;\n", ''],
   ['    ...(archiveFallback ? { archiveFallback } : {}),\n', ''],
 );
+// Pin only the independent cache lookup and per-request day totals. The
+// original protected route, including its SQL and public fields, must still match.
+approvedCanonicalPatches['app/api/live/summary/route.ts'].unshift(
+  ["import { readSummaryGroups, readSummarySnapshot } from \"../../../../lib/summary-source-cache\";\n","import { readSummaryGroups } from \"../../../../lib/summary-source-cache\";\n"],
+  ["  // Only history determines the SQL shape. Fetch independent inputs in the\n  // same wave, and still check their source versions against fresh D1 health.\n  const sourceCache = scope.cache && scope.origin && !scope.includeSeoul\n    ? {cache:scope.cache,origin:scope.origin} : undefined;\n  const snapshot = sourceCache && readSummarySnapshot(clock,sourceCache);\n",""],
+  ["  const readResult = sourceCache\n    ? await readSummaryGroups(client, groups, shardReads ? 46 : 50, clock, sourceCache, !!cached?.totals, snapshot)\n","  const readResult = scope.cache && scope.origin && !scope.includeSeoul\n    ? await readSummaryGroups(client, groups, shardReads ? 46 : 50, clock, {cache:scope.cache,origin:scope.origin}, !!cached?.totals)\n"],
+  ["  // Share partial as well as complete results across all three scopes for\n  // this request. Only complete past days can enter the shared history.\n  const totalsByDate: Record<string, ReturnType<typeof dayTotals>> = {...cached?.totals};\n  for (const date of [...pastDays, serviceDate]) {\n    totalsByDate[date] ??= dayTotals(monthRowsByDate.get(date) ?? [], date);\n  }\n","  let pastTotals = cached?.totals;\n"],
+  ["      const {all, T1, T2} = totalsByDate[date];\n","      const {all, T1, T2} = dayTotals(monthRowsByDate.get(date) ?? [], date);\n"],
+  ["    await history.write({flights: historicalFlightCounts, totals: Object.keys(totals).length === pastDays.length ? totals : undefined});\n","    if (Object.keys(totals).length === pastDays.length) pastTotals = totals;\n    await history.write({flights: historicalFlightCounts, totals: pastTotals});\n"],
+  ["    all: buildMonthToDate(monthRowsByDate, serviceDate, \"all\", totalsByDate),\n    T1: buildMonthToDate(monthRowsByDate, serviceDate, \"T1\", totalsByDate),\n    T2: buildMonthToDate(monthRowsByDate, serviceDate, \"T2\", totalsByDate),\n","    all: buildMonthToDate(monthRowsByDate, serviceDate, \"all\", pastTotals),\n    T1: buildMonthToDate(monthRowsByDate, serviceDate, \"T1\", pastTotals),\n    T2: buildMonthToDate(monthRowsByDate, serviceDate, \"T2\", pastTotals),\n"],
+);
 function protectedUiBytes(file){
  const bytes=readFileSync(file);if(!approvedCanonicalPatches[file])return bytes;
  let source=bytes.toString('utf8');

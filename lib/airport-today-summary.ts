@@ -97,7 +97,7 @@ function evaluateTerminalCoverage(rows: AirportForecastAggregateRow[], serviceDa
     if (byKey.has(key)) {
       hadDuplicate = true;
     } else {
-      byKey.set(key, { targetStartAt: row.targetStartAt, targetEndAt: row.targetEndAt, expectedPassengers: Number(row.expectedPassengers) });
+      byKey.set(key, { targetStartAt: row.targetStartAt, targetEndAt: row.targetEndAt, expectedPassengers: row.expectedPassengers });
     }
     if (!retrievedAt || row.retrievedAt > retrievedAt) retrievedAt = row.retrievedAt;
   }
@@ -108,6 +108,7 @@ function evaluateTerminalCoverage(rows: AirportForecastAggregateRow[], serviceDa
   const dayEnd = `${nextKstDate(serviceDateKst)}T00:00:00+09:00`;
   let valid = !hadDuplicate;
   for (const interval of intervals) {
+    if (!Number.isSafeInteger(interval.expectedPassengers) || interval.expectedPassengers < 0) valid = false;
     const startMs = Date.parse(interval.targetStartAt);
     const endMs = Date.parse(interval.targetEndAt);
     if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) valid = false;
@@ -256,9 +257,8 @@ export function summarizeNextPassengerForecastBand(
     if (row.terminal !== "T1" && row.terminal !== "T2") continue;
     const start = Date.parse(row.targetStartAt);
     const end = Date.parse(row.targetEndAt);
-    const passengers = Number(row.expectedPassengers);
+    const passengers = row.expectedPassengers;
     if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start || end <= now) continue;
-    if (!Number.isFinite(passengers) || passengers < 0) continue;
     const key = `${row.targetStartAt}|${row.targetEndAt}`;
     const byTerminal = intervals.get(key) ?? new Map<string, number[]>();
     byTerminal.set(row.terminal, [...(byTerminal.get(row.terminal) ?? []), passengers]);
@@ -269,6 +269,7 @@ export function summarizeNextPassengerForecastBand(
     const t1 = byTerminal.get("T1") ?? [];
     const t2 = byTerminal.get("T2") ?? [];
     if (t1.length !== 1 || t2.length !== 1) continue;
+    if (![t1[0], t2[0]].every(n => Number.isSafeInteger(n) && n >= 0)) continue;
     const [targetStartAt, targetEndAt] = key.split("|");
     return { targetStartAt, targetEndAt, expectedPassengers: t1[0] + t2[0] };
   }

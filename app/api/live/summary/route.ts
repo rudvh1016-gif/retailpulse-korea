@@ -54,7 +54,7 @@ import { AIRLINE_COUNTRY_SOURCE, lookupAirline } from "../../../../lib/airline-c
 import { summaryCacheControl, SUMMARY_NO_STORE } from "../../../../lib/summary-cache-policy";
 import { CONTENT_API_ROBOTS_TAG } from "../../../../lib/crawl-policy";
 import { readGroups, type ReadClient } from "../../../../lib/d1-read-batch";
-import { readSummaryGroups } from "../../../../lib/summary-source-cache";
+import { readSummaryGroups, readSummarySnapshot } from "../../../../lib/summary-source-cache";
 import { recoverSummaryDay, type HistoryLookup } from "../../../../lib/history-serving";
 
 /**
@@ -290,6 +290,11 @@ export async function summarizeLiveSummary(client: SummaryClient, clock: Summary
   const pastDays = [...currentMonthDays.slice(0, -1), ...previousMonthDays];
   const history = scope.cache && scope.origin && dayRelation !== "FUTURE"
     ? historyCache(scope.cache, scope.origin, kstToday, serviceDate, pastDays, now) : undefined;
+  // Only history determines the SQL shape. Fetch independent inputs in the
+  // same wave, and still check their source versions against fresh D1 health.
+  const sourceCache = scope.cache && scope.origin && !scope.includeSeoul
+    ? {cache:scope.cache,origin:scope.origin} : undefined;
+  const snapshot = sourceCache && readSummarySnapshot(clock,sourceCache);
   const cached = await history?.read();
   const period = availabilityPeriod(clock.availabilityMonth, serviceDate);
   const statementGroups = {
@@ -603,8 +608,8 @@ export async function summarizeLiveSummary(client: SummaryClient, clock: Summary
   const shardReader=dayRelation === "TODAY" ? scope.readA4Shard : undefined;
   const shardReads=shardReader && new Map(CONGESTION_TERMINALS.map(terminal=>
     [terminal,Promise.resolve().then(()=>shardReader(terminal)).catch(()=>({state:'error' as const}))]));
-  const readResult = scope.cache && scope.origin && !scope.includeSeoul
-    ? await readSummaryGroups(client, groups, shardReads ? 46 : 50, clock, {cache:scope.cache,origin:scope.origin}, !!cached?.totals)
+  const readResult = sourceCache
+    ? await readSummaryGroups(client, groups, shardReads ? 46 : 50, clock, sourceCache, !!cached?.totals, snapshot)
     : shardReads
     ? await readGroups(client, groups, { maxStatements: 46 })
     : await readGroups(client, groups, { maxStatements: 50 });
@@ -835,23 +840,27 @@ export async function summarizeLiveSummary(client: SummaryClient, clock: Summary
     list.push(row);
     monthRowsByDate.set(row.targetDate, list);
   }
-  let pastTotals = cached?.totals;
+  // Share partial as well as complete results across all three scopes for
+  // this request. Only complete past days can enter the shared history.
+  const totalsByDate: Record<string, ReturnType<typeof dayTotals>> = {...cached?.totals};
+  for (const date of [...pastDays, serviceDate]) {
+    totalsByDate[date] ??= dayTotals(monthRowsByDate.get(date) ?? [], date);
+  }
   // Do not refresh an existing half of a cache entry on every request:
   // even a corrected historical comparison must age out after one hour.
   if (history && !mainReadDegraded && !cached?.flights && !cached?.totals) {
     const totals: Record<string, Record<"all" | "T1" | "T2", number>> = {};
     for (const date of pastDays) {
-      const {all, T1, T2} = dayTotals(monthRowsByDate.get(date) ?? [], date);
+      const {all, T1, T2} = totalsByDate[date];
       if (all === null || T1 === null || T2 === null) break;
       totals[date] = {all, T1, T2};
     }
-    if (Object.keys(totals).length === pastDays.length) pastTotals = totals;
-    await history.write({flights: historicalFlightCounts, totals: pastTotals});
+    await history.write({flights: historicalFlightCounts, totals: Object.keys(totals).length === pastDays.length ? totals : undefined});
   }
   const monthToDate: Record<"all" | "T1" | "T2", MonthToDate> = {
-    all: buildMonthToDate(monthRowsByDate, serviceDate, "all", pastTotals),
-    T1: buildMonthToDate(monthRowsByDate, serviceDate, "T1", pastTotals),
-    T2: buildMonthToDate(monthRowsByDate, serviceDate, "T2", pastTotals),
+    all: buildMonthToDate(monthRowsByDate, serviceDate, "all", totalsByDate),
+    T1: buildMonthToDate(monthRowsByDate, serviceDate, "T1", totalsByDate),
+    T2: buildMonthToDate(monthRowsByDate, serviceDate, "T2", totalsByDate),
   };
 
   const latestAirportRetrieval = [passengerToday.retrievedAt, arrivalToday.retrievedAt, flightsToday.retrievedAt, latestCongestionRetrieval]
