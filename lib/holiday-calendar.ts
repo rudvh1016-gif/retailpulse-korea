@@ -1,11 +1,11 @@
 /**
  * Official public holidays of mainland China and Japan, as published by the
  * two governments and checked against the publications themselves by
- * scripts/verify-holiday-calendar.ts (run 36435863086, 2026-09-28).
+ * scripts/verify-holiday-calendar.ts. See each notice for its review date.
  *
  * Rules this file keeps:
  *   - only years a government has actually published; nothing is computed
- *     ahead (China's 2027 arrangement had not been published on 2026-09-28);
+ *     ahead;
  *   - China's adjusted working days (调休上班) are WORKING_DAY rows, never
  *     holidays;
  *   - Japan's substitute holidays (振替休日) and sandwiched citizens'
@@ -47,8 +47,8 @@ export interface HolidaySource {
   reuse: string;
 }
 
-export const HOLIDAY_SOURCES: Record<HolidayCountry, HolidaySource> = {
-  CN: {
+export const HOLIDAY_SOURCES: Record<HolidayCountry, HolidaySource[]> = {
+  CN: [{
     country: "CN",
     publisher: "国务院办公厅 (State Council General Office)",
     title: "国务院办公厅关于2026年部分节假日安排的通知",
@@ -59,8 +59,19 @@ export const HOLIDAY_SOURCES: Record<HolidayCountry, HolidaySource> = {
     checkedOn: "2026-09-28",
     sha256: "0b9d4b2b07360bc0915ff929709a738f1297abf3d11d3a606861faee7e9be535",
     reuse: "Official government notice; dates and names are cited as facts with the source link.",
-  },
-  JP: {
+  }, {
+    country: "CN",
+    publisher: "国务院办公厅 (State Council General Office)",
+    title: "国务院办公厅关于2027年部分节假日安排的通知",
+    url: "https://www.gov.cn/zhengce/content/202611/content_7085101.htm",
+    documentNumber: "国办发明电〔2026〕10号",
+    publishedOn: "2026-11-05",
+    years: [2027],
+    checkedOn: "2026-12-29",
+    sha256: "ab3c398d86bb5215ee49bb03b5f0d8bc14810d54b752e8a806608388564ec9dc",
+    reuse: "Official government notice. Dates and names are cited as facts with the source link.",
+  }],
+  JP: [{
     country: "JP",
     publisher: "内閣府 (Cabinet Office)",
     title: "国民の祝日・休日 (syukujitsu.csv)",
@@ -69,7 +80,7 @@ export const HOLIDAY_SOURCES: Record<HolidayCountry, HolidaySource> = {
     checkedOn: "2026-09-28",
     sha256: "cec37a743c96995cdb9cb52b685c9003634682a9b0e1a640a6b9b96881fe964a",
     reuse: "Cabinet Office website content, reusable with attribution under the Government of Japan Standard Terms of Use.",
-  },
+  }],
 };
 
 const cn = (start: string, end: string, name: string, quote: string): OfficialDay => ({ country: "CN", kind: "HOLIDAY", start, end, name, quote });
@@ -90,6 +101,18 @@ export const OFFICIAL_DAYS: readonly OfficialDay[] = [
   cn("2026-10-01", "2026-10-07", "国庆节", "10月1日（周四）至7日（周三）放假调休，共7天"),
   cnWork("2026-09-20", "国庆节", "9月20日（周日）、10月10日（周六）上班"),
   cnWork("2026-10-10", "国庆节", "9月20日（周日）、10月10日（周六）上班"),
+  cn("2027-01-01", "2027-01-03", "元旦", "1月1日（周五）至3日"),
+  cn("2027-02-05", "2027-02-13", "春节", "2月5日（农历除夕、周五）至13日"),
+  cnWork("2027-01-31", "春节", "1月31日（周日）"),
+  cnWork("2027-02-14", "春节", "2月14日（周日）上班"),
+  cn("2027-04-03", "2027-04-05", "清明节", "4月3日（周六）至5日"),
+  cn("2027-05-01", "2027-05-05", "劳动节", "5月1日（周六）至5日"),
+  cnWork("2027-05-08", "劳动节", "5月8日（周六）上班"),
+  cn("2027-06-09", "2027-06-09", "端午节", "6月9日（周三）放假"),
+  cn("2027-09-15", "2027-09-15", "中秋节", "9月15日（周三）放假"),
+  cn("2027-10-01", "2027-10-07", "国庆节", "10月1日（周五）至7日"),
+  cnWork("2027-09-26", "国庆节", "9月26日（周日）"),
+  cnWork("2027-10-09", "国庆节", "10月9日（周六）上班"),
   jp("2026-01-01", "元日"), jp("2026-01-12", "成人の日"), jp("2026-02-11", "建国記念の日"), jp("2026-02-23", "天皇誕生日"),
   jp("2026-03-20", "春分の日"), jp("2026-04-29", "昭和の日"), jp("2026-05-03", "憲法記念日"), jp("2026-05-04", "みどりの日"),
   jp("2026-05-05", "こどもの日"), jp("2026-05-06", "休日", "SUBSTITUTE"), jp("2026-07-20", "海の日"), jp("2026-08-11", "山の日"),
@@ -147,14 +170,20 @@ export interface CalendarCoverage {
 
 export function calendarCoverage(todayKst: string): CalendarCoverage[] {
   return (Object.keys(HOLIDAY_SOURCES) as HolidayCountry[]).map((country) => {
-    const last = Math.max(...HOLIDAY_SOURCES[country].years);
+    const last = Math.max(...HOLIDAY_SOURCES[country].flatMap(source => source.years));
     return { country, coveredThrough: `${last}-12-31`, renewalDue: todayKst >= `${last}-11-01` };
   });
 }
 
 /** True when a date is inside a year the country has published. */
 export function isPublished(country: HolidayCountry, date: string): boolean {
-  return HOLIDAY_SOURCES[country].years.includes(Number(date.slice(0, 4)));
+  return HOLIDAY_SOURCES[country].some(source => source.years.includes(Number(date.slice(0, 4))));
+}
+
+export function officialSource(day: OfficialDay): string {
+  if (day.country === "JP") return "内閣府 国民の祝日";
+  const notice = HOLIDAY_SOURCES.CN.find(source => source.years.includes(Number(day.start.slice(0, 4))));
+  return notice?.documentNumber ? "gov.cn " + notice.documentNumber : "gov.cn";
 }
 
 /**

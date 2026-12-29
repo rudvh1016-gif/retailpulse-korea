@@ -14,4 +14,4 @@ export function holidayComparisonCopy(current: string, previous: string, lang: L
   const list=countries.length?countries:(['CN','JP'] as const);
   return list.map(country=>`${selected} ${current}: ${holidayDateStatus(current,country,lang)} / ${compared} ${previous}: ${holidayDateStatus(previous,country,lang)}`).join('; ');
 }
-export const holidayComparisonSources = (['CN','JP'] as const).map(country=>({country,url:HOLIDAY_SOURCES[country].url,checkedOn:HOLIDAY_SOURCES[country].checkedOn}));
+export const holidayComparisonSources = Object.values(HOLIDAY_SOURCES).flat().map(({country,url,checkedOn,years})=>({country,url,checkedOn,years}));

@@ -57,7 +57,8 @@ test("the airport week has holidays but no area weather or events, and year-end 
   assert.equal(airport.weather, false);
   assert.ok(airport.days[3].items.some((item) => item.kind === "HOLIDAY" && item.country === "CN"));
   const yearEnd = buildWeekAhead(summary({ todayKst: "2026-12-28" }), place, "2026-12-28");
-  assert.deepEqual(yearEnd.unpublished, ["CN"], "China's 2027 arrangement is not published; Japan's is");
+  assert.deepEqual(yearEnd.unpublished, []);
+  assert.ok(yearEnd.days[5].items.some(item => item.country === "CN" && /〔2026〕10号/.test(item.source)));
 });
 
 test("a Chinese holiday on the service date becomes a prep action, a working day never does", () => {

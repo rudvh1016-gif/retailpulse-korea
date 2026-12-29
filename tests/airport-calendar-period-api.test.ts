@@ -3,6 +3,24 @@ import assert from 'node:assert/strict';
 import {officialCalendarResponse} from '../app/api/airport/calendar/route';
 import {periodCalendar} from '../lib/airport-period/calendar.mjs';
 import {preparationEvents,preparationEventsOn} from '../lib/preparation-calendar';
+import {OFFICIAL_DAYS} from '../lib/holiday-calendar';
+test('2027 rest periods and makeup days match the annual notice across the calendar and briefing',async()=>{
+ const asOf='2026-12-29';
+ const value=await (await officialCalendarResponse(null,new Date(asOf+'T01:00:00Z'))).json();
+ const year=periodCalendar(value,'CN','2027-02-05','2027-02-14',asOf);
+ assert.equal(year.holidayDays,9);
+ assert.deepEqual(year.workdays,['2027-02-14']);
+ const preparation=preparationEvents(asOf,value.events,value.calendarReplacementScopes);
+ for(const day of OFFICIAL_DAYS.filter(d=>d.country==='CN'&&d.start.startsWith('2027-'))){
+  const result=periodCalendar(value,'CN',day.start,day.end,asOf);
+  if(day.kind==='WORKING_DAY'){assert.deepEqual(result.workdays,[day.start]);assert.equal(result.holidayDays,0);}
+  else {
+   assert.deepEqual(result.events.map((e:{start:string;end:string})=>[e.start,e.end]),[[day.start,day.end]]);
+   assert.equal(preparationEventsOn(preparation,day.end).filter(e=>e.country==='CN'&&e.kind==='public_holiday').length,1);
+  }
+ }
+ assert.equal(periodCalendar(value,'CN','2028-01-01','2028-01-01',asOf).status,'unknown');
+});
 test('shared preparation API exposes reviewed rest intervals, workdays and explicit annual coverage',async()=>{
  const reply=await officialCalendarResponse(null,new Date('2026-10-28T00:00:00Z'));
  const value=await reply.json();

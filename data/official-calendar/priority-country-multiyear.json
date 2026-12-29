@@ -8,13 +8,12 @@
       "country": "CN",
       "years": [
         2025,
-        2026
+        2026,
+        2027
       ],
       "scope": "national_adjusted_rest_intervals",
       "completeFor": "listed national general-citizen annual arrangements, not all population/regional holidays",
-      "unverified": [
-        "2027 annual adjusted rest and makeup workdays"
-      ]
+      "unverified": []
     },
     {
       "country": "VN",
@@ -264,6 +263,18 @@
       "access": "official_public_pdf_read",
       "notes": "Bangkok only; October 12/14/15 WFH recommendation is not a holiday. Necessary-service qualification preserved.",
       "documentSHA256": "5a00f40111ae2378536052305b0ac8fdd4492bd589b882750738663759c33cef"
+    },
+    "cn2027": {
+      "url": "https://www.gov.cn/zhengce/content/202611/content_7085101.htm",
+      "title": "国务院办公厅关于2027年部分节假日安排的通知",
+      "publisher": "国务院办公厅",
+      "publishedOn": "2026-11-05",
+      "documentIssuedOn": "2026-11-05",
+      "documentNumber": "国办发明电〔2026〕10号",
+      "effectiveFrom": null,
+      "checkedOn": "2026-12-29",
+      "access": "official_public_page_read",
+      "notes": "2027 annual arrangement."
     }
   },
   "events": [
@@ -517,6 +528,140 @@
       "makeupWorkdays": [
         "2026-09-20",
         "2026-10-10"
+      ]
+    },
+    {
+      "id": "CN-all-2027-01-01-major",
+      "country": "CN",
+      "scope": "national",
+      "name": "신정 연휴",
+      "kind": "public_holiday",
+      "start": "2027-01-01",
+      "end": "2027-01-03",
+      "status": "verified",
+      "sourceURL": "https://www.gov.cn/zhengce/content/202611/content_7085101.htm",
+      "verifiedAt": "2026-12-29",
+      "notes": "국무원 발표 휴무 기간입니다. 법정일·주휴일·조정 휴무가 모두 사업장 휴무를 뜻하지는 않습니다.",
+      "dateKind": "announced_rest_interval",
+      "sourceIds": [
+        "cn2027"
+      ],
+      "makeupWorkdays": []
+    },
+    {
+      "id": "CN-2027-02-05-manual",
+      "country": "CN",
+      "scope": "national",
+      "name": "춘절 조정 연휴",
+      "kind": "public_holiday",
+      "start": "2027-02-05",
+      "end": "2027-02-13",
+      "status": "verified",
+      "sourceURL": "https://www.gov.cn/zhengce/content/202611/content_7085101.htm",
+      "verifiedAt": "2026-12-29",
+      "notes": "국무원 발표 휴무 기간입니다. 법정일·주휴일·조정 휴무가 모두 사업장 휴무를 뜻하지는 않습니다.",
+      "dateKind": "announced_rest_interval",
+      "sourceIds": [
+        "cn2027"
+      ],
+      "makeupWorkdays": [
+        "2027-01-31",
+        "2027-02-14"
+      ]
+    },
+    {
+      "id": "CN-2027-04-03-manual",
+      "country": "CN",
+      "scope": "national",
+      "name": "청명절 연휴",
+      "kind": "public_holiday",
+      "start": "2027-04-03",
+      "end": "2027-04-05",
+      "status": "verified",
+      "sourceURL": "https://www.gov.cn/zhengce/content/202611/content_7085101.htm",
+      "verifiedAt": "2026-12-29",
+      "notes": "국무원 발표 휴무 기간입니다. 법정일·주휴일·조정 휴무가 모두 사업장 휴무를 뜻하지는 않습니다.",
+      "dateKind": "announced_rest_interval",
+      "sourceIds": [
+        "cn2027"
+      ],
+      "makeupWorkdays": []
+    },
+    {
+      "id": "CN-2027-05-01-manual",
+      "country": "CN",
+      "scope": "national",
+      "name": "노동절 조정 연휴",
+      "kind": "public_holiday",
+      "start": "2027-05-01",
+      "end": "2027-05-05",
+      "status": "verified",
+      "sourceURL": "https://www.gov.cn/zhengce/content/202611/content_7085101.htm",
+      "verifiedAt": "2026-12-29",
+      "notes": "국무원 발표 휴무 기간입니다. 법정일·주휴일·조정 휴무가 모두 사업장 휴무를 뜻하지는 않습니다.",
+      "dateKind": "announced_rest_interval",
+      "sourceIds": [
+        "cn2027"
+      ],
+      "makeupWorkdays": [
+        "2027-05-08"
+      ]
+    },
+    {
+      "id": "CN-2027-06-09-manual",
+      "country": "CN",
+      "scope": "national",
+      "name": "단오절",
+      "kind": "public_holiday",
+      "start": "2027-06-09",
+      "end": "2027-06-09",
+      "status": "verified",
+      "sourceURL": "https://www.gov.cn/zhengce/content/202611/content_7085101.htm",
+      "verifiedAt": "2026-12-29",
+      "notes": "국무원 발표 휴무 기간입니다. 법정일·주휴일·조정 휴무가 모두 사업장 휴무를 뜻하지는 않습니다.",
+      "dateKind": "announced_rest_interval",
+      "sourceIds": [
+        "cn2027"
+      ],
+      "makeupWorkdays": []
+    },
+    {
+      "id": "CN-2027-09-15-manual",
+      "country": "CN",
+      "scope": "national",
+      "name": "중추절",
+      "kind": "public_holiday",
+      "start": "2027-09-15",
+      "end": "2027-09-15",
+      "status": "verified",
+      "sourceURL": "https://www.gov.cn/zhengce/content/202611/content_7085101.htm",
+      "verifiedAt": "2026-12-29",
+      "notes": "국무원 발표 휴무 기간입니다. 법정일·주휴일·조정 휴무가 모두 사업장 휴무를 뜻하지는 않습니다.",
+      "dateKind": "announced_rest_interval",
+      "sourceIds": [
+        "cn2027"
+      ],
+      "makeupWorkdays": []
+    },
+    {
+      "id": "CN-2027-10-01-manual",
+      "country": "CN",
+      "scope": "national",
+      "name": "국경절 조정 연휴",
+      "kind": "public_holiday",
+      "start": "2027-10-01",
+      "end": "2027-10-07",
+      "status": "verified",
+      "sourceURL": "https://www.gov.cn/zhengce/content/202611/content_7085101.htm",
+      "verifiedAt": "2026-12-29",
+      "notes": "국무원 발표 휴무 기간입니다. 법정일·주휴일·조정 휴무가 모두 사업장 휴무를 뜻하지는 않습니다.",
+      "dateKind": "announced_rest_interval",
+      "sourceIds": [
+        "cn2027"
+      ],
+      "makeupWorkdays": [
+        "2027-09-26",
+        "2027-10-09"
       ]
     },
     {

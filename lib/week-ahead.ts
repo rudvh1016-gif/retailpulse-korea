@@ -13,7 +13,7 @@
  */
 import type { LiveSummary } from "../app/live-signals";
 import type { PrepPlace } from "./business-prep";
-import { OFFICIAL_DAYS, isPublished, type HolidayCountry, type OfficialDay } from "./holiday-calendar";
+import { OFFICIAL_DAYS, isPublished, officialSource, type HolidayCountry } from "./holiday-calendar";
 
 export const WEEK_DAYS = 7;
 const DAY_MS = 86_400_000;
@@ -49,10 +49,6 @@ export interface WeekAhead {
   unpublished: HolidayCountry[];
   /** No weather for the airport: KMA grids are mapped to the four areas only. */
   weather: boolean;
-}
-
-function officialSource(day: OfficialDay): string {
-  return day.country === "CN" ? "gov.cn 国办发明电〔2025〕7号" : "内閣府 国民の祝日";
 }
 
 export function buildWeekAhead(summary: LiveSummary, place: PrepPlace, todayKst: string): WeekAhead {

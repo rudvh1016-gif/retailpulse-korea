@@ -22,7 +22,11 @@ const manualCalendarReview={checkedOn:reviewed.checkedOn,automaticCollectionEnab
 function withCoverage(projected:ReturnType<typeof projectOfficialCalendars>){
  // Only explicitly complete national annual arrangements support a negative claim.
  // Sparse reviewed events (or a source error) never prove a date is a nonholiday.
- const manual=reviewed.coverage.filter(c=>c.scope==='national_adjusted_rest_intervals'&&c.completeFor).flatMap(c=>c.years.map(year=>({country:c.country,year,scope:'national',verifiedAt:reviewed.checkedOn})));
+ // A later annual notice must neither backdate a new year nor refresh older years.
+ const manual=reviewed.coverage.filter(c=>c.scope==='national_adjusted_rest_intervals'&&c.completeFor).flatMap(c=>c.years.flatMap(year=>{
+  const verifiedAt=reviewed.events.filter(e=>e.country===c.country&&e.scope==='national'&&e.start.startsWith(year+'-')).map(e=>e.verifiedAt).sort().at(-1);
+  return verifiedAt?[{country:c.country,year,scope:'national',verifiedAt}]:[];
+ }));
  const automatic=projected.calendarReplacementScopes.filter(c=>c.scope==='national'&&projected.sources.some(s=>s.country===c.country&&s.status==='VERIFIED')).map(c=>({...c,verifiedAt:projected.sources.find(s=>s.country===c.country)!.lastVerifiedAt!.slice(0,10)}));
  return {...projected,calendarCoverage:[...manual,...automatic]};
 }

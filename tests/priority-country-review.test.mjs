@@ -25,10 +25,13 @@ test('Thai reviewed bank holidays stay institutional and never become national p
  }
  assert.equal(full.events.filter(row=>row.country==='TH'&&row.type==='public_holiday').length,0);
 });
-test('Chinese 2027 annual arrangement remains unverified instead of extending January 1',()=>{
+test('Chinese New Year’s Day uses the reviewed 2027 national notice, including its weekend',()=>{
  const event=full.events.find(row=>row.id==='CN-all-2027-01-01-major');
- assert.equal(event.start,event.end);assert.match(event.scope,/연결 연휴.*미확인/);
- assert.equal(event.checkedAt,'2026-10-19T16:48:00Z','403 did not renew the original review');
+ assert.equal(event.end,'2027-01-03');
+ assert.deepEqual(event.calendarWeekendDates,['2027-01-02','2027-01-03']);
+ assert.match(event.sourceURL,/content_7085101\.htm$/);
+ assert.equal(event.checkedAt.slice(0,10),'2026-12-29');
+ assert.equal(brief.events.find(row=>row.id===event.id).end,event.end);
 });
 test('manual customs review preserves confirmed numbers, unresolved perfume and Thai age/effective date',()=>{
  for(const id of ['CN','VN','TH']){
