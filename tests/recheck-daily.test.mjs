@@ -78,6 +78,76 @@ test('seven historical cases close only from newer exact observations, without d
   assert.equal(f.db.raw.prepare('SELECT count(*) n FROM operational_incident_events').get().n,14);
   assert.equal(f.db.raw.prepare('SELECT count(*) n FROM operational_recovery_attempts').get().n,0);
 });
+
+// The collector writes its SUCCESS before the enclosing recovery records its
+// unverified result. The ledger trigger advances last_seen again at completion.
+async function pendingRecovery(t) {
+  const f=await fixture(t), memory=new OperationalMemory(f.db);
+  const parts={sourceId:bands,failureClass:'EXECUTION_ERROR',logicalJob:'collect-production.yml',
+    contractVersion:observedContract(bands,{schema_version:contracts[bands]})};
+  const {fingerprint}= (await memory.incidents(bands))[0];
+  const runId='12345-1-2:airport_monthly_stats', start='2026-12-15T23:59:50.000Z', end=day+'T00:00:04.000Z';
+  const record=(kind,when,run=runId)=>memory.recordEvent({parts,kind,runId:run,at:when,evidence:'observed'});
+  await record('RECOVERY_STARTED',start);
+  f.db.raw.prepare(`INSERT INTO operational_recovery_attempts(attempt_id,execution_id,fingerprint,source_id,
+    failure_class,contract_version,logical_job,target_date,scheduled_slot,operation,attempt_number,started_at,
+    completed_at,outcome,verified,mode) VALUES(?,?,?,?,?,?,?,?,?,'REDISPATCH_SAME_WORKFLOW',2,?,?,'PUBLIC_UNVERIFIED',0,'EXISTING_RUN')`)
+    .run(bands+'|'+runId,'execution',fingerprint,bands,parts.failureClass,parts.contractVersion,parts.logicalJob,day,start.slice(0,16),start,end);
+  await record('RECOVERY_RESULT',end);
+  assert.equal((await memory.incidents(bands))[0].currentState,'DEGRADED');
+  return {...f,record,end,read:async()=>(await memory.incidents(bands))[0]};
+}
+
+test('a successful collector inside the exact pending recovery can be verified without another collection',async t=>{
+  const f=await pendingRecovery(t);
+  const before=await f.read();
+  assert.equal(before.lastSeen,f.end);
+  await f.check();
+  assert.equal((await f.read()).currentState,'RESOLVED');
+  assert.equal((await f.read()).occurrenceCount,before.occurrenceCount);
+  await f.check();
+  assert.equal(f.reads(),1);
+});
+
+test('wrong, absent, superseded or ambiguous recovery evidence stays unresolved',async t=>{
+  for(const change of [
+    "DELETE FROM operational_recovery_attempts",
+    "UPDATE operational_recovery_attempts SET attempt_id='foreign'",
+    "UPDATE operational_recovery_attempts SET started_at='2026-12-16T00:00:03.000Z'",
+    "UPDATE operational_recovery_attempts SET mode='CONTROLLED'",
+    "UPDATE operational_recovery_attempts SET attempt_number=1",
+    "UPDATE operational_recovery_attempts SET contract_version='older'",
+    "UPDATE operational_recovery_attempts SET target_date='2026-12-15'",
+    "DELETE FROM operational_incident_events WHERE kind='RECOVERY_STARTED'",
+  ]) {
+    const f=await pendingRecovery(t);
+    f.db.raw.exec(change);
+    await f.check();
+    assert.equal((await f.read()).currentState,'DEGRADED',change);
+  }
+  for(const kind of ['FAILURE','HUMAN_REVIEW']) {
+    const f=await pendingRecovery(t);
+    await f.record(kind,at,'race');
+    await f.check();
+    assert.notEqual((await f.read()).currentState,'RESOLVED');
+  }
+  const drift=await pendingRecovery(t);
+  drift.stats.current.TIME_BAND_PASSENGERS.rows[0].departures++;
+  await drift.check();
+  assert.equal((await drift.read()).currentState,'DEGRADED');
+});
+
+test('a concurrent failure or same-time competing collector prevents closing a pending retry',async t=>{
+  const race=await pendingRecovery(t);
+  await race.check(undefined,()=>race.db.raw.prepare("INSERT INTO collector_runs(run_id,source_id,started_at,status) VALUES('competing',?,?,'ERROR')").run(bands,at));
+  assert.notEqual((await race.read()).currentState,'RESOLVED');
+  const late=await pendingRecovery(t);
+  await late.check(undefined,()=>late.db.raw.prepare(`INSERT INTO operational_incident_events
+    (event_id,fingerprint,source_id,failure_class,contract_version,logical_job,kind,run_id,at,evidence)
+    SELECT 'late-failure',fingerprint,source_id,failure_class,contract_version,logical_job,'FAILURE','late',?,'late'
+    FROM operational_incidents WHERE source_id=?`).run(late.end,bands));
+  assert.equal((await late.read()).currentState,'OPEN');
+});
 test('public drift in every projection, old receipts, or unverified usage cannot clear the ledger',async t=>{
   const f=await fixture(t);
   for(const usage of [null,{rowsRead:3_000_001,rowsWritten:0},{rowsRead:0,rowsWritten:39_500}])await f.check(usage);

@@ -25,7 +25,7 @@ const schemas: Record<string,string> = {
 type Row = Record<string, unknown>;
 type PublicSummary = {mode?:string; readStatus?:{status?:string}; serviceDateKst?:string; generatedAt?:string;
   airport?:Row; areas?:Record<string,Row>; sources?:Row[]};
-type Pending = {fingerprint:string; source_id:string; contract_version:string; last_seen:string};
+type Pending = {fingerprint:string; source_id:string; contract_version:string; last_seen:string; current_state:string};
 type Usage = {rowsRead:number; rowsWritten:number};
 const time = (value:unknown) => typeof value==='string' ? Date.parse(value) : NaN;
 
@@ -155,18 +155,38 @@ async function matchSchedule(db:D1Database, day:string, summary:PublicSummary) {
 // win even if it arrived while the public request was in flight.
 function healthyEvent(db:D1Database, pending:Pending, m:SourceMeasurement, now:string) {
   const id=m.sourceId, run=m.run!, health=m.health!;
+  const cutoff=new Date(Math.min(time(run.started_at),time(health.last_retrieved_at))).toISOString();
+  // A recovery result advances last_seen after its collector committed. Only
+  // the corresponding attempt and both event receipts can prove this order.
+  // Check at insert time so a concurrent failure cannot be closed by old data.
   return db.prepare(`INSERT INTO operational_incident_events
     (event_id,fingerprint,source_id,failure_class,contract_version,logical_job,kind,run_id,at,evidence,verified,last_good_at)
     SELECT ?,fingerprint,source_id,failure_class,contract_version,logical_job,'HEALTHY',?,?,?,1,?
     FROM operational_incidents WHERE fingerprint=? AND last_seen=? AND current_state IN ('OPEN','DEGRADED')
+    AND (last_seen<? OR (current_state='DEGRADED' AND EXISTS (
+      SELECT 1 FROM operational_incident_events e
+      JOIN operational_recovery_attempts a ON a.attempt_id=e.source_id||'|'||e.run_id
+      JOIN operational_incident_events b ON b.event_id=e.fingerprint||'|RECOVERY_STARTED|'||e.run_id
+      WHERE e.fingerprint=operational_incidents.fingerprint AND e.at=operational_incidents.last_seen
+        AND e.kind='RECOVERY_RESULT' AND e.verified=0 AND e.source_id=operational_incidents.source_id
+        AND a.fingerprint=e.fingerprint AND a.source_id=e.source_id AND a.target_date=?
+        AND a.mode='EXISTING_RUN' AND a.operation='REDISPATCH_SAME_WORKFLOW' AND a.verified=0 AND a.attempt_number=2
+        AND a.logical_job='collect-production.yml' AND a.contract_version=operational_incidents.contract_version
+        AND a.failure_class=operational_incidents.failure_class
+        AND b.kind='RECOVERY_STARTED' AND b.at=a.started_at AND b.fingerprint=e.fingerprint AND b.run_id=e.run_id
+        AND a.started_at<=? AND a.completed_at=e.at AND a.completed_at>=?
+        AND NOT EXISTS (SELECT 1 FROM operational_incident_events conflict WHERE conflict.fingerprint=e.fingerprint
+          AND conflict.at>=MIN(?,a.started_at) AND conflict.kind IN ('FAILURE','HUMAN_REVIEW'))
+    )))
     AND EXISTS (SELECT 1 FROM source_health WHERE source_id=? AND updated_at=? AND status=? AND last_retrieved_at=?
       AND schema_version=? AND consecutive_failures=0 AND detail=?)
     AND EXISTS (SELECT 1 FROM collector_runs WHERE source_id=? AND run_id=? AND started_at=? AND finished_at=? AND status='SUCCESS' AND detail=?)
-    AND NOT EXISTS (SELECT 1 FROM collector_runs WHERE source_id=? AND started_at>?)
+    AND NOT EXISTS (SELECT 1 FROM collector_runs WHERE source_id=? AND (started_at>? OR (started_at=? AND run_id<>?)))
     ON CONFLICT(event_id) DO NOTHING`).bind(pending.fingerprint+'|HEALTHY|'+m.runId,m.runId,now,
       'Daily source rechecked: newer successful receipt, bounded storage and current public projection agree',now,
-      pending.fingerprint,pending.last_seen,id,health.updated_at,health.status,health.last_retrieved_at,
-      health.schema_version,health.detail,id,m.runId,run.started_at,run.finished_at,run.detail,id,run.started_at);
+      pending.fingerprint,pending.last_seen,cutoff,kstDayOf(now),run.started_at,run.finished_at,cutoff,
+      id,health.updated_at,health.status,health.last_retrieved_at,health.schema_version,health.detail,
+      id,m.runId,run.started_at,run.finished_at,run.detail,id,run.started_at,run.started_at,m.runId);
 }
 
 function budgetReason(usage:Usage|null) {
@@ -198,7 +218,7 @@ export async function recheckAfterMaintenance(db:D1Database, env:NodeJS.ProcessE
 }
 
 function readPending(db:D1Database) {
-  return db.prepare(`SELECT fingerprint,source_id,contract_version,last_seen FROM operational_incidents
+  return db.prepare(`SELECT fingerprint,source_id,contract_version,last_seen,current_state FROM operational_incidents
     WHERE logical_job='collect-production.yml' AND source_id IN (?,?,?,?,?,?,?) AND current_state IN ('OPEN','DEGRADED')
     AND failure_class IN ('EXECUTION_ERROR','HUMAN_REVIEW_REQUIRED') ORDER BY fingerprint LIMIT 17`)
     .bind(flight,enrich,schedule,bands,subway,routes,facility).all<Pending>();
@@ -228,8 +248,9 @@ export async function recheckDaily(db:D1Database, now:string, body:unknown, usag
     try {
       if(id===flight || id===enrich) flights??=await measureSource(db,flight,now,{airportRecovery:true});
       const m=id===flight ? flights! : await measureSource(db,id,now);
-      const eligible=pending.results.filter(row=>row.source_id===id && row.contract_version===m.contractVersion &&
-        time(row.last_seen)<time(m.run?.started_at) && time(row.last_seen)<time(m.health?.last_retrieved_at));
+      const eligible=pending.results.filter(row=>row.source_id===id && row.contract_version===m.contractVersion && (
+        (time(row.last_seen)<time(m.run?.started_at) && time(row.last_seen)<time(m.health?.last_retrieved_at)) ||
+        (row.current_state==='DEGRADED' && time(row.last_seen)>=time(m.run?.finished_at) && time(row.last_seen)<=time(now))));
       if (!eligible.length || canonicalOperationalJob(id)!=='collect-production.yml' || !freshReceipt(m,summary,day)) continue;
       results[id]='PROJECTION_UNVERIFIED';
       if(id===flight || id===enrich) {
