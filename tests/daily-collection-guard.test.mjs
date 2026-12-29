@@ -53,9 +53,14 @@ test('a late native event and a racing recovery cannot both call providers under
   assert.equal(await decide([],ticket,watch),true);
   assert.equal(await decide([active,{...run,event:'workflow_dispatch'}]),false);
   assert.equal(await decide([run],ticket,watch),false);
-  assert.equal(await decide([run],'',{...active,event:'workflow_dispatch'}),true);
+  // A delayed manual request can start AFTER a newer native event has completed.
+  const manual={...active,id:43,event:'workflow_dispatch'};
+  assert.equal(await decide([manual],'',manual),true);
+  assert.equal(await decide([run,manual],'',manual),false);
+  assert.equal(await decide([active,{...manual,status:'queued'}]),true);
   const recovered=[{name:'recover_missing_daily / collect',conclusion:'success'}];
   assert.equal(await decide([active],'',active,now,recovered),false);
+  assert.equal(await decide([manual],'',manual,now,recovered),false);
   assert.equal(await decide([],ticket,watch,now,recovered,[watch,{...watch,id:47}]),false);
   assert.equal(await decide([active],'',active,now,[{...recovered[0],conclusion:'skipped'}]),true);
   assert.equal(await decide([active,{...run,conclusion:'cancelled'}],'',active,now,[]),true);
@@ -65,6 +70,10 @@ test('a late native event and a racing recovery cannot both call providers under
   await assert.rejects(decide([]));
   await assert.rejects(decide([active,{...run,status:'unknown'}]));
   assert.equal(await decide([active],'',active,new Date('2026-12-29T15:05:00Z')),false);
+  const early=new Date('2026-12-29T15:05:00Z');
+  const currentManual={...manual,created_at:early.toISOString()};
+  assert.equal(await decide([currentManual],'',currentManual,early),true);
+  await assert.rejects(decide([],'',manual,early));
 });
 
 test('only a read-only check can call the daily workflow, all daily entry jobs use the same admission result',()=>{

@@ -66,11 +66,12 @@ export async function watchDailyRun(ticket, now, api, id) {
 
 export async function decideDailyRun({id,event,ticket,now}, api) {
   if (!positive(id) || !validEvents.has(event)) throw Error('INVALID_CONTEXT');
-  if (event === 'workflow_dispatch') {
-    if (!ticket) return true; // explicit operator action
+  if (event === 'workflow_dispatch' && ticket) {
     return await watchDailyRun(ticket,now,api,id) === 'MISSING';
   }
-  const slot = serviceSlot(now);
+  // A manual request may remain queued until AFTER a newer scheduled run.
+  // Pre-06:07 manual work has its own window beginning at KST midnight.
+  const slot = serviceSlot(now) ?? (event === 'workflow_dispatch' ? now.toISOString().slice(0,10)+'T15:00Z' : null);
   if (!slot || ticket) return false;
   const rows = await runsSince(slot,api);
   if (!rows.some(r => r.id === id && r.event === event)) throw Error('CURRENT_RUN_UNKNOWN');

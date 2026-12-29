@@ -2,6 +2,23 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { airportFetch, connectTimeout } from '../scripts/airport-transport.ts';
 import { fetchOfficialJson, DATA_GO_KR_LOW_CALL_POLICY } from '../lib/source-adapters.ts';
+import { collectAirportFacilities } from '../lib/airport-facilities.ts';
+import { collectAirportMonthlyStats } from '../lib/airport-monthly-stats.ts';
+
+test('the facility and monthly clients also use the scoped transport and stop on an auth error',async t=>{
+  const fallback=t.mock.method(globalThis,'fetch',async()=>new Response('',{status:403}));
+  for (const collect of [collectAirportFacilities,collectAirportMonthlyStats]) {
+    const calls=[];
+    const result=await collect({DATA_GO_KR_SERVICE_KEY:'test-only',AIRPORT_FETCH:airportFetch(async (input,init)=>{
+      calls.push(init);
+      return new Response('',{status:403});
+    })},new Date('2026-12-29T03:35:00Z'));
+    assert.equal(calls.length,1);
+    assert.equal(result.providerRequests,1);
+    assert.equal(typeof calls[0].dispatcher.dispatch,'function');
+  }
+  assert.equal(fallback.mock.callCount(),0);
+});
 
 test('only airport gateway calls use the longer connect budget, preserving a single request and outer abort', async()=>{
   const calls=[];
