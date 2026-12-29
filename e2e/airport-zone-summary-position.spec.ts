@@ -9,15 +9,39 @@ async function expectCenteredOverlay(model:Locator){
  const picture=model.locator('.airport-concept-picture'),image=picture.locator('img'),counts=picture.locator('.airport-concept-counts');
  await expect.poll(()=>image.evaluate((i:HTMLImageElement)=>i.complete&&i.naturalWidth>0)).toBe(true);
  await expect(model.locator(':scope > .airport-concept-counts')).toHaveCount(0);
- const frame=(await image.boundingBox())!,row=(await counts.first().boundingBox())!;
- const korean=await model.evaluate(el=>!!el.closest('.lang-ko'));
- const all=await picture.getAttribute('data-building')==='all',mobile=await model.page().evaluate(()=>innerWidth<=600);
- for(const group of await counts.all()){const box=(await group.boundingBox())!,building=await group.getAttribute('data-building');const center=all?(mobile?(building==='T1'?0.18:building==='T2'?0.53:0.86):(building==='CONCOURSE'?0.84:0.32)):korean?(mobile?0.65:0.53):0.5;expect(Math.abs(box.y+box.height/2-(frame.y+frame.height*center))).toBeLessThanOrEqual(1);expect(box.x).toBeGreaterThanOrEqual(frame.x);expect(box.x+box.width).toBeLessThanOrEqual(frame.x+frame.width);expect(box.y).toBeGreaterThanOrEqual(frame.y);expect(box.y+box.height).toBeLessThanOrEqual(frame.y+frame.height);}
+ // Content above the diagram can settle between browser calls. Compare the
+ // picture and every label in the same layout, preserving the 1px tolerance.
+ const {frame,groups,korean,all,mobile}=await picture.evaluate(el=>{
+  const bounds=(node:Element)=>{
+   const {x,y,width,height}=node.getBoundingClientRect();
+   return {x,y,width,height};
+  };
+  return {
+   frame:bounds(el.querySelector('img')!),
+   groups:Array.from(el.querySelectorAll('.airport-concept-counts'),group=>({
+    box:bounds(group),building:group.getAttribute('data-building'),
+   })),
+   korean:!!el.closest('.lang-ko'),all:el.getAttribute('data-building')==='all',mobile:innerWidth<=600,
+  };
+ });
+ expect(frame.width).toBeGreaterThan(0);
+ expect(frame.height).toBeGreaterThan(0);
+ expect(groups.length).toBeGreaterThan(0);
+ for(const {box,building} of groups){
+  const center=all?(mobile?(building==='T1'?0.18:building==='T2'?0.53:0.86):(building==='CONCOURSE'?0.84:0.32)):korean?(mobile?0.65:0.53):0.5;
+  expect(box.width).toBeGreaterThan(0);
+  expect(box.height).toBeGreaterThan(0);
+  expect(Math.abs(box.y+box.height/2-(frame.y+frame.height*center))).toBeLessThanOrEqual(1);
+  expect(box.x).toBeGreaterThanOrEqual(frame.x);
+  expect(box.x+box.width).toBeLessThanOrEqual(frame.x+frame.width);
+  expect(box.y).toBeGreaterThanOrEqual(frame.y);
+  expect(box.y+box.height).toBeLessThanOrEqual(frame.y+frame.height);
+ }
  for(const cell of await counts.locator(':scope >div').all()){
   expect(await cell.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1)).toBe(true);
   expect(await cell.evaluate(el=>getComputedStyle(el).backgroundColor)).toBe('rgb(255, 255, 255)');
  }
- return{frame,row};
+ return{frame,row:groups[0].box};
 }
 
 test.beforeEach(async({page})=>{
