@@ -155,6 +155,26 @@
     "en": "New Year’s Day",
     "zh": "元旦"
   },
+  "춘절 조정 연휴": {
+    "en": "Spring Festival holiday period",
+    "zh": "春节调休假期"
+  },
+  "청명절 연휴": {
+    "en": "Qingming Festival holiday period",
+    "zh": "清明节假期"
+  },
+  "노동절 조정 연휴": {
+    "en": "Labour Day holiday period",
+    "zh": "劳动节调休假期"
+  },
+  "단오절": {
+    "en": "Dragon Boat Festival",
+    "zh": "端午节"
+  },
+  "국경절 조정 연휴": {
+    "en": "National Day holiday period",
+    "zh": "国庆节调休假期"
+  },
   "신정 연휴": {
     "en": "New Year holidays",
     "zh": "新年假期"
@@ -727,9 +747,9 @@
     "en": "Public holiday under labour law.",
     "zh": "劳动法规定的公共假日。"
   },
-  "전국 법정 공휴일 1일. 2027년 연결 연휴·대체근무 배치는 미확인입니다.": {
-    "en": "One nationwide statutory public holiday; connected holidays and substitute working-day arrangements for 2027 are unconfirmed.",
-    "zh": "全国法定公共假日一天；2027年连休及调休工作日安排尚未确认。"
+  "국무원이 발표한 전국 신정 연휴 3일": {
+    "en": "Three-day nationwide New Year’s break announced by the State Council",
+    "zh": "国务院公布的全国元旦假期，共3天"
   },
   "노동법상 비근무일: 새해 1/1~6, 정교회 성탄 1/7": {
     "en": "Non-working days under labour law: New Year January 1–6; Orthodox Christmas January 7.",

@@ -16,7 +16,8 @@
 import { createHash } from "node:crypto";
 import { HOLIDAY_SOURCES, OFFICIAL_DAYS } from "../lib/holiday-calendar";
 
-const JP_CSV = HOLIDAY_SOURCES.JP.url;
+const [jpSource] = HOLIDAY_SOURCES.JP;
+const JP_CSV = jpSource.url;
 const YEARS = [2026, 2027];
 const problems: string[] = [];
 
@@ -51,7 +52,7 @@ else {
   }
   log({ source: "JP_CAO_CSV", url: JP_CSV, status: jp.status, sha256: sha256(jp.bytes), rows: japan.length, years: YEARS, holidays: japan });
   // The calendar must list exactly the published rows for the years it covers.
-  const published = new Set(japan.filter((row) => HOLIDAY_SOURCES.JP.years.includes(Number(row.date.slice(0, 4)))).map((row) => `${row.date} ${row.name}`));
+  const published = new Set(japan.filter((row) => jpSource.years.includes(Number(row.date.slice(0, 4)))).map((row) => `${row.date} ${row.name}`));
   const listed = new Set(OFFICIAL_DAYS.filter((day) => day.country === "JP").map((day) => `${day.start} ${day.name}`));
   for (const row of published) if (!listed.has(row)) problems.push(`JP missing ${row}`);
   for (const row of listed) if (!published.has(row)) problems.push(`JP not published ${row}`);
@@ -72,7 +73,9 @@ else {
 // The notice URL is not predictable, so the government site's own search is
 // asked for it; every candidate is printed so a person can check the pick.
 // The recorded notice is always re-read, whether or not the search finds it.
-const candidates = new Map<string, string>([[HOLIDAY_SOURCES.CN.url, String(HOLIDAY_SOURCES.CN.years[0])]]);
+const candidates = new Map(HOLIDAY_SOURCES.CN.map(source => [source.url, String(source.years[0])]));
+const unchecked = new Set(candidates.keys());
+if ("error" in jp) unchecked.add(JP_CSV);
 for (const year of YEARS) {
   const query = encodeURIComponent(`${year}年部分节假日安排`);
   for (const url of [
@@ -96,23 +99,32 @@ for (const [url, year] of candidates) {
   if (!title) { log({ source: "CN_GOV_NOTICE", url, year, status: page.status, title: null }); continue; }
   const lines = body.split("\n").filter((line) => /放假|上班|国办发明电|发文字号|成文日期|发布日期|\d{4}年\d{1,2}月\d{1,2}日/.test(line)).slice(0, 40);
   log({ source: "CN_GOV_NOTICE", url, year, status: page.status, sha256: sha256(page.bytes), title, lines });
-  if (url !== HOLIDAY_SOURCES.CN.url) {
-    if (!HOLIDAY_SOURCES.CN.years.includes(Number(year))) log({ source: "CN_GOV_NOTICE", renewalAvailable: true, year, url });
+  const notice = HOLIDAY_SOURCES.CN.find(source => source.url === url);
+  if (!notice) {
+    if (!HOLIDAY_SOURCES.CN.some(source => source.years.includes(Number(year)))) log({ source: "CN_GOV_NOTICE", renewalAvailable: true, year, url });
     continue;
   }
+  if (page.status !== 200) continue;
+  unchecked.delete(url);
+  const entries = OFFICIAL_DAYS.filter(day => day.country === "CN" && day.start.startsWith(year + "-"));
   // Every item the calendar lists must be quoted verbatim from this notice,
   // and every holiday line of the notice must be in the calendar.
   const flat = body.replace(/\s+/g, "");
-  if (title !== HOLIDAY_SOURCES.CN.title) problems.push(`CN title ${title}`);
-  if (!flat.includes(HOLIDAY_SOURCES.CN.documentNumber ?? "")) problems.push("CN document number not found");
-  for (const day of OFFICIAL_DAYS.filter((entry) => entry.country === "CN")) {
+  if (title !== notice.title) problems.push(`CN title ${title}`);
+  if (!notice.documentNumber || !flat.includes(notice.documentNumber)) problems.push(`CN ${year} document number not found`);
+  for (const day of entries) {
     if (!day.quote || !flat.includes(day.quote.replace(/\s+/g, ""))) problems.push(`CN quote not found for ${day.name} ${day.start}`);
   }
   const holidayLines = body.split("\n").filter((line) => /^[一二三四五六七八九十]+、/.test(line.trim()) && /放假/.test(line));
-  const listedNames = new Set(OFFICIAL_DAYS.filter((day) => day.country === "CN" && day.kind === "HOLIDAY").map((day) => day.name));
+  const listedNames = new Set(entries.filter(day => day.kind === "HOLIDAY").map(day => day.name));
+  for (const day of entries) {
+    const line = holidayLines.find(line => line.includes(day.name))?.replace(/\s+/g, "") ?? "";
+    const section = day.kind === "WORKING_DAY" ? line.split("。").find(part=>part.includes("上班")) : line.split("。")[0];
+    if (!section?.includes(day.quote ?? "")) problems.push(`CN ${day.start} not in its ${day.kind} clause`);
+  }
   if (holidayLines.length !== listedNames.size) problems.push(`CN notice has ${holidayLines.length} holiday lines, calendar lists ${listedNames.size}`);
 }
 if ("error" in jp) log({ source: "JP_CAO_CSV", warning: "the CSV could not be read; the calendar was not checked against it" });
 
-log({ result: problems.length ? "MISMATCH" : "MATCH", problems });
+log({ result: problems.length ? "MISMATCH" : unchecked.size ? "UNVERIFIED" : "MATCH", problems, unchecked:[...unchecked] });
 if (problems.length) process.exitCode = 1;
