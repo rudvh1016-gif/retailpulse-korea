@@ -221,7 +221,7 @@ export async function collectAirportMonthlyStats(
   const { hashes, backfill } = await readStoredHashes(env.DB, windowStart);
   const outcomes: OperationOutcome[] = [];
   for (const operationId of AIRPORT_STATS_OPERATIONS) {
-    const outcome = await collectOperation(env, now, operationId, hashes, backfill, options.fetchImpl);
+    const outcome = await collectOperation(env, now, operationId, hashes, backfill, options.fetchImpl ?? env.AIRPORT_FETCH);
     outcomes.push(outcome);
     if (outcome.stop) break;
   }

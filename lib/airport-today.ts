@@ -42,6 +42,7 @@ export const A1_TODAY_MAX_PAGES = 150;
 export const A1_TODAY_DEFAULT_MAX_REQUESTS = A1_TODAY_MAX_PAGES * 2;
 
 interface AirportTodayEnv {
+  AIRPORT_FETCH?: typeof fetch;
   DB?: D1Database;
   DATA_GO_KR_SERVICE_KEY?: string;
   /**
@@ -432,7 +433,7 @@ async function recordA1PublicationPending(db:D1Database|undefined,detail:string)
 export async function collectAirportFlightsToday(
   env: AirportTodayEnv,
   now = new Date(),
-  fetcher: OfficialFetcher = fetchOfficialJson,
+  fetcher: OfficialFetcher = (url, options) => fetchOfficialJson(url, { ...options, fetchImpl: env.AIRPORT_FETCH }),
 ): Promise<A1TodayCollectionResult> {
   if (!env.DATA_GO_KR_SERVICE_KEY) {
     await writeSourceHealth(env.DB, SOURCE_ID, "MISSING", "DATA_GO_KR_SERVICE_KEY is not configured");

@@ -7,13 +7,31 @@ import { evaluateReceipt, observeDay, periodicSlot, projection } from '../script
 const day = '2026-12-26';
 const receipt = {
   event:'SEOUL_CLEANUP_SUMMARY', utcDay:day, reason:'PROCESSED', allowance:40_000,
+  usage:{rowsRead:1234,rowsWritten:2500},
   result:{deleted:7_994,rowsWritten:7_999}, remaining:[{table:'seoul_realtime_forecast',sampledRows:1}],
   before:[{binding:'DB',usedBytes:446_000_000}], after:[{binding:'DB',usedBytes:441_000_000}],
 };
+const slots = [{slot:'primary',cap:8000,deleted:1596,rowsWritten:1598,status:'PROCESSED'},
+  {slot:'additional',cap:32000,deleted:6398,rowsWritten:6401,status:'PROCESSED'}];
 const history = [{ day, apply:true },{role:'flights',status:'VERIFIED',n:580},{role:'passengerForecast',status:'VERIFIED',n:432},
   {role:'weather',status:'MOVED',n:10,moved:10},{archiveBudgetVerified:true}];
 const logs = (...items) => items.map(x=>day+'T00:38:10.1234567Z '+JSON.stringify(x)).join('\r\n');
-const check = (changes={}) => evaluateReceipt(day,logs(...history,{...receipt,...changes}));
+const check = (changes={}) => evaluateReceipt(day,logs(...history,...(changes.reason==='COMPLETE'?[]:slots),{...receipt,...changes}));
+
+test('a partial, repeated or unaccounted Seoul pass cannot be hidden by a successful summary',()=>{
+  const partial={...receipt,result:{deleted:1596,rowsWritten:1598}};
+  const checkPass=(summary,...entries)=>evaluateReceipt(day,logs(...history,...entries,summary)).issues;
+  assert.deepEqual(checkPass(receipt,...slots),[]);
+  assert.deepEqual(checkPass({...partial,remaining:[]},slots[0]),[]);
+  assert.deepEqual(checkPass({...partial,allowance:8000},slots[0]),[]);
+  for (const issues of [
+    checkPass(partial,slots[0]), checkPass(receipt),checkPass(receipt,...slots,slots[1]),
+    checkPass(receipt,slots[0],{...slots[1],status:'ALREADY_PROCESSED'}),
+    checkPass(receipt,slots[0],{...slots[1],rowsWritten:6400}),
+    checkPass(receipt,slots[0],{...slots[1],cap:32001}),
+    checkPass({...receipt,remaining:[{table:'seoul_realtime_area',sampledRows:0}]},...slots),
+  ]) assert.ok(issues.length);
+});
 
 test('the observer runs independently of maintenance on an existing read-only trigger, without D1 credentials',()=>{
   const {load}=createRequire(import.meta.url)('js-yaml');
@@ -44,6 +62,8 @@ test('daily receipt proves bytes, rows, billing and remaining inventory separate
     {reason:'CLEANUP_DISABLED'}, {reason:'ACCOUNT_WRITE_RESERVE'}, {remaining:undefined},
     {after:receipt.before}, {after:[{binding:'DB',usedBytes:475_000_000}]}, {after:[]}, {allowance:40_001},
     {result:{deleted:0,rowsWritten:0}}, {result:{deleted:5,rowsWritten:40_001}}, {utcDay:'2026-12-25'},
+    {usage:null}, {usage:{rowsRead:3_500_001,rowsWritten:0}}, {usage:{rowsRead:0,rowsWritten:30_001}},
+    {usage:{rowsRead:0,rowsWritten:-1}},
   ])assert.ok(check(changes).issues.length);
 });
 test('a workflow success without archive evidence or with unresolved discrepancies is not healthy',()=>{
@@ -63,7 +83,7 @@ test('only matching storage jobs count, even with a cancelled parent, and no raw
   const query = (jobs, error = false) => async path => {
     if(error) throw Error('secret');
     if(path.includes('workflows/'))return JSON.stringify({workflow_runs:[{id:42,conclusion:'cancelled'}]});
-    if(path.startsWith('jobs/'))return 'secret\n'+logs(...history,receipt);
+    if(path.startsWith('jobs/'))return 'secret\n'+logs(...history,...slots,receipt);
     return JSON.stringify({jobs});
   };
   const job={id:80,name:'daily_storage',conclusion:'success'};

@@ -410,7 +410,7 @@ export async function collectAirportFacilities(
     }
     return fetchOfficialJson(url, { ...options, fetchImpl: (input, init) => {
       providerRequests++;
-      return fetch(input, init);
+      return (env.AIRPORT_FETCH ?? fetch)(input, init);
     } });
   };
   try {

@@ -22,7 +22,8 @@ export function seoulIssues(e) {
   const start = primary(e.before), end = primary(e.after);
   const rows = e.result?.deleted, writes = e.result?.rowsWritten;
   const done = e.reason === 'COMPLETE' && e.remaining?.length === 0 && rows === 0;
-  if (!Array.isArray(e.remaining)) issues.push('INVENTORY_UNKNOWN');
+  if (!Array.isArray(e.remaining) || e.remaining.some(row => !row?.table || !positive(row.sampledRows)) ||
+      new Set(e.remaining.map(row => row.table)).size !== e.remaining.length) issues.push('INVENTORY_UNKNOWN');
   if (!done && (!positive(rows) || e.reason !== 'PROCESSED')) {
     const known = ['CLEANUP_DISABLED','ACCOUNT_READ_RESERVE','ACCOUNT_WRITE_RESERVE','ACCOUNT_USAGE_UNAVAILABLE',
       'INSUFFICIENT_BATCH_BUDGET','ALREADY_PROCESSED','SEOUL_ACTIVE'];
@@ -30,10 +31,32 @@ export function seoulIssues(e) {
   }
   if (!count(writes) || !count(rows) || !count(e.allowance) || writes < rows ||
       writes > e.allowance || e.allowance > 40_000) issues.push('WRITE_BUDGET_UNVERIFIED');
+  if (positive(rows) && (!count(e.usage?.rowsRead) || !count(e.usage?.rowsWritten) ||
+      e.usage.rowsRead > 3_500_000 || e.usage.rowsWritten + e.allowance > 70_000)) {
+    issues.push('ACCOUNT_RESERVE_UNVERIFIED');
+  }
   if (!positive(start) || !positive(end)) issues.push('HEADROOM_UNKNOWN');
   else if (positive(rows) && end >= start) issues.push('PHYSICAL_RELEASE_UNCONFIRMED');
   if (end >= 475_000_000) issues.push('PRIMARY_EMERGENCY');
   return issues;
+}
+
+// A first successful claim can mask a missing or skipped second pass in
+// the aggregate. Verify each existing log receipt without any extra D1 read.
+function verifiedPasses(e, passes) {
+  if (!positive(e.result?.deleted)) return passes.length === 0;
+  if (!passes.length || passes.length > 2) return false;
+  if (e.remaining?.length && e.allowance > 8016 && passes.length !== 2) return false;
+  let deleted = 0, writes = 0;
+  for (const [index, pass] of passes.entries()) {
+    const cap = index === 0 ? Math.min(8000,e.allowance) : Math.min(32000,e.allowance-8000);
+    if (pass.slot !== (index === 0 ? 'primary' : 'additional') || pass.cap !== cap ||
+        pass.status !== 'PROCESSED' || !positive(pass.deleted) || !positive(pass.rowsWritten) ||
+        pass.rowsWritten <= pass.deleted || pass.rowsWritten > cap) return false;
+    deleted += pass.deleted;
+    writes += pass.rowsWritten;
+  }
+  return deleted === e.result.deleted && writes === e.result.rowsWritten;
 }
 
 export function evaluateReceipt(day, log) {
@@ -46,6 +69,8 @@ export function evaluateReceipt(day, log) {
   const summaries = records.filter(x => x.event === 'SEOUL_CLEANUP_SUMMARY');
   if (summaries.length !== 1 || summaries[0].utcDay !== day) return {day, issues:['SEOUL_RECEIPT_UNVERIFIED']};
   const e = summaries[0], issues = seoulIssues(e);
+  const passes = records.filter(x => ['primary','additional'].includes(x.slot));
+  if (!verifiedPasses(e,passes)) issues.push('SEOUL_PASSES_UNVERIFIED');
   if (!records.some(x => x.day === day && x.apply === true) || !records.some(x => x.archiveBudgetVerified === true)) {
     issues.push('ARCHIVE_UNVERIFIED');
   }
