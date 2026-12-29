@@ -420,8 +420,12 @@ function useMonths(today:string,month:string|null,prepared?:CloseMonth){
  return {startIntegration,review:month==='integration'&&review?.day===shiftKstDay(today,-1)?review:undefined,forecast,hoursFailed:hoursFailed===key,reply:reply?.month===month&&reply.forDay===today?reply:undefined,available:reply?.months??[],error:failed===key,retry:()=>{requested.current=key;setFailed('');setHoursFailed('');retry(n=>n+1)}};
 }
 const tint=(n:number)=>n>0?'up':n<0?'down':'flat';
-function Movement({n,prior}:{n:number;prior?:number}){
- return <b data-tone={tint(n)} aria-label={n===0?'변동 없음':display(n)+' '+(n>0?'증가':'감소')}>{display(n)}{prior!==undefined&&prior>0&&<small> ({percent(n,prior)})</small>}</b>;
+function Movement({n,prior}:{n:number;prior:number}){
+ const rate=percent(n,prior);
+ const label=n===0?'변동 없음':units(Math.abs(n))+(n>0?' 증가':' 감소');
+ return <b data-tone={tint(n)} aria-label={label+' · '+(prior>0?rate.replace('△ ','감소 '):'비교 기준 0편')}>
+  {display(n)}<small> ({rate})</small>
+ </b>;
 }
 export function AirportClose({scope,today,prepared}:{scope:CloseScope;today:string;prepared?:CloseMonth}){
  const [view,setView]=useState<'closed'|'choose'|'summary'|'report'|'passengers'>('closed');
@@ -597,12 +601,12 @@ export function AirportClose({scope,today,prepared}:{scope:CloseScope;today:stri
       {manual===text&&<textarea readOnly aria-label="복사할 보고 문구" value={text} onFocus={e=>e.target.select()}/>}</section>
      :<>
       <section className={'kr-hero '+(integration?'kr-integration':daily?'':'sand')}><div><small>{daily?longDate(day)+' · '+reference:(integration?'T2 일평균 출발 · ':'일평균 출발 · ')+windows?.[0]?.days+'일 기준'}</small>
-       <div className="kr-flight-value">{daily&&'출발 '}<strong>{units(stats.current).slice(0,-1)}<span>편</span></strong> <Movement n={stats.delta} prior={daily?undefined:stats.prior}/></div>
+       <div className="kr-flight-value">{daily&&'출발 '}<strong>{units(stats.current).slice(0,-1)}<span>편</span></strong> <Movement n={stats.delta} prior={stats.prior}/></div>
        {!daily&&<small>{integration?'통합 전':Number(previousFlightMonth(period).slice(5))+'월'} 일평균 {units(stats.prior)} · {windows?.[1]?.days}일 기준</small>}</div><i className={integration?'kr-pass':daily?'kr-note':'kr-bag'}/></section>
       {!daily&&<div className="kr-card kr-month-hours">{hourBlock}</div>}
-      <section className={'kr-card'+(daily?'':' kr-month-routes')}><div className="kr-line"><strong>목적지별 {daily?'':'일평균 '}증감</strong><small>{scopeTab==='all'?'T1 + T2 합산':scopeTab}</small></div>
+      <section className="kr-card kr-month-routes"><div className="kr-line"><strong>목적지별 {daily?'':'일평균 '}증감</strong><small>{scopeTab==='all'?'T1 + T2 합산':scopeTab}</small></div>
        <table><thead><tr><th>출발 노선</th>{locations.map(z=><th key={z}>{z}</th>)}</tr></thead>
-       <tbody>{[...stats.rows,{name:'전체 노선',values:stats.area,prior:stats.areaPrior}].map(r=><tr key={r.name}><th>{r.name}</th>{r.values.map((n,i)=><td key={i}><Movement n={n} prior={daily?undefined:r.prior[i]}/></td>)}</tr>)}</tbody></table></section>
+       <tbody>{[...stats.rows,{name:'전체 노선',values:stats.area,prior:stats.areaPrior}].map(r=><tr key={r.name}><th>{r.name}</th>{r.values.map((n,i)=><td key={i}><Movement n={n} prior={r.prior[i]}/></td>)}</tr>)}</tbody></table></section>
       {daily&&passengerEntry}
      </>}
      {stats&&integration&&<section className="kr-card kr-cohort"><strong>대한항공·아시아나 운항편</strong><small>통합 전 대비 일평균 증감</small>

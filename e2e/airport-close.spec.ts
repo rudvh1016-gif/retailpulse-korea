@@ -80,6 +80,10 @@ test('a full-day airport close leads with terminal movement and loads passengers
   await page.setViewportSize({width:390,height:844});
   await dialog.locator('.kr-option').first().click();
   await expect(dialog.locator('.kr-hero')).toContainText('25편');
+  await expect(dialog.locator('.kr-flight-value small')).toContainText('+31.6%');
+  const japan=dialog.locator('tbody tr').filter({hasText:'일본행'}).first();
+  await expect(japan.locator('td small')).toHaveText(['(+42.9%)','(0%)']);
+  await expect(dialog.locator('.kr-month-routes tbody tr').last().locator('td small')).toHaveText(['(+42.9%)','(0%)']);
   await expect(dialog.locator('.kr-card table')).toContainText('미국행');
   await expect(dialog.locator('.kr-card table')).toContainText('유럽행');
   await expect(dialog.locator('.kr-text')).toHaveCount(0);
