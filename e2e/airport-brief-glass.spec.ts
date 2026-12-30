@@ -55,7 +55,21 @@ test('dark ranking edges and toolbar share a canvas even on light devices',async
  const ranking=page.locator('.glance-ranking').first();
  await expect(ranking).toBeVisible();
  const canvas=await page.locator('html').evaluate(el=>getComputedStyle(el).backgroundColor);
- await expect(page.locator('meta[name="theme-color"]').first()).toHaveAttribute('content','#192230');
+ await expect(page.locator('meta[name="theme-color"]').first()).toHaveAttribute('content','#222326');
+ const contrast=await page.evaluate(()=>{
+  const css=getComputedStyle(document.documentElement);
+  const luminance=(token:string)=>{
+   const hex=css.getPropertyValue('--kt-'+token).trim();
+   const channels=hex.slice(1).match(/../g)!.map(pair=>parseInt(pair,16)/255);
+   return .05+channels.reduce((v,c,i)=>v+[.2126,.7152,.0722][i]*(c<=.04045?c/12.92:((c+.055)/1.055)**2.4),0);
+  };
+  return {text:Math.min(...['surface','card','page','fill','sky','mint','sand'].flatMap(bg=>
+   ['text','dim','red','link'].map(fg=>luminance(fg)/luminance(bg)))),
+   card:luminance('card')/luminance('surface'),selected:luminance('focus')/luminance('selected')};
+ });
+ expect(contrast.text).toBeGreaterThanOrEqual(4.5);
+ expect(contrast.card).toBeGreaterThanOrEqual(1.25);
+ expect(contrast.selected).toBeGreaterThanOrEqual(3);
  for(const width of [390,320,1280]){
   await page.setViewportSize({width,height:844});
   for(const selector of ['body','.page-shell','.glance-stage','.site-header'])await expect(page.locator(selector).first()).toHaveCSS('background-color',canvas);
