@@ -247,9 +247,14 @@ test('yesterday MTD and T2 integration share the report without leaking scope or
  await expect(dialog.locator('.kr-compare-dates')).toContainText('12/17~12/21');
  await expect(dialog.locator('.kr-tabs')).toHaveCount(0);
  await expect(dialog.locator('.kr-range')).toContainText('통합 기준일 2026.12.17');
- await dialog.locator('.kr-range').click();
+ const trigger=dialog.locator('.kr-range strong');
+ await expect(trigger).toHaveText('기간 선택');
+ expect((await trigger.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+ await trigger.click();
  const picker=dialog.locator('.kr-picker');
+ await expect(picker.getByText('통합 전후')).toHaveAttribute('aria-pressed','true');
  await picker.getByText('최근 7일').click();
+ await expect(picker.locator('[aria-pressed=true]')).toHaveText('최근 7일');
  await picker.getByRole('checkbox').check();
  await expect(picker.getByLabel('기준 시작일')).toHaveValue('2026-12-08');
  await picker.getByText('취소').click();
