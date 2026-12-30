@@ -1,4 +1,6 @@
 'use client';
+import {T2Dates} from './t2-dates';
+import {periodKey,type Period} from '../lib/t2-period';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   closeClock,
@@ -246,15 +248,15 @@ function PassengerHighlights({data,prior}:{data:PassengerData;prior:boolean}){
  return <div className="kr-highlights">
    <div><small>시간당 여객 최다</small><strong>{peak?.label??(total.now===0?'해당 없음':'확인 중')}</strong>
     {peak&&<span>{people(peak.average)} {peak.delta.pct&&<b data-tone={peak.delta.tone}>({peak.delta.pct})</b>}</span>}</div>
-   <div><small>{data.integration?'통합 전':data.monthly?'전월':prior?'전일':'전주'} 대비 최대 변화</small>
+   <div><small>{data.integration==='custom'?'기준 기간':data.integration?'통합 전':data.monthly?'전월':prior?'전일':'전주'} 대비 최대 변화</small>
     <strong>{!biggest?'확인 중':biggest.delta.value?biggest.label:'변동 없음'}</strong>
     {biggest&&!!biggest.delta.value&&<span data-tone={biggest.delta.tone}>{biggest.delta.signed}명{biggest.delta.pct&&<b> ({biggest.delta.pct})</b>}</span>}
    </div>
   </div>;
 }
-function PassengerTable({rows,prior,monthly=false,integration=false}:{rows:PassengerData['rows'];prior:boolean;monthly?:boolean;integration?:boolean}){
+function PassengerTable({rows,prior,monthly=false,integration=false}:{rows:PassengerData['rows'];prior:boolean;monthly?:boolean;integration?:boolean|'custom'}){
  return <table aria-label="시간대별 출국 예상 여객과 증감">
-    <thead><tr><th>시간대</th><th>{monthly?'일평균':'예상 여객'}</th><th>{integration?'통합 전':monthly?'전월':prior?'전일':'전주'} 대비</th><th>증감률</th></tr></thead>
+    <thead><tr><th>시간대</th><th>{monthly?'일평균':'예상 여객'}</th><th>{integration==='custom'?'기준':integration?'통합 전':monthly?'전월':prior?'전일':'전주'} 대비</th><th>증감률</th></tr></thead>
     <tbody>{rows.map(({label,now,delta:d})=><tr key={label}>
      <th scope="row">{label}</th><td>{now===null?'—':people(now)}</td>
      <td data-tone={d.tone} aria-label={d.value===null?'확인 중':people(Math.abs(d.value))+' '+d.verb}>{d.value===null?'—':d.signed+'명'}</td>
@@ -266,7 +268,7 @@ const passengerChange=(d:PassengerData['delta'])=>d.value===null?'비교 확인 
 function passengerText(data:PassengerData|null,expanded:boolean){
  if(!data||data.total.now===null)return '시간대별 출국 예상 여객 확인 중';
  const {total,delta,peak,biggest,rows,monthly}=data;
- const base=data.integration?'통합 전':monthly?'전월':'전일';
+ const base=data.integration==='custom'?'기준 기간':data.integration?'통합 전':monthly?'전월':'전일';
  const join=(...parts:string[])=>parts.map(v=>v.replaceAll(' ','\u00a0')).join(' · ');
  return [
   '출국 예상 여객 (환승 제외)',
@@ -325,7 +327,7 @@ function PassengerView({forecast,scope,base,setBase,failed,retry}:{
 
 type MonthReply={month:string;months:string[];data?:{months:AirportFlightMonth[]};calculatedAt?:string;lastPreparedAt?:string};
 export type CloseMonth={month:string;status:string;data:{months:AirportFlightMonth[]}|null;calculatedAt:string|null;months?:string[]};
-function useMonths(today:string,month:string|null,prepared?:CloseMonth){
+function useMonths(today:string,month:string|null,prepared?:CloseMonth,selection?:Period){
  const [reply,set]=useState<MonthReply & {forDay:string}>();
  const recent=useRef({key:'',expires:0});
  const freshMonth=useRef({key:'',expires:0});
@@ -339,12 +341,13 @@ function useMonths(today:string,month:string|null,prepared?:CloseMonth){
  const [hoursFailed,setHoursFailed]=useState('');
  const [attempt,retry]=useState(0);
  const [failed,setFailed]=useState('');
- const key=today+'/'+month;
+ const range=selection?periodKey(selection):'';
+ const key=today+'/'+month+'/'+range;
  const requested=useRef('');
- const integrationPath=endpoint+'?view=t2-integration&end='+shiftKstDay(today,-1);
+ const integrationPath=endpoint+'?view=t2-integration&end='+shiftKstDay(today,-1)+(range?'&period='+range:'');
  const intent=useRef<{path:string;expires:number;task:Promise<IntegrationReply>}|null>(null);
  function startIntegration(){
-  if(review?.day===shiftKstDay(today,-1))return;
+  if(review?.day===shiftKstDay(today,-1)&&(review.period??'')===range)return;
   const task=reportRead<IntegrationReply>(integrationPath,today);
   intent.current={path:integrationPath,expires:Date.now()+2000,task};
   void task.catch(()=>{});
@@ -377,13 +380,13 @@ function useMonths(today:string,month:string|null,prepared?:CloseMonth){
     primed=null;
     return task;
    },data=>{
-    if(data.day!==end||data.windows?.length!==2||data.forecast?.day!==end||data.forecast.days?.length!==2)throw Error();
+    if((data.period??'')!==range||data.day!==end||data.windows?.length!==2||data.forecast?.day!==end||data.forecast.days?.length!==2)throw Error();
     const days:Forecast["days"]=checkedHours(data.forecast,true)??[{T1:null,T2:null},{T1:null,T2:null}];
     setReview({...data,forecast:{...data.forecast,days}});
     setFailed('');
     const ready=data.windows.every(Boolean)&&days.every(d=>d.T2);
     recent.current={key,expires:ready?Date.now()+60000:0};
-    return ready;
+    return ready||!!range;
    },setFailed);
   }
   const pair=closePair(today,month);
@@ -416,8 +419,8 @@ function useMonths(today:string,month:string|null,prepared?:CloseMonth){
    },setFailed));
   }
   return ()=>stops.forEach(stop=>stop());
- },[month,key,today,attempt,integrationPath]);
- return {startIntegration,review:month==='integration'&&review?.day===shiftKstDay(today,-1)?review:undefined,forecast,hoursFailed:hoursFailed===key,reply:reply?.month===month&&reply.forDay===today?reply:undefined,available:reply?.months??[],error:failed===key,retry:()=>{requested.current=key;setFailed('');setHoursFailed('');retry(n=>n+1)}};
+ },[month,key,today,attempt,integrationPath,range]);
+ return {startIntegration,review:month==='integration'&&review?.day===shiftKstDay(today,-1)&&(review.period??'')===range?review:undefined,forecast,hoursFailed:hoursFailed===key,reply:reply?.month===month&&reply.forDay===today?reply:undefined,available:reply?.months??[],error:failed===key,retry:()=>{requested.current=key;setFailed('');setHoursFailed('');retry(n=>n+1)}};
 }
 const tint=(n:number)=>n>0?'up':n<0?'down':'flat';
 function Movement({n,prior}:{n:number;prior:number}){
@@ -466,18 +469,20 @@ export function AirportClose({scope,today,prepared}:{scope:CloseScope;today:stri
  const emptyDay=ready&&!ready.days[0].flights?ready.days[0]:null;
  const lastRead=lastCollection(emptyDay?.retrievedAt);
  const dailyIssue=failed?'전일 마감을 불러오지 못했어요':unavailable(emptyDay??undefined);
- const month=useMonths(today,reading&&!daily?period:null,prepared);
+ const [chosen,select]=useState<{today:string;value?:Period}>();
+ const custom=chosen?.today===today&&reading&&period==='integration'?chosen.value:undefined;
+ const month=useMonths(today,reading&&!daily?period:null,prepared,custom);
  const pair=closePair(today,period);
  const mtd=period===current,first=today.endsWith('-01');
- const dates=integrationDates(today),integration=period==='integration';
+ const initial=integrationDates(today),dates=custom??initial,integration=period==='integration';
  const before=dates?shortDate(dates.start).replace('/01','/1')+'~'+shortDate(dates.before):'';
  const after=dates?shortDate(dates.launch)+'~'+shortDate(dates.end):'';
- const afterName=dates&&day.slice(0,7)===dates.launch.slice(0,7)?'통합 후 MTD':'통합 후 누적';
+ const afterName=custom?'비교 기간':dates&&day.slice(0,7)===dates.launch.slice(0,7)?'통합 후 MTD':'통합 후 누적';
  const periodTitle=integration?after:daily?'':monthLabel(today,period);
  const cohort=month.review?.cohort??'항공사별 분류 확인 중';
  const scopeTab=integration?'T2':tab;
  const source=integration?month.review?.forecast:daily?pax:month.forecast?.day===pair?.[0]?month.forecast:null;
- const hours=source&&!passengers&&reading?passengerBreakdown(source,scopeTab,'prior',!daily,integration):null;
+ const hours=source&&!passengers&&reading?passengerBreakdown(source,scopeTab,'prior',!daily,custom?'custom':integration):null;
  const hourBlock=<PassengerReport data={hours} expanded={expanded} toggle={()=>setExpanded(!expanded)} failed={daily?paxFailed:month.hoursFailed} retry={daily?retryHours:month.retry}/>;
  const peak=hours?.peak;
  const passengerEntry=<button type="button" className="kr-pax-entry" onClick={()=>{trackAction('close_hours');setView('passengers')}}>
@@ -495,13 +500,13 @@ export function AirportClose({scope,today,prepared}:{scope:CloseScope;today:stri
  const loading=!stats&&!metrics.length&&!(daily?data?.waiting||failed||ready:month.error||month.reply||month.review);
  const canReport=!loading&&(!!stats||!!metrics.length||hours?.total.now!=null);
  const asOf=daily?undefined:integration?month.review?.asOf:month.reply?.calculatedAt??month.reply?.lastPreparedAt;
- const reference=integration?before+' 대비':daily?shortDate(shiftKstDay(day,-1))+' 대비':monthLabel(today,previousFlightMonth(period))+' 대비';
+ const reference=custom?custom.start+'~'+custom.before+' 대비':integration?before+' 대비':daily?shortDate(shiftKstDay(day,-1))+' 대비':monthLabel(today,previousFlightMonth(period))+' 대비';
  const omitted=daily&&ready?gateExclusion(ready.days,scopeTab):
   integration&&month.review?.unverifiedGates?'두 기간 탑승구 미확인\u00a0'+count(month.review.unverifiedGates)+'편':'';
  const scopeNote='중앙은 양쪽에 포함'+(scopeTab==='T2'?'':' · T1 구역은 본관 기준')+(omitted?' · '+omitted+' 구역 비교에서만 제외':'');
  const caption=integration?'T2 대한항공·아시아나 통합 변화':daily?longDate(day):periodTitle+' · 일평균';
  const detail=stats&&report?reportDetail(stats):null;
- const lines=stats&&detail?closeText(stats,caption+' · '+(integration?afterName+' '+after+' 일평균':label(tab))+' · '+reference,!daily,detail,scopeNote):[];
+ const lines=stats&&detail?closeText(stats,caption+' · '+(integration?afterName+' '+(custom?custom.launch+'~'+custom.end:after)+' 일평균':label(tab))+' · '+reference,!daily,detail,scopeNote):[];
  const missing=metrics.length?(metrics[0].delta===null?'비교일 출발편 확인 중':metrics.length<3?'구역별 배정 확인 중':'목적지별 증감 확인 중'):daily&&ready?dailyIssue:'출발편 집계 확인 중';
  if(report&&!stats&&canReport){
   lines.push(caption+' · '+label(scopeTab)+' · '+reference,
@@ -516,7 +521,7 @@ export function AirportClose({scope,today,prepared}:{scope:CloseScope;today:stri
  const text=lines.filter(Boolean).join('\n\n');
  const close=()=>setView('closed');
  const back=()=>setView(report||passengers?'summary':reading?'choose':'closed');
- function choose(p:string){if(p==='integration')t2Seen.current.clear();trackAction(p==='day'?'close_daily':p==='integration'?'close_t2':'close_monthly');setExpanded(false);setBase('prior');setPeriod(p);setView('summary');setCopied('');setManual('')}
+ function choose(p:string){if(p==='integration'){t2Seen.current.clear();select(undefined)}trackAction(p==='day'?'close_daily':p==='integration'?'close_t2':'close_monthly');setExpanded(false);setBase('prior');setPeriod(p);setView('summary');setCopied('');setManual('')}
  useEffect(()=>{
   const el=dialog.current;if(!open||!el)return;
   const saved=document.body.style.overflow;
@@ -529,7 +534,7 @@ export function AirportClose({scope,today,prepared}:{scope:CloseScope;today:stri
   el.querySelector('.kr-scroll')?.scrollTo(0,0);
   // Keep keyboard focus in the dialog when the action that opened this view unmounts.
   if(!el.contains(document.activeElement))el.querySelector('h2')?.focus({preventScroll:true});
- },[period,tab,view]);
+ },[period,tab,view,custom]);
  const exposure=view==='choose'&&dates?'t2_option_seen':view==='summary'&&integration
   ?comparisonState(!!stats,loading,canReport,month.error):null;
  const airlines=!!month.review?.cohort;
@@ -560,7 +565,7 @@ export function AirportClose({scope,today,prepared}:{scope:CloseScope;today:stri
     {dates&&<button className="kr-option kr-integration" onPointerDown={month.startIntegration} onClick={()=>choose('integration')}><i className="kr-pass"/><span>T2 대한항공·아시아나 통합 변화<small>{before} 대비 {after}</small></span><GlanceIcon name="right" size={19}/></button>}
    </div>:reading&&<div className="kr-page">
     <div className="kr-head"><button className="kr-back" onClick={back}><GlanceIcon name="right" size={17}/>{report?'요약':passengers?'전일 마감':'목록'}</button><h2 tabIndex={-1} data-heading="subsection"><span className="heading-marker" aria-hidden="true"/>{report?'보고 문구':passengers?'시간대별 여객':integration?'T2 통합 변화':daily?'전일 마감':'월별 마감'}</h2><SheetClose onClose={close}/></div>
-    {integration?<div className="kr-compare-dates"><span>통합 전 <b>{before}</b></span><span>{afterName} <b>{after}</b></span></div>:<div className="kr-tabs" style={{'--i':scopes.indexOf(tab)} as CSSProperties}>{scopes.map(k=><button key={k} aria-pressed={k===tab} onClick={()=>setTab(k)}>{label(k)}</button>)}</div>}
+    {integration&&initial?<T2Dates today={today} initial={initial} selected={custom} before={before} after={after} name={afterName} apply={value=>{select({today,value});setView('summary');setExpanded(false);setCopied('');setManual('')}}/>:<div className="kr-tabs" style={{'--i':scopes.indexOf(tab)} as CSSProperties}>{scopes.map(k=><button key={k} aria-pressed={k===tab} onClick={()=>setTab(k)}>{label(k)}</button>)}</div>}
     <div className="kr-scroll">
      {!daily&&!integration&&<div className="kr-period">
       <label><strong>{periodTitle}</strong>
@@ -585,11 +590,11 @@ export function AirportClose({scope,today,prepared}:{scope:CloseScope;today:stri
       {report&&manual===text&&<textarea readOnly aria-label="복사할 보고 문구" value={text} onFocus={e=>e.target.select()}/>}
      </>:!stats?<section className="kr-card" role="status">{daily&&data?.waiting?'오전 3시부터 전일 마감을 확인할 수 있어요.':daily?dailyIssue:month.error?'마감 자료를 불러오지 못했어요.':'마감 자료 확인 중'}
       {daily&&lastRead&&<p>{lastRead}</p>}
-      {!daily&&!month.error&&<p>{mtd||integration?'어제까지':'월말까지'} 빠진 날짜가 있으면 비교를 보류해요.</p>}
+      {!daily&&!month.error&&<p>{custom?'선택 기간에':mtd||integration?'어제까지':'월말까지'} 빠진 날짜가 있으면 비교를 보류해요.</p>}
       {asOf&&<p>마지막 집계 {new Date(asOf).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})}</p>}
       {(daily?failed||ready:month.error||month.reply||month.review)&&<button onClick={daily?reload:month.retry}>다시 확인</button>}
       {(!daily||!data?.waiting)&&hourBlock}</section>
-     :detail?<section className="kr-card kr-text"><div className="kr-line"><strong>{integration?'T2 통합 전후 · 일평균':caption+' · '+label(tab)}</strong><i className={integration?'kr-pass':daily?'kr-note':'kr-bag'}/></div>
+     :detail?<section className="kr-card kr-text"><div className="kr-line"><strong>{custom?'T2 기간 비교 · 일평균':integration?'T2 통합 전후 · 일평균':caption+' · '+label(tab)}</strong><i className={integration?'kr-pass':daily?'kr-note':'kr-bag'}/></div>
       <div className="kr-summary-line"><span>{daily?reference+' · ':''}출발 {units(stats.current)}</span><span>비교 기준 {units(stats.prior)}</span></div>
       <div className="kr-result" data-tone={tint(stats.delta)}>{detail.total.value} <span>{detail.total.rate}</span></div>
       {hourBlock}
@@ -602,14 +607,14 @@ export function AirportClose({scope,today,prepared}:{scope:CloseScope;today:stri
      :<>
       <section className={'kr-hero '+(integration?'kr-integration':daily?'':'sand')}><div><small>{daily?longDate(day)+' · '+reference:(integration?'T2 일평균 출발 · ':'일평균 출발 · ')+windows?.[0]?.days+'일 기준'}</small>
        <div className="kr-flight-value">{daily&&'출발 '}<strong>{units(stats.current).slice(0,-1)}<span>편</span></strong> <Movement n={stats.delta} prior={stats.prior}/></div>
-       {!daily&&<small>{integration?'통합 전':Number(previousFlightMonth(period).slice(5))+'월'} 일평균 {units(stats.prior)} · {windows?.[1]?.days}일 기준</small>}</div><i className={integration?'kr-pass':daily?'kr-note':'kr-bag'}/></section>
+       {!daily&&<small>{custom?'기준 기간':integration?'통합 전':Number(previousFlightMonth(period).slice(5))+'월'} 일평균 {units(stats.prior)} · {windows?.[1]?.days}일 기준</small>}</div><i className={integration?'kr-pass':daily?'kr-note':'kr-bag'}/></section>
       {!daily&&<div className="kr-card kr-month-hours">{hourBlock}</div>}
       <section className="kr-card kr-month-routes"><div className="kr-line"><strong>목적지별 {daily?'':'일평균 '}증감</strong><small>{scopeTab==='all'?'T1 + T2 합산':scopeTab}</small></div>
        <table><thead><tr><th>출발 노선</th>{locations.map(z=><th key={z}>{z}</th>)}</tr></thead>
        <tbody>{[...stats.rows,{name:'전체 노선',values:stats.area,prior:stats.areaPrior}].map(r=><tr key={r.name}><th>{r.name}</th>{r.values.map((n,i)=><td key={i}><Movement n={n} prior={r.prior[i]}/></td>)}</tr>)}</tbody></table></section>
       {daily&&passengerEntry}
      </>}
-     {stats&&integration&&<section className="kr-card kr-cohort"><strong>대한항공·아시아나 운항편</strong><small>통합 전 대비 일평균 증감</small>
+     {stats&&integration&&<section className="kr-card kr-cohort"><strong>대한항공·아시아나 운항편</strong><small>{custom?'기준 기간':'통합 전'} 대비 일평균 증감</small>
       {cohort.split('\n').map((line,i)=><p key={i}>{line.replace(/([\p{Script=Hangul}·]+) (△ )?([+\d.]+편)/gu,(_,name,sign,n)=>name+'\u00a0'+(sign?'△\u00a0':'')+n)}</p>)}</section>}
      {stats&&!passengers&&<p className="kr-fine">{integration&&<>출발편과 여객은 T2 전체 기준이에요. 기간 차이가 통합 효과만을 뜻하지는 않아요.<br/></>}{scopeNote}{!daily&&!omitted&&' · 구역이나 목적지 미확인 편 제외'}</p>}
      </div>

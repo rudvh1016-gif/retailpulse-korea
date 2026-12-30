@@ -231,7 +231,7 @@ test('yesterday MTD and T2 integration share the report without leaking scope or
   if(u.searchParams.get('view')==='t2-integration'){
    reads++;
    const w=(days:number,n:number)=>({total:days*n,days,area:[days*n,0],routes:{CN:[days*n,0,0]}});
-   return r.fulfill({json:{day:'2026-12-21',windows:[w(5,12),w(16,10)],cohort:null,
+   return r.fulfill({json:{day:'2026-12-21',period:u.searchParams.get('period')??undefined,windows:[w(5,12),w(16,10)],cohort:null,
     forecast:{day:'2026-12-21',days:[{T2:[12,6,6,6,6,6]},{T2:[10,6,6,6,6,6]}]}}});
   }
   return r.fulfill({json:{status:'UNAVAILABLE'}});
@@ -246,6 +246,13 @@ test('yesterday MTD and T2 integration share the report without leaking scope or
  await expect(dialog.locator('.kr-hero')).toContainText('+20.0%');
  await expect(dialog.locator('.kr-compare-dates')).toContainText('12/17~12/21');
  await expect(dialog.locator('.kr-tabs')).toHaveCount(0);
+ await expect(dialog.locator('.kr-range')).toContainText('통합 기준일 2026.12.17');
+ await dialog.locator('.kr-range').click();
+ const picker=dialog.locator('.kr-picker');
+ await picker.getByText('최근 7일').click();
+ await picker.getByRole('checkbox').check();
+ await expect(picker.getByLabel('기준 시작일')).toHaveValue('2026-12-08');
+ await picker.getByText('취소').click();
  await dialog.locator('.kr-hour-report button').click();
  await expect(dialog.locator('.kr-hour-report tbody tr')).toHaveCount(6);
  await dialog.locator('.kr-cta').click();

@@ -1,3 +1,4 @@
+import {periodKey,type Period} from './t2-period';
 import { profileOf, type DayProfile } from './airport-day-profile';
 import { countryDayObservations } from './airport-country-day-history';
 import { AIRPORT_SIDES_VERSION } from './airport-sides';
@@ -324,9 +325,10 @@ async function segment(db:Reader,start:string,end:string,url?:string):Promise<Se
  if(cache)await cache.put(key,Response.json(s,{headers:{'cache-control':'public,max-age='+(s.window&&s.hours?21600:600)}})).catch(()=>{});
  return s;
 }
-export async function readIntegration(db:Reader,today:string,url?:string):Promise<IntegrationReply|null>{
+export async function readIntegration(db:Reader,today:string,url?:string,period?:Period):Promise<IntegrationReply|null>{
  const dates=integrationDates(today);
  if(!dates)return null;
+ if(period)return selectedIntegration(db,dates.end,period,url);
  const {start,before,launch,end}=dates;
  const ranges:[string,string][]=[];
  for(let from=launch;from<=end;){
@@ -357,4 +359,59 @@ export async function readIntegration(db:Reader,today:string,url?:string):Promis
   ?cohortReview(combine(parts.map(s=>({routes:{},integrated:s.integrated}))),{routes:{},integrated:base.integrated},days,base.days):null;
  return {day:end,windows:[current,base.window],forecast:{day:end,days:[{T1:null,T2:hours},{T1:null,T2:base.hours}]},
   cohort,unverifiedGates:sum([base,...parts].map(s=>s.unverifiedGates??0)),asOf:parts.at(-1)?.stamp};
+}
+type DayPart={date:string;zones?:Zones;excluded:number;hours:number[]|null;stamp?:string};
+// Cache by calendar month, never by visitor-selected ranges.
+async function periodMonth(db:Reader,month:string,yesterday:string,url?:string){
+ const start=month+'-01',last=shiftKstDay(nextFlightMonth(month)+'-01',-1);
+ const end=last<yesterday?last:yesterday;
+ const cache=url&&typeof caches!=='undefined'?(caches as CacheStorage & {default?:Cache}).default:undefined;
+ const key=new Request(new URL('/__koretail/t2-days-v1/'+end,url??'https://localhost'));
+ const hit=await cache?.match(key).catch(()=>undefined);
+ if(hit)return hit.json() as Promise<DayPart[]>;
+ const dates=Array.from({length:Number(end.slice(-2))},(_,i)=>shiftKstDay(start,i));
+ const [profiles,forecast]=await Promise.all([
+  db.prepare(integrationSQL).bind(start,end).all<ZoneRow & {stamp:string}>(),
+  db.prepare(integrationHoursSQL(dates.length)).bind(...dates).all<Hour>().catch(()=>null)
+ ]);
+ if(!profiles.success)throw Error('T2_PERIOD_UNAVAILABLE');
+ const rows=new Map(profiles.results?.map(r=>[r.day,r]));
+ const hours=new Map<string,Hour[]>();
+ if(forecast?.success)for(const h of forecast.results??[]){
+  if(!hours.has(h.target_date))hours.set(h.target_date,[]);
+  hours.get(h.target_date)!.push(h);
+ }
+ const parts:DayPart[]=dates.map(date=>{
+  const row=rows.get(date),p=row&&verifiedProfile(row);
+  return {date,zones:(p&&checkedZones(p,'T2',true))||undefined,excluded:p?.T2.sides[3]??0,
+   hours:groupHours(hours.get(date)??[],date,'T2'),stamp:row?.stamp};
+ });
+ const ttl=parts.every(d=>d.zones&&d.hours)?21600:300;
+ if(cache)await cache.put(key,Response.json(parts,{headers:{'cache-control':'public,max-age='+ttl}})).catch(()=>{});
+ return parts;
+}
+function aggregate(days:DayPart[]):Segment{
+ const n=days.length,zones=days.map(d=>d.zones);
+ const result:Segment={days:n,window:null,stamp:days.at(-1)?.stamp,unverifiedGates:sum(days.map(d=>d.excluded)),
+  hours:n&&days.every(d=>d.hours)?bands.slice(1).map((_,i)=>sum(days.map(d=>d.hours![i]))/n):null};
+ if(n&&zones.every((z):z is Zones=>!!z)){
+  const {routes,integrated}=combine(zones),counts=Object.values(routes);
+  result.window={days:n,routes,total:sum(counts.map(sum))+result.unverifiedGates!,area:[0,1].map(i=>sum(counts.map(v=>v[i]+v[2])))};
+  result.integrated=integrated;
+ }
+ return result;
+}
+async function selectedIntegration(db:Reader,yesterday:string,p:Period,url?:string):Promise<IntegrationReply>{
+ const months=new Set<string>();
+ for(const [a,b] of [[p.start,p.before],[p.launch,p.end]]){
+  for(let m=a.slice(0,7);m<=b.slice(0,7);m=nextFlightMonth(m))months.add(m);
+ }
+ const all:DayPart[]=[];
+ for(const month of months)all.push(...await periodMonth(db,month,yesterday,url));
+ const range=(a:string,b:string)=>aggregate(all.filter(d=>d.date>=a&&d.date<=b));
+ const prior=range(p.start,p.before),now=range(p.launch,p.end);
+ return {day:yesterday,period:periodKey(p),windows:[now.window,prior.window],
+  forecast:{day:yesterday,days:[now,prior].map(s=>({T1:null,T2:s.hours}))},
+  cohort:now.integrated&&prior.integrated?cohortReview({routes:{},integrated:now.integrated},{routes:{},integrated:prior.integrated},now.days,prior.days):null,
+  unverifiedGates:(now.unverifiedGates??0)+(prior.unverifiedGates??0),asOf:now.stamp};
 }

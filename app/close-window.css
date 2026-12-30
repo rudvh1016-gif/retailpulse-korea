@@ -237,3 +237,17 @@ dialog.kr-modal::backdrop{background:#10203b66}
 .kr-loading>div+div::after{content:"";display:block;height:100%;background:repeating-linear-gradient(to bottom,currentColor 0 12px,transparent 12px 44px);opacity:.07}
 @media(prefers-reduced-motion:no-preference){.kr-loading{animation:kr-load 1s ease-in-out infinite alternate}}
 @keyframes kr-load{from{opacity:.6}to{opacity:1}}
+.kr-modal button.kr-range{display:block;flex:none;background:var(--card);padding:0;text-align:center;width:100%}
+.kr-range small{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--muted);padding:2px 14px 6px}
+.kr-range strong,.kr-picker .kr-line button{color:var(--blue)}
+.kr-modal dialog.kr-picker{position:fixed;inset:auto 0 0;margin:0 auto;box-sizing:border-box;width:min(100%,460px);max-width:100%;max-height:95dvh;overflow:auto;background:var(--card);color:var(--ink);border:0;border-radius:22px 22px 0 0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));font-size:15px}
+.kr-picker::backdrop{background:#11223b66}
+.kr-picker small,.kr-fields label{color:var(--muted);font-size:13px}
+.kr-fields,.kr-presets{display:flex;gap:8px;margin:8px 0 16px}
+.kr-fields label,.kr-picker .kr-presets button{flex:1;min-width:0}
+.kr-fields input,.kr-picker .kr-presets button{box-sizing:border-box;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:6px;font-size:13px}
+.kr-fields input{appearance:none;display:block;width:100%;min-width:0;height:44px;margin-top:4px;font-size:16px;letter-spacing:-.05em}
+.kr-fields input:disabled{opacity:1;-webkit-text-fill-color:var(--muted)}
+.kr-picker input[type=checkbox]{accent-color:var(--blue);vertical-align:middle;width:18px;height:18px}
+.kr-picker button.kr-apply{background:#086bf1;color:white;min-height:50px;border-radius:14px;width:100%;margin:14px 0 0}
+@media(max-width:360px){.kr-range small{font-size:11px}.kr-compare-dates b{font-size:14px}.kr-fields input{padding:2px}.kr-picker .kr-presets button{padding:2px}}
