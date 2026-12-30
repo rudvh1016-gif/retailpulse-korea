@@ -366,7 +366,7 @@ async function periodMonth(db:Reader,month:string,yesterday:string,url?:string){
  const start=month+'-01',last=shiftKstDay(nextFlightMonth(month)+'-01',-1);
  const end=last<yesterday?last:yesterday;
  const cache=url&&typeof caches!=='undefined'?(caches as CacheStorage & {default?:Cache}).default:undefined;
- const key=new Request(new URL('/__koretail/t2-days-v1/'+end,url??'https://localhost'));
+ const key=new Request(new URL('/__koretail/t2-days-v2/'+end,url??'https://localhost'));
  const hit=await cache?.match(key).catch(()=>undefined);
  if(hit)return hit.json() as Promise<DayPart[]>;
  const dates=Array.from({length:Number(end.slice(-2))},(_,i)=>shiftKstDay(start,i));
@@ -386,6 +386,13 @@ async function periodMonth(db:Reader,month:string,yesterday:string,url?:string){
   return {date,zones:(p&&checkedZones(p,'T2',true))||undefined,excluded:p?.T2.sides[3]??0,
    hours:groupHours(hours.get(date)??[],date,'T2'),stamp:row?.stamp};
  });
+ // Exactly one missing matrix is recoverable from a complete month and
+ // every other verified day. Never split a residual across multiple dates.
+ const gaps=parts.filter(d=>!d.zones);
+ if(gaps.length===1){
+  const whole=await snapshot(db,end);
+  if(whole)recoverSingleDay(parts,whole);
+ }
  const ttl=parts.every(d=>d.zones&&d.hours)?21600:300;
  if(cache)await cache.put(key,Response.json(parts,{headers:{'cache-control':'public,max-age='+ttl}})).catch(()=>{});
  return parts;
@@ -400,6 +407,19 @@ function aggregate(days:DayPart[]):Segment{
   result.integrated=integrated;
  }
  return result;
+}
+function recoverSingleDay(parts:DayPart[],whole:WindowData){
+ const gap=parts.find(d=>!d.zones);
+ if(!gap||whole.days!==parts.length)return;
+ const other=aggregate(parts.filter(d=>d!==gap)).window;
+ const day=other?subtract(whole,other):parts.length===1?whole:null;
+ if(!day||day.days!==1||!valid(day.total))return;
+ const rows=Object.entries(day.routes).filter(([,v])=>sum(v)>0);
+ const assigned=sum(rows.map(([,v])=>sum(v)));
+ if(!assigned||assigned>day.total||rows.some(([k,v])=>!/^[A-Z]{2}$/.test(k)||v.length!==3||!v.every(valid)))return;
+ if(![0,1].every(i=>day.area[i]===sum(rows.map(([,v])=>v[i]+v[2]))))return;
+ gap.zones={routes:Object.fromEntries(rows)};
+ gap.excluded=day.total-assigned;
 }
 async function selectedIntegration(db:Reader,yesterday:string,p:Period,url?:string):Promise<IntegrationReply>{
  const months=new Set<string>();

@@ -477,6 +477,15 @@ test('T2 launch windows count complete KST days, retain the baseline and weight 
  const restored=await readIntegration(client,'2026-12-22');
  assert.equal(restored?.windows[1]?.total,32);
  assert.equal(restored?.cohort,null);
+ const custom={start:'2026-12-02',before:'2026-12-02',launch:'2026-12-20',end:'2026-12-21'};
+ const single=await readIntegration(client,'2026-12-22',undefined,custom);
+ assert.deepEqual(single?.windows.map(w=>w?.total),[5,2]);
+ assert.deepEqual(single?.windows[1]?.routes,{CN:[1,0,1]});
+ assert.equal(single?.cohort,null);
+ assert.equal(single?.unverifiedGates,1);
+ db.exec("DELETE FROM airport_daily_composition WHERE day='2026-12-03'");
+ const multiple=await readIntegration(client,'2026-12-22',undefined,custom);
+ assert.equal(multiple?.windows[1],null);
  db.close();
 });
 
