@@ -1,3 +1,4 @@
+import {parsePeriod,periodKey,presets,sameWeekdays} from '../lib/t2-period';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
@@ -415,6 +416,13 @@ test('T2 launch windows count complete KST days, retain the baseline and weight 
  const hour=db.prepare("INSERT INTO airport_passenger_forecast VALUES ('departure',1,?,'T2',?,?,?)");
  for(let i=0;i<33;i++){
   const date=shiftKstDay('2026-12-01',i),profile=flightDay(date);
+  // One day has a third departure with no known gate. Keep both confirmed routes.
+  profile.zones!.T2!.integrated=profile.zones!.T2!.routes;
+  if(i===20){
+   profile.T2.sides[3]++;
+   profile.T2.total++;
+   profile.T2.hours[23]++;
+  }
   const n=i<16?10:i<31?20:40;
   add.run(date,JSON.stringify({profile}),date);
   for(let h=0;h<24;h++){
@@ -429,12 +437,32 @@ test('T2 launch windows count complete KST days, retain the baseline and weight 
  assert.equal(first?.windows[0]?.days,1);
  const result=await readIntegration(client,'2026-12-22');
  assert.equal(result?.day,'2026-12-21');
- assert.deepEqual(result?.windows.map(w=>[w?.total,w?.days]),[[10,5],[32,16]]);
+ assert.deepEqual(result?.windows.map(w=>[w?.total,w?.days]),[[11,5],[32,16]]);
+ assert.ok(result?.cohort);
+ assert.equal(result?.unverifiedGates,1);
+ assert.equal(Object.values(result!.windows[0]!.routes).flat().reduce((a,b)=>a+b,0),10);
  assert.deepEqual(result?.forecast.days.map(d=>d.T2?.[0]),[120,60]);
+ const chosen=sameWeekdays('2026-12-31','2027-01-01')!;
+ assert.deepEqual(chosen,{start:'2026-12-24',before:'2026-12-25',launch:'2026-12-31',end:'2027-01-01'});
+ const cross=await readIntegration(client,'2027-01-02',undefined,chosen);
+ assert.deepEqual(cross?.windows.map(w=>w?.days),[2,2]);
+ assert.deepEqual(cross?.forecast.days.map(d=>d.T2?.[0]),[180,120]);
+ assert.equal(cross?.period,periodKey(chosen));
+ assert.equal(sameWeekdays('2026-12-21','2026-12-28')?.start,'2026-12-07');
+ assert.equal(parsePeriod(periodKey(chosen),'2027-01-01'),null);
+ assert.equal(parsePeriod(periodKey({...chosen,before:chosen.launch}),'2027-01-02'),null);
+ assert.equal(parsePeriod(periodKey({...chosen,before:'2026-11-31'}),'2027-01-02'),null);
+ assert.equal(parsePeriod('2026-11-01,2027-01-02,2027-01-03,2027-01-04','2027-01-05'),null);
+ assert.equal(presets('2027-01-01').month.before,'2026-11-30');
+ assert.equal(presets('2027-01-02').month.before,'2026-12-31');
  const next=await readIntegration(client,'2027-01-02');
  assert.equal(next?.windows[0]?.days,16);
  assert.equal(next?.forecast.days[0].T2?.[0],127.5);
  db.exec("DELETE FROM airport_passenger_forecast WHERE target_date='2026-12-17';DELETE FROM airport_daily_composition WHERE day='2026-12-02'");
+ const partial=await readIntegration(client,'2026-12-22',undefined,{start:'2026-12-01',before:'2026-12-02',launch:'2026-12-17',end:'2026-12-20'});
+ assert.equal(partial?.windows[1],null);
+ assert.equal(partial?.forecast.days[0].T2,null);
+ assert.equal(partial?.windows[0]?.days,4);
  const missing=await readIntegration(client,'2026-12-22');
  assert.equal(missing?.windows[1],null);
  assert.equal(missing?.forecast.days[0].T2,null);
@@ -443,7 +471,7 @@ test('T2 launch windows count complete KST days, retain the baseline and weight 
  const monthlyRollups={version:AIRPORT_MONTH_VERSION,sidesVersion:profile.sidesVersion,destinationsVersion:profile.zoneVersion,
   months:[{month:'2026-12',from:'2026-12-01',through:'2026-12-21',eligibleDays:21,excludedDays:[],
    includedDays:Array.from({length:21},(_,i)=>shiftKstDay('2026-12-01',i)),
-   scopes:{T2:{total:42,sides:{EAST:21,WEST:0,CENTER:21},destinationSides:{CN:{EAST:21,WEST:0,CENTER:21}}}}}]};
+   scopes:{T2:{total:43,sides:{EAST:21,WEST:0,CENTER:21,UNVERIFIED:1},destinationSides:{CN:{EAST:21,WEST:0,CENTER:21}}}}}]};
  const update=db.prepare('UPDATE airport_daily_composition SET payload=? WHERE day=?');
  update.run(JSON.stringify({profile,monthlyRollups}),profile.day);
  const restored=await readIntegration(client,'2026-12-22');
@@ -562,4 +590,35 @@ test('Siem Reap Angkor at the concourse must not blank both terminal country com
  assert.equal(result.flights.T1.countries?.CN,1);
  assert.equal(result.flights.T2.countries?.JP,1);
  assert.equal(result.flights.T1.total,3);
+});
+import {gateExclusion} from '../lib/airport-close';
+import {airportCloseHealth} from '../lib/airport-close-health';
+
+test('missing gates keep totals and verified routes in both terminals and in all',()=>{
+ const build=(date:string,missing:boolean,allMissing=false)=>{
+  const rows=['T1','T1','CONCOURSE','T2','T2'].map((terminal,i)=>({
+    physicalFlightId:String(i),terminal,airportCode:'NRT',
+    gate:allMissing&&i!==2||missing&&(i===1||i===4)?null:['9','27','107','274','250'][i],
+    scheduledAt:date+'T08:00:00+09:00',retrievedAt:date+'T09:00:00+09:00',status:'scheduled'
+  }));
+  return JSON.stringify({profile:dailyFlightProfile(rows,date,true)});
+ };
+ const records=new Map(keys.map((date,i)=>[date,{payload:build(date,i===0)}]));
+ const days=keys.map(date=>closeDayFromPayload(date,records.get(date)!.payload));
+ for(const scope of ['all','T1','T2'] as const){
+  const window=dayWindow(days[0],scope);
+  assert.equal(window?.total,scope==='all'?5:scope==='T1'?3:2);
+  const verified=scope==='all'?2:1;
+  assert.equal(window?.routes.JP.reduce((a,b)=>a+b,0),verified);
+  assert.equal(gateExclusion(days,scope),'10/01 탑승구 미확인\u00a0'+verified+'편');
+  assert.equal(gateExclusion(days.slice(1),scope),'');
+ }
+ const health=airportCloseHealth(new Date('2026-10-02T03:00:00+09:00'),records);
+ assert.equal(health.status,'REDUCED');
+ assert.equal(health.checks[0].issue,'gate_partial');
+ assert.equal(health.checks[0].unverifiedGates,2);
+ const unknown=closeDayFromPayload(day,build(day,true,true));
+ assert.equal(unknown.flights?.T2?.total,2);
+ assert.equal(unknown.flights?.T2?.east,null);
+ assert.equal(dayWindow(unknown,'all'),null);
 });

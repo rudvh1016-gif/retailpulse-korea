@@ -982,3 +982,9 @@ html:has(#kt-directory[open]) {overflow:hidden}
 .app.lang-ko .kt-home-stories .focus-preparation-brief :is(.focus-event-details>summary,.focus-event-weekday){
  font:500 14px/1.45 var(--kr-type);color:var(--k-sub)
 }
+
+.app.lang-ko .kt-app-tools .glance-weather-entry[data-weather="previous"] {
+ display:grid;grid-template-columns:auto auto;gap:0 3px;line-height:1.15
+}
+.glance-weather-entry[data-weather="previous"] small {grid-column:1/-1;grid-row:2;text-align:center}
+.glance-weather-entry[data-weather="previous"] svg {grid-column:2;grid-row:1}

@@ -16,7 +16,7 @@ export async function readStoredJson<T>(url: string, {acceptNotFound, ...init}: 
   try {
     checkAbort(controller.signal);
     const response = await fetch(url, {...init, signal: controller.signal});
-    if (!response.ok && !(acceptNotFound && response.status === 404)) throw new Error('STORED_READ_FAILED');
+    if (!response.ok && !(acceptNotFound && response.status === 404)) throw Object.assign(new Error('STORED_READ_FAILED'),{status:response.status});
     const value = await response.json() as T;
     checkAbort(controller.signal);
     return value;

@@ -1,3 +1,4 @@
+import {parsePeriod} from '../../../../lib/t2-period';
 import { getDb } from '../../../../db';
 import { CONTENT_API_ROBOTS_TAG } from '../../../../lib/crawl-policy';
 import { closeClock } from '../../../../lib/airport-close';
@@ -16,7 +17,10 @@ export async function GET(request: Request) {
   try {
     const query=new URL(request.url).searchParams;
     if(query.get('view')==='t2-integration'){
-      const reply=await readIntegration((await getDb()).$client,kstDayOf(now.toISOString()),request.url);
+      const today=kstDayOf(now.toISOString()),raw=query.get('period');
+      const period=raw===null?undefined:parsePeriod(raw,today);
+      if(period===null)return Response.json({status:'INVALID_SELECTION'},{status:400,headers});
+      const reply=await readIntegration((await getDb()).$client,today,request.url,period);
       if(!reply)return Response.json({status:'UNAVAILABLE'},{status:400,headers});
       return Response.json(reply,{headers:{...headers,'cache-control':'private, max-age=300, must-revalidate'}});
     }

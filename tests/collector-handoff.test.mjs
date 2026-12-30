@@ -157,10 +157,14 @@ test('home verification checks API data, not pre-hydration HTML or workflow stat
 
 test('home observer covers the two closed days across year boundaries and never fabricates unassigned totals',async()=>{
  const {checkClose,periodicSlot}=await import('../scripts/check-airport-home.mjs');
- const flights={T1:{total:1},T2:{total:2}};
+ const terminal={total:1,east:1,west:0,zones:{routes:{CN:[1,0,0]}}};
+ const flights={T1:terminal,T2:{...terminal}};
  const report={day:'2027-01-01',waiting:false,days:[{day:'2027-01-01',flights},{day:'2026-12-31',assigned:{flights,excluded:1}}]};
  assert.deepEqual(checkClose(report,'2027-01-02'),[]);
  assert.deepEqual(checkClose(report,'2027-01-03'),['CLOSE_DATE']);
+ delete flights.T2.zones;
+ assert.deepEqual(checkClose(report,'2027-01-02'),['2027-01-01_T2_ZONES','2026-12-31_T2_ZONES']);
+ flights.T2.zones=terminal.zones;
  report.days[1].assigned.excluded=0;
  assert.equal(checkClose(report,'2027-01-02').length,2);
  const slots=Array.from({length:96},(_,i)=>Date.parse('2026-12-26T00:07:00+09:00')+i*900000).filter(periodicSlot);

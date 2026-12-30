@@ -49,12 +49,20 @@ export function loadFlights(date: string, refresh = false): Promise<Loaded> {
   if (request) return request;
   const saved = cached.get(key);
   // Coalesce focus/visibility bursts without retaining a successful response forever.
-  if (saved && Date.now() - saved.at < (refresh ? 5_000 : FLIGHTS_TTL_MS)) return Promise.resolve(saved.value);
+  if (saved && Date.now() >= saved.at && Date.now() - saved.at < (refresh ? 5_000 : FLIGHTS_TTL_MS)) return Promise.resolve(saved.value);
   if (!request) {
-    request = readFlights(`/api/live/flights?date=${encodeURIComponent(date)}&_day=${clockDay}`,date);
+    request = readFlights(`/api/live/flights?date=${encodeURIComponent(date)}&_day=${clockDay}`,date).then(result=>{
+      // A focus refresh failure may reuse the same verified day only within its original TTL.
+      const age=Date.now()-(saved?.at??0);
+      if(result.status==='FAILED' && saved?.value.status==='OK' && age>=0 && age<FLIGHTS_TTL_MS &&
+         saved.value.payload.serviceDateKst===date && saved.value.payload.truncated===false &&
+         saved.value.payload.flights.length && clockDay===kstDayOf(new Date(Date.now()).toISOString()))return saved.value;
+      return result;
+    });
     pending.set(key, request);
     void request.then((result) => {
       pending.delete(key);
+      if(result===saved?.value)return;
       if (result.status === 'FAILED') cached.delete(key);
       else {
         cached.delete(key);
@@ -90,12 +98,14 @@ export function useFlights(date: string | null, scope='all',refreshRevision=0): 
       midnightTimer=window.setTimeout(()=>{update(true);scheduleMidnight();},Date.parse(`${next}T00:00:00+09:00`)-Date.parse(now)+10);
     };
     scheduleMidnight();
+    window.addEventListener('online', onFocus);
     window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       live = false;
       window.clearInterval(timer);
       window.clearTimeout(midnightTimer);
+      window.removeEventListener('online', onFocus);
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onVisible);
     };

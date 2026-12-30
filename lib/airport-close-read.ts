@@ -1,3 +1,4 @@
+import {periodKey,type Period} from './t2-period';
 import { profileOf, type DayProfile } from './airport-day-profile';
 import { countryDayObservations } from './airport-country-day-history';
 import { AIRPORT_SIDES_VERSION } from './airport-sides';
@@ -21,17 +22,19 @@ function terminal(p: DayProfile, building: Building): Flights {
       ? Object.fromEntries(counts.map((x) => [x.country, x.value!]))
       : null;
   const sides = area.sides;
+  const zones = checkedZones(p, building, true);
   const known =
     p.sidesVersion === AIRPORT_SIDES_VERSION &&
     Array.isArray(sides) &&
     sides.length === 4 &&
     sides.every(valid) &&
     sum(sides) === area.total &&
-    sides[3] === 0;
+    (sides[3] === 0 || !!zones);
   return {
     total: area.total + (building === 'T1' ? p.CONCOURSE.total : 0),
     countries,
-    ...(known?{zones:checkedZones(p,building)}:{}),
+    ...(zones ? {zones} : {}),
+    ...(known && sides[3] ? {unverifiedGates:sides[3]} : {}),
     east: known ? sides[0] + sides[2] : null,
     west: known ? sides[1] + sides[2] : null,
   };
@@ -202,10 +205,11 @@ export function createCloseReader() {
   };
 }
 
-function checkedZones(p:DayProfile,key:Building):Zones|undefined{
+function checkedZones(p:DayProfile,key:Building,allowPartial=false):Zones|undefined{
  const zone=p.zones?.[key],area=p[key];
  if(!zone||p.zoneVersion!==DESTINATIONS_VERSION||p.sidesVersion!==AIRPORT_SIDES_VERSION||
-    !area?.total||area.sides?.length!==4||area.sides[3]!==0||sum(area.sides)!==area.total)return;
+    !area?.total||!Array.isArray(area.sides)||area.sides.length!==4||!area.sides.every(valid)||
+    area.sides[3]>=area.total||(!allowPartial&&area.sides[3]!==0)||sum(area.sides)!==area.total)return;
  function validMatrix(matrix:Matrix,all?:Matrix){
   if(!matrix||typeof matrix!=='object'||Array.isArray(matrix))return false;
   const totals=[0,0,0];
@@ -223,11 +227,15 @@ export const monthZoneSQL=`SELECT day,json_extract(payload,'$.profile') AS profi
 export const baseZoneSQL=`SELECT day,json_extract(payload,'$.profile') AS profile FROM airport_daily_composition
  WHERE day IN (?,?,?,?,?) LIMIT 5`;
 type ZoneRow={day:string;profile:string};
-function fromRow(row:ZoneRow,key:Building){
+function verifiedProfile(row:ZoneRow){
  try {
   const p=profileOf({profile:JSON.parse(row.profile)});
-  if(p?.complete===true&&p.day===row.day&&p.unknownBuilding===0)return checkedZones(p,key);
+  if(p?.complete===true&&p.day===row.day&&p.unknownBuilding===0)return p;
  }catch{ /* Never substitute other days. */ }
+}
+function fromRow(row:ZoneRow,key:Building){
+ const profile=verifiedProfile(row);
+ return profile&&checkedZones(profile,key);
 }
 export async function readMonthZones(db:Reader,day:string):Promise<MonthReview|undefined>{
  if(!closesMonth(day))return;
@@ -259,7 +267,7 @@ export async function readPreIntegration(db:Reader,day:string){
 // and a bounded pair of existing month snapshots are read, never raw flights.
 export const integrationSQL=`SELECT day,json_extract(payload,'$.profile') AS profile,calculated_at AS stamp
  FROM airport_daily_composition WHERE day>=? AND day<=? ORDER BY day LIMIT 32`;
-type Segment={window:WindowData|null;hours:number[]|null;integrated?:Matrix;stamp?:string;days:number};
+type Segment={unverifiedGates?:number;window:WindowData|null;hours:number[]|null;integrated?:Matrix;stamp?:string;days:number};
 async function snapshot(db:Reader,end:string){
  const data=await db.prepare(`SELECT json_extract(payload,'$.monthlyRollups') AS value FROM airport_daily_composition
  WHERE day IN (?,?) LIMIT 2`).bind(shiftKstDay(end,1),end).all<{value:string}>();
@@ -281,11 +289,11 @@ function subtract(a:WindowData,b:WindowData):WindowData|null{
   routes[code]=[values[0],values[1],values[2]];
  }
  const total=a.total-b.total,area=a.area.map((n,i)=>n-b.area[i]);
- return total>0&&area.every(valid)?{total,area,days:a.days-b.days,routes}:null;
+ return total>0&&sum(Object.values(routes).map(sum))<=total&&area.every(valid)?{total,area,days:a.days-b.days,routes}:null;
 }
 async function segment(db:Reader,start:string,end:string,url?:string):Promise<Segment>{
  const cache=url&&typeof caches!=='undefined'?(caches as CacheStorage & {default?:Cache}).default:undefined;
- const key=new Request(new URL('/__koretail/t2-comparison-v1/'+start+'/'+end,url??'https://localhost'));
+ const key=new Request(new URL('/__koretail/t2-comparison-v2/'+start+'/'+end,url??'https://localhost'));
  const cached=await cache?.match(key).catch(()=>undefined);
  if(cached)return cached.json() as Promise<Segment>;
  const days=Number(end.slice(-2))-Number(start.slice(-2))+1;
@@ -294,12 +302,15 @@ async function segment(db:Reader,start:string,end:string,url?:string):Promise<Se
   readMonthHours(db,end,start,true).catch(()=>null),
  ]);
  const rows=result.results??[];
- const zones=rows.map((row,i)=>row.day===shiftKstDay(start,i)?fromRow(row,'T2'):undefined);
+ const profiles=rows.map((row,i)=>row.day===shiftKstDay(start,i)?verifiedProfile(row):undefined);
+ const zones=profiles.map(p=>p&&checkedZones(p,'T2',true));
  const s:Segment={days,window:null,hours:null,stamp:rows.map(r=>r.stamp).filter(Boolean).sort().at(-1)};
  if(result.success&&rows.length===days&&zones.every((z):z is Zones=>!!z)){
   const {routes,integrated}=combine(zones);
   const counts=Object.values(routes);
-  s.window={days,routes,total:sum(counts.map(sum)),area:[0,1].map(i=>sum(counts.map(v=>v[i]+v[2])))};
+  // Gate exclusions affect the matrix, never the airport departure denominator.
+  s.unverifiedGates=sum(profiles.map(p=>p!.T2.sides[3]));
+  s.window={days,routes,total:sum(counts.map(sum))+s.unverifiedGates,area:[0,1].map(i=>sum(counts.map(v=>v[i]+v[2])))};
   s.integrated=integrated;
  }else{
   // The monthly rollup retains confirmed gates even on days with unassigned flights.
@@ -314,9 +325,10 @@ async function segment(db:Reader,start:string,end:string,url?:string):Promise<Se
  if(cache)await cache.put(key,Response.json(s,{headers:{'cache-control':'public,max-age='+(s.window&&s.hours?21600:600)}})).catch(()=>{});
  return s;
 }
-export async function readIntegration(db:Reader,today:string,url?:string):Promise<IntegrationReply|null>{
+export async function readIntegration(db:Reader,today:string,url?:string,period?:Period):Promise<IntegrationReply|null>{
  const dates=integrationDates(today);
  if(!dates)return null;
+ if(period)return selectedIntegration(db,dates.end,period,url);
  const {start,before,launch,end}=dates;
  const ranges:[string,string][]=[];
  for(let from=launch;from<=end;){
@@ -346,5 +358,60 @@ export async function readIntegration(db:Reader,today:string,url?:string):Promis
  const cohort=base.integrated&&parts.every(s=>s.integrated)
   ?cohortReview(combine(parts.map(s=>({routes:{},integrated:s.integrated}))),{routes:{},integrated:base.integrated},days,base.days):null;
  return {day:end,windows:[current,base.window],forecast:{day:end,days:[{T1:null,T2:hours},{T1:null,T2:base.hours}]},
-  cohort,asOf:parts.at(-1)?.stamp};
+  cohort,unverifiedGates:sum([base,...parts].map(s=>s.unverifiedGates??0)),asOf:parts.at(-1)?.stamp};
+}
+type DayPart={date:string;zones?:Zones;excluded:number;hours:number[]|null;stamp?:string};
+// Cache by calendar month, never by visitor-selected ranges.
+async function periodMonth(db:Reader,month:string,yesterday:string,url?:string){
+ const start=month+'-01',last=shiftKstDay(nextFlightMonth(month)+'-01',-1);
+ const end=last<yesterday?last:yesterday;
+ const cache=url&&typeof caches!=='undefined'?(caches as CacheStorage & {default?:Cache}).default:undefined;
+ const key=new Request(new URL('/__koretail/t2-days-v1/'+end,url??'https://localhost'));
+ const hit=await cache?.match(key).catch(()=>undefined);
+ if(hit)return hit.json() as Promise<DayPart[]>;
+ const dates=Array.from({length:Number(end.slice(-2))},(_,i)=>shiftKstDay(start,i));
+ const [profiles,forecast]=await Promise.all([
+  db.prepare(integrationSQL).bind(start,end).all<ZoneRow & {stamp:string}>(),
+  db.prepare(integrationHoursSQL(dates.length)).bind(...dates).all<Hour>().catch(()=>null)
+ ]);
+ if(!profiles.success)throw Error('T2_PERIOD_UNAVAILABLE');
+ const rows=new Map(profiles.results?.map(r=>[r.day,r]));
+ const hours=new Map<string,Hour[]>();
+ if(forecast?.success)for(const h of forecast.results??[]){
+  if(!hours.has(h.target_date))hours.set(h.target_date,[]);
+  hours.get(h.target_date)!.push(h);
+ }
+ const parts:DayPart[]=dates.map(date=>{
+  const row=rows.get(date),p=row&&verifiedProfile(row);
+  return {date,zones:(p&&checkedZones(p,'T2',true))||undefined,excluded:p?.T2.sides[3]??0,
+   hours:groupHours(hours.get(date)??[],date,'T2'),stamp:row?.stamp};
+ });
+ const ttl=parts.every(d=>d.zones&&d.hours)?21600:300;
+ if(cache)await cache.put(key,Response.json(parts,{headers:{'cache-control':'public,max-age='+ttl}})).catch(()=>{});
+ return parts;
+}
+function aggregate(days:DayPart[]):Segment{
+ const n=days.length,zones=days.map(d=>d.zones);
+ const result:Segment={days:n,window:null,stamp:days.at(-1)?.stamp,unverifiedGates:sum(days.map(d=>d.excluded)),
+  hours:n&&days.every(d=>d.hours)?bands.slice(1).map((_,i)=>sum(days.map(d=>d.hours![i]))/n):null};
+ if(n&&zones.every((z):z is Zones=>!!z)){
+  const {routes,integrated}=combine(zones),counts=Object.values(routes);
+  result.window={days:n,routes,total:sum(counts.map(sum))+result.unverifiedGates!,area:[0,1].map(i=>sum(counts.map(v=>v[i]+v[2])))};
+  result.integrated=integrated;
+ }
+ return result;
+}
+async function selectedIntegration(db:Reader,yesterday:string,p:Period,url?:string):Promise<IntegrationReply>{
+ const months=new Set<string>();
+ for(const [a,b] of [[p.start,p.before],[p.launch,p.end]]){
+  for(let m=a.slice(0,7);m<=b.slice(0,7);m=nextFlightMonth(m))months.add(m);
+ }
+ const all:DayPart[]=[];
+ for(const month of months)all.push(...await periodMonth(db,month,yesterday,url));
+ const range=(a:string,b:string)=>aggregate(all.filter(d=>d.date>=a&&d.date<=b));
+ const prior=range(p.start,p.before),now=range(p.launch,p.end);
+ return {day:yesterday,period:periodKey(p),windows:[now.window,prior.window],
+  forecast:{day:yesterday,days:[now,prior].map(s=>({T1:null,T2:s.hours}))},
+  cohort:now.integrated&&prior.integrated?cohortReview({routes:{},integrated:now.integrated},{routes:{},integrated:prior.integrated},now.days,prior.days):null,
+  unverifiedGates:(now.unverifiedGates??0)+(prior.unverifiedGates??0),asOf:now.stamp};
 }

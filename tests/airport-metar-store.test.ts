@@ -145,3 +145,46 @@ test('exactly one bounded request per weather lease, no reroute and no credentia
   assert.equal(calls,1);assert.equal(result.status,'RATE_LIMITED');assert.ok(!JSON.stringify(result).includes('fixture-only'));
  }
 });
+
+test('new forecast starting next hour retains the valid current hour with original issue time',async t=>{
+ const {db}=dayCache(t);
+ const day='2026-12-27';
+ async function save(h:string,issue:string,hours:DayForecast['hours']){
+  const at=day+'T'+h+':20:00+09:00';
+  assert.ok(await claimAirportMetarAttempt(db,new Date(at),h));
+  await saveDays(db,h,new Date(at).toISOString(),{status:'OK',retrievedAt:at,observation:null},
+   new Map([[day,{issuedAt:day+'T'+issue+':00:00+09:00',hours}]]));
+ }
+ await save('08','08',{'14':[0,'snow'],'15':[2,'clear']});
+ await save('14','14',{'15':[-1,'snow']});
+ const fc=(await weatherForDay(db,day)).forecast;
+ const previous=hourlyForecast(fc,day+'T14:59:00+09:00');
+ assert.equal(previous?.temperature,0);
+ assert.equal(previous?.issuedAt,day+'T08:00:00+09:00');
+ assert.equal(hourlyForecast(fc,day+'T15:00:00+09:00')?.temperature,-1);
+ assert.equal(hourlyForecast(fc,day+'T16:00:00+09:00'),null);
+});
+
+import {verifyWeather,weatherReading} from '../lib/airport-weather-reading.mjs';
+test('RKSI header and monitor agree across the 90 minute gap, KST hour, and stale cutoff',()=>{
+ const data={mode:'airport-metar',sourceId:'KMA_RKSI_METAR',station:'RKSI',sourceUrl:'https://www.data.go.kr/',
+  generatedAt:'2026-12-27T05:59:00Z',status:'CURRENT',
+  observation:{station:'RKSI',measurementScope:'GROUND_OBSERVATION',observedAt:'2026-12-27T04:00:00Z',
+    measurements:{airTemperature:{unit:'Cel',value:-3}}},
+  forecast:{targetAt:'2026-12-27T15:00:00+09:00',issuedAt:'2026-12-27T14:00:00+09:00',temperature:-1}};
+ verifyWeather(data);
+ const read=(time:string)=>weatherReading(data,Date.parse('2026-12-27T'+time+':00+09:00'));
+ assert.equal(read('14:29')?.kind,'observed');
+ assert.equal(read('14:30')?.kind,'previous');
+ assert.equal(read('14:59')?.value,-3);
+ assert.equal(read('15:00')?.kind,'forecast');
+ assert.equal(read('15:00')?.value,-1);
+ assert.equal(read('16:00'),null);
+ assert.throws(()=>verifyWeather({...data,station:'OTHER'}));
+ data.forecast.temperature=0;
+ assert.equal(read('15:01')?.value,0);
+ data.forecast.issuedAt='2026-12-27T03:00:00+09:00';
+ assert.equal(read('15:01')?.kind,'previous');
+ data.observation.observedAt='2026-12-26T23:45:00+09:00';
+ assert.equal(read('00:01'),null);
+});

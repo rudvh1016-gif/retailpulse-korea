@@ -77,8 +77,9 @@ for(const [area,lang,width]of [['myeongdong','ko',390],['hongdae','en',360],['se
 
 test('only a current RKSI observation appears on the Korean overview with its location and time',async({page})=>{
  await page.clock.install({time:new Date(clock)});
+ // routeSummary freezes Date.now(), preventing clock.fastForward from aging a bulletin.
  const day=clock.slice(0,10);
- await page.route('**/api/live/summary*',routeSummary({...weatherSummary,todayKst:day,serviceDateKst:day,airport:{...weatherSummary.airport,serviceDateKst:day}}));
+ await page.route('**/api/live/summary*',r=>r.fulfill({json:{...weatherSummary,todayKst:day,serviceDateKst:day,airport:{...weatherSummary.airport,serviceDateKst:day}}}));
  await page.route('**/api/airport/weather',r=>r.fulfill({json:snapshot}));
  await page.goto('/ko?date='+day);
  const weather=page.getByTestId('glance-weather');
@@ -115,7 +116,8 @@ for(const [width,state] of [[320,'missing'],[360,'failed'],[390,'stale'],[430,'m
   await page.goto('/ko');
   const entry=page.locator('.kt-app-tools').getByRole('link',{name:/인천공항 날씨/});
   await expect(entry).toBeVisible();
-  await expect(entry).toHaveText('—°C');
+  await expect(entry).toHaveText(state==='stale'?'22°C11:30 관측':'확인 중');
+  await expect(entry).toHaveAttribute('data-weather',state==='stale'?'previous':'missing');
   await expect(entry).toHaveAttribute('href',officialWeather);
   await expect(entry).toHaveAttribute('rel',/noreferrer/);
   await expect(entry).toHaveAttribute('target','_blank');
@@ -172,12 +174,13 @@ for(const [condition,value] of [['clear',22],['cloudy',17],['rain',0],['snow',-2
 }
 test('hourly airport forecast is labelled and cannot masquerade as a current observation',async({page})=>{
  await page.clock.install({time:new Date(clock)});
- await page.route('**/api/live/summary*',routeSummary(weatherSummary));
+ await page.route('**/api/live/summary*',r=>r.fulfill({json:weatherSummary}));
  const forecast={issuedAt:'2026-10-09T08:00:00+09:00',targetAt:'2026-10-09T11:00:00+09:00',temperature:17,condition:'cloudy'};
  await page.route('**/api/airport/weather',r=>r.fulfill({json:{...snapshot,status:'MISSING',observation:null,forecast}}));
  await page.goto('/ko');
  await expect(page.getByTestId('glance-forecast')).toHaveText('17°C예보');
  await expect(page.getByTestId('glance-weather')).toHaveCount(0);
  await page.clock.fastForward(15*60000);
- await expect(page.locator('.glance-weather-entry')).toHaveText('—°C');
+ await expect(page.locator('.glance-weather-entry')).toHaveText('확인 중');
+ await expect(page.getByTestId('glance-forecast')).toHaveCount(0);
 });

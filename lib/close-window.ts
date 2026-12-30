@@ -8,7 +8,7 @@ import type {Matrix} from './close-zones';
 import destinations from '../config/airport-destinations.v1.json' with {type:'json'};
 
 export type WindowData={total:number;days:number;area:number[];routes:Matrix};
-export type IntegrationReply={day:string;windows:(WindowData|null)[];forecast:Forecast;cohort:string|null;asOf?:string};
+export type IntegrationReply={period?:string;unverifiedGates?:number;day:string;windows:(WindowData|null)[];forecast:Forecast;cohort:string|null;asOf?:string};
 export function integrationDates(today:string){
  const end=shiftKstDay(today,-1);
  if(!tracking(end))return null;
@@ -26,7 +26,7 @@ export function monthLabel(today:string,month:string){
  const year=month.slice(0,4);
  return (year===today.slice(0,4)?'':year+'년 ')+Number(month.slice(5))+'월 마감';
 }
-export function passengerBreakdown(data:Forecast,scope:CloseScope,base:'prior'|'week',monthly=false,integration=false){
+export function passengerBreakdown(data:Forecast,scope:CloseScope,base:'prior'|'week',monthly=false,integration:boolean|'custom'=false){
  const [total,...intervals]=forecastLines(data,scope);
  function movement(now:number|null,before:number|null){
   const d=change(now,before);

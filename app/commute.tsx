@@ -111,21 +111,26 @@ export function CommuteMenu(){
  </>;
 }
 
-export function CommuteChart({recent}:{recent:DutyFreeRecent}){
+export function CommuteChart({recent,onFailure}:{recent:DutyFreeRecent;onFailure:()=>void}){
  const target=useRef<HTMLDivElement>(null),pick=useRef({index:0,mode:false});
  useEffect(()=>{
   const host=target.current!;
   let chart:{destroy:()=>void}|undefined,stopped=false;
   const script=document.createElement('script');
   script.src='/commute/chart.mjs';script.type='module';
+  const fail=()=>{if(!stopped)onFailure();};
+  const timeout=setTimeout(fail,8000);
   script.onload=()=>{
+    clearTimeout(timeout);
+    if(stopped)return;
     const {koretailChart}=window as Window & {koretailChart?:(host:HTMLElement,options:object)=>{destroy:()=>void}};
-    if(!koretailChart){host.textContent="환율 그래프 확인 중";return;}
-    if(!stopped)chart=koretailChart(host,{days:recent.days,values:recent.days.map(d=>d.krwPerUsd),home:true,rate:true,caption:'1달러 기준',onSelect:(index:number,mode:boolean)=>{pick.current={index,mode};}});
+    if(!koretailChart)return fail();
+    try{chart=koretailChart(host,{days:recent.days,values:recent.days.map(d=>d.krwPerUsd),home:true,rate:true,caption:'1달러 기준',onSelect:(index:number,mode:boolean)=>{pick.current={index,mode};}});
+    }catch{fail();}
   };
-  script.onerror=()=>{if(!stopped)host.textContent='환율 그래프 확인 중';};
+  script.onerror=fail;
   document.head.append(script);
-  return ()=>{stopped=true;script.remove();chart?.destroy();};
- },[recent]);
+  return ()=>{stopped=true;clearTimeout(timeout);script.remove();chart?.destroy();};
+ },[recent,onFailure]);
  return <div className="home6" role="group" aria-label={`${recent.start.replaceAll("-", "/")} ~ ${recent.end.replaceAll("-", "/")} KST · KRW / USD`}><div ref={target}/><button type="button" className="kr-link" onClick={()=>openTool('brief',{...pick.current,recent})}>달러 계산기 열기<GlanceIcon name="right" size={16}/></button></div>;
 }

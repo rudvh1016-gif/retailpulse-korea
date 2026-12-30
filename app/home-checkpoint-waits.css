@@ -60,8 +60,8 @@
 .app .wait-settings [role=status]:empty {display:none}
 :root[data-theme=dark] {
  .app .home-checkpoint-details .wait-settings[open] {
-  --k-sub:#bfccdc;--k-blue:#8bbdff;color:#f3f6fc;background:#1b2533;
-  border-color:#324257;border-radius:14px;padding:6px 12px;
+  --k-sub:var(--kt-dim);--k-blue:var(--kt-link);color:var(--kt-text);background:var(--kt-card);
+  border-color:var(--kt-rule);border-radius:14px;padding:6px 12px;
  }
  /* Override the shared light disclosure label only inside this expanded dark panel. */
  .app .home-checkpoint-details .wait-settings[open]>summary {color:#f3f6fc!important}

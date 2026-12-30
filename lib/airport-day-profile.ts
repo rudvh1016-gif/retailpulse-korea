@@ -85,7 +85,8 @@ export function dailyFlightProfile(rows: readonly ProfileRow[], day: string, com
     profile[area].destinations[key] = (profile[area].destinations[key] ?? 0) + 1;
     if(!complete || area==='CONCOURSE')continue;
     const country=destinationOf(raw)?.country,side=gateSideOf(area,row.gate);
-    if(!country||side==='UNVERIFIED'){usable[area]=false;continue;}
+    if(side==='UNVERIFIED')continue;
+    if(!country){usable[area]=false;continue;}
     const lane=side==='EAST'?0:side==='WEST'?1:2;
     const increment=(matrix:Matrix)=>{const tuple=matrix[country]??=[0,0,0];tuple[lane]++;};
     increment(zones[area].routes);
@@ -99,7 +100,7 @@ export function dailyFlightProfile(rows: readonly ProfileRow[], day: string, com
   if (!precise) for (const area of ['T1', 'T2', 'CONCOURSE'] as const) delete profile[area].halfHours;
   // The matrix covers assigned gates only. Whole-airport readers still check unknownBuilding.
   if(complete){
-    for(const key of ['T1','T2'] as const)if(usable[key]&&profile[key].total){
+    for(const key of ['T1','T2'] as const)if(usable[key]&&Object.keys(zones[key].routes).length){
       profile.zoneVersion=DESTINATIONS_VERSION;
       (profile.zones??={})[key]=zones[key];
     }

@@ -71,14 +71,14 @@ dialog.kr-modal::backdrop{background:#10203b66}
 .kr-modal .kr-settings .kr-tabs button{border-radius:11px;display:flex;align-items:center;justify-content:center;gap:5px;transition:background-color .16s,color .16s}
 .kr-modal .kr-settings .kr-tabs button[aria-pressed=true]{background:#0763d4;color:white;box-shadow:inset 0 0 0 1px #ffffff55}
 .kr-settings .kr-tabs [aria-pressed=true]::before{content:'';width:7px;height:12px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
-:root[data-theme=dark] .kr-settings .kr-tabs button[aria-pressed=true]{background:#1168d9;box-shadow:inset 0 0 0 1px #76b6ff}
+:root[data-theme=dark] .kr-settings .kr-tabs button[aria-pressed=true]{background:var(--kt-selected);box-shadow:inset 0 0 0 1px var(--kt-focus)}
 .kr-settings [role=switch]{display:flex;align-items:center;gap:8px;font-size:14px}
 .kr-settings [role=switch] i{border-radius:17px;background:var(--track);width:50px;padding:3px;transition:background .22s}
 .kr-settings [role=switch] i:after{content:'';display:block;width:25px;height:25px;border-radius:50%;background:white;transition:transform .22s}
 .kr-settings [aria-checked=true] i{background:#0875f6}.kr-settings [aria-checked=true] i:after{transform:translateX(19px)}.kr-settings .kr-renew{color:var(--blue);font-size:14px}
 @media(max-width:600px){dialog.kr-modal{border-radius:0;width:100%}dialog.kr-modal[data-sheet=true]{margin:auto auto 0;border-radius:24px 24px 0 0}.kr-modal .kr-page{height:100dvh}}
 @media(max-width:359px),(max-height:740px){.kr-modal .kr-scroll{padding:9px 11px 0}.kr-modal .kr-card{padding:11px 13px}.kr-card :is(th,td){font-size:13px;height:35px}.kr-modal .kr-hero{padding:6px 12px}.kr-modal .kr-hero strong{font-size:21px}.kr-modal .kr-hero b{font-size:13px}.kr-hero :is(.kr-note,.kr-bag){max-width:50px;max-height:66px}.kr-modal .kr-cta{min-height:46px;margin:9px 11px}.kr-modal .kr-period select,.kr-modal .kr-text p{font-size:14px}.kr-period span,.kr-modal small,.kr-modal .kr-fine{font-size:12px}.k-home .ac-first .inktitle{font-size:14px}.k-home button.kr-bell{font-size:12px;padding:7px}.k-home .k-waits .k-heading{font-size:15px;gap:0}.kr-settings .kr-hero strong{font-size:17px}.kr-settings .kr-hero .kr-pass{width:64px;height:85px}.kr-settings .kr-hero{min-height:106px}#airport-insight-tab-briefing>span{font-size:12px;gap:1px}#airport-insight-tab-briefing .inkstar{width:16px}}
-:root[data-theme=dark] dialog.kr-modal{--track:#56677f;--card:#222f42;--ink:var(--kt-text);--bg:var(--kt-surface);--sky:#19324f;--sand:#382f29;--mint:#1a3839;--line:var(--kt-rule);--muted:var(--kt-dim);--blue:var(--kt-link);--red:var(--kt-red)}:root[data-theme=dark] .k-home button.kr-bell{background:#273648;color:#d4deec}:root[data-theme=dark] .k-home button.kr-bell[data-on=true]{background:#17335b;color:#86c0ff}
+:root[data-theme=dark] dialog.kr-modal{--track:#56677f;--card:var(--kt-card);--ink:var(--kt-text);--bg:var(--kt-surface);--sky:var(--kt-sky);--sand:var(--kt-sand);--mint:var(--kt-mint);--line:var(--kt-rule);--muted:var(--kt-dim);--blue:var(--kt-link);--red:var(--kt-red)}:root[data-theme=dark] .k-home button.kr-bell{background:var(--kt-fill);color:#d4deec}:root[data-theme=dark] .k-home button.kr-bell[data-on=true]{background:var(--kt-selected);color:#fff}
 @media(prefers-reduced-motion:no-preference){.kr-reveal,.kr-page,.kr-choice{animation:kr-in .2s ease-out}.kr-choice{animation-duration:.25s}.kr-settings [data-on=true] i{animation:kr-in .24s ease-out}@keyframes kr-in{from{opacity:.46;transform:translateY(8px)}to{opacity:1;transform:none}}}
 @media(prefers-reduced-motion:reduce){.kr-modal *,.kr-modal :after{transition:none!important}}
 
@@ -153,7 +153,7 @@ dialog.kr-modal::backdrop{background:#10203b66}
 .kr-modal .kr-head h2:focus{outline:none}
 .kr-modal .kr-head .kr-dismiss{display:grid;place-items:center;width:44px;min-width:44px;height:44px;border-radius:50%;padding:0;margin-right:-6px;outline:none;-webkit-tap-highlight-color:transparent}
 .kr-dismiss svg{padding:5px;border-radius:50%;background:#eff1f5;color:#526174;stroke-width:2.25}
-:root[data-theme=dark] .kr-dismiss svg{background:#303e51;color:#e4edfa}
+:root[data-theme=dark] .kr-dismiss svg{background:var(--kt-fill);color:var(--kt-text)}
 .kr-modal .kr-dismiss:focus-visible svg{outline:2px solid var(--blue);outline-offset:2px}
 .kr-modal .kr-dismiss:active svg{transform:scale(.9)}
 @media(hover:hover){.kr-modal .kr-dismiss:hover svg{background:var(--sky);color:var(--blue)}}
@@ -237,3 +237,17 @@ dialog.kr-modal::backdrop{background:#10203b66}
 .kr-loading>div+div::after{content:"";display:block;height:100%;background:repeating-linear-gradient(to bottom,currentColor 0 12px,transparent 12px 44px);opacity:.07}
 @media(prefers-reduced-motion:no-preference){.kr-loading{animation:kr-load 1s ease-in-out infinite alternate}}
 @keyframes kr-load{from{opacity:.6}to{opacity:1}}
+.kr-modal button.kr-range{display:block;flex:none;background:var(--card);padding:0;text-align:center;width:100%}
+.kr-range small{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--muted);padding:2px 14px 6px}
+.kr-range strong,.kr-picker .kr-line button{color:var(--blue)}
+.kr-modal dialog.kr-picker{position:fixed;inset:auto 0 0;margin:0 auto;box-sizing:border-box;width:min(100%,460px);max-width:100%;max-height:95dvh;overflow:auto;background:var(--card);color:var(--ink);border:0;border-radius:22px 22px 0 0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));font-size:15px}
+.kr-picker::backdrop{background:#11223b66}
+.kr-picker small,.kr-fields label{color:var(--muted);font-size:13px}
+.kr-fields,.kr-presets{display:flex;gap:8px;margin:8px 0 16px}
+.kr-fields label,.kr-picker .kr-presets button{flex:1;min-width:0}
+.kr-fields input,.kr-picker .kr-presets button{box-sizing:border-box;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:6px;font-size:13px}
+.kr-fields input{appearance:none;display:block;width:100%;min-width:0;height:44px;margin-top:4px;font-size:16px;letter-spacing:-.05em}
+.kr-fields input:disabled{opacity:1;-webkit-text-fill-color:var(--muted)}
+.kr-picker input[type=checkbox]{accent-color:var(--blue);vertical-align:middle;width:18px;height:18px}
+.kr-picker button.kr-apply{background:#086bf1;color:white;min-height:50px;border-radius:14px;width:100%;margin:14px 0 0}
+@media(max-width:360px){.kr-range small{font-size:11px}.kr-compare-dates b{font-size:14px}.kr-fields input{padding:2px}.kr-picker .kr-presets button{padding:2px}}

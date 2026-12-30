@@ -4,7 +4,8 @@ import { verifiedStoredMetarAttempt, airportMetarProjection, type AirportMetarAt
 type Store = Pick<D1Database,'prepare'|'batch'>;
 export type Sky = 'clear'|'cloudy'|'rain'|'snow'|'mixed';
 type Point = [number,Sky];
-export type DayForecast = {issuedAt:string; hours:Record<string,Point>};
+type Bulletin = {issuedAt:string; hours:Record<string,Point>};
+export type DayForecast = Bulletin & {previous?:Bulletin};
 type Row = {day:string; observation:string|null; forecast:string|null};
 const conditions = new Set(['clear','cloudy','rain','snow','mixed']);
 
@@ -24,6 +25,10 @@ export async function weatherForDay(db:Pick<Store,'prepare'>,day:string){
   return {observation,forecast};
 }
 export function hourlyForecast(forecast:DayForecast|null,now:string) {
+  // Only a matching, unexpired hourly point may bridge a bulletin rollover.
+  return pointForHour(forecast,now) ?? pointForHour(forecast?.previous,now);
+}
+function pointForHour(forecast:Bulletin|null|undefined,now:string) {
   if(!forecast || typeof forecast.issuedAt!=='string')return null;
   const age=Date.parse(now)-Date.parse(forecast.issuedAt);
   const hour=kstNowIsoOf(now).slice(11,13);
@@ -55,11 +60,15 @@ export async function saveDays(db:Store,lease:string,now:string,result:AirportMe
     statements.push(db.prepare(`INSERT INTO airport_weather_days(slot,day,observation,forecast,updated_at)
       SELECT ?,?,?,?,? WHERE ${active}
       ON CONFLICT(slot) DO UPDATE SET
-      observation=COALESCE(excluded.observation,observation),forecast=COALESCE(excluded.forecast,forecast),updated_at=excluded.updated_at
+      observation=COALESCE(excluded.observation,observation),forecast=CASE
+        WHEN excluded.forecast IS NULL THEN forecast
+        WHEN forecast IS NULL OR NOT json_valid(forecast) THEN excluded.forecast
+        ELSE json_set(excluded.forecast,'$.previous',json_remove(forecast,'$.previous'))
+      END,updated_at=excluded.updated_at
       WHERE day=excluded.day AND updated_at<=excluded.updated_at AND (
         (excluded.observation IS NOT NULL AND (observation IS NULL OR
           json_extract(excluded.observation,'$.observation.observedAt')>json_extract(observation,'$.observation.observedAt'))) OR
-        (excluded.forecast IS NOT NULL AND (forecast IS NULL OR
+        (excluded.forecast IS NOT NULL AND (forecast IS NULL OR NOT json_valid(forecast) OR
           json_extract(excluded.forecast,'$.issuedAt')>json_extract(forecast,'$.issuedAt'))))`)
       .bind(slot(day),day,observation,forecast?JSON.stringify(forecast):null,now,lease));
   }
