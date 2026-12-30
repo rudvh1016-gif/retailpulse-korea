@@ -33,8 +33,8 @@ export function AirportWeather({ lang, compact=false }: { lang: Lang; compact?: 
   useEffect(()=>{
     let active=true, busy=false, failures=0, lastRead=-Infinity;
     let controller:AbortController, timer:ReturnType<typeof setTimeout>;
-    let saved:AirportMetarSnapshot|null=null, offset=0;
-    const clockNow=()=>Date.now()+offset;
+    let saved:AirportMetarSnapshot|null=null, offset:number|undefined;
+    const clockNow=()=>Date.now()+(offset??0);
     const refresh=async()=>{
       if(!active||busy||document.hidden)return;
       busy=true;
@@ -46,7 +46,9 @@ export function AirportWeather({ lang, compact=false }: { lang: Lang; compact?: 
         const response=await fetch('/api/airport/weather',{signal:controller.signal,cache:'no-store'});
         if(!response.ok)throw Error('READ_FAILED');const body=await response.json();
         verifyWeather(body);
-        const at=Date.parse(body.generatedAt);
+        // A cached bulletin cannot rewind the server clock and revive expired weather.
+        const generated=Date.parse(body.generatedAt);
+        const at=offset===undefined?generated:Math.max(generated,clockNow());
         if(!active)return;
         offset=at-Date.now();
         const reading=weatherReading(body,at);
@@ -101,7 +103,7 @@ export function AirportWeather({ lang, compact=false }: { lang: Lang; compact?: 
     const symbol=condition==='rain'?'rain':condition==='snow'?'snow':condition==='mixed'?'mixed':
       condition==='clear'?'clear':condition==='cloudy'?'cloudy':'unknown';
     const label={clear:'맑음',cloudy:'구름',rain:'비',snow:'눈',mixed:'비와 눈',unknown:''}[symbol];
-    const detail=point?time+(projected?' 예보':' 관측'):'관측 자료 확인 중';
+    const detail=point?time+' KST'+(projected?' 예보':' 관측'):'관측 자료 확인 중';
     const caption=['인천공항 날씨',label,reading===null?'':display,detail,'항공기상청에서 보기 (새 창)'].filter(Boolean).join(' · ');
     return <a className="glance-weather-entry" href={airportPage} rel="noopener noreferrer" target="_blank"
       aria-label={caption} title={caption} data-testid={observed?'glance-weather':projected?'glance-forecast':undefined}

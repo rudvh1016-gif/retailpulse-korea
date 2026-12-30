@@ -115,7 +115,8 @@ for(const [width,state] of [[320,'missing'],[360,'failed'],[390,'stale'],[430,'m
   await page.goto('/ko');
   const entry=page.locator('.kt-app-tools').getByRole('link',{name:/인천공항 날씨/});
   await expect(entry).toBeVisible();
-  await expect(entry).toHaveText('—°C');
+  await expect(entry).toHaveText(state==='stale'?'22°C11:30 관측':'확인 중');
+  await expect(entry).toHaveAttribute('data-weather',state==='stale'?'previous':'missing');
   await expect(entry).toHaveAttribute('href',officialWeather);
   await expect(entry).toHaveAttribute('rel',/noreferrer/);
   await expect(entry).toHaveAttribute('target','_blank');
@@ -179,5 +180,6 @@ test('hourly airport forecast is labelled and cannot masquerade as a current obs
  await expect(page.getByTestId('glance-forecast')).toHaveText('17°C예보');
  await expect(page.getByTestId('glance-weather')).toHaveCount(0);
  await page.clock.fastForward(15*60000);
- await expect(page.locator('.glance-weather-entry')).toHaveText('—°C');
+ await expect(page.locator('.glance-weather-entry')).toHaveText('확인 중');
+ await expect(page.getByTestId('glance-forecast')).toHaveCount(0);
 });
