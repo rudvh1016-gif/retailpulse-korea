@@ -77,8 +77,9 @@ for(const [area,lang,width]of [['myeongdong','ko',390],['hongdae','en',360],['se
 
 test('only a current RKSI observation appears on the Korean overview with its location and time',async({page})=>{
  await page.clock.install({time:new Date(clock)});
+ // routeSummary freezes Date.now(), preventing clock.fastForward from aging a bulletin.
  const day=clock.slice(0,10);
- await page.route('**/api/live/summary*',routeSummary({...weatherSummary,todayKst:day,serviceDateKst:day,airport:{...weatherSummary.airport,serviceDateKst:day}}));
+ await page.route('**/api/live/summary*',r=>r.fulfill({json:{...weatherSummary,todayKst:day,serviceDateKst:day,airport:{...weatherSummary.airport,serviceDateKst:day}}}));
  await page.route('**/api/airport/weather',r=>r.fulfill({json:snapshot}));
  await page.goto('/ko?date='+day);
  const weather=page.getByTestId('glance-weather');
@@ -173,7 +174,7 @@ for(const [condition,value] of [['clear',22],['cloudy',17],['rain',0],['snow',-2
 }
 test('hourly airport forecast is labelled and cannot masquerade as a current observation',async({page})=>{
  await page.clock.install({time:new Date(clock)});
- await page.route('**/api/live/summary*',routeSummary(weatherSummary));
+ await page.route('**/api/live/summary*',r=>r.fulfill({json:weatherSummary}));
  const forecast={issuedAt:'2026-10-09T08:00:00+09:00',targetAt:'2026-10-09T11:00:00+09:00',temperature:17,condition:'cloudy'};
  await page.route('**/api/airport/weather',r=>r.fulfill({json:{...snapshot,status:'MISSING',observation:null,forecast}}));
  await page.goto('/ko');
