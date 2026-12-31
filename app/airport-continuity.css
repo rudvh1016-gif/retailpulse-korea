@@ -1013,5 +1013,3 @@ html:has(#kt-directory[open]) {overflow:hidden}
  .app.lang-ko .airport-route-passengers .airport-month-table tr>:nth-child(3){padding-inline-start:clamp(10px,3.6vw,18px)}
  .app.lang-ko .airport-route-passengers .airport-month-table td .route-month-mean{font-size:12px!important;letter-spacing:-.025em}
 }
-
-.app.lang-ko .kt-home-stories .focus-preparation-event .weekday-tail{display:none}
