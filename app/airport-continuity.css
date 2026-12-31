@@ -427,7 +427,7 @@ html:has(#kt-directory[open]) {overflow:hidden}
 .app.lang-ko #airport-insight-overview .kt-home-stories>:is(.focus-selected-country-stack,.focus-preparation-brief) {display:block;margin:0;padding:22px 0 4px;border-top:1px solid var(--k-line)}
 .app.lang-ko #airport-insight-overview .kt-home-stories h3.focus-brief-band {font:720 20px/1.5 var(--kr-type);color:#14263e;margin:0 0 12px}
 .app.lang-ko #airport-insight-overview .kt-home-stories .focus-preparation-events {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px}
-/* Leave room for the country and title beside the date when zoom narrows the card. */
+/* Keep titles within the card when zoom narrows it. */
 .app.lang-ko #airport-insight-overview .kt-home-stories .focus-preparation-event {padding:15px clamp(14px, 50% - 110px, 18px);border-radius:16px;border:none;background:#f5f7fb}
 .app.lang-ko .airport-view .airport-hero .airport-sum-formula {width:100%;max-width:none;box-sizing:border-box}
 .app.lang-ko .airport-view .airport-hero :is(.passenger-transfer-limitation,.departure-hall-scope-note) {max-width:none;width:100%;text-wrap:pretty}
@@ -995,7 +995,7 @@ html:has(#kt-directory[open]) {overflow:hidden}
 }
 .app.lang-ko #airport-insight-overview .glance-future [data-testid=glance-zone-period] b{font-size:14px;white-space:nowrap}
 .app.lang-ko #airport-insight-overview .kt-home-stories .focus-preparation-event{
- grid-template-columns:1fr;gap:3px;padding-block:12px 4px
+ grid-template-columns:minmax(0,1fr);grid-template-rows:auto;align-self:start;align-content:start;gap:3px;padding-block:12px 4px
 }
 .app.lang-ko #airport-insight-overview .kt-home-stories .focus-preparation-event :is(h4,.focus-event-country){
  font-size:15px!important;line-height:1.4!important;word-break:keep-all;overflow-wrap:anywhere
