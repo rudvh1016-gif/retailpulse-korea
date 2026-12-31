@@ -47,7 +47,7 @@ const COMMON_ORDER = [
   ".airport-month-chart",
 ] as const;
 
-// Both fixtures cover 13 days. Only the chart's own scrollport can overflow.
+// Both fixtures cover 13 days. All dates must fit without scrolling.
 // Test its width and the actual reachability of the edge labels and day controls.
 async function expectMonthScroll(mtd: Locator) {
   const strip = mtd.locator(".airport-month-chart > .airport-month-scroll");
@@ -74,7 +74,7 @@ async function expectMonthScroll(mtd: Locator) {
     }
   });
   expect(geometry.start && geometry.end, "both edge dates must fit when reached").toBe(true);
-  expect(Math.abs(geometry.full - Math.max(geometry.width, 13 * 44))).toBeLessThanOrEqual(1);
+  expect(Math.abs(geometry.full - geometry.width)).toBeLessThanOrEqual(1);
 }
 
 for (const lang of ["ko", "en", "zh", "ja"] as const) {

@@ -40,7 +40,7 @@ export function AirportRouteCountryPassengers({lang,month,terminal}:{lang:Lang;m
  const comparison=useAirportPassengerComparison(selectedMonth,baselineMonth);
  const current=explicit?comparison.reply?.selected:reply?.current.ROUTE_COUNTRY_PASSENGERS;
  const previous=explicit?comparison.reply?.baseline:reply?.previous.ROUTE_COUNTRY_PASSENGERS;
- const available=(comparison.reply?.availableMonths??[]).filter(value=>value.startsWith('2026-'));
+ const available=comparison.reply?.availableMonths??[];
  if(replacement)return <>{replacement}</>;
  const fmt=new Intl.NumberFormat({ko:'ko-KR',en:'en-US',zh:'zh-CN',ja:'ja-JP'}[lang],{maximumFractionDigits:0});
  const names=new Intl.DisplayNames([lang],{type:'region'});

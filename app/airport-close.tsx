@@ -425,9 +425,9 @@ function useMonths(today:string,month:string|null,prepared?:CloseMonth,selection
 const tint=(n:number)=>n>0?'up':n<0?'down':'flat';
 function Movement({n,prior}:{n:number;prior:number}){
  const rate=percent(n,prior);
- const label=n===0?'변동 없음':units(Math.abs(n))+(n>0?' 증가':' 감소');
+ const label=changeLabel(n);
  return <b data-tone={tint(n)} aria-label={label+' · '+(prior>0?rate.replace('△ ','감소 '):'비교 기준 0편')}>
-  {display(n)}<small> ({rate})</small>
+  {display(n).replace('0.1편 미만','<0.1편')}<small> ({rate})</small>
  </b>;
 }
 export function AirportClose({scope,today,prepared}:{scope:CloseScope;today:string;prepared?:CloseMonth}){

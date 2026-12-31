@@ -11,7 +11,7 @@ const locales={ko:'ko-KR',en:'en-US',zh:'zh-CN',ja:'ja-JP'} as const;
 function EventDate({date,lang}:{date:string;lang:Lang}){
  // Holidays are civil dates, not instants: keep their weekday independent of the viewer's timezone.
  const weekday=new Intl.DateTimeFormat(locales[lang],{weekday:'long',timeZone:'Asia/Seoul'}).format(new Date(`${date}T12:00:00+09:00`));
- return <time className="focus-event-date" dateTime={date} translate="no">{date.slice(5).replace('-','/')}<small className="focus-event-weekday">({weekday})</small></time>;
+ return <time className="focus-event-date" dateTime={date} translate="no">{date.slice(5).replace('-','/')}<small className="focus-event-weekday">({lang==='ko'?<>{weekday.slice(0,1)}<span className="weekday-tail">{weekday.slice(1)}</span></>:weekday})</small></time>;
 }
 
 /** A route-country metric belongs inside its matching country, not after the list. */

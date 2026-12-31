@@ -988,3 +988,30 @@ html:has(#kt-directory[open]) {overflow:hidden}
 }
 .glance-weather-entry[data-weather="previous"] small {grid-column:1/-1;grid-row:2;text-align:center}
 .glance-weather-entry[data-weather="previous"] svg {grid-column:2;grid-row:1}
+
+/* Compact staff overview. Keep entire holiday titles and date ranges readable. */
+.app.lang-ko #airport-insight-overview .glance-future [data-testid=glance-zone-period] span{
+ display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 7px;font-size:13px
+}
+.app.lang-ko #airport-insight-overview .glance-future [data-testid=glance-zone-period] b{font-size:14px;white-space:nowrap}
+.app.lang-ko #airport-insight-overview .kt-home-stories .focus-preparation-event{
+ grid-template-columns:1fr;gap:3px;padding-block:12px 4px
+}
+.app.lang-ko #airport-insight-overview .kt-home-stories .focus-preparation-event :is(h4,.focus-event-country){
+ font-size:15px!important;line-height:1.4!important;word-break:keep-all;overflow-wrap:anywhere
+}
+.app.lang-ko #airport-insight-overview .kt-home-stories .focus-event-dates :is(time,small){font-size:13px!important}
+.app.lang-ko #airport-insight-overview .kt-home-stories .focus-event-country img{width:19px;height:19px}
+@media(max-width:700px){
+ .app.lang-ko #focus-holidays .focus-holiday-list[data-window-days] li .kt-holiday-detail>summary{
+  min-height:64px;padding-block:10px;gap:8px
+ }
+ .app.lang-ko #focus-holidays .kt-holiday-detail summary strong{font-size:14px!important;line-height:1.35;column-gap:5px}
+ .app.lang-ko #focus-holidays .kt-holiday-detail summary strong span{font-size:13px!important}
+ .app.lang-ko #focus-holidays .kt-holiday-detail summary :is(.holiday-count,.holiday-countries,.kt-local-date,.focus-day-count){font-size:12px!important;line-height:1.4}
+ .app.lang-ko #focus-holidays .focus-holiday-list[data-window-days] .focus-day-count{padding:4px 6px}
+ .app.lang-ko .airport-route-passengers .airport-month-table tr>:nth-child(3){padding-inline-start:clamp(10px,3.6vw,18px)}
+ .app.lang-ko .airport-route-passengers .airport-month-table td .route-month-mean{font-size:12px!important;letter-spacing:-.025em}
+}
+
+.app.lang-ko .kt-home-stories .focus-preparation-event .weekday-tail{display:none}

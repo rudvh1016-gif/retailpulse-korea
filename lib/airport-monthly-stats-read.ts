@@ -74,9 +74,9 @@ export async function readAirportPassengerComparison(db:Pick<D1Database,'prepare
  const [result,available]=await Promise.all([
   db.prepare(`SELECT operation_id AS operationId,month,payload,retrieved_at AS retrievedAt FROM airport_monthly_stats
     WHERE operation_id='ROUTE_COUNTRY_PASSENGERS' AND month IN (?,?) ORDER BY month LIMIT 2`).bind(selectedMonth,baselineMonth).all<StoredAirportMonth>(),
-  db.prepare(`SELECT month FROM airport_monthly_stats WHERE operation_id='ROUTE_COUNTRY_PASSENGERS' AND month>=? AND month<=? ORDER BY month LIMIT 12`).bind('2026-01','2026-12').all<{month:string}>()
+  db.prepare(`SELECT month FROM airport_monthly_stats WHERE operation_id='ROUTE_COUNTRY_PASSENGERS' AND month>=? ORDER BY month DESC LIMIT 24`).bind('2026-01').all<{month:string}>()
  ]);
  if(result.success===false||available.success===false)throw Error('AIRPORT_MONTHLY_STATS_READ_FAILED');
  const exact=(month:string)=>{const row=result.results?.find(row=>row.month===month);if(!row)return null;const value=decodeAirportStatsMonth(row);if(!value)throw Error('AIRPORT_MONTHLY_STATS_PAYLOAD_INVALID');return value;};
- return {selectedMonth,baselineMonth,selected:exact(selectedMonth),baseline:exact(baselineMonth),availableMonths:(available.results??[]).map(row=>row.month)};
+ return {selectedMonth,baselineMonth,selected:exact(selectedMonth),baseline:exact(baselineMonth),availableMonths:(available.results??[]).map(row=>row.month).reverse()};
 }

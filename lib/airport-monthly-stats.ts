@@ -256,3 +256,28 @@ export async function collectAirportMonthlyStats(
     lastGoodPreserved: hashes.size > 0,
   };
 }
+
+// Daily collection still checks revisions. Supplemental reads fill only missing operations.
+export function publicationSlot(now:Date) {
+ const kst=new Date(now.getTime()+9*3600000);
+ return kst.getUTCDate()>=5 && kst.getUTCDate()<=8 &&
+   [11,15,19].includes(kst.getUTCHours()) && kst.getUTCMinutes()<22;
+}
+export async function recoverAirportPublication(env:CollectorEnv,now:Date,fetchImpl=env.AIRPORT_FETCH) {
+ if(!env.DB)throw Error('MONTHLY_STORAGE_REQUIRED');
+ const month=dashedMonth(latestCompleteMonth(now) as string);
+ const result=await env.DB.prepare('SELECT operation_id AS operationId, source_hash AS hash FROM airport_monthly_stats WHERE month=? LIMIT 2')
+  .bind(month).all<{operationId:string;hash:string}>();
+ if(!result.success)throw Error('MONTHLY_READ_FAILED');
+ const hashes=new Map((result.results??[]).map(row=>[row.operationId+':'+month,row.hash]));
+ let requests=0,records=0;
+ for(const id of AIRPORT_STATS_OPERATIONS){
+  if(hashes.has(id+':'+month))continue;
+  const outcome=await collectOperation(env,now,id,hashes,false,fetchImpl);
+  requests+=outcome.requests;
+  records+=outcome.stored;
+  if(outcome.failures.length)throw Error('MONTHLY_PROVIDER_ERROR '+id+' '+month);
+ }
+ const pending=AIRPORT_STATS_OPERATIONS.filter(id=>!hashes.has(id+':'+month));
+ return {month,requests,records,pending};
+}

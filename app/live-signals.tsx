@@ -1277,44 +1277,24 @@ function AirportMonthChart({ days, lang, numberLocale, unit, today }: {
   const compact = lang === "ko" && phone;
   const [selected, setActive] = useState<string | null>(null);
   const active = selected ?? (compact ? today : null);
-  const scroller=useRef<HTMLDivElement>(null);
-  const lastDate=days.at(-1)?.date;
-  useEffect(()=>{
-    const track=scroller.current;
-    if (!track) return;
-    const target = track.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
-    // Keep today's column in view even when the series extends into tomorrow.
-    track.scrollLeft = target ? target.offsetLeft + (target.offsetWidth - track.clientWidth)/2 : track.scrollWidth;
-  },[lastDate, compact, today]);
-  const popup=useRef<HTMLSpanElement>(null);
-  useEffect(()=>{
-    const rail=scroller.current, label=popup.current;
-    const target=rail?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
-    if(!rail||!label||!target)return;
-    const position=()=>{
-      const x=target.offsetLeft+target.offsetWidth/2, left=rail.scrollLeft;
-      const inset=label.offsetWidth/2+4;
-      label.style.left=Math.min(left+rail.clientWidth-inset,Math.max(left+inset,x))+'px';
-      label.style.visibility=x<left||x>left+rail.clientWidth?'hidden':'visible';
-    };
-    position();
-    const observer=new ResizeObserver(position);
-    observer.observe(rail);
-    rail.addEventListener('scroll',position,{passive:true});
-    return ()=>{observer.disconnect();rail.removeEventListener('scroll',position);};
-  },[active,lastDate,days,compact]);
   if (!days.length) return null;
   const width = 100, height = 100;
   // Keep early-month dates in the first columns. Empty drawing space adds no dates or values; missing observations remain gaps.
   const slots = Math.max(5, days.length);
   const slot = width / slots;
   // Keep full-width touch targets while drawing a slimmer mark.
-  const barWidth = Math.min(3, slot * 0.36);
+  const barWidth = Math.min(4, slot * 0.68);
   const maxDay = days.reduce((best, day) => Math.max(best, day.total ?? 0), 0);
   const showEachValue = days.length <= 5;
-  // The plot, tick labels and touch targets move together. The readout
-  // stays outside the scroll region so it always fits the phone.
-  const plotStyle = { minWidth: days.length > 5 ? slots * 44 : undefined };
+  // Map a captured touch to the entire month, including when it crosses button boundaries.
+  function scrub(event:React.PointerEvent<HTMLDivElement>){
+    if(!event.isPrimary)return;
+    const {left,width}=event.currentTarget.getBoundingClientRect();
+    if(width<=0)return;
+    const index=Math.floor((event.clientX-left)*slots/width);
+    const date=days[Math.max(0,Math.min(days.length-1,index))].date;
+    if(active!==date)setActive(date);
+  }
 
   // The running total is still COMPUTED — the readout below prints the selected
   // day's cumulative figure — it is simply no longer DRAWN. The owner removed
@@ -1337,7 +1317,10 @@ function AirportMonthChart({ days, lang, numberLocale, unit, today }: {
   // Day-of-month labels (the month is named by the card): the 1st, every fifth
   // day, and today when it is not crowding the one before it.
   const ticks = days.length <= 9 ? days.map((_, index) => index) : [0, 4, 9, 14, 19, 24, 29].filter((index) => index < days.length);
-  if (days.length > 9 && days.length - 1 - ticks[ticks.length - 1] >= 2) ticks.push(days.length - 1);
+  if (days.length > 9 && ticks.at(-1)!==days.length-1) {
+    if(days.length-1-ticks.at(-1)!<3)ticks.pop();
+    ticks.push(days.length-1);
+  }
 
   return <figure className="airport-month-chart" data-short-series={showEachValue}>
     {/* One series, named by the caption. A legend existed to tell two marks
@@ -1345,9 +1328,9 @@ function AirportMonthChart({ days, lang, numberLocale, unit, today }: {
     <figcaption>
       <span>{mtdCopy.daily[lang]} ({unit.trim()})</span>
     </figcaption>
-    <div className="airport-month-scroll" ref={scroller}>
-    <div className="airport-month-plot" style={plotStyle}>
-      {activeIndex>=0&&<span ref={popup} className="month-chart-tip" aria-hidden="true">
+    <div className="airport-month-scroll">
+    <div className="airport-month-plot">
+      {activeIndex>=0&&<span style={{left:'clamp(78px, '+x(shown)+'%, 100% - 78px)'}} className="month-chart-tip" aria-hidden="true">
         {isToday && '오늘 '}{shortDay(shownDay.date)} <b>{shownDay.total===null?airportTodayText.unavailable[lang]:Math.round(shownDay.total).toLocaleString(numberLocale)+unit}</b>
       </span>}
       <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden="true">
@@ -1365,10 +1348,11 @@ function AirportMonthChart({ days, lang, numberLocale, unit, today }: {
           {day.total === null ? '—' : Math.round(day.total).toLocaleString(numberLocale)}
         </span>)}
       </div>}
-      {/* A keyboard scroll can move a bar under a stationary pointer. Only actual mouse movement should change that selection. */}
-      <div className="airport-month-picks" role="group" aria-label={mtdCopy.daily[lang]}>
+      <div className="airport-month-picks"
+        onPointerDown={e=>{if(e.isPrimary&&e.pointerType!=='mouse')e.currentTarget.setPointerCapture(e.pointerId)}}
+        onPointerMove={scrub} role="group" aria-label={mtdCopy.daily[lang]}>
         {days.map((day) => <button key={day.date} type="button" aria-pressed={day.date === shownDay.date} aria-current={day.date === today ? 'date' : undefined} style={{ flex: `0 0 ${100 / slots}%` }}
-          onClick={() => setActive(day.date)} onPointerDown={()=>setActive(day.date)} onPointerMove={e=>{if(e.pointerType==='mouse')setActive(day.date);}} onFocus={() => setActive(day.date)}
+          onClick={() => setActive(day.date)} onPointerDown={()=>setActive(day.date)} onFocus={() => setActive(day.date)}
           onKeyDown={e=>{
             if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
             e.preventDefault();
@@ -1378,16 +1362,16 @@ function AirportMonthChart({ days, lang, numberLocale, unit, today }: {
           aria-label={`${shortDay(day.date)} · ${day.total === null ? airportTodayText.unavailable[lang] : `${Math.round(day.total).toLocaleString(numberLocale)}${unit}`}`} />)}
       </div>
     </div>
-    <div className="airport-month-ticks" style={plotStyle} aria-hidden="true">
-      {ticks.map((index) => <span key={index} style={{ left: `${Math.min(97.5, Math.max(2.5, (x(index) / width) * 100))}%`, transform: 'translateX(-50%)' }}>{showEachValue ? shortDay(days[index].date) : Number(days[index].date.slice(8, 10))}</span>)}
+    <div className="airport-month-ticks" aria-hidden="true">
+      {ticks.map((index) => <span key={index} style={{ left: `${Math.min(96, Math.max(4, (x(index) / width) * 100))}%`, transform: 'translateX(-50%)' }}>{showEachValue ? shortDay(days[index].date) : Number(days[index].date.slice(8, 10))}</span>)}
     </div>
     </div>
     <p className="airport-month-readout" aria-live="polite">
-      <button type="button" aria-label={{ko:'이전 날짜',en:'Previous day',zh:'前一天',ja:'前日'}[lang]} disabled={shown===0} onClick={()=>{setActive(days[shown-1].date);scroller.current?.querySelectorAll('button')[shown-1]?.scrollIntoView({block:'nearest',inline:'nearest'});}}>‹</button>
+      <button type="button" aria-label={{ko:'이전 날짜',en:'Previous day',zh:'前一天',ja:'前日'}[lang]} disabled={shown===0} onClick={()=>{setActive(days[shown-1].date);}}>‹</button>
       <span>{shortDay(shownDay.date)}</span>
       <b>{mtdCopy.perDay[lang]} {shownDay.total === null ? airportTodayText.unavailable[lang] : `${Math.round(shownDay.total).toLocaleString(numberLocale)}${unit}`}</b>
       <small>{mtdCopy.cumulative[lang]} {cumulative[shown] === null ? airportTodayText.unavailable[lang] : `${Math.round(cumulative[shown]!).toLocaleString(numberLocale)}${unit}`}</small>
-      <button type="button" aria-label={{ko:'다음 날짜',en:'Next day',zh:'后一天',ja:'翌日'}[lang]} disabled={shown===days.length-1} onClick={()=>{setActive(days[shown+1].date);scroller.current?.querySelectorAll('button')[shown+1]?.scrollIntoView({block:'nearest',inline:'nearest'});}}>›</button>
+      <button type="button" aria-label={{ko:'다음 날짜',en:'Next day',zh:'后一天',ja:'翌日'}[lang]} disabled={shown===days.length-1} onClick={()=>{setActive(days[shown+1].date);}}>›</button>
     </p>
   </figure>;
 }
