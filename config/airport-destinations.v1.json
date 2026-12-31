@@ -1,6 +1,6 @@
 {
  "version": "airport-destinations.v1",
- "checkedOn": "2026-12-15",
+ "checkedOn": "2027-01-01",
  "notes": [
   "Only destinations the airport itself lists: the names are the airport's own Korean destination names, exactly as the flight feed stores them in airport_flights.airport_code. All 164 names seen in the stored departures of 2026-09-23..30 are in this list (168 entries).",
   "name <-> IATA code: the destination list of the airport's own flight-status page (option value = code, label = name). code <-> city and airport: IATA airport code search, one query per code. Both read 2026-09-30 by the read-only evidence runs of e2e-production/destination-evidence.spec.ts (Production Visual Check runs 36714424696, 36716515897 and the IATA run on branch work/airport-evidence).",
@@ -38,6 +38,11 @@
    "title": "Incheon Airport collected departures (Korean labels on 2026-11-04 and 2026-12-04) matched to OurAirports (airport, IATA and ISO country)",
    "url": "https://koretaildata.com/api/live/flights?date=2026-11-04 ; https://koretaildata.com/api/live/flights?date=2026-12-04 ; https://ourairports.com/data/airports.csv",
    "checkedOn": "2026-12-15"
+  },
+  "emirates-cai": {
+   "title": "Emirates, Cairo International Airport (CAI), Egypt",
+   "url": "https://www.emirates.com/media-centre/emirates-a380-touches-down-in-cairo/",
+   "checkedOn": "2027-01-01"
   }
  },
  "groupOf": {
@@ -92,7 +97,8 @@
   "GU": "OCEANIA",
   "MP": "OCEANIA",
   "ET": "AFRICA",
-  "SS": "AFRICA"
+  "SS": "AFRICA",
+  "EG": "AFRICA"
  },
  "destinations": [
   {
@@ -1347,6 +1353,13 @@
    "en": "Huangshan Tunxi International Airport",
    "country": "CN",
    "source": "stored+ourairports"
+  },
+  {
+   "name": "카이로",
+   "iata": "CAI",
+   "en": "Cairo International Airport",
+   "country": "EG",
+   "source": "emirates-cai"
   }
  ]
 }
