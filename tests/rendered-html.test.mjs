@@ -1116,11 +1116,12 @@ test("server HTML never claims missing data or zero events before data loads", a
   const home = await body("/ko");
   // The requested briefing replaces duplicated passenger and flight-comparison tiles.
   // Both the briefing and retained tiles must remain honest while data is loading.
-  for (const id of ["glance-key-wait", "glance-key-upcoming", "glance-key-growth", "glance-future-zones", "glance-future-countries"]) {
+  for (const id of ["glance-key-wait", "glance-key-upcoming", "glance-key-growth", "glance-future-zones"]) {
     const tile = home.match(new RegExp(`data-testid="${id}"[\\s\\S]*?</(a|article)>`))?.[0] ?? "";
     assert.ok(tile, id);
     assert.doesNotMatch(tile, /확인 가능한 자료(가)? 없/, `${id} must not tell crawlers it has no verified data`);
   }
+  assert.doesNotMatch(home, /data-testid="glance-future-countries"/, "no growth card without comparable rows");
   assert.match(home, /자료 확인 중/);
   assert.doesNotMatch(home, /class="glance-status"/, "no separate status line while the glance is settling");
   assert.doesNotMatch(home, /국가 전체 보기 \(0\)/, "no false zero country count");
