@@ -40,9 +40,9 @@ for(const lang of ['ko','en','zh','ja'])for(const width of [360,390,430,1280])te
    // Font glyph boxes may differ by script; equal-size country/title glyphs must share their first line.
    expect(Math.abs(m.country.y-m.title.y),`${variant}: country/title baseline`).toBeLessThanOrEqual(.2*m.zoom);
    if(lang==='ko'){
-    // The date sits beside the title, aligned to its first line even when it wraps.
-    expect(m.date.x-m.header.right).toBeGreaterThanOrEqual(5*m.zoom);
-    expect(Math.abs(m.number.bottom-m.title.bottom)).toBeLessThanOrEqual(2*m.zoom);
+    // A full-width date row keeps long country and holiday names readable.
+    expect(m.date.y).toBeGreaterThanOrEqual(m.header.bottom-1);
+    expect(m.date.y-m.header.bottom).toBeLessThanOrEqual(10*m.zoom);
    }else expect(m.date.y-m.header.bottom,`${variant}: title/date gap`).toBeCloseTo(parseFloat(m.margin)*m.zoom,0);
    expect(m.weekday.x-m.number.right,`${variant}: visible date/weekday spacing`).toBeGreaterThanOrEqual(2*m.zoom);
    expect(Math.abs(m.weekday.bottom-m.number.bottom),`${variant}: date/weekday baseline`).toBeLessThanOrEqual(1*m.zoom);

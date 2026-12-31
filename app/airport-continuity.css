@@ -1000,7 +1000,8 @@ html:has(#kt-directory[open]) {overflow:hidden}
 .app.lang-ko #airport-insight-overview .kt-home-stories .focus-preparation-event :is(h4,.focus-event-country){
  font-size:15px!important;line-height:1.4!important;word-break:keep-all;overflow-wrap:anywhere
 }
-.app.lang-ko #airport-insight-overview .kt-home-stories .focus-event-dates :is(time,small){font-size:13px!important}
+.app.lang-ko #airport-insight-overview .kt-home-stories .focus-event-dates time{font-size:14px!important}
+.app.lang-ko #airport-insight-overview .kt-home-stories .focus-event-dates small{font-size:13px!important}
 .app.lang-ko #airport-insight-overview .kt-home-stories .focus-event-country img{width:19px;height:19px}
 @media(max-width:700px){
  .app.lang-ko #focus-holidays .focus-holiday-list[data-window-days] li .kt-holiday-detail>summary{
