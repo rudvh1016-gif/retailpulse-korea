@@ -213,6 +213,15 @@ jobs:
         timeout-minutes: 1
         run: node scripts/check-airport-weather.mjs
 
+      - name: Check previous airport month during the release window
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.run_attempt == '1' }}
+        timeout-minutes: 1
+        run: node --import tsx scripts/recover-airport-publication.ts
+        env:
+          ENABLE_PRODUCTION_COLLECTOR: 'true'
+          CLOUDFLARE_D1_WRITE_TOKEN: ${{ secrets.CLOUDFLARE_D1_WRITE_TOKEN }}
+          DATA_GO_KR_SERVICE_KEY: ${{ secrets.DATA_GO_KR_SERVICE_KEY }}
+
   # Read-only witness, independent of the collection jobs. Reuses their trigger
   # and existing credentials; never calls a provider or changes last-good health.
   airport_today_coverage:

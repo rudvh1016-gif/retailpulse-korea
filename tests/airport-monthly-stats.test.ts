@@ -11,7 +11,7 @@ import test from "node:test";
 import {
   AIRPORT_STATS_WINDOW_MONTHS,
   collectAirportMonthlyStats,
-  planAirportStatsMonths,
+  planAirportStatsMonths,publicationSlot,recoverAirportPublication,
 } from "../lib/airport-monthly-stats";
 import { readAirportMonthlyStats } from "../lib/airport-monthly-stats-read";
 import type { CollectorEnv } from "../lib/collector";
@@ -221,7 +221,7 @@ test('2026 stored catalog survives a 2027 latest selection without mixing pair p
  for(const month of ['2026-03','2026-09','2026-12','2027-01'])insert.run('ROUTE_COUNTRY_PASSENGERS',month,payload,month,'2027-02-01T00:00:00Z');
  const {readAirportPassengerComparison}=await import('../lib/airport-monthly-stats-read');
  const result=await readAirportPassengerComparison(db,'2027-01','2026-12');
- assert.deepEqual(result.availableMonths,['2026-03','2026-09','2026-12']);assert.equal(result.selected?.month,'2027-01');assert.equal(result.baseline?.month,'2026-12');
+ assert.deepEqual(result.availableMonths,['2026-03','2026-09','2026-12','2027-01']);assert.equal(result.selected?.month,'2027-01');assert.equal(result.baseline?.month,'2026-12');
  const chosen=await readAirportPassengerComparison(db,'2026-09','2026-03');assert.equal(chosen.selected?.month,'2026-09');assert.equal(chosen.baseline?.month,'2026-03');
 });
 
@@ -244,4 +244,22 @@ test('free D1 pressure defers optional older months, keeps both latest tables an
       }
     } finally { sql.close(); }
   }
+});
+
+test('January publication retries only missing December data on KST days 5–8',async()=>{
+ const slot=(day:number,hour:number)=>new Date('2027-01-0'+day+'T'+hour+':07:00+09:00');
+ for(const day of [4,5,6,7,8,9])for(const hour of [11,13,15,19])
+   assert.equal(publicationSlot(slot(day,hour)),day>=5&&day<=8&&hour!==13);
+ const {db,sql}=database();
+ const env={DB:db,DATA_GO_KR_SERVICE_KEY:KEY};
+ const first=provider(operation=>({status:200,body:operation==='time'?header('03','NO_DATA'):okBody(countries())}));
+ const waiting=await recoverAirportPublication(env,slot(5,11),first.fetchImpl);
+ assert.equal(waiting.month,'2026-12');
+ assert.equal(waiting.pending.length,1);
+ assert.equal(first.calls.length,2);
+ const second=provider(()=>({status:200,body:okBody(bands())}));
+ assert.equal((await recoverAirportPublication(env,slot(6,15),second.fetchImpl)).records,1);
+ assert.equal((await recoverAirportPublication(env,slot(8,19),second.fetchImpl)).requests,0);
+ assert.equal(second.calls.length,1);
+ sql.close();
 });

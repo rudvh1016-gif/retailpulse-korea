@@ -78,7 +78,7 @@ const interfaceCopy={
 } as const;
 // Reuse the reviewed assets already used by AirportZoneCountries; never guess a fallback flag.
 const sculptedFlags=new Set(['CN','JP','US','VN']);
-const flatFlags=new Set('AE AM AT AU BN CA CH CZ DE DK ES ET FI FR GB GE GU HK HU ID IN IT KG KH KZ LA LK MM MN MO MP MX MY NL NP NZ PH PL PT QA SG SS TH TM TR TW UZ'.split(' '));
+const flatFlags=new Set('AE AM AT AU BN CA CH CZ DE DK EG ES ET FI FR GB GE GU HK HU ID IN IT KG KH KZ LA LK MM MN MO MP MX MY NL NP NZ PH PL PT QA SG SS TH TM TR TW UZ'.split(' '));
 const countryFlag=(country:string)=>sculptedFlags.has(country)?`/images/airport-flags/${country}.webp`:flatFlags.has(country)?`/images/airport-flags/fallback/${country.toLowerCase()}.svg`:null;
 const insightCopy={
  ko:{wait:'지금 가장 긴 출국장 대기',waitBasis:'확인된 최신 관측 중',upcoming:'앞으로 출발편 집중 시간',upcomingBasis:'출발 예정 편수 · 승객 혼잡 아님',growth:'전월비 일평균 가장 늘어난 목적지',noGrowth:'비교 가능한 증가 없음',noUpcoming:'현재 이후 예정편 없음',unavailable:'확인 가능한 자료 없음',minute:'분',observed:'관측',waitShort:'대기',tie:'동률',shared:'T1 출국장 이용',growthTitle:'전월비 일평균 증가 Top 5',declineTitle:'전월비 일평균 감소 Top 5',noDecline:'비교 가능한 감소 없음'},
@@ -232,6 +232,11 @@ export default function AirportGlancePreview({lang,artworkSrc=null,published=fal
  // Format the existing aggregation boundaries only; do not extend the available day or change counts.
  function windowTime(start:number,end:number){
   const startDay=kstDayOf(new Date(start).toISOString()),endDay=kstDayOf(new Date(end).toISOString());
+  if(compactHome&&startDay!==endDay){
+   const from=startDay.slice(5).replace('-','/');
+   const to=(end+9*3600000)%86400000===0?'24:00':endDay.slice(5).replace('-','/')+' '+shortFutureTime(end);
+   return from+' '+shortFutureTime(start)+'~'+to;
+  }
   return startDay===endDay?`${shortFutureTime(start)} ~ ${shortFutureTime(end)}`:`${startDay} ${shortFutureTime(start)} ~ ${endDay} ${shortFutureTime(end)}`;
  }
  function shortFutureTime(value:number){return new Intl.DateTimeFormat(lang,{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(value));}
@@ -356,7 +361,7 @@ export default function AirportGlancePreview({lang,artworkSrc=null,published=fal
      {compactHome?(future.leaders.length>1&&<span className="zone-tie">{ic.tie}</span>):<small className="glance-window-note">{compactCopy.basis}<br/>{zoneDenominator}{future.leaders.length>1?` · ${ic.tie}`:''}</small>}
      {showZoneDetails&&<details><summary>{compactCopy.zones}</summary><table><thead><tr><th>{ui.terminal}</th>{[c.west,c.center,c.east].map(side=><th key={side}>{side}</th>)}</tr></thead><tbody>{(['T1','CONCOURSE','T2'] as const).filter(building=>scope==='all'||scope===building).map(building=>{const counts=future.buildings[building];return <tr key={building}><th>{buildingNames[building]}<small>{counts.total} {c.unit}{counts.UNVERIFIED>0?` · ${c.unknown} ${counts.UNVERIFIED}`:''}</small></th>{(['WEST','CENTER','EAST'] as const).map(side=><td key={side}>{counts[side]} {c.unit}<small>{counts.total>0?`${integer.format(counts[side]/counts.total*100)}%`:'—'}</small></td>)}</tr>;})}</tbody></table><small>{fc.zoneBasis}</small></details>}{future.unknownBuilding>0&&<p>{fc.unplaced} {future.unknownBuilding} {c.unit}</p>}
     </>}</article>
-    <article data-testid="glance-future-countries" className={compactHome?'kt-growth':undefined}><h2 data-heading="section"><span className="heading-marker" aria-hidden="true"/>{compactHome?'출발편이 늘어나는 나라':gc.title}</h2>{increase.status==='READY'&&<p className="glance-window-time" data-testid="glance-comparison-periods"><span>{compactHome?'선택 시간':gc.before} <b>{windowTime(increase.start,increase.middle)}</b></span>{' → '}<span>{compactHome?'다음 시간':gc.after} <b>{windowTime(increase.middle,increase.end)}</b>{!compactHome&&' (KST)'}</span></p>}{increase.status==='UNAVAILABLE'?<p role="status">{unavailableIncrease}</p>:increase.status==='MIDNIGHT'?<p role="status">{gc.midnight}</p>:<>
+    {(!compactHome||visibleGrowth.length>0)&&<article data-testid="glance-future-countries" className={compactHome?'kt-growth':undefined}><h2 data-heading="section"><span className="heading-marker" aria-hidden="true"/>{compactHome?'출발편이 늘어나는 나라':gc.title}</h2>{increase.status==='READY'&&<p className="glance-window-time" data-testid="glance-comparison-periods"><span>{compactHome?'선택 시간':gc.before} <b>{windowTime(increase.start,increase.middle)}</b></span>{' → '}<span>{compactHome?'다음 시간':gc.after} <b>{windowTime(increase.middle,increase.end)}</b>{!compactHome&&' (KST)'}</span></p>}{increase.status==='UNAVAILABLE'?<p role="status">{unavailableIncrease}</p>:increase.status==='MIDNIGHT'?<p role="status">{gc.midnight}</p>:<>
      <div className="glance-destination-growth">{visibleGrowth.length?visibleGrowth.map(row=>
       <div key={row.country} data-country={row.country}>
        <strong>{countryLabel(row.country)}</strong>
@@ -366,7 +371,7 @@ export default function AirportGlancePreview({lang,artworkSrc=null,published=fal
      {compactHome?null:<small className="glance-window-note">{gc.basis}{increase.leaders.length>1?` · ${ic.tie}`:''}</small>}
      {increase.unknown.before+increase.unknown.after>0&&<small>{gc.unknown} {increase.unknown.before} → {increase.unknown.after} {c.unit} · {gc.excluded}</small>}
      {!compactHome&&increaseRest.length>0&&<details><summary><span>{gc.more} <span data-disclosure-meta>({increase.rows.length})</span></span></summary><div className="glance-destination-growth">{increaseRest.map(row=><div key={row.country}><span>{countryLabel(row.country)}</span><span>{row.before} → {row.after} {c.unit}</span><b><CountChange delta={row.delta} format={fmt.format} lang={lang} unit={` ${c.unit}`}/></b></div>)}</div><small>{gc.known}</small></details>}
-    </>}</article>
+    </>}</article>}
    </div>
    {(!compactHome||!future)&&<p>{future?`${day} · ${scopeName} · ${compactCopy.basis}`:fc.closed}</p>}
    {future?.clipped&&<small>{fc.midnight}</small>}

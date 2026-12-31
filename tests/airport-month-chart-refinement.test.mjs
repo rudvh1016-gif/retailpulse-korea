@@ -8,7 +8,7 @@ const chart=signals.match(/function AirportMonthChart\([\s\S]*?\n\}\n/)?.[0]??''
 const css=read('app/airport-models.css');
 
 test('daily forecast marks are moderately thicker without narrowing the full-day controls',()=>{
- assert.match(chart,/const barWidth = Math\.min\(3, slot \* 0\.36\)/);
+ assert.match(chart,/const barWidth = Math\.min\(4, slot \* 0\.68\)/);
  assert.match(chart,/const slot = width \/ slots/);
  assert.match(chart,/style=\{\{ flex: `0 0 \$\{100 \/ slots\}%` \}\}/);
  assert.match(chart,/<button[^>]*type="button" aria-pressed=\{day\.date === shownDay\.date\}/);
@@ -38,23 +38,23 @@ test('refinement preserves the zero baseline, missing-day ticks and exact select
 
 // Geometry is verified in airport-month-daily-trend.spec.ts at phone/desktop widths.
 test('long daily strips preserve touch targets with aligned ticks and no date truncation',()=>{
- assert.ok(chart.includes("slots * 44"));
+ assert.doesNotMatch(chart,/slots \* 44/);
  assert.match(chart,/className="airport-month-scroll"/);
- assert.match(chart,/<div className="airport-month-plot" style=\{plotStyle\}>/);
- assert.match(chart,/<div className="airport-month-ticks" style=\{plotStyle\}/);
+ assert.match(chart,/<div className="airport-month-plot">/);
+ assert.match(chart,/<div className="airport-month-ticks"/);
  assert.match(chart,/const slots = Math\.max\(5, days\.length\)/);
  assert.match(chart,/days.map\(\(day\) => <button/);
 });
 
 
 test('daily readouts are reachable by hover, focus, tap and keyboard without changed values',()=>{
- assert.ok(chart.includes("onPointerMove={e=>{if(e.pointerType==='mouse')setActive(day.date);}}"));
+ assert.ok(chart.includes("onPointerMove={scrub}"));
  assert.match(chart,/onFocus=\{\(\) => setActive\(day\.date\)\}/);
  assert.match(chart,/data-value=\{day\.total\}/);
  for(const count of [10,22,28,29,30,31])for(const [viewport,available] of [[320,292],[390,354],[430,394],[1024,420],[1280,500],[1920,700]]){
-  const pitchLimit=44;assert.ok(available<=viewport);
-  const plot=Math.max(available,count*pitchLimit),pitch=plot/count,width=Math.min(3,100/count*.36)*plot/100;
-  assert.ok(width>0);assert.ok(pitch-width>0);assert.ok(pitch>=pitchLimit);
-  assert.ok(Math.abs(width/pitch-Math.min(.36,count*.03))<.001);
+  assert.ok(available<=viewport);
+  const plot=available,pitch=plot/count,width=Math.min(4,100/count*.68)*plot/100;
+  assert.ok(width>0);assert.ok(pitch-width>0);assert.equal(plot,available);
+  assert.ok(Math.abs(width/pitch-Math.min(.68,count*.04))<.001);
  }
 });

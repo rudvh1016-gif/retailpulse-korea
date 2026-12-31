@@ -47,16 +47,16 @@ const COMMON_ORDER = [
   ".airport-month-chart",
 ] as const;
 
-// Both fixtures cover 13 days. Only the chart's own scrollport can overflow.
+// Both fixtures cover 13 days. All dates must fit without scrolling.
 // Test its width and the actual reachability of the edge labels and day controls.
-async function expectMonthScroll(mtd: Locator) {
+async function expectMonthFits(mtd: Locator) {
   const strip = mtd.locator(".airport-month-chart > .airport-month-scroll");
-  await expect(strip).toHaveCSS("overflow-x", "auto");
+  await expect(strip).toBeVisible();
   const controls = strip.locator(".airport-month-picks button");
   await expect(controls).toHaveCount(13);
   await expect(strip.locator(".airport-month-ticks span")).toHaveText(["1", "5", "10", "13"]);
   const geometry = await strip.evaluate(el => {
-    const saved = el.scrollLeft;
+
     const frame = el.getBoundingClientRect();
     const inside = (selector: string) => {
       const box = el.querySelector(selector)!.getBoundingClientRect();
@@ -64,17 +64,10 @@ async function expectMonthScroll(mtd: Locator) {
     };
     const atEdge = (edge: "first" | "last") =>
       inside(`.airport-month-ticks span:${edge}-child`) && inside(`.airport-month-picks button:${edge}-child`);
-    try {
-      el.scrollTo({left: 0, behavior: "instant"});
-      const start = atEdge("first");
-      el.scrollTo({left: el.scrollWidth, behavior: "instant"});
-      return {start, end: atEdge("last"), width: el.clientWidth, full: el.scrollWidth};
-    } finally {
-      el.scrollTo({left: saved, behavior: "instant"});
-    }
+    return {start: atEdge("first"), end: atEdge("last"), width: el.clientWidth, full: el.scrollWidth};
   });
   expect(geometry.start && geometry.end, "both edge dates must fit when reached").toBe(true);
-  expect(Math.abs(geometry.full - Math.max(geometry.width, 13 * 44))).toBeLessThanOrEqual(1);
+  expect(Math.abs(geometry.full - geometry.width)).toBeLessThanOrEqual(1);
 }
 
 for (const lang of ["ko", "en", "zh", "ja"] as const) {
@@ -197,7 +190,7 @@ for (const lang of ["ko", "en", "zh", "ja"] as const) {
       }
 
       // All descendants of the scrollport still participate in the clipping check.
-      await expectMonthScroll(mtd);
+      await expectMonthFits(mtd);
       const clipped = await page.locator('.airport-sum-formula *, .airport-mtd *:not(.airport-month-chart > .airport-month-scroll)').evaluateAll(els => els
         .map(el => ({ text: (el.textContent ?? "").trim().slice(0, 40), over: el.scrollWidth - el.clientWidth }))
         .filter(x => x.over > 1));
@@ -284,7 +277,7 @@ for (const lang of ["ko", "en", "zh", "ja"] as const) {
       expect(cumulativeText, "no cumulative figure may be reported past a gap").not.toMatch(/[0-9]/);
       expect(cumulativeText).toContain(mtdCopy.cumulative[lang]);
 
-      await expectMonthScroll(mtd);
+      await expectMonthFits(mtd);
       expect(await page.locator('.airport-mtd *:not(.airport-month-chart > .airport-month-scroll)').evaluateAll(els => els
         .map(el => ({ text: (el.textContent ?? "").trim().slice(0, 40), over: el.scrollWidth - el.clientWidth }))
         .filter(x => x.over > 1)), "no clipped text in the partial month block").toEqual([]);

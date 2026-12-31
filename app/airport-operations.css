@@ -2,7 +2,7 @@
 @import "./airport-phone-type.css";
 /* Airport operations use the type, ink and accent of the departure overview. */
 .app .airport-mtd, .app .airport-mtd>.airport-month-chart {min-width:0}
-.app .airport-mtd .airport-month-scroll {overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:#adc5ef transparent;padding-top:4px}
+.app .airport-mtd .airport-month-scroll {min-width:0;padding-top:4px}
 .app .airport-mtd .airport-month-plot {
  width:100%;height:clamp(148px,17vw,222px);margin:0;
  background:repeating-linear-gradient(to top,#e0e9f6 0 1px,transparent 1px 25%);
@@ -11,7 +11,10 @@
 .app .airport-mtd .airport-month-plot .airport-month-bar {rx:.45px;ry:5px}
 .app .airport-mtd .airport-month-ticks {width:100%;margin:6px 0 0;height:26px}
 .app .airport-mtd .airport-month-ticks span {font:550 13px/1.35 var(--kr-type,system-ui);color:#415878}
-.app .airport-mtd .airport-month-picks button {touch-action:pan-x pan-y pinch-zoom}
+.app .airport-mtd .airport-month-picks,.app .airport-mtd .airport-month-picks button {touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none}
+.app .airport-mtd .airport-month-picks button{min-width:0;padding:0}
+.app .airport-mtd .airport-month-plot .month-chart-tip{width:min(156px,100%);box-sizing:border-box;text-align:center;}
+
 .app .airport-mtd .airport-month-chart .airport-month-readout {
  display:grid;grid-template-columns:44px auto 1fr 1fr 44px;align-items:center;
  gap:0 12px;padding:6px 4px;margin-top:10px;text-align:center;color:#243c59;
