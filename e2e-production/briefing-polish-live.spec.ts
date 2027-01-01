@@ -5,6 +5,8 @@ test('live hourly departure forecast follows the cursor without a click',async({
  await page.setViewportSize({width:1440,height:900});
  await page.goto('/ko');
  await expect(page.locator('.app')).toHaveAttribute('data-hydrated','true');
+ // The initial loading message is not evidence of an unavailable forecast.
+ await expect(page.locator('.k-home')).toHaveAttribute('aria-busy','false');
  const chart=page.locator('.k-trend');
  await expect(chart.locator('.departure-bars, .k-note')).toBeVisible();
  if(await chart.locator('.k-note').isVisible()){
@@ -13,6 +15,8 @@ test('live hourly departure forecast follows the cursor without a click',async({
  }
  const bars=chart.locator('.departure-bars button'),tip=chart.locator('.departure-count-tip');
  await expect(bars).toHaveCount(24);
+ await page.evaluate(()=>document.fonts.ready.then(()=>{}));
+ await bars.first().evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
  for(let hour=0;hour<24;hour++){
   const bar=bars.nth(hour);
   const range=String(hour).padStart(2,'0')+':00–'+String(hour+1).padStart(2,'0')+':00';
