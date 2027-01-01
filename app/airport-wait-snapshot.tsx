@@ -62,7 +62,7 @@ export function CheckpointRanking({rows,now,scope,lang,day,empty}:{
           </li>;
         })}
        </ol>
-       {expired.length>0&&<p className="home-checkpoint-note">
+       {expired.length>0&&<p className="k-note checkpoint-recheck">
         {expired.map(cell=>cell.key).join('·')} 재확인 중 · <a href={CHECKPOINT_OFFICIAL_WAIT_URLS[terminal]} target="_blank" rel="noopener noreferrer">{terminal} 공식 대기시간 ↗</a>
        </p>}
      </div>;
