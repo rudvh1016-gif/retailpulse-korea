@@ -12,7 +12,7 @@ const summary = {
   scheduledBriefing:{serviceDateKst:day,basis:'OFFICIAL_DEPARTURE_SCHEDULE',capped:false,ranking:{all:{totalFlights:545,retrievedAt:checked}}},
   congestion:[
    {terminal:'T1',zone:'DG1_E',waitTimeRaw:'0',waitTimeMinutes:0,observedAt:'2026-12-09T00:08:00+09:00',freshness:'LIVE',collectionStatus:'LIVE'},
-   {terminal:'T2',zone:'DG1_A',waitTimeRaw:'60+',waitTimeMinutes:60,observedAt:'2026-12-09T00:07:00+09:00',freshness:'LIVE',collectionStatus:'LIVE'},
+   {terminal:'T2',zone:'DG1_A',waitTimeRaw:'60+',waitTimeMinutes:60,observedAt:'2026-12-09T00:19:00+09:00',freshness:'LIVE',collectionStatus:'LIVE'},
   ],
  },
 };
