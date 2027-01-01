@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { queueHeat, queueHeatLabel } from '../lib/airport-queue-heat';
 const now=Date.parse('2026-10-09T08:28:00+09:00');
-const at='2026-10-09T08:21:00+09:00';
+const at='2026-10-09T08:22:00+09:00';
 test('reported T1 waits get minute colors; head counts never determine their grade',()=>{
  for(const [zone,minutes,level] of [['3E',31,'normal'],['3W',30,'normal'],['2E',14,'clear'],['5W',14,'clear']] as const){
   const reading={terminal:'T1',zone,waitTimeMinutes:minutes,waitTimeRaw:String(minutes),observedAt:at,freshness:'LIVE'};

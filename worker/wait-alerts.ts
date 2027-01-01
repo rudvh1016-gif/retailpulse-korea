@@ -1,6 +1,7 @@
 import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
 import { createWitnessedA4Reader,projectOverflowA4 } from '../lib/a4-overflow-public-read';
+import { HIGH_WAIT_FRESH_MS } from '../lib/airport-congestion-observation';
 import { observeWait,waitMessage,type Terminal,type Episode } from '../lib/wait-episode';
 import type { QueueHeatReading } from '../lib/airport-queue-heat';
 import { newVapid,parseDevice,sendPush,type Device,type Vapid } from './wait-webpush';
@@ -152,7 +153,7 @@ export class WaitAlerts {
     if(!event||check?.at!==event.at||check.zone!==event.zone||check.wait!==event.wait)continue;
    }else if(event)await storage.put(t,event);
    else await storage.delete(t);
-   if(!event||now-event.at>20*60000||event.at>now)continue;
+   if(!event||now-event.at>HIGH_WAIT_FRESH_MS||event.at>now)continue;
    // t is one of two internal constants. Bound fan-out and retry transient failures.
    const pending=this.sql.exec<Row>(`SELECT * FROM devices WHERE scope IN ('all',?) AND ${t}<>?
      AND retry${t}<=? LIMIT 11`,t,event.start,now).toArray();

@@ -66,6 +66,13 @@ export function summaryRefreshDelay(value: unknown, now: number, defaultDelayMs:
     if (!object(row)) { delay = Math.min(delay, 120_000); continue; }
     const observed = instant(row.observedAt);
     const age = now - observed;
+    // Wake the shared reader just after the next 15-minute collection.
+    // A late batch gets short retries only around that handoff.
+    const collected = instant(row.retrievedAt);
+    if (Number.isFinite(collected) && collected >= observed && collected <= now) {
+      const due = collected + 15 * 60_000 + 15_000;
+      if (now < due + 120_000) delay = Math.min(delay, Math.max(MIN_DELAY, due - now));
+    }
     if (!Number.isFinite(age) || age < 0 || age >= CHECKPOINT_FRESH_MS
       || row.freshness === 'STALE' || row.collectionStatus === 'STALE'
       || row.collectionStatus === 'FAILED' || row.collectionStatus === 'UNKNOWN') {
