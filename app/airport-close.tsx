@@ -463,7 +463,7 @@ export function AirportClose({scope,today,prepared,flights,collected,scan}:{scan
  const day=today,yesterday=shiftKstDay(today,-1),current=today.slice(0,7),last=previousFlightMonth(current);
  const {data,pax,failed,paxFailed,reload,retryHours}=useBrief(today,reading&&daily);
  const currentFlights=useMemo(()=>flights?scheduledDay(today,flights,collected,scan):null,[today,flights,collected,scan]);
- const dayLabel=shortDate(today).replace('/0','/'),priorLabel=shortDate(yesterday).replace('/0','/');
+ const dayLabel=shortDate(today),priorLabel=shortDate(yesterday);
  const ready=data&&!data.waiting&&data.days.length===3?{...data,days:data.days.map((row,i)=>{
   const d=i===0&&currentFlights?currentFlights:row;
   return !d.flights&&d.assigned?{...d,flights:d.assigned.flights}:d})}:null;
@@ -479,7 +479,7 @@ export function AirportClose({scope,today,prepared,flights,collected,scan}:{scan
  const pair=closePair(today,period);
  const mtd=period===current,first=today.endsWith('-01');
  const initial=integrationDates(today),dates=custom??initial,integration=period==='integration';
- const before=dates?shortDate(dates.start).replace('/01','/1')+'~'+shortDate(dates.before):'';
+ const before=dates?shortDate(dates.start)+'~'+shortDate(dates.before):'';
  const after=dates?shortDate(dates.launch)+'~'+shortDate(dates.end):'';
  const afterName=custom?'비교 기간':dates&&yesterday.slice(0,7)===dates.launch.slice(0,7)?'통합 후 MTD':'통합 후 누적';
  const periodTitle=integration?after:daily?'':monthLabel(today,period);
