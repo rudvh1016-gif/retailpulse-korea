@@ -204,6 +204,28 @@ export async function recheckAfterMaintenance(db:D1Database, env:NodeJS.ProcessE
   const inWindow=()=>{
     try {return dailyMaintenance(env,clock());} catch {return false;}
   };
+  return boundedRecheck(db,local,readUsage,get,inWindow,clock);
+}
+
+// A scheduled collection may finish after maintenance. Never re-run the collector
+// or broaden its permissions. Use the same evidence and account reserves.
+export async function recheckAfterCollection(db:D1Database, env:NodeJS.ProcessEnv, started:number,
+  local:Usage & {unmeasuredStatements:number}, readUsage:()=>Promise<Usage|null>,
+  get:typeof fetch=fetch, clock:()=>number=Date.now) {
+  const inWindow=()=>{
+    const now=clock();
+    return env.GITHUB_EVENT_NAME==='schedule' && env.GITHUB_REF==='refs/heads/main' &&
+      env.GITHUB_WORKFLOW_REF==='rudvh1016-gif/retailpulse-korea/.github/workflows/collect-production.yml@refs/heads/main' &&
+      env.GITHUB_RUN_ATTEMPT==='1' && env.RPK_HANDOFF==='daily' &&
+      Number.isFinite(now) && now>=started && now-started<30*60000 &&
+      Math.floor(now/86400000)===Math.floor(started/86400000) &&
+      kstDayOf(new Date(now).toISOString())===kstDayOf(new Date(started).toISOString());
+  };
+  return boundedRecheck(db,local,readUsage,get,inWindow,clock);
+}
+
+async function boundedRecheck(db:D1Database,local:Usage & {unmeasuredStatements:number},
+  readUsage:()=>Promise<Usage|null>,get:typeof fetch,inWindow:()=>boolean,clock:()=>number) {
   if (!inWindow()) return {state:'OUTSIDE_WINDOW'};
   if (local.unmeasuredStatements!==0 || ![local.rowsRead,local.rowsWritten].every(n=>Number.isSafeInteger(n) && n>=0))
     return {state:'BUDGET_UNVERIFIED_OR_RESERVED',reason:'LOCAL_USAGE_UNAVAILABLE'};
@@ -242,8 +264,15 @@ export async function recheckDaily(db:D1Database, now:string, body:unknown, usag
   const summary=body as PublicSummary;
   if (summary?.mode!=='live-summary'||summary.serviceDateKst!==day||summary.readStatus?.status!=='COMPLETE'||
       !Array.isArray(summary.sources)) return {state:'PUBLICATION_UNVERIFIED'};
+  // Public visibility is not evidence of incident resolution. Never log raw provider payloads.
+  const publicStatus:Record<string,string>={};
+  const officialScheduleSelected=(summary.airport?.scheduledBriefing as Row|undefined)?.basis==='OFFICIAL_DEPARTURE_SCHEDULE';
   let flights:SourceMeasurement|undefined;
   for (const id of new Set(pending.results.map(row=>row.source_id))) {
+    const rows=summary.sources.filter(row=>row?.sourceId===id);
+    const status=rows[0]?.status;
+    publicStatus[id]=!rows.length?'MISSING':rows.length>1?'DUPLICATE':
+      typeof status==='string' && ['LIVE','OFFICIAL_HISTORICAL','ERROR','STALE'].includes(status)?status:'UNKNOWN';
     results[id]='NEWER_RECEIPT_UNVERIFIED';
     try {
       if(id===flight || id===enrich) flights??=await measureSource(db,flight,now,{airportRecovery:true});
@@ -283,5 +312,5 @@ export async function recheckDaily(db:D1Database, now:string, body:unknown, usag
   }
   const after=await readPending(db);
   if(!after.success || !after.results || after.results.length>16) return {state:'LEDGER_UNVERIFIED',results};
-  return {state:'CHECKED',results,remaining:after.results.length};
+  return {state:'CHECKED',results,publicStatus,officialScheduleSelected,remaining:after.results.length};
 }
