@@ -140,15 +140,29 @@ for (const locale of ["ko", "en", "zh", "ja"] as const) {
           expect(x + w).toBeLessThanOrEqual(100.01);
         }
 
-        // The plot can scroll horizontally. Labels, readouts and the page must still fit.
-        const strip = mtd.locator(".airport-month-scroll");
-        await expect(strip).toHaveCSS("overflow-x", "auto");
+        // All dates share the available plot width. Neither edge may be
+        // clipped, and each button must cover its own column without overlap.
+        const strip = mtd.locator(".airport-month-chart > .airport-month-scroll");
+        await expect(strip).toBeVisible();
         const days = strip.locator(".airport-month-picks button");
         expect(await days.count()).toBeGreaterThan(0);
+        const geometry=await strip.evaluate(el=>{
+          const frame=el.getBoundingClientRect();
+          const buttons=Array.from(el.querySelectorAll('.airport-month-picks button'),b=>b.getBoundingClientRect());
+          // The first four days keep a five-column scale.
+          const pitch=frame.width/Math.max(5,buttons.length);
+          const ticks=Array.from(el.querySelectorAll('.airport-month-ticks span'),tick=>tick.getBoundingClientRect());
+          return {
+            fits:el.scrollWidth<=el.clientWidth+1 && ticks.length>0 &&
+              [...buttons,...ticks].every(box=>box.width>0 && box.left>=frame.left-1 && box.right<=frame.right+1),
+            aligned:buttons.every((box,i)=>Math.abs(box.left-frame.left-i*pitch)<=1 && Math.abs(box.width-pitch)<=.1 &&
+              (!i || box.left>=buttons[i-1].right-.1)),
+          };
+        });
+        expect(geometry).toEqual({fits:true,aligned:true});
         for (const day of [days.first(), days.last()]) {
           await day.scrollIntoViewIfNeeded();
           await expect(day).toBeInViewport({ ratio: 0.98 });
-          expect((await day.boundingBox())!.width).toBeGreaterThanOrEqual(43.9);
         }
         expect(await overflowing(page, ".airport-mtd *:not(.airport-month-scroll)"), "no clipped text in the month block").toEqual([]);
       } else {
