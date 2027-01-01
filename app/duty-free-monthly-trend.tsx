@@ -9,10 +9,10 @@ import type {Lang} from './retailpulse-data';
 import {validDutyFreeRecent,type DutyFreeRecent} from '../lib/duty-free-recent';
 import {kstExchangeDate,nextKstExchangeMidnight} from '../lib/duty-free-exchange';
 const copy={
- ko:{title:'최근 7일 환율 그래프 보기',expand:'펼치기',collapse:'접기',loading:'자료 확인 중…',failed:'최근 환율 조회 실패',missing:'자료 없음',choose:'그래프에서 날짜를 선택하세요'},
- en:{title:'View the last 7 days of exchange rates',expand:'Expand',collapse:'Collapse',loading:'Loading…',failed:'Recent rates could not be loaded',missing:'No data',choose:'Select a date on the chart'},
- zh:{title:'查看最近7天汇率图',expand:'展开',collapse:'收起',loading:'正在读取…',failed:'近期汇率读取失败',missing:'暂无数据',choose:'在图表中选择日期'},
- ja:{title:'直近7日間の為替グラフを見る',expand:'開く',collapse:'閉じる',loading:'読み込み中…',failed:'直近の為替を取得できません',missing:'データなし',choose:'グラフで日付を選択してください'}
+ ko:{title:'최근 7일 환율 그래프 보기',expand:'펼치기',collapse:'접기',loading:'자료 확인 중…',failed:'최근 환율 조회 실패',missing:'자료 없음',choose:'그래프에서 날짜를 선택하세요',archive:'신라인터넷면세점 표시 기록',estimate:'코리테일 계산값'},
+ en:{title:'View the last 7 days of exchange rates',expand:'Expand',collapse:'Collapse',loading:'Loading…',failed:'Recent rates could not be loaded',missing:'No data',choose:'Select a date on the chart',archive:'Past rates shown by Shilla Online Duty Free',estimate:'KORETAIL estimates'},
+ zh:{title:'查看最近7天汇率图',expand:'展开',collapse:'收起',loading:'正在读取…',failed:'近期汇率读取失败',missing:'暂无数据',choose:'在图表中选择日期',archive:'新罗网上免税店历史显示汇率',estimate:'KORETAIL 估算汇率'},
+ ja:{title:'直近7日間の為替グラフを見る',expand:'開く',collapse:'閉じる',loading:'読み込み中…',failed:'直近の為替を取得できません',missing:'データなし',choose:'グラフで日付を選択してください',archive:'新羅オンライン免税店の過去の表示レート',estimate:'KORETAILの参考レート'}
 };
 export function DutyFreeMonthlyTrend({lang}:{lang:Lang}){
  const [basic,setBasic]=useState(false);
@@ -43,6 +43,8 @@ export function DutyFreeMonthlyTrend({lang}:{lang:Lang}){
  const label=(i:number)=>{const row=data!.days[i];return `${displayDate(row.date)} · ${row.krwPerUsd===null?words.missing:number.format(row.krwPerUsd)+' KRW / USD'}`;};
  const select=(clientX:number,element:HTMLDivElement)=>{if(!data)return;const bounds=element.getBoundingClientRect();setActive(Math.max(0,Math.min(6,Math.round((((clientX-bounds.left)/bounds.width)*332-48)/256*6))));};
  const chosen=active===null?null:data?.days[active];
+ const sourceDates=(vendor:'shilla'|'koreaexim')=>data?.days.filter(day=>day.krwPerUsd!==null&&(day.vendor??data.vendor)===vendor)
+  .map((day,i)=><span key={day.date}>{i>0?', ':''}<time dateTime={day.date} style={{whiteSpace:'nowrap'}}>{displayDate(day.date.slice(5))}</time></span>);
  return <section className="duty-free-monthly duty-free-recent">
   <button type="button" data-disclosure-trigger className="duty-free-monthly-toggle" aria-expanded={open} aria-controls={id} onClick={()=>{setOpen(!open);setData(null);setFailed(false);setActive(null);dragging.current=false;}}><UiLineIcon kind="chart"/><span className="duty-free-monthly-title">{words.title}</span><span className="duty-free-monthly-state">{open?words.collapse:words.expand}</span></button>
   {open&&<div id={id}>
@@ -72,6 +74,10 @@ export function DutyFreeMonthlyTrend({lang}:{lang:Lang}){
     <p id={`${id}-readout`} className="duty-free-month-readout" aria-live="polite">{active===null?words.choose:label(active)}</p>
     <figcaption>{displayDate(data.start)} ~ {displayDate(data.end)} KST · {data.observedDays}/7 · KRW / USD{data.missingDates.length?` · ${data.missingDates.length} ${({ko:'일 누락',en:'days missing',zh:'天缺失',ja:'日欠測'})[lang]}`:''}</figcaption>
    </figure>}
+   {data&&data.vendor!=='koreaexim'&&values.length>0&&<p className="prep-note" data-testid="duty-free-shop-history">
+    {words.archive} · {sourceDates('shilla')}
+    {data.vendor==='mixed'&&<><br/>{words.estimate} · {sourceDates('koreaexim')}</>}
+   </p>}
   </div>}
  </section>;
 }

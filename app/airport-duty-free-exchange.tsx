@@ -11,27 +11,28 @@ import {GlanceIcon} from './glance-icons';
 import { DutyFreeMonthlyTrend } from './duty-free-monthly-trend';
 
 const copy = {
-  ko: {unread:'확인 전',loadFailure:'조회 실패',collectionFailure:'수집 실패',blocked:'수집 차단',applies:'적용일',title:'면세환율',collapse:'환율 접기',today:'오늘 환율',pending:'오늘 환율 확인 중',checked:'확인',source:'공식 출처',shilla:'신라',internet:'인터넷점 참고',missing:'확인된 환율 없음',failed:'새 환율을 가져오지 못했어요',attempt:'수집 시도',nextAttempt:'다음 수집 가능',readUnavailable:'환율을 불러오지 못했어요',readFailed:'새 환율을 불러오지 못해 마지막으로 확인한 환율을 보여드려요. 공식 안내를 다시 확인해 주세요.',},
-  en: {unread:'Not yet verified',loadFailure:'Read failed',collectionFailure:'Collection failed',blocked:'Collection blocked',applies:'Applies',title:'Duty-free exchange',collapse:'Collapse rates',today:'Today’s rate',pending:'Checking today’s rate',checked:'Checked',source:'Official source',shilla:'Shilla',internet:'Online-shop reference',missing:'No verified rate',failed:'We couldn’t collect the latest rate',attempt:'Attempt',nextAttempt:'Next eligible collection',readUnavailable:'We couldn’t load the rate',readFailed:'We couldn’t refresh the rates, so we’re showing the last verified rates. Please check the official source before using them.',},
-  zh: {unread:'待确认',loadFailure:'读取失败',collectionFailure:'采集失败',blocked:'采集受阻',applies:'适用日期',title:'免税汇率',collapse:'收起汇率',today:'今日汇率',pending:'正在确认今日汇率',checked:'确认',source:'官方来源',shilla:'新罗',internet:'网上店参考',missing:'暂无确认汇率',failed:'未能获取最新汇率',attempt:'采集时间',nextAttempt:'下次可采集时间',readUnavailable:'未能加载汇率',readFailed:'未能更新汇率，现显示上次确认的汇率。使用前请再次查看官方说明。',},
-  ja: {unread:'確認前',loadFailure:'読込失敗',collectionFailure:'収集失敗',blocked:'収集が遮断',applies:'適用日',title:'免税レート',collapse:'レートを閉じる',today:'今日のレート',pending:'今日のレートを確認中',checked:'確認',source:'公式出典',shilla:'新羅',internet:'オンライン店の参考',missing:'確認済みレートなし',failed:'最新のレートを取得できませんでした',attempt:'収集時刻',nextAttempt:'次回収集可能時刻',readUnavailable:'レートを読み込めませんでした',readFailed:'更新できなかったため、最後に確認したレートを表示しています。ご利用前に公式案内をご確認ください。',},
+  ko: {unread:'확인 전',loadFailure:'조회 실패',collectionFailure:'수집 실패',blocked:'수집 차단',applies:'기준일',title:'면세환율',collapse:'환율 접기',today:'오늘 참고 환율',pending:'오늘 환율 확인 중',checked:'확인',published:'고시일',bank:'한국수출입은행',basis:'코리테일이 전날까지 마지막으로 고시된 서울외국환중개 매매기준율로 계산한 참고값입니다. 실제 결제 금액은 매장에 따라 다를 수 있습니다.',missing:'확인된 환율 없음',failed:'새 환율을 가져오지 못했어요',attempt:'수집 시도',nextAttempt:'다음 수집 가능',readUnavailable:'환율을 불러오지 못했어요',readFailed:'새 환율을 불러오지 못해 마지막으로 확인한 환율을 보여드려요. 공식 안내를 다시 확인해 주세요.',},
+  en: {unread:'Not yet verified',loadFailure:'Read failed',collectionFailure:'Collection failed',blocked:'Collection blocked',applies:'Rate date',title:'Duty-free exchange',collapse:'Collapse rates',today:'Today’s estimated rate',pending:'Checking today’s rate',checked:'Checked',published:'Published',bank:'Export-Import Bank of Korea',basis:'KORETAIL uses the last Seoul Money Brokerage USD base rate published before each day to calculate its estimate. Your checkout amount may differ.',missing:'No verified rate',failed:'We couldn’t collect the latest rate',attempt:'Attempt',nextAttempt:'Next eligible collection',readUnavailable:'We couldn’t load the rate',readFailed:'We couldn’t refresh the rates, so we’re showing the last verified rates. Please check the official source before using them.',},
+  zh: {unread:'待确认',loadFailure:'读取失败',collectionFailure:'采集失败',blocked:'采集受阻',applies:'参考日期',title:'免税汇率',collapse:'收起汇率',today:'今日参考汇率',pending:'正在确认今日汇率',checked:'确认',published:'公布日',bank:'韩国进出口银行',basis:'KORETAIL 采用首尔外汇经纪公司在参考日期前最后公布的美元买卖基准汇率计算参考值。实际结算金额可能有所不同。',missing:'暂无确认汇率',failed:'未能获取最新汇率',attempt:'采集时间',nextAttempt:'下次可采集时间',readUnavailable:'未能加载汇率',readFailed:'未能更新汇率，现显示上次确认的汇率。使用前请再次查看官方说明。',},
+  ja: {unread:'確認前',loadFailure:'読込失敗',collectionFailure:'収集失敗',blocked:'収集が遮断',applies:'対象日',title:'免税レート',collapse:'レートを閉じる',today:'本日の参考レート',pending:'今日のレートを確認中',checked:'確認',published:'公示日',bank:'韓国輸出入銀行',basis:'KORETAILが対象日の前日までに公示されたソウル外国為替仲介の最新の米ドル売買基準率から算出した参考値です。実際の決済額とは異なる場合があります。',missing:'確認済みレートなし',failed:'最新のレートを取得できませんでした',attempt:'収集時刻',nextAttempt:'次回収集可能時刻',readUnavailable:'レートを読み込めませんでした',readFailed:'更新できなかったため、最後に確認したレートを表示しています。ご利用前に公式案内をご確認ください。',},
 } as const;
 const locales={ko:'ko-KR',en:'en-US',zh:'zh-CN',ja:'ja-JP'} as const;
 
 /** Show only evidence whose service date is the current KST date. */
 export function DutyFreeDayRates({snapshot,now,readFailed,lang,verified}:{snapshot:DutyFreeExchangeSnapshot|null;now:number|null;readFailed:boolean;lang:Lang;verified?:AirportTravelSnapshot['rate']}){
  const words=copy[lang],today=now===null?null:kstExchangeDate(now);
- const latest=now===null?undefined:dutyFreeDatedPresentation(snapshot,now).find(item=>item.current);
- const row=verified&&verified.day===today
-  ? {krwPerUnit:verified.value,verifiedAt:verified.checkedAt}
+ const latest=now===null||snapshot?.collectionMode!=='AUTOMATED'?undefined:dutyFreeDatedPresentation(snapshot,now).find(item=>item.current);
+ const row=verified?.publicationDateKst&&verified.day===today
+  ? {krwPerUnit:verified.value,verifiedAt:verified.checkedAt,publicationDateKst:verified.publicationDateKst}
   : latest;
- const status=snapshot?.sources.find(source=>source.vendor==='shilla')?.lastAttemptStatus;
+ const status=snapshot?.sources.find(source=>source.vendor==='koreaexim')?.lastAttemptStatus;
  const missing=readFailed?words.loadFailure:status==='ERROR'?words.collectionFailure:status==='BLOCKED'?words.blocked:!status||status==='NEVER'||status==='RUNNING'?words.unread:words.missing;
  const number=new Intl.NumberFormat(locales[lang],{minimumFractionDigits:2,maximumFractionDigits:2});
  const clock=new Intl.DateTimeFormat(locales[lang],{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
  return <div className="duty-free-today" data-rate-day="today" data-rate-date={today??undefined} data-state={row?'VERIFIED':readFailed?'READ_FAILED':status??'UNREAD'}>
   <div className="duty-free-today-heading"><strong>{words.today}</strong>{today&&<time dateTime={today}>{displayDate(today)}</time>}</div>
   <p className="duty-free-today-value">{row?<><span>1 USD = </span><strong>{number.format(row.krwPerUnit)}{lang==='ko'?'원':' KRW'}</strong></>:<strong>{missing}</strong>}</p>
+  {row?.publicationDateKst&&<p className="prep-note duty-free-publication">{words.published} <time dateTime={row.publicationDateKst}>{displayDate(row.publicationDateKst)}</time></p>}
   {row&&<p className="prep-note duty-free-day-basis">{words.checked} <time dateTime={row.verifiedAt}>{clock.format(new Date(row.verifiedAt))} KST</time></p>}
  </div>;
 }
@@ -123,14 +124,14 @@ export function AirportDutyFreeExchange({lang,initialRate,initialAt,slot}:{lang:
   },[]);
   const rows=now===null?[]:dutyFreeDatedPresentation(snapshot,now);
   const stored=rows.filter(row=>now!==null&&row.serviceDateKst<=kstExchangeDate(now)!).at(-1);
-  const verified=stored&&(!initialRate||stored.serviceDateKst>initialRate.day||(stored.serviceDateKst===initialRate.day&&Date.parse(stored.verifiedAt)>=Date.parse(initialRate.checkedAt)))
-    ? {day:stored.serviceDateKst,value:stored.krwPerUnit,checkedAt:stored.verifiedAt}
-    : initialRate;
+  const verified=stored?.publicationDateKst&&(!initialRate?.publicationDateKst||stored.serviceDateKst>initialRate.day||(stored.serviceDateKst===initialRate.day&&Date.parse(stored.verifiedAt)>=Date.parse(initialRate.checkedAt)))
+    ? {day:stored.serviceDateKst,value:stored.krwPerUnit,checkedAt:stored.verifiedAt,publicationDateKst:stored.publicationDateKst}
+    : initialRate?.publicationDateKst ? initialRate : undefined;
   const today=now===null?null:kstExchangeDate(now);
   const verifiedToday=verified?.day===today?verified:undefined;
   const previous=verified&&today&&verified.day<today?verified:undefined;
   const previousLabel={ko:'지난 확인 환율',en:'Last verified rate',zh:'上次确认的汇率',ja:'前回確認レート'}[lang];
-  const words=copy[lang],source=snapshot?.sources.find(row=>row.vendor==='shilla');
+  const words=copy[lang],source=snapshot?.sources.find(row=>row.vendor==='koreaexim');
   const number=new Intl.NumberFormat(locales[lang],{minimumFractionDigits:2,maximumFractionDigits:2});
   const clock=new Intl.DateTimeFormat(locales[lang],{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
   const rate=(value:number)=><>1 USD <span className="duty-free-rate-equals">=</span> <span className="duty-free-rate-value">{number.format(value)}{lang==='ko'?'원':' KRW'}</span></>;
@@ -159,9 +160,9 @@ export function AirportDutyFreeExchange({lang,initialRate,initialAt,slot}:{lang:
         {readFailed&&<p className="prep-note" role="status">{verified?words.readFailed:words.readUnavailable}</p>}
         {(source?.lastAttemptStatus==='ERROR'||source?.lastAttemptStatus==='BLOCKED')&&<p className="prep-note">{words.failed}{source.lastAttemptAt&&Number.isFinite(Date.parse(source.lastAttemptAt))&&<> · {words.attempt} <time dateTime={source.lastAttemptAt}>{clock.format(new Date(source.lastAttemptAt))} KST</time></>}</p>}
         {(source?.lastAttemptStatus==='ERROR'||source?.lastAttemptStatus==='BLOCKED')&&source.nextAttemptAt&&Number.isFinite(Date.parse(source.nextAttemptAt))&&<p className="prep-note">{words.nextAttempt} <time dateTime={source.nextAttemptAt}>{clock.format(new Date(source.nextAttemptAt))} KST</time></p>}
-        {previous&&<p className="prep-note" data-rate-day="previous"><strong>{previousLabel} · {rate(previous.value)}</strong> · {words.applies} <time dateTime={previous.day}>{displayDate(previous.day)}</time> · {words.checked} <time dateTime={previous.checkedAt}>{clock.format(new Date(previous.checkedAt))} KST</time></p>}
+        {previous&&<p className="prep-note" data-rate-day="previous"><strong>{previousLabel} · {rate(previous.value)}</strong> · {words.applies} <time dateTime={previous.day}>{displayDate(previous.day)}</time> · {words.published} <time dateTime={previous.publicationDateKst}>{displayDate(previous.publicationDateKst)}</time> · {words.checked} <time dateTime={previous.checkedAt}>{clock.format(new Date(previous.checkedAt))} KST</time></p>}
         <DutyFreeMonthlyTrend lang={lang}/>
-        <p className="prep-note duty-free-origin">{words.internet} · {words.source} <a href={dutyFreeSources.shilla} target="_blank" rel="noopener noreferrer">{words.shilla}</a></p>
+        <p className="prep-note duty-free-origin"><a href={dutyFreeSources.koreaexim} target="_blank" rel="noopener noreferrer">{words.bank}</a><span>{words.basis}</span></p>
       </div>
     </details>
   </aside>;

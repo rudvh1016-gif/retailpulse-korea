@@ -15,8 +15,8 @@ const trial={'koretail-worker-preview-preferences-v1':JSON.stringify(prefs),'kor
 const day=SUMMARY_FIXTURE.todayKst,at=SUMMARY_FIXTURE.generatedAt;
 const transferForecast=[{terminal:'T2',serviceDate:day,expectedTransferPassengers:10485,retrievedAt:at}];
 const summary={...SUMMARY_FIXTURE,readStatus:{status:'COMPLETE'},airport:{...SUMMARY_FIXTURE.airport,transferForecast}};
-const observation={vendor:'shilla',serviceDateKst:day,currency:'USD',krwPerUnit:1332.1,verifiedAt:at,sourceUrl:dutyFreeSources.shilla,scope:'INTERNET_SHOP',verified:true,dateEvidence:'CURRENT_WIDGET'};
-const rate={mode:'duty-free-exchange',collectionMode:'AUTOMATED',generatedAt:at,todayKst:day,sources:[{vendor:'shilla',observation,lastAttemptAt:at,lastAttemptStatus:'SUCCESS',errorCode:null,nextAttemptAt:null}]};
+const observation={vendor:'koreaexim',serviceDateKst:day,currency:'USD',krwPerUnit:1332.1,verifiedAt:at,sourceUrl:dutyFreeSources.koreaexim,scope:'DUTY_FREE_REFERENCE',verified:true,dateEvidence:'PREVIOUS_PUBLICATION',publicationDateKst:new Date(Date.parse(day)-86400000).toISOString().slice(0,10)};
+const rate={mode:'duty-free-exchange',collectionMode:'AUTOMATED',generatedAt:at,todayKst:day,sources:[{vendor:'koreaexim',observation,lastAttemptAt:at,lastAttemptStatus:'SUCCESS',errorCode:null,nextAttemptAt:null}]};
 const browser=await (process.argv.includes('--webkit')?webkit:chromium).launch();
 try{
  // A streaming response must reach the live reader before its body finishes.

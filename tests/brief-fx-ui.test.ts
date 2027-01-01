@@ -8,14 +8,15 @@ import {dutyFreeSources,type DutyFreeExchangeSnapshot,type DutyFreeObservation} 
 register(new URL('./helpers/static-css-loader.mjs',import.meta.url));
 const {DutyFreeDayRates}=await import('../app/airport-duty-free-exchange');
 const now=Date.parse('2026-10-25T03:00:00Z');
-const observation=(date:string,value:number,explicit=false):DutyFreeObservation=>({vendor:'shilla',serviceDateKst:date,currency:'USD',krwPerUnit:value,verifiedAt:date<'2026-10-25'?'2026-10-24T03:00:00Z':'2026-10-25T02:00:00Z',verified:true,sourceUrl:dutyFreeSources.shilla,scope:'INTERNET_SHOP',dateEvidence:explicit?'EXPLICIT_SOURCE_DATE':'CURRENT_WIDGET'});
-const today=observation('2026-10-25',1400.67),previous=observation('2026-10-24',1432.87),next=observation('2026-10-26',1456.12,true);
-const snapshot=(patch:Partial<DutyFreeExchangeSnapshot['sources'][number]>={}):DutyFreeExchangeSnapshot=>({mode:'duty-free-exchange',collectionMode:'AUTOMATED',todayKst:'2026-10-25',generatedAt:'2026-10-25T03:00:00Z',sources:[{vendor:'shilla',observation:today,observations:[previous,today,next],lastAttemptAt:'2026-10-25T02:00:00Z',lastAttemptStatus:'SUCCESS',nextAttemptAt:null,errorCode:null,...patch}]});
+const observation=(date:string,value:number):DutyFreeObservation=>({vendor:'koreaexim',serviceDateKst:date,currency:'USD',krwPerUnit:value,verifiedAt:date+'T02:00:00Z',verified:true,sourceUrl:dutyFreeSources.koreaexim,scope:'DUTY_FREE_REFERENCE',dateEvidence:'PREVIOUS_PUBLICATION',publicationDateKst:'2026-10-23'});
+const today=observation('2026-10-25',1400.67),previous=observation('2026-10-24',1432.87),next=observation('2026-10-26',1456.12);
+const snapshot=(patch:Partial<DutyFreeExchangeSnapshot['sources'][number]>={}):DutyFreeExchangeSnapshot=>({mode:'duty-free-exchange',collectionMode:'AUTOMATED',todayKst:'2026-10-25',generatedAt:'2026-10-25T03:00:00Z',sources:[{vendor:'koreaexim',observation:today,observations:[previous,today,next],lastAttemptAt:'2026-10-25T02:00:00Z',lastAttemptStatus:'SUCCESS',nextAttemptAt:null,errorCode:null,...patch}]});
 for(const lang of ['ko','en','zh','ja'] as const)test(`${lang}: only today renders with exact precision and provenance`,()=>{
  const data=snapshot(),before=JSON.stringify(data),markup=renderToStaticMarkup(h(DutyFreeDayRates,{snapshot:data,now,readFailed:false,lang}));
  for(const token of ['1400.67'])assert.ok(markup.includes(Number(token).toLocaleString({ko:'ko-KR',en:'en-US',zh:'zh-CN',ja:'ja-JP'}[lang],{minimumFractionDigits:2,maximumFractionDigits:2})),token);
  for(const date of ['2026-10-25'])assert.ok(markup.includes(`data-rate-date="${date}"`));
  for(const at of [today.verifiedAt])assert.ok(markup.includes(`dateTime="${at}"`));
+ assert.match(markup,/dateTime="2026-10-23">2026\/10\/23<\/time>/);
  assert.doesNotMatch(markup,/<button|<details|1,432.87|1,456.12/);assert.equal(JSON.stringify(data),before);
 });
 test('previous and future observations never fill a missing today',()=>{
@@ -44,9 +45,12 @@ test('compact model keeps exact unknown counts and evidence inside existing clos
  assert.doesNotMatch(integrated,/<AirportFlightBrowser/);assert.match(source,/<AirportFlightBrowser lang=\{lang\} flights=\{shown\}/);assert.match(readFileSync('app/airport-view.tsx','utf8'),/section === "flights" && <FlightBoard/);
 });
 
-test('current-only evidence expires at KST midnight and dated future is promoted without relabeling',()=>{
+test('a new KST day needs a same-day verification even when the bank published before midnight',()=>{
  const atMidnight=Date.parse('2026-10-25T15:00:00Z');
  const missing=renderToStaticMarkup(h(DutyFreeDayRates,{snapshot:snapshot({observations:[previous,today]}),now:atMidnight,readFailed:false,lang:'ko'}));
  assert.match(missing,/data-rate-date="2026-10-26"/);assert.doesNotMatch(missing,/1,400.67|1,432.87/);assert.match(missing,/확인된 환율 없음/);
- const promoted=renderToStaticMarkup(h(DutyFreeDayRates,{snapshot:snapshot(),now:atMidnight,readFailed:false,lang:'ko'}));assert.match(promoted,/1,456.12/);assert.match(promoted,/data-rate-date="2026-10-26"/);
+ const premature=renderToStaticMarkup(h(DutyFreeDayRates,{snapshot:snapshot(),now:atMidnight,readFailed:false,lang:'ko'}));
+ assert.doesNotMatch(premature,/1,456.12|1,400.67/);
+ const refreshed=renderToStaticMarkup(h(DutyFreeDayRates,{snapshot:snapshot({observation:next,observations:[next]}),now:Date.parse(next.verifiedAt),readFailed:false,lang:'ko'}));
+ assert.match(refreshed,/1,456.12/);assert.match(refreshed,/data-rate-date="2026-10-26"/);
 });

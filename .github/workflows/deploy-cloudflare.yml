@@ -97,6 +97,12 @@ jobs:
         run: node --import tsx scripts/operational-migration-preflight.ts --after
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Verify the first bank rate before switching the public exchange reader
+        if: (github.event_name == 'workflow_run' || inputs.stage == 'production') && vars.ENABLE_PRODUCTION_COLLECTOR == 'true'
+        run: node --import tsx scripts/collect-duty-free-exchange.ts --prime
+        env:
+          ENABLE_PRODUCTION_COLLECTOR: 'true'
+          CLOUDFLARE_D1_WRITE_TOKEN: ${{ secrets.CLOUDFLARE_D1_WRITE_TOKEN }}
       - run: npm run deploy:cloudflare
         env:
           CHECKPOINT_SOURCE_KEY: ${{ secrets.DATA_GO_KR_SERVICE_KEY }}

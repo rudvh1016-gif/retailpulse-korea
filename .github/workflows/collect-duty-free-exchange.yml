@@ -38,7 +38,7 @@ jobs:
           node-version: 22.13.1
           cache: npm
       - run: npm ci --ignore-scripts
-      - name: Read official public HTML and store independent verified rates
+      - name: Verify the prior bank publication for the Korean sale date
         run: node --import tsx scripts/collect-duty-free-exchange.ts
         env:
           ENABLE_PRODUCTION_COLLECTOR: 'true'

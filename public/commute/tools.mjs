@@ -105,7 +105,7 @@ document.addEventListener('click',event=>{
  else if(!v3action(a,v,w,btn)&&!storeAction(a,v,w,btn))dayAction(a,v,w,btn);
 });
 function info(a){if(a==='settings'){sheet('출근 치트키 설정',`<div class="list">${page==='store'?row('pick','pin','내 근무 구역',areaName(true)+' · '+span()):''}${row('tone','compass','화면 모드', '기기 설정 · 라이트 · 다크',({auto:'기기',system:'기기',light:'라이트',dark:'다크'})[parent===window?state.tone||'auto':parent.document.documentElement.dataset.appearance])}${row('motion','spark','화면 움직임 줄이기','기기의 모션 줄이기도 적용돼요',state.slow?'켬':'끔')}${row('source','info','사용한 자료와 범위')}${row('reset','handoff','기기 기록 지우기','이 브라우저에 저장한 출근 치트키 정보만 삭제')}</div>`);return}
-sheet('자료 출처',`<h3>인천공항 출발 예정편</h3><p>오늘 이 기기에서 확인한 두 수집 시점의 배정을 비교해요. 변경 시각이나 실제 매장 방문 수를 뜻하지 않아요. 시각은 모두 한국 기준이에요.</p><p>인터넷면세점의 달러당 원화 표시값과 실제 매장 결제 금액은 다를 수 있어요.</p><p>설정과 대기 기록은 이 브라우저에만 저장합니다. 메모에는 개인 정보와 사내 기밀을 적지 마세요.</p>${link('공개 운항편','/api/live/flights?date='+day)}${link('7일 면세환율','/api/live/duty-free-exchange/recent')}${link('인천공항 입주자 가이드',guide+18)}`)}
+sheet('자료 출처',`<h3>인천공항 출발 예정편</h3><p>오늘 이 기기에서 확인한 두 수집 시점의 배정을 비교해요. 변경 시각이나 실제 매장 방문 수를 뜻하지 않아요. 시각은 모두 한국 기준이에요.</p><p>오늘 환율은 한국수출입은행이 제공하는 서울외국환중개의 직전 고시 매매기준율로 계산해요. 실제 매장 결제 금액은 다를 수 있어요.</p><p>설정과 대기 기록은 이 브라우저에만 저장합니다. 메모에는 개인 정보와 사내 기밀을 적지 마세요.</p>${link('공개 운항편','/api/live/flights?date='+day)}${link('7일 면세환율','/api/live/duty-free-exchange/recent')}${link('인천공항 입주자 가이드',guide+18)}`)}
 const flightKey=r=>r[3]+'|'+r[2]+'|'+r[4];
 const priorGates=new Map();
 // Numeric keys were used by the six old presets and their queue logs.
@@ -378,12 +378,12 @@ function dayAction(a,v,w){
  sheet('현장 연습 '+(+v+1)+' / '+quiz.length,'<h3>'+t+'</h3><p>'+desc+'</p>'+opts.map((op,i)=>go('replyQ:'+v+':'+i,op,'quizOpt '+(done&&ans===i?'correct':''))).join('')+(done?'<h3>'+(ok?'맞아요':'기억해 두세요')+'</h3><p>'+why+'</p>'+link('공식 안내 원문',guide+p)+primary(ok?(+v===2?'close':'quiz:'+(+v+1)):'quiz:'+v,ok?(+v===2?'연습 마치기':'다음 상황'):'다시 풀기'):''))
  }else return false;return true
 }
-const channel='https://www.shilladfs.com/estore/kr/ko/';
+const channel='https://www.koreaexim.go.kr/wg/HPHKWG057M01';
 const q=n=>n.toLocaleString('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2});
 function fxOK(){return currentDay()===day&&Number.isFinite(krw)&&krw>0}
 function tabset(opts,at,act,cl=''){return `<div class="segments ${cl}" style="--at:${at};--n:${opts.length}">${opts.map((n,i)=>go(act+':'+i,n,'','aria-pressed="'+(i===at)+'"')).join('')}</div>`}
 function detail(){
- sheet('계산 기준',`<h3>할인 후 금액</h3><p>할인율을 비워 두면 판매가 그대로 계산해요. 할인한 달러 금액을 센트 단위로 반올림한 뒤 오늘의 인터넷면세점 환율을 적용해 원 단위로 반올림해요. 100달러는 입력 예시예요.</p><h3>면세환율</h3><p>‘7일 흐름’은 오늘과 선택한 날의 환율을 비교해요. ‘전날 비교’는 선택한 날과 그 전날의 환율 차이를 보여 줘요.</p>${link('인터넷면세점 원화 표시값',channel)}${link('일별 면세환율 기록','/api/live/duty-free-exchange/recent')}`)
+ sheet('계산 기준',`<h3>할인 후 금액</h3><p>할인율을 비워 두면 판매가 그대로 계산해요. 할인한 달러 금액을 센트 단위로 반올림한 뒤 오늘의 면세 기준환율을 적용해 원 단위로 반올림해요. 100달러는 입력 예시예요.</p><h3>면세환율</h3><p>한국수출입은행 환율표에서 오늘 이전에 마지막으로 고시된 서울외국환중개 매매기준율을 사용해요. 전환 전 날짜는 신라인터넷면세점에서 확인한 기록이에요.</p><p>‘7일 흐름’은 오늘과 선택한 날의 환율을 비교해요. ‘전날 비교’는 선택한 날과 그 전날의 환율 차이를 보여 줘요.</p>${link('한국수출입은행 환율정보',channel)}${link('일별 면세환율 기록','/api/live/duty-free-exchange/recent')}`)
 }
 const cash=v=>Number(v).toLocaleString('ko-KR',{maximumFractionDigits:2});
 let dollars='100',refDay=index;
@@ -480,7 +480,7 @@ function drawCurrency(){
   return;
  }
  activeChart6=koretailChart(host,{values:days.map(d=>d.krwPerUsd),rate:true,caption:'1달러 기준',days,index:refDay,mode:daily6,slow:()=>state.slow,onSelect:(i,b)=>{refDay=i;daily6=b}});
- $('#readNote').innerHTML=`<span>인터넷면세점 기준</span><span>${checked} 확인</span>`;
+ $('#readNote').innerHTML=`<span>${days.some(d=>d.vendor==='shilla')?'은행 기준 · 과거 신라 포함':'한국수출입은행 기준'}</span><span>${checked} 확인</span>`;
 }
 document.addEventListener('input',ev=>{
  const input=ev.target,raw=input.value.trim().replace(',','.');

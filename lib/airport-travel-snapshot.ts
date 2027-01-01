@@ -11,7 +11,7 @@ export type AirportTravelSnapshot = {
  passengers?: DatedValue;
  flights?: DatedValue & { basis: 'OFFICIAL_DEPARTURE_SCHEDULE' | 'COLLECTED_FLIGHT_RECORDS' };
  wait?: DatedValue & { terminal: 'T1' | 'T2'; zone: string; lowerBound: boolean; fresh: boolean };
- rate?: DatedValue;
+ rate?: DatedValue & { publicationDateKst: string };
  routes?: {
   month: string;
   previousMonth: string | null;
@@ -61,8 +61,8 @@ export function projectAirportTravelSnapshot(summary: unknown, exchange: unknown
  }
  if (validDutyFreeSnapshot(exchange)) {
   const rate = dutyFreePresentation(exchange, now)[0];
-  if (rate && rate.serviceDateKst <= today) {
-   result.rate = {day:rate.serviceDateKst, value:rate.krwPerUnit, checkedAt:rate.verifiedAt};
+  if (rate?.vendor==='koreaexim' && rate.publicationDateKst && rate.serviceDateKst <= today) {
+   result.rate = {day:rate.serviceDateKst, value:rate.krwPerUnit, checkedAt:rate.verifiedAt, publicationDateKst:rate.publicationDateKst};
   }
  }
  const monthlyReply = monthly as AirportPassengerStatsReply | null;

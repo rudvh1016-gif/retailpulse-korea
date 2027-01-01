@@ -1,4 +1,4 @@
-import { activeDutyFreeVendors, kstExchangeDate, nextKstExchangeMidnight, mergeDutyFreeSnapshot, shiftExchangeDate, verifiedDutyFreeObservation, type DutyFreeExchangeSnapshot, type DutyFreeObservation, type DutyFreeVendor, type DutyFreeAttemptStatus } from './duty-free-exchange';
+import { archivedShopVendors, kstExchangeDate, nextKstExchangeMidnight, mergeDutyFreeSnapshot, shiftExchangeDate, verifiedDutyFreeObservation, type DutyFreeExchangeSnapshot, type DutyFreeObservation, type DutyFreeVendor, type DutyFreeAttemptStatus } from './duty-free-exchange';
 
 export const DUTY_FREE_MIN_INTERVAL_MS = 3_600_000;
 export const DUTY_FREE_BLOCK_INTERVAL_MS = 24 * 3_600_000;
@@ -100,12 +100,12 @@ export async function saveDutyFreeFailure(db: Store, vendor: DutyFreeVendor, lea
 
 const timeOrNull = (input: string | null) => input && Number.isFinite(Date.parse(input)) ? input : null;
 export function unavailableDutyFreeSnapshot(now: Date): DutyFreeExchangeSnapshot {
-  return {mode:'duty-free-exchange', collectionMode:'AUTOMATED', generatedAt:now.toISOString(),
-    todayKst:kstExchangeDate(now.getTime())!, sources:activeDutyFreeVendors.map(vendor =>
+  return {mode:'duty-free-exchange', collectionMode:'ARCHIVED', generatedAt:now.toISOString(),
+    todayKst:kstExchangeDate(now.getTime())!, sources:archivedShopVendors.map(vendor =>
       ({vendor, observation:null, lastAttemptAt:null, lastAttemptStatus:'NEVER', errorCode:'STORAGE_UNAVAILABLE', nextAttemptAt:null}))};
 }
 
-/** One bounded active-source read; historical inactive rows remain stored. No provider request. */
+/** Archived shop replay only; historical inactive rows remain stored. No provider request. */
 export async function readDutyFreeSnapshot(db: Pick<D1Database, 'prepare'>, now: Date): Promise<DutyFreeExchangeSnapshot> {
   const query = await db.prepare(`SELECT a.vendor, a.status, a.attempt_at, a.last_success_at, a.error_code, a.next_due_at,
     c.service_date_kst, c.currency, c.krw_per_unit, c.first_verified_at, c.source_url, c.scope

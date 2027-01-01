@@ -53,3 +53,20 @@ test('The store picker uses every mapped gate, including unassigned gates and th
  assert.deepEqual(commuteGates.T2,expected(208,291,[228,229,244,271,272]));
  assert.deepEqual(commuteGates.CONCOURSE,expected(101,132,[116,120]));
 });
+
+test('calculator uses only current bank evidence, even if the old seven-day shop response is cached',async()=>{
+ const {loadCommute}=await import('../app/commute-load');
+ const {recentFxFixture}=await import('../e2e/duty-free-recent-fixture');
+ const {kstExchangeDate}=await import('../lib/duty-free-exchange');
+ const {validDutyFreeRecent}=await import('../lib/duty-free-recent');
+ const now=new Date(), date=kstExchangeDate(now.getTime())!;
+ for(const archiveDays of [7,6,0]){
+  const recent=recentFxFixture(date,[1400,1401,1402,1403,1404,1405,1334.8],archiveDays);
+  recent.generatedAt=now.toISOString();
+  recent.days[6].verifiedAt=now.toISOString();
+  assert.ok(validDutyFreeRecent(recent));
+  const result=await loadCommute('brief',recent,true);
+  assert.equal(result.krw,archiveDays===7?null:1334.8);
+  assert.equal(result.days.length,7);
+ }
+});

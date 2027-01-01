@@ -95,13 +95,18 @@ export const STORAGE_TABLES: readonly TableInventory[] = [
     readers: "Stored RKSI ground observation API; no raw snapshot history", insertedAt: "retrieved_at" },
   { table: "airport_metar_attempt", recordClass: "A_CURRENT", retentionDays: null, prunedBy: null, readWindowDays: null,
     readers: "Shared hourly airport weather request budget and latest attempt", insertedAt: "claimed_at" },
-  // Bounded latest state: two vendors per table, no retained HTML or history.
+  { table: "duty_free_exim_attempt", recordClass: "A_CURRENT", retentionDays: null, prunedBy: null, readWindowDays: null,
+    readers: "One bank collection lease and latest status", insertedAt: "attempt_at" },
+  { table: "duty_free_exim_daily", recordClass: "C_AGGREGATE", retentionDays: null, prunedBy: null, readWindowDays: 184,
+    readers: "USD reference per KST sale date, previous publication date, no raw files", insertedAt: "first_verified_at",
+    daily: { column: "service_date_kst", kind: "day" } },
+  // Retired shop records are retained without new collection.
   { table: "duty_free_exchange_current", recordClass: "A_CURRENT", retentionDays: null, prunedBy: null, readWindowDays: null,
-    readers: "Stored official duty-free exchange snapshot API", insertedAt: "first_verified_at" },
+    readers: "Archived shop snapshot", insertedAt: "first_verified_at" },
   { table: "duty_free_exchange_attempt", recordClass: "A_CURRENT", retentionDays: null, prunedBy: null, readWindowDays: null,
-    readers: "Collector due guard, lease and latest attempt status", insertedAt: "attempt_at" },
+    readers: "Archived shop collector lease and final status", insertedAt: "attempt_at" },
   { table: "duty_free_exchange_daily", recordClass: "C_AGGREGATE", retentionDays: null, prunedBy: null, readWindowDays: 184,
-    readers: "Six calendar months of observed-day averages and yesterday/today/explicitly published tomorrow exchange rates; one changed-only row per vendor/day", insertedAt: "first_verified_at",
+    readers: "Historical shop records in the seven-day and six-month views", insertedAt: "first_verified_at",
     daily: { column: "service_date_kst", kind: "day", leading: { column: "vendor", values: ["shilla", "shinsegae"] } } },
   // B — detailed observations, the tables that grow with every collection.
   { table: "seoul_realtime_area", recordClass: "B_OBSERVATION_DETAIL", retentionDays: null, prunedBy: null, readWindowDays: 29,

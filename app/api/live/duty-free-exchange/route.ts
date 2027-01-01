@@ -1,6 +1,6 @@
 import { getDb } from '../../../../db';
 import { dutyFreeDatedPresentation, nextKstExchangeMidnight } from '../../../../lib/duty-free-exchange';
-import { readDutyFreeSnapshot, unavailableDutyFreeSnapshot } from '../../../../lib/duty-free-exchange-store';
+import { readDutyFreeEximSnapshot, unavailableDutyFreeEximSnapshot } from '../../../../lib/duty-free-exim-store';
 
 export const dynamic = 'force-dynamic';
 export function dutyFreeCacheControl(nowMs: number, readable: boolean, hasToday = true) {
@@ -12,10 +12,10 @@ export async function GET() {
   const now=new Date();
   try {
     const db=await getDb();
-    const snapshot=await readDutyFreeSnapshot(db.$client,now);
+    const snapshot=await readDutyFreeEximSnapshot(db.$client,now);
     return Response.json(snapshot,{headers:{'cache-control':dutyFreeCacheControl(now.getTime(),true,dutyFreeDatedPresentation(snapshot,now.getTime()).some(row=>row.current))}});
   } catch {
     // No manual/static fallback is presented as a successful automated collection.
-    return Response.json(unavailableDutyFreeSnapshot(now),{headers:{'cache-control':'no-store'}});
+    return Response.json(unavailableDutyFreeEximSnapshot(now),{headers:{'cache-control':'no-store'}});
   }
 }

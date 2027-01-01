@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
-import observations from '../config/duty-free-exchange-observations.json' with {type:'json'};
+import {testBankSnapshot} from './duty-free-recent-fixture';
+import {dutyFreeSources} from '../lib/duty-free-exchange';
 import summary from './fixtures/airport-focus/summary.json' with {type:'json'};
 import flights from './fixtures/airport-focus/flights.json' with {type:'json'};
 import months from './fixtures/airport-focus/months.json' with {type:'json'};
@@ -16,10 +17,7 @@ for (const iphone of [true, false]) test(iphone ? 'iPhone retains the verified e
     if (path === '/api/live/flights') return route.fulfill({json: flights});
     if (path === '/api/live/airport-months') return route.fulfill({json: months});
     if (/^\/api\/live\/(duty-free-exchange|passenger-reference)/.test(path)) requests.push(path);
-    if (path==='/api/live/duty-free-exchange') return route.fulfill({json:{
-      mode:'duty-free-exchange',collectionMode:'AUTOMATED',generatedAt:'2026-10-08T03:00:00Z',todayKst:'2026-10-08',
-      sources:observations.observations.filter(row=>row.vendor==='shilla').map(observation=>({vendor:'shilla',observation,lastAttemptAt:observation.verifiedAt,lastAttemptStatus:'SUCCESS',errorCode:null,nextAttemptAt:null})),
-    }});
+    if (path==='/api/live/duty-free-exchange') return route.fulfill({json:testBankSnapshot});
     return route.fulfill({status:503,json:{status:'UNAVAILABLE'}});
   });
   await page.clock.setFixedTime(new Date('2026-10-08T03:00:00Z'));
@@ -44,6 +42,11 @@ for (const iphone of [true, false]) test(iphone ? 'iPhone retains the verified e
   await expect(page.locator('.transfer-forecast')).toHaveCount(1);
   await expect(page.locator('[data-testid=airport-sum-total]')).toHaveCount(1);
   await expect(page.getByTestId('duty-free-rate')).toHaveText('1 USD = 1,343.40원');
+  const strip=page.getByTestId('airport-duty-free-exchange');
+  await strip.locator('summary').click();
+  await expect(strip.locator('.duty-free-origin a')).toHaveAttribute('href',dutyFreeSources.koreaexim);
+  await expect(strip.locator('.duty-free-publication time')).toHaveAttribute('datetime','2026-10-07');
+  await expect(strip.locator('.duty-free-origin')).toContainText('실제 결제 금액은 매장에 따라 다를 수 있습니다.');
   expect(requests).toContain('/api/live/duty-free-exchange');
   expect(hydration).toEqual([]);
 });

@@ -1,13 +1,13 @@
-import {recentFxFixture} from './duty-free-recent-fixture';
+import {bankFxObservation,recentFxFixture} from './duty-free-recent-fixture';
 import {test,expect} from '@playwright/test';
 import summary from './fixtures/airport-focus/summary.json' with {type:'json'};
 import flights from './fixtures/airport-focus/flights.json' with {type:'json'};
 import months from './fixtures/airport-focus/months.json' with {type:'json'};
 import passengerStats from './fixtures/airport-focus/passenger-stats.json' with {type:'json'};
-import {kstExchangeDate,dutyFreeSources} from '../lib/duty-free-exchange';
+import {kstExchangeDate} from '../lib/duty-free-exchange';
 const date='2026-10-19',at='2026-10-19T02:00:00Z';
 const datedSummary={...summary,generatedAt:at,todayKst:date,serviceDateKst:date,airport:{...summary.airport,serviceDateKst:date}};
-const rate=(day:string,value:number)=>({vendor:'shilla',serviceDateKst:day,currency:'USD',krwPerUnit:value,verifiedAt:day<'2026-10-19'?'2026-10-18T02:00:00Z':at,sourceUrl:dutyFreeSources.shilla,scope:'INTERNET_SHOP',verified:true,dateEvidence:day>date?'EXPLICIT_SOURCE_DATE':'CURRENT_WIDGET'});
+const rate=(day:string,value:number)=>bankFxObservation(day,value,day<'2026-10-19'?'2026-10-18T02:00:00Z':at,'2026-10-16');
 for(const lang of ['ko','en','zh','ja'] as const)for(const width of [320,1440])test(`${lang} ${width}: charcoal topic hierarchy and immediate dated rates with explicit graph control`,async({page})=>{
  await page.setViewportSize({width,height:1000});await page.clock.setFixedTime(new Date(at));await page.emulateMedia({reducedMotion:'reduce'});
  await page.route('**/api/**',r=>r.fulfill({status:503,json:{status:'UNAVAILABLE'}}));
@@ -15,7 +15,7 @@ for(const lang of ['ko','en','zh','ja'] as const)for(const width of [320,1440])t
  for(const [path,json] of [['flights',flights],['airport-months',months],['airport-passenger-stats',passengerStats]] as const)await page.route(`**/api/live/${path}*`,r=>r.fulfill({json}));
  await page.route('**/api/airport/calendar*',r=>r.fulfill({json:{status:'PARTIAL',events:[{id:'heading-fixture',country:'TH',name:'Heading test event',kind:'public_holiday',scope:'national',start:date,end:date,status:'verified',verifiedAt:'2026-10-18',sourceURL:'https://example.test/heading'}],calendarReplacementScopes:[],sources:[],checkedAt:null}}));
  const current=rate(date,1400.67);
- await page.route('**/api/live/duty-free-exchange',r=>r.fulfill({json:{mode:'duty-free-exchange',collectionMode:'AUTOMATED',generatedAt:at,todayKst:date,sources:[{vendor:'shilla',observation:current,observations:[rate('2026-10-18',1432.87),current,rate('2026-10-20',1456.12)],lastAttemptAt:at,lastAttemptStatus:'SUCCESS',errorCode:null,nextAttemptAt:null}]}}));
+ await page.route('**/api/live/duty-free-exchange',r=>r.fulfill({json:{mode:'duty-free-exchange',collectionMode:'AUTOMATED',generatedAt:at,todayKst:date,sources:[{vendor:current.vendor,observation:current,observations:[rate('2026-10-18',1432.87),current,rate('2026-10-20',1456.12)],lastAttemptAt:at,lastAttemptStatus:'SUCCESS',errorCode:null,nextAttemptAt:null}]}}));
  let monthlyReads=0;await page.route('**/api/live/duty-free-exchange/recent',r=>{monthlyReads++;return r.fulfill({json:recentFxFixture(date,[null,null,null,null,null,null,1400.67])});});
  expect(kstExchangeDate(Date.parse(at))).toBe(date);expect(datedSummary.todayKst).toBe(date);
  await page.goto(`/${lang}?date=${date}`);
@@ -82,10 +82,10 @@ for(const lang of ['ko','en','zh','ja'] as const)for(const width of [320,1440])t
   expect(await brand.evaluate(node=>{const range=document.createRange();range.selectNodeContents(node);return [...range.getClientRects()].filter(rect=>rect.width>0&&rect.height>0).length;}),'KORETAIL remains on one line').toBe(1);
  }
  await strip.locator('.duty-free-rate-sources>summary').click();
- const todayRow=strip.locator('[data-rate-day="today"]');await expect(todayRow).toBeVisible();await expect(todayRow).toContainText('1,400.67');await expect(todayRow.locator('button')).toHaveCount(0);
+ const todayRow=strip.locator('[data-rate-day="today"]');await expect(todayRow).toBeVisible();await expect(todayRow).toContainText('1,400.67');await expect(todayRow.locator('.duty-free-publication time')).toHaveAttribute('datetime','2026-10-16');await expect(todayRow.locator('button')).toHaveCount(0);
  await expect(strip.locator('[data-rate-day="previous"],[data-rate-day="next"]')).toHaveCount(0);
  const toggle=strip.locator('.duty-free-monthly-toggle');await expect(toggle).toHaveAttribute('aria-expanded','false');expect(monthlyReads).toBe(0);expect((await toggle.boundingBox())!.height).toBeGreaterThanOrEqual(44);
- await toggle.focus();await page.keyboard.press('Enter');await expect(toggle).toHaveAttribute('aria-expanded','true');await expect(strip.locator('.duty-free-monthly-chart circle')).toHaveCount(1);await strip.getByRole('slider').focus();await page.keyboard.press('End');await expect(strip.locator('.duty-free-month-readout')).toContainText('1,400.67');
+ await toggle.focus();await page.keyboard.press('Enter');await expect(toggle).toHaveAttribute('aria-expanded','true');await expect(strip.locator('.duty-free-monthly-chart circle')).toHaveCount(1);await expect(strip.getByTestId('duty-free-shop-history')).toHaveCount(0);await strip.getByRole('slider').focus();await page.keyboard.press('End');await expect(strip.locator('.duty-free-month-readout')).toContainText('1,400.67');
  await toggle.focus();await page.keyboard.press('Space');await expect(toggle).toHaveAttribute('aria-expanded','false');await expect(strip.locator('.duty-free-monthly-chart')).toHaveCount(0);await expect(toggle).toBeFocused();
  await page.keyboard.press('Enter');await expect(strip.locator('.duty-free-monthly-chart')).toBeVisible();expect(monthlyReads).toBe(2);
  expect(await strip.locator('.duty-free-rate-detail').evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
@@ -104,7 +104,7 @@ for(const lang of ['ko','en','zh','ja'] as const)for(const width of [320,1440])t
 for(const lang of ['ko','en','zh','ja'] as const)test(`${lang}: empty or failed graph never fabricates exchange observations`,async({page})=>{
  await page.setViewportSize({width:360,height:900});await page.clock.setFixedTime(new Date(at));
  await page.route('**/api/**',r=>r.fulfill({status:503,json:{status:'UNAVAILABLE'}}));await page.route('**/api/live/summary*',r=>r.fulfill({json:datedSummary}));
- const current=rate(date,1400.67);await page.route('**/api/live/duty-free-exchange',r=>r.fulfill({json:{mode:'duty-free-exchange',collectionMode:'AUTOMATED',generatedAt:at,todayKst:date,sources:[{vendor:'shilla',observation:current,lastAttemptAt:at,lastAttemptStatus:'SUCCESS',errorCode:null,nextAttemptAt:null}]}}));
+ const current=rate(date,1400.67);await page.route('**/api/live/duty-free-exchange',r=>r.fulfill({json:{mode:'duty-free-exchange',collectionMode:'AUTOMATED',generatedAt:at,todayKst:date,sources:[{vendor:current.vendor,observation:current,lastAttemptAt:at,lastAttemptStatus:'SUCCESS',errorCode:null,nextAttemptAt:null}]}}));
  let failed=false;await page.route('**/api/live/duty-free-exchange/recent',r=>failed?r.fulfill({status:503,json:{status:'UNAVAILABLE'}}):r.fulfill({json:recentFxFixture(date,Array(7).fill(null))}));
  for(const failure of [false,true]){
   failed=failure;await page.goto(`/${lang}/airport`);const strip=page.getByTestId('airport-duty-free-exchange');await expect(strip).toHaveAttribute('data-state','VERIFIED_TODAY');await strip.locator('.duty-free-rate-sources>summary').click();

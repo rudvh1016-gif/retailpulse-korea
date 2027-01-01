@@ -1,4 +1,4 @@
-import { activeDutyFreeVendors, dutyFreeSources, dutyFreeRetryAfter, kstExchangeDate, shiftExchangeDate, type DutyFreeVendor } from './duty-free-exchange';
+import { archivedShopVendors, dutyFreeSources, dutyFreeRetryAfter, kstExchangeDate, shiftExchangeDate, type DutyFreeVendor } from './duty-free-exchange';
 import { claimDutyFreeAttempt, saveDutyFreeFailure, saveDutyFreeSuccess } from './duty-free-exchange-store';
 
 export const DUTY_FREE_HTML_MAX_BYTES = 2 * 1024 * 1024;
@@ -126,10 +126,12 @@ async function readHtml(response: Response, nowMs: number) {
 }
 
 export async function collectDutyFreeExchange(db: Pick<D1Database,'prepare'|'batch'>, options:{fetchImpl?:typeof fetch;now?:()=>Date;vendors?:DutyFreeVendor[]}={}) {
-  const fetchImpl=options.fetchImpl??fetch,clock=options.now??(()=>new Date());
+  // Retired shop markup may only be replayed with a supplied fixture transport.
+  if(!options.fetchImpl)throw new Error('SHOP_SOURCE_RETIRED');
+  const fetchImpl=options.fetchImpl,clock=options.now??(()=>new Date());
   const outcomes:Array<{vendor:DutyFreeVendor;status:string;providerRequests:number;changedRows:number|null;errorCode?:string}>=[];
-  const vendors=options.vendors??activeDutyFreeVendors;
-  if(vendors.some(vendor=>!activeDutyFreeVendors.some(active=>active===vendor)))throw new Error('INACTIVE_VENDOR');
+  const vendors=options.vendors??archivedShopVendors;
+  if(vendors.some(vendor=>!archivedShopVendors.some(active=>active===vendor)))throw new Error('INACTIVE_VENDOR');
   for(const vendor of vendors) {
     const lease=crypto.randomUUID();let providerRequests=0;
     try{

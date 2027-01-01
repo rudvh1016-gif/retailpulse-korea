@@ -144,12 +144,16 @@ test('public operator requires separate opt-in and a valid mailbox, and cannot o
   }
 });
 
-test('help separates observed and forecast weather and identifies the online exchange rate', async () => {
+test('help distinguishes weather observations, forecasts, bank-based rates and historical online quotes', async () => {
   const html = await (await support()).text();
   for (const id of ['15059455', '15084084']) assert.ok(html.includes('https://www.data.go.kr/data/' + id + '/openapi.do'));
   assert.match(html, /인천공항 관측/);
   assert.match(html, /예보 표시/);
-  assert.match(html, /모바일 웹과 iPhone 앱에서 신라인터넷면세점/);
+  assert.match(html, /모바일 웹과 iPhone 앱.*한국수출입은행/);
+  assert.ok(html.includes('https://www.koreaexim.go.kr/wg/HPHKWG057M01'));
+  assert.match(html, /서울외국환중개 매매기준율/);
+  assert.match(html, /직전 고시일/);
+  assert.match(html, /과거.*신라인터넷면세점/);
   assert.match(html, /환승 예고.*도착 기준/);
   assert.match(html, /오프라인 매장/);
 });
