@@ -1,7 +1,7 @@
 import {parsePeriod} from '../../../../lib/t2-period';
 import { getDb } from '../../../../db';
 import { CONTENT_API_ROBOTS_TAG } from '../../../../lib/crawl-policy';
-import { closeClock } from '../../../../lib/airport-close';
+import { closeClock, comparisonClock } from '../../../../lib/airport-close';
 import {closePair} from '../../../../lib/close-window';
 import {kstDayOf,shiftKstDay} from '../../../../lib/kst';
 import { readIntegration, cachedMonthHours, createCloseReader } from '../../../../lib/airport-close-read';
@@ -9,13 +9,15 @@ import { readIntegration, cachedMonthHours, createCloseReader } from '../../../.
 export const dynamic = 'force-dynamic';
 
 const read = createCloseReader();
+const readComparison = createCloseReader(true);
 
 export async function GET(request: Request) {
   const now = new Date();
-  const { day, waiting, keys, next } = closeClock(now.toISOString());
+  const query=new URL(request.url).searchParams;
+  const current=query.get('basis')==='today';
+  const { day, waiting, keys, next } = (current?comparisonClock:closeClock)(now.toISOString());
   const headers = { 'x-robots-tag': CONTENT_API_ROBOTS_TAG, 'cache-control': 'no-store' };
   try {
-    const query=new URL(request.url).searchParams;
     if(query.get('view')==='t2-integration'){
       const today=kstDayOf(now.toISOString()),raw=query.get('period');
       const period=raw===null?undefined:parsePeriod(raw,today);
@@ -33,7 +35,7 @@ export async function GET(request: Request) {
     }
     const forecast = query.get('view') === 'hours';
     if (waiting) return Response.json({ day, waiting: true, days: [] }, { headers });
-    const { result, expires } = await read(
+    const { result, expires } = await (current?readComparison:read)(
       forecast ? 'hours' : 'brief',
       keys,
       next,

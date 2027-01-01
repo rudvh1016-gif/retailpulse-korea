@@ -179,7 +179,7 @@ export async function cachedMonthHours(end:string,url:string,getClient:()=>Promi
 
 // Two public aggregates per Worker instance, irrespective of URL parameters.
 // Only settled values are shared. Never carry request-scoped I/O across isolates.
-export function createCloseReader() {
+export function createCloseReader(current=false) {
   type Entry = { result: Brief | Forecast; expires: number };
   const cache: { hours?: Entry; brief?: Entry } = {};
   return async (
@@ -193,9 +193,11 @@ export function createCloseReader() {
     if (prior && prior.result.day === keys[0] && prior.expires > now) return prior;
     const db = await getClient();
     const result = view === 'hours' ? await readForecast(db, keys) : await readBrief(db, keys);
+    // The browser supplies today's already loaded, deduplicated home flight list.
+    if(current && 'waiting' in result) result.days[0]={day:keys[0],flights:null};
     const incomplete =
       'waiting' in result
-        ? !result.days.every(settledCloseDay)
+        ? !result.days.slice(current?1:0).every(settledCloseDay)
         : result.days.some((d) => !d.T1 || !d.T2);
     // Missing intervals should recover promptly instead of living in the 30 min cache.
     const ttl = incomplete ? 30_000 : view === 'hours' ? 1_800_000 : 300_000;

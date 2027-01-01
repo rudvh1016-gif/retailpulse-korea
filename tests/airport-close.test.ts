@@ -631,3 +631,31 @@ test('missing gates keep totals and verified routes in both terminals and in all
  assert.equal(unknown.flights?.T2?.east,null);
  assert.equal(dayWindow(unknown,'all'),null);
 });
+import { comparisonClock, scheduledDay } from '../lib/airport-close';
+import { glanceFlights } from '../lib/airport-glance';
+
+test('전일 비교는 자정에 한국 날짜가 바뀌며 월말 마감과 별도로 오늘, 어제, 전주를 조회한다',()=>{
+ assert.deepEqual(comparisonClock('2026-12-31T14:59:59Z').keys,['2026-12-31','2026-12-30','2026-12-24']);
+ assert.deepEqual(comparisonClock('2026-12-31T15:00:00Z').keys,['2027-01-01','2026-12-31','2026-12-25']);
+ assert.deepEqual(comparisonClock('2028-03-01T12:00:00+09:00').keys,['2028-03-01','2028-02-29','2028-02-23']);
+ assert.equal(closeClock('2026-12-31T18:00:00Z').day,'2026-12-31');
+});
+test('당일 비교는 동일한 실제 운항편을 한 번만 세고 결항과 다른 날짜를 제외한다',()=>{
+ const date='2027-01-01',stamp='2027-01-01T01:00:00Z';
+ const rows=['T1','CONCOURSE','T2','T2'].map((terminal,i)=>({
+  terminal,scheduledAt:date+'T12:00:00+09:00',retrievedAt:stamp,physicalFlightId:'id'+i,
+  direction:'departure',flightNumber:'KE'+i,airportCode:'NRT',gate:['25','101','250','251'][i],status:i===3?'cancelled':'scheduled',
+ }));
+ const live=glanceFlights(date,[...rows,rows[2]],'T2').allDepartures;
+ const actual=scheduledDay(date,live,stamp);
+ assert.equal(actual?.flights?.T1?.total,2);
+ assert.equal(actual?.flights?.T2?.total,1);
+ assert.equal(actual?.flights?.T2?.countries?.JP,1);
+ const scan={day:date,retrievedAt:stamp,provisional:true as const,totals:{all:4,T1:2,T2:1,CONCOURSE:1}};
+ const reconciled=scheduledDay(date,live,stamp,scan);
+ assert.equal(reconciled?.flights?.T1?.total,3);
+ assert.equal(reconciled?.flights?.T1?.routeCount,2);
+ assert.equal(scheduledDay(date,live,stamp,{...scan,day:'2026-12-31'})?.flights?.T1?.total,2);
+ assert.equal(scheduledDay(date,live,'2026-12-31T01:00:00Z'),null);
+ assert.equal(scheduledDay(date,[],stamp),null);
+});

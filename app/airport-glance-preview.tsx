@@ -328,6 +328,7 @@ export default function AirportGlancePreview({lang,artworkSrc=null,published=fal
    comparisons={compactHome?briefData:null} scopeNote={compactHome?sharedNote:undefined}
    lang={lang} day={day} scope={scope} now={clock} pending={summary===undefined} queues={forecastAirport?queues:[]}
    onScope={chooseScope} onDate={setDate} generatedAt={summary?.generatedAt} isToday={isToday} flightDate={payload?.retrievedAt}
+   comparisonFlights={isToday&&payload?.serviceDateKst===day&&payload.truncated===false&&!interruptedFlights?data?.allDepartures:undefined}
    departures={data?.departures} destinations={data?.countries} countryHref={targets.countries} scheduled={cardTotal} transfers={transferPassengers} interrupted={interruptedFlights}
    passengers={forecastPassengers} forecastHref={targets.forecast} forecastAt={forecastAt}
    timeline={scope==='all'?forecastAirport?.passengerForecastTimeline:forecastAirport?.passengerForecastTimelineByTerminal?.[forecastTerminal]}
