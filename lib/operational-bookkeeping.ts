@@ -2,6 +2,7 @@ import { SEOUL_ENABLED, isSeoulOnlySource } from "./product-scope";
 /** Observer only: cannot dispatch, suppress, retry or modify a collector's result. */
 import { OperationalMemory, safeOperationalEvidence } from './operational-memory';
 import { recheckWeatherPublication } from './operational-weather-recheck';
+import { recheckForecastPublication } from './operational-forecast-recheck';
 import { recheckCongestionPublication } from './operational-congestion-recheck';
 import { canonicalOperationalJob, fullyVerified, measureSource, sourceIdsForRun, type SourceMeasurement } from './operational-evidence';
 import { incidentFingerprint } from './incident-ledger';
@@ -81,6 +82,19 @@ export async function recordExistingCompletion(db:D1Database,result:ProductionSo
     await saveMeasurement(memory,measured,runId,metrics);
     if(result.mode!=='RECOVERY'&&context.attempt<=1){
       if(result.status==='SUCCESS')await recheckCongestionPublication(db,measured,context,options.fetchImpl);
+      if((result.source==='weather'||result.source==='airport_passenger_forecast') && result.status==='SUCCESS' && context.attempt===1 &&
+        ['INCHEON_PASSENGER_FORECAST','KMA_VILAGE_FCST'].includes(sourceId) &&
+        !measured.failureClass && measured.dataValid && measured.storageValid &&
+        Date.parse(String(measured.run?.started_at))>=Date.parse(context.startedAt)) {
+        const prior=(await memory.incidents(sourceId)).find(row=>row.failureClass==='EXECUTION_ERROR' &&
+          row.contractVersion===measured.contractVersion && row.logicalJob===canonicalOperationalJob(sourceId) &&
+          ['OPEN','DEGRADED'].includes(row.currentState) && Date.parse(row.lastSeen)<Date.parse(context.startedAt) &&
+          Date.parse(row.lastSeen)<Date.parse(String(measured.health?.last_retrieved_at)));
+        if(prior){
+          const recheck=sourceId==='KMA_VILAGE_FCST'?recheckWeatherPublication:recheckForecastPublication;
+          await recheck(db,prior,measured,context.runId,options.fetchImpl);
+        }
+      }
       continue;
     }
     const prior=earlierIncidents.filter(row=>row.currentState!=='RESOLVED'&&row.contractVersion===measured.contractVersion
@@ -106,7 +120,7 @@ export async function recordExistingCompletion(db:D1Database,result:ProductionSo
       statements.push(memory.eventStatement({parts,kind:'RECOVERY_RESULT',runId:context.runId,at:context.completedAt,evidence:outcome.reason,verification:measured}));
     }
     await db.batch(statements);
-    if(prior && result.source==='weather_recovery' && result.mode==='RECOVERY' &&
+    if(prior?.failureClass==='PARTIAL_DATA' && result.source==='weather_recovery' && result.mode==='RECOVERY' &&
       (result.status==='SUCCESS'||result.status==='SKIPPED_ALREADY_HEALTHY')) {
       await recheckWeatherPublication(db,prior,measured,context.runId,options.fetchImpl);
     }

@@ -9,12 +9,13 @@ const timestamp = (value:unknown) => typeof value === 'string' ? Date.parse(valu
 type Row = Record<string,unknown>;
 
 // A deploy can observe the new issuance between :30 and the existing :40
-// recovery. Recheck only a known partial-weather incident. Never turn the
+// recovery. A later primary can also verify a previous execution error. Never turn the
 // earlier recovery attempt into a success after the fact.
 export async function recheckWeatherPublication(db:D1Database, prior:Incident, m:SourceMeasurement,
   recoveryId:string, get:typeof fetch=fetch) {
   const {run,health,sample,observedAt:at}=m;
-  if (prior.sourceId!==source || prior.failureClass!=='PARTIAL_DATA' || prior.logicalJob!=='collect-weather.yml' ||
+  const primary=prior.failureClass==='EXECUTION_ERROR' && timestamp(prior.lastSeen)<timestamp(health?.last_retrieved_at);
+  if (prior.sourceId!==source || (!primary && prior.failureClass!=='PARTIAL_DATA') || prior.logicalJob!=='collect-weather.yml' ||
     !['OPEN','DEGRADED'].includes(prior.currentState) || prior.contractVersion!==contract ||
     m.sourceId!==source || m.contractVersion!==contract || m.failureClass || !m.dataValid || !m.storageValid ||
     m.coverage!=='COMPLETE' || !m.runId || !run || !health || run.status!=='SUCCESS' || health.status!=='LIVE' ||
@@ -56,7 +57,7 @@ export async function recheckWeatherPublication(db:D1Database, prior:Incident, m
     (event_id,fingerprint,source_id,failure_class,contract_version,logical_job,kind,run_id,at,evidence,verified,last_good_at)
     SELECT ?,fingerprint,source_id,failure_class,contract_version,logical_job,'HEALTHY',?,?,
       'Weather rechecked: latest issuance, four stored projections and current public receipt agree',1,?
-    FROM operational_incidents WHERE fingerprint=? AND current_state='DEGRADED' AND last_seen=?
+    FROM operational_incidents WHERE fingerprint=? AND current_state=? AND last_seen=?
     AND NOT EXISTS (SELECT 1 FROM operational_incident_events WHERE fingerprint=? AND kind='FAILURE' AND at>=?)
     AND EXISTS (SELECT 1 FROM collector_runs WHERE source_id=? AND run_id=? AND status='SUCCESS' AND detail=?
       AND started_at=? AND finished_at=?)
@@ -73,7 +74,8 @@ export async function recheckWeatherPublication(db:D1Database, prior:Incident, m
       AND w.temperature_tenth_c=json_extract(j.value,'$.temperature_tenth_c')
       AND w.condition_code=json_extract(j.value,'$.condition_code')))
     ON CONFLICT(event_id) DO NOTHING`).bind(prior.fingerprint+'|HEALTHY|'+recoveryId,recoveryId,verifiedAt,verifiedAt,
-      prior.fingerprint,at,prior.fingerprint,run.started_at,source,m.runId,run.detail,run.started_at,run.finished_at,
+      prior.fingerprint,primary?prior.currentState:'DEGRADED',primary?prior.lastSeen:at,prior.fingerprint,run.started_at,
+      source,m.runId,run.detail,run.started_at,run.finished_at,
       source,run.started_at,run.started_at,m.runId,source,health.updated_at,health.last_retrieved_at,health.detail,contract,
       JSON.stringify(sample),source,contract,issuedAt).run();
 }

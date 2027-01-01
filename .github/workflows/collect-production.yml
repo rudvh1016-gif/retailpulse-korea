@@ -56,6 +56,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           DAILY_WATCH_UTC: ${{ inputs.daily_watch_utc }}
+      - if: steps.guard.outputs.recheck == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.13.1
+      - if: steps.guard.outputs.recheck == 'true'
+        run: node scripts/check-airport-home.mjs
 
   collect:
     needs: admit_daily

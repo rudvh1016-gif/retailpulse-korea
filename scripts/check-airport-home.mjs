@@ -19,6 +19,24 @@ export function unreviewedDepartures(flights, day) {
 
 const positive = n => Number.isSafeInteger(n) && n > 0;
 
+// Public flight rows accumulate changes. Compare counts only when both
+// feeds cover the same day, without claiming membership or pruning history.
+export function departureScope(summary, flights, day) {
+  if (!Array.isArray(summary?.sources) || summary.mode!=='live-summary' || summary.serviceDateKst!==day ||
+      flights?.mode!=='live-flights' || flights.serviceDateKst!==day || flights.truncated!==false ||
+      !Array.isArray(flights.flights) || summary.airport?.flightScope?.capped!==false) return;
+  const receipts=summary.sources.filter(s=>s?.sourceId==='INCHEON_FLIGHT_DETAIL');
+  const at=Date.parse(receipts[0]?.retrievedAt);
+  if (receipts.length!==1 || receipts[0].status!=='LIVE' || !Number.isFinite(at) || kst(at).slice(0,10)!==day) return;
+  const match=/^recent \d{4}-\d\d-\d\d\.\.(\d{4}-\d\d-\d\d); .*?today unique physical (\d+);/.exec(receipts[0].detail);
+  if (!match || match[1]!==day || !positive(Number(match[2]))) return;
+  const ids=flights.flights.filter(r=>r?.direction==='departure' && typeof r.scheduledAt==='string' &&
+    r.scheduledAt.startsWith(day+'T')).map(r=>r.physicalFlightId);
+  if (!ids.every(id=>typeof id==='string'&&id) || new Set(ids).size!==ids.length ||
+      ids.length!==summary.airport.departuresTrackedToday || ids.length!==summary.airport.flightScope.total) return;
+  return {latest:Number(match[2]),stored:ids.length};
+}
+
 // HTML contains placeholders before hydration. Check the two public feeds
 // that populate the home screen, without keys, cache busting or provider calls.
 export function checkHome(summary, flights, day) {
@@ -91,6 +109,11 @@ if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href &&
     ...(includeClose ? [readPublic('airport-close'), readPublic('airport-close?view=hours'), readPublic('duty-free-exchange/recent')] : []),
   ]);
   const errors = checkHome(summary.value,flights.value,day);
+  const scope = departureScope(summary.value,flights.value,day);
+  if (scope && scope.latest!==scope.stored) {
+    console.log('::notice title=Departure counts::'+day+' latest scan '+scope.latest+', accumulated '+scope.stored);
+    if (scope.latest>scope.stored) errors.push('DEPARTURE_COUNT_SHORTFALL');
+  }
   const unknown = unreviewedDepartures(flights.value,day);
   if (unknown) console.warn('::warning title=Airport destination review::'+day+' departures requiring country review before close: '+unknown);
   if (includeClose) errors.push(...checkClose(close.value,day));

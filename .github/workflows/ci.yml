@@ -18,6 +18,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  airport_retry_transport:
+    if: github.event.repository.visibility == 'public'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.13.1
+      - run: npm ci --ignore-scripts
+      - run: node --experimental-sqlite --import tsx --test tests/airport-transport.test.mjs tests/congestion-retry.test.mjs tests/airport-t2-forecast.test.mjs
+
   verify:
     runs-on: ubuntu-latest
     # Preserve the existing validation and critical UI gate. The complete

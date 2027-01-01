@@ -19,6 +19,9 @@ import { FACILITY_REFRESH_DAYS } from './airport-facilities';
 import type { FailureState } from './operational-states';
 import { createWitnessedA4Reader } from './a4-overflow-public-read';
 import type { A4Pointer } from './a4-overflow-publication';
+import { AIRPORT_STATS_SCHEMA_VERSION, AIRPORT_STATS_WINDOW_MONTHS, LAST_PUBLICATION_CHECK_DAY } from './airport-monthly-stats';
+import { decodeAirportStatsMonth, previousMonthOf, type StoredAirportMonth } from './airport-monthly-stats-read';
+import { sha256 } from './hash';
 
 export type EvidenceRow=Record<string,unknown>;
 export interface SourceMeasurement extends RecoveryVerification {
@@ -27,6 +30,7 @@ export interface SourceMeasurement extends RecoveryVerification {
   storageReadFailed:boolean; coverage:'COMPLETE'|'PARTIAL'|'UNKNOWN';
   failureClass:FailureState|null; detail:string; sample:EvidenceRow[];
   a4Pointer?:A4Pointer;
+  publicationPending?:string;
 }
 const MAPPINGS:Record<string,string>={SEOUL_STORE_DYNAMICS:STORE_DYNAMICS_MAPPING_VERSION,
   SEOUL_SUBWAY_RIDERSHIP:SEOUL_SUBWAY_MAPPING_VERSION,SEOUL_FOREIGN_PURPOSE_MOBILITY:FOREIGN_PURPOSE_MAPPING_VERSION,
@@ -80,6 +84,38 @@ export function sourceFreshnessEvidence(measurement:Pick<SourceMeasurement,'sour
 }
 
 // Full A1 projection is opt-in for the one admitted recovery child, never routine health polling.
+// Only a same-day, zero-write publisher response with an intact previous
+// month can qualify. This never proves the missing month's publication.
+async function monthlyEvidence(db:D1Database, output:SourceMeasurement, day:string) {
+  const {run,health,sourceId,observedAt}=output;
+  const operation=sourceId.slice('INCHEON_'.length);
+  const expected=previousMonthOf(day.slice(0,7)), prior=previousMonthOf(expected);
+  const row=await db.prepare(`SELECT operation_id AS operationId,month,payload,source_hash AS digest,retrieved_at AS retrievedAt
+    FROM airport_monthly_stats WHERE operation_id=? AND month BETWEEN ? AND ? ORDER BY month DESC LIMIT 1`)
+    .bind(operation,prior,expected).first<StoredAirportMonth & {digest:string}>();
+  output.storedRows=row?1:0;
+  if(!row)return;
+  output.sample=[{month:row.month,retrieved_at:row.retrievedAt}];
+  const decoded=decodeAirportStatsMonth(row);
+  const payload=decoded&&JSON.parse(row.payload);
+  output.storageValid=!!decoded && decoded.rows.length>0 && row.operationId===operation &&
+    payload.schemaVersion===AIRPORT_STATS_SCHEMA_VERSION && payload.completeness===decoded.completeness &&
+    validTime(row.retrievedAt) && Date.parse(row.retrievedAt)<=Date.parse(observedAt) &&
+    await sha256({operationId:operation,month:row.month,rows:decoded.rows,completeness:decoded.completeness})===row.digest;
+  if(!output.storageValid || row.month!==prior || Number(day.slice(8))>LAST_PUBLICATION_CHECK_DAY ||
+    output.contractVersion!==AIRPORT_STATS_SCHEMA_VERSION || health?.status!=='OFFICIAL_HISTORICAL' ||
+    health.consecutive_failures!==0 || run?.status!=='NO_DATA' || run.records_read!==0 || run.records_written!==0 ||
+    run.detail!==health.detail || typeof run.detail!=='string')return;
+  const clocks=[run.started_at,run.finished_at,health.last_retrieved_at,health.updated_at];
+  if(!clocks.every(clock=>validTime(clock)&&Date.parse(String(clock))<=Date.parse(observedAt)&&
+    buildCoverageContext(String(clock)).kstToday===day) || Date.parse(String(run.started_at))>Date.parse(String(run.finished_at)))return;
+  const receipt=/^requests [12]; stored 0; unchanged 0; months kept (\d+) \((\d{4}-\d\d)\.\.(\d{4}-\d\d)\); not published (\d{4}-\d\d)$/.exec(run.detail);
+  if(!receipt || receipt[3]!==prior || receipt[4]!==expected || Number(receipt[1])!==AIRPORT_STATS_WINDOW_MONTHS-1)return;
+  let first=prior;
+  for(let i=1;i<Number(receipt[1]);i++)first=previousMonthOf(first);
+  if(receipt[2]===first)output.publicationPending=expected;
+}
+
 export async function measureSource(db:D1Database,sourceId:string,nowIso:string,options:{airportRecovery?:boolean;a4Overflow?:D1Database}={}):Promise<SourceMeasurement> {
   const [run,health]=await Promise.all([
     db.prepare('SELECT run_id,status,started_at,finished_at,records_read,records_written,detail FROM collector_runs WHERE source_id=? ORDER BY started_at DESC LIMIT 1').bind(sourceId).first<EvidenceRow>(),
@@ -130,10 +166,11 @@ export async function measureSource(db:D1Database,sourceId:string,nowIso:string,
     } else if(sourceId==='INCHEON_PASSENGER_FORECAST') {
       const coverage=await readRequiredForecastCoverage(db,new Date(nowIso));
       if(coverage.readFailed)throw new Error('coverage_read_failed');
-      output.sample=await rows(db,`SELECT terminal,direction,is_aggregate AS isAggregate,target_date AS targetDate,
+      output.sample=await rows(db,`SELECT id,source_id,schema_version,quality_status,terminal,direction,is_aggregate AS isAggregate,target_date AS targetDate,
         time_band_raw AS timeBandRaw,target_start_at AS targetStartAt,target_end_at AS targetEndAt,
         expected_passengers AS expectedPassengers,retrieved_at AS retrievedAt
-        FROM airport_passenger_forecast WHERE target_date IN (?,?) AND direction='departure' AND is_aggregate=1
+        FROM airport_passenger_forecast INDEXED BY airport_passenger_forecast_month_idx
+        WHERE target_date IN (?,?) AND direction='departure' AND is_aggregate=1
         ORDER BY target_date,target_start_at,terminal LIMIT 192`,[context.kstToday,new Date(Date.parse(context.kstToday+'T00:00:00Z')+86400000).toISOString().slice(0,10)]);
       output.storedRows=output.sample.length;output.storageValid=coverage.days.every(day=>day.coverage==='COMPLETE');
       output.coverage=output.storageValid?'COMPLETE':'PARTIAL';output.dataValid=coverage.completeAndCurrent;
@@ -179,12 +216,12 @@ export async function measureSource(db:D1Database,sourceId:string,nowIso:string,
         SEOUL_STORE_DYNAMICS:[`SELECT quarter_code,schema_version,quality_status,mapping_version FROM seoul_store_dynamics WHERE area='hongdae' AND source_id=? AND mapping_version=? ORDER BY quarter_code DESC LIMIT 1`,[sourceId,STORE_DYNAMICS_MAPPING_VERSION]],
         SEOUL_SHORT_STAY_FOREIGN_LIVING_POPULATION:[`SELECT reference_at,schema_version,quality_status FROM seoul_foreign_presence_area WHERE source_id=? AND mapping_version=? LIMIT 1`,[sourceId,SEOUL_FOREIGN_MAPPING_VERSION]],
         SEOUL_FOREIGN_PURPOSE_MOBILITY:[`SELECT reference_date,schema_version,quality_status FROM seoul_foreign_purpose_mobility WHERE source_id=? AND mapping_version=? AND area='hongdae' ORDER BY reference_date DESC LIMIT 1`,[sourceId,FOREIGN_PURPOSE_MAPPING_VERSION]],
-        INCHEON_ROUTE_COUNTRY_PASSENGERS:[`SELECT month,retrieved_at FROM airport_monthly_stats WHERE month>=? AND operation_id='ROUTE_COUNTRY_PASSENGERS' ORDER BY month DESC LIMIT 1`,[context.kstToday.slice(0,4)+'-01']],
-        INCHEON_TIME_BAND_PASSENGERS:[`SELECT month,retrieved_at FROM airport_monthly_stats WHERE month>=? AND operation_id='TIME_BAND_PASSENGERS' ORDER BY month DESC LIMIT 1`,[context.kstToday.slice(0,4)+'-01']],
         SEOUL_SUBWAY_RIDERSHIP:[`SELECT reference_date,schema_version,quality_status FROM seoul_subway_ridership WHERE area='hongdae' AND mapping_version=? ORDER BY reference_date DESC LIMIT 1`,[SEOUL_SUBWAY_MAPPING_VERSION]],
       };
       const probe=probes[sourceId];
-      if(probe) {
+      if(sourceId==='INCHEON_ROUTE_COUNTRY_PASSENGERS'||sourceId==='INCHEON_TIME_BAND_PASSENGERS'){
+        await monthlyEvidence(db,output,context.kstToday);
+      }else if(probe) {
         output.sample=await rows(db,...probe);output.storedRows=output.sample.length;
         // Empty current events/seasonal/reference slices do not prove storage failure.
         output.storageValid=output.sample.length?true:null;
@@ -322,7 +359,10 @@ export function sourceObservation(measurement:SourceMeasurement,job:string,inter
       recordsRead:Number(run.records_read),recordsWritten:Number(run.records_written),detail:null}:null,
     health:health?{status:String(health.status),lastRetrievedAt:health.last_retrieved_at as string|null,consecutiveFailures:Number(health.consecutive_failures)}:null,
     storedRows:measurement.storedRows,storageReadFailed:measurement.storageReadFailed,coverage:measurement.coverage,
-    payloadProof:{valid:measurement.dataValid,failure:measurement.failureClass??'UNKNOWN',detail:measurement.detail},
+    legitimateSkipStatuses:measurement.publicationPending?['NO_DATA']:undefined,
+    payloadProof:measurement.publicationPending?
+      {valid:false,failure:'RECOVERY_PENDING',detail:`Awaiting publication of ${measurement.publicationPending}. Prior month verified in storage.`}:
+      {valid:measurement.dataValid,failure:measurement.failureClass??'UNKNOWN',detail:measurement.detail},
     collectionFailure:measurement.failureClass,
     // Inspection time is NOT provider publication time. Exact original timestamps
     // are checked in the projection matcher; never relabel now as publishedAt.

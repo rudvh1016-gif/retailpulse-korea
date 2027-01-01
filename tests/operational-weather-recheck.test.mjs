@@ -35,6 +35,22 @@ async function fixture(t,pending=true) {
   return {db,body,result,context,calls,incident,observe};
 }
 
+test('a new primary closes a prior weather transport error only with a current public receipt',async t=>{
+  for(const change of ['current','stale','race']){
+    const f=await fixture(t,false), memory=new OperationalMemory(f.db);
+    const issue={...parts,failureClass:'EXECUTION_ERROR'};
+    await memory.recordEvent({parts:issue,kind:'FAILURE',runId:'network',at:at('31:12'),evidence:'timeout'});
+    Object.assign(f.result,{source:'weather',mode:'PRIMARY'});
+    await f.observe(()=>{
+      if(change==='stale')f.body.generatedAt=at('39:12');
+      if(change==='race')f.db.raw.exec("UPDATE source_health SET status='ERROR'");
+      return Response.json(f.body);
+    });
+    assert.equal(f.calls.length,1);
+    assert.equal((await memory.incidents(source))[0].currentState==='RESOLVED',change==='current',change);
+  }
+});
+
 test('a 20:31 gap closes only with four current published weather readings and a preserved failure',async t=>{
   const f=await fixture(t);
   await f.observe();

@@ -387,7 +387,8 @@ approvedCanonicalPatches["lib/realtime-dispatch.ts"] = [
   const inputs = realtime && alarm.getUTCHours() === 0 && alarm.getUTCMinutes() === 37
     ? { maintenance_utc: alarm.toISOString().slice(0, 16) + 'Z' }
     : transfer ? { transfer_utc: transfer }
-    : realtime && alarm.getUTCHours() === 22 && [22,52].includes(alarm.getUTCMinutes())
+    : realtime && ((alarm.getUTCHours() === 21 && alarm.getUTCMinutes() === 22) ||
+                   (alarm.getUTCHours() === 22 && [22,52].includes(alarm.getUTCMinutes())))
       ? { daily_watch_utc: alarm.toISOString().slice(0, 16) + 'Z' } : undefined;`,
   `  const inputs = workflow === REALTIME_WORKFLOW_FILE && alarm.getUTCHours() === 0 && alarm.getUTCMinutes() === 37
     ? { maintenance_utc: alarm.toISOString().slice(0, 16) + 'Z' } : undefined;`],
