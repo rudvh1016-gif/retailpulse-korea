@@ -21,14 +21,21 @@ test('preparation route synchronously supplies its initial screen and reviewed g
  assert.match(production,/import ArrivalAllowances from '\.\/arrival-allowances-preview'/);
  assert.doesNotMatch(production,/const ArrivalAllowances=dynamic/);
 });
-test('visible initial overview preserves reviewed scopes, conditions, official sources and real manual dates without selecting a traveler',()=>{
- const before=JSON.stringify(snapshot);const html=renderToStaticMarkup(createElement(ArrivalReviewedOverview,{countries}));
- for(const country of snapshot.countries){assert.ok(html.includes(country.name));if(country.verifiedAt)assert.ok(html.includes(country.scope));if(country.verifiedAt)assert.ok(html.includes(country.verifiedAt));else assert.match(html,/수동 확인일 미확인/);assert.ok(html.includes(country.sources[0].url.replaceAll('&','&amp;')));if(country.verifiedAt)for(const condition of country.conditions)assert.ok(html.includes(condition.label));}
- assert.match(html,/추가 검토 필요/);assert.match(html,/주류·담배 기준 표시 보류/);assert.match(html,/모든 최신 개정이나 특수 조건의 검증을 뜻하지 않습니다/);assert.match(html,/lang="ko"/);assert.doesNotMatch(html,/<details|<select|hidden|aria-hidden|최신 규정 확인 완료/);assert.equal(JSON.stringify(snapshot),before);
+test('initial overview shows scoped amounts without source links or personal conclusions',()=>{
+ const before=JSON.stringify(snapshot);
+ for(const lang of ['ko','en','zh','ja'] as const){
+  const html=renderToStaticMarkup(createElement(ArrivalReviewedOverview,{countries,lang}));
+  for(const country of countries)assert.ok(html.includes('data-country="'+country.id+'"'));
+  assert.doesNotMatch(html,/<a |원문|<select|<details|<time|3,000위안/);
+  assert.match(html,/5,000/);assert.match(html,/2,000/);
+  if(lang==='ko')assert.match(html,/거주자 · 해외 취득품.*5,000위안.*비거주자 · 중국에 남길 물품.*2,000위안.*초과분.*전액 과세/);
+  else assert.doesNotMatch(html,/[가-힣]/);
+ }
+ assert.equal(JSON.stringify(snapshot),before);
 });
 test('missing manual review never borrows a collection timestamp or claims verification',()=>{
  const country={...countries[0],verifiedAt:undefined,checkedAt:'2099-12-31'};
- const html=renderToStaticMarkup(createElement(ArrivalReviewedOverview,{countries:[country]}));assert.match(html,/수동 확인일 미확인/);assert.doesNotMatch(html,/2099-12-31/);
+ const html=renderToStaticMarkup(createElement(ArrivalReviewedOverview,{countries:[country]}));assert.match(html,/적용 기준 확인 필요/);assert.doesNotMatch(html,/2099-12-31|5,000/);
 });
 
 import {register} from 'node:module';

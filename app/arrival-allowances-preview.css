@@ -11,11 +11,11 @@
 
 .arrival-procedures>p{margin:12px 0;font-size:13px}.arrival-procedures h4{font-size:13px;font-weight:600;margin:12px 0 6px}.arrival-procedures ul{padding-left:18px;font-size:12px;color:#58636f}.arrival-procedures li{margin:6px 0}
 
-.arrival-reviewed-overview{margin:12px 0 16px;min-width:0}
-.arrival-reviewed-overview>p,.arrival-reviewed-overview li>p{font-size:12px;line-height:1.6;margin:4px 0;font-weight:400;overflow-wrap:anywhere}
-.arrival-reviewed-overview>ul{list-style:none;padding:0;margin:8px 0}
-.arrival-reviewed-overview li{padding:8px 0;border-bottom:1px solid #e3e7eb;min-width:0}
-.arrival-reviewed-overview h4{font-size:13px;font-weight:600;margin:0 0 4px}
-.arrival-reviewed-overview small{display:block;font-size:12px;line-height:1.6;color:#536172;overflow-wrap:anywhere}
-.arrival-reviewed-overview a{display:flex;align-items:center;width:fit-content;max-width:100%;min-height:44px;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
-.arrival-reviewed-overview a:focus-visible{outline:2px solid #28445f;outline-offset:3px}
+.arrival-reviewed-overview{margin:16px 0;min-width:0;color:var(--k-ink,#122440)}
+.arrival-reviewed-overview>p,.arrival-reviewed-overview li>p,.arrival-reviewed-overview small{font-size:13px;line-height:1.55;margin:6px 0 0;color:#455a74;word-break:keep-all;overflow-wrap:anywhere}
+.arrival-reviewed-overview>ul{list-style:none;padding:0;margin:12px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:10px}
+.arrival-reviewed-overview li{padding:14px;border-radius:16px;background:#f4f7fc;min-width:0}
+.arrival-reviewed-overview h4{font-size:16px;font-weight:700;margin:0 0 6px}
+.arrival-reviewed-overview .arrival-limit{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;padding:3px 0;font-size:13px}
+.arrival-limit strong{margin-left:auto;color:var(--k-blue,#095acb);font-size:16px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.arrival-reviewed-overview small{display:block;font-size:12px;color:#586b82}
