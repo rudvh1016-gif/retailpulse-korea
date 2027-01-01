@@ -186,7 +186,7 @@ export const DATA_GO_KR_PAGED_POLICY = Object.freeze({
   maxRetryAfterMs: 60_000,
 });
 
-/** Allow the transport's ~10s connect failure to surface before the client deadline. */
+/** Leave time after the production weather transport's 12s connection limit. */
 export const KMA_GRID_RETRY_POLICY = Object.freeze({
   timeoutMs: 15_000,
   maxAttempts: 3,

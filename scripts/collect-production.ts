@@ -24,7 +24,7 @@ import { refreshCommercialMonths } from '../lib/commercial-monthly-store';
  */
 import { latestKmaIssuance, pruneOperationalHistory } from "../lib/collector";
 import { fetchOnce } from "./d1-maintenance";
-import { airportFetch } from "./airport-transport";
+import { airportFetch, weatherFetch } from "./airport-transport";
 import { CloudflareD1RestDatabase } from "../lib/d1-rest";
 import {
   attentionNotices,
@@ -75,6 +75,7 @@ const attempt = Math.max(1, Number(process.env.RPK_OPERATIONAL_ATTEMPT) || 1);
 const mode = process.env.RPK_HANDOFF;
 const env = {
   AIRPORT_FETCH: airportFetch(),
+  KMA_FETCH: weatherFetch(),
   KMA_ATTEMPT_LIMIT: mode === "weather" ? weatherAttemptLimit(requested[0], attempt) : undefined,
   A1_SHARED_REQUEST_BUDGET: true,
   DB: database as unknown as D1Database,
