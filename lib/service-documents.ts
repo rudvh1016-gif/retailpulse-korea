@@ -87,7 +87,8 @@ function iphoneStorage() {
 // The app has no GA, web push, or account. Its notice is independent of the
 // opt-in website policy. Do not render an operator or email from a draft.
 function iphoneDocument(operator: string, email: string) {
-  return `<p>시행일 2026년 12월 25일 · 버전 1.0</p>
+  return `<p>최초 시행일 2026년 12월 25일 · 버전 1.1</p>
+<p>이번 개정에서는 진단 기록과 보안 화면의 보관 기간을 구분하고 Google 개인정보 보호 고객센터를 안내합니다.</p>
 <p>이 방침은 코리테일 iPhone 앱과 앱 안의 코리테일 화면에 적용됩니다. 회원 가입이나 로그인은 필요하지 않습니다. 브라우저에서 직접 여는 <a href="/privacy">웹사이트의 개인정보 처리 안내</a>는 별도로 제공합니다.</p>
 <h2>기기에서만 사용하는 정보</h2>
 <p>근무 터미널·시간과 업무 설정, 인계·보고 양식, 여행 기록의 날짜·메모·사진을 앱 저장 공간에서 관리합니다. 인계 문구와 여행 기록의 메모·사진은 코리테일 서버로 보내지 않습니다. 여행 기록에 사진을 추가할 때만 직접 사진을 선택하거나 카메라를 사용할 수 있습니다. 촬영을 거부해도 공항 조회와 근무 브리핑을 이용할 수 있습니다.</p>
@@ -96,11 +97,11 @@ ${iphoneStorage()}
 <h2 id="connection">온라인 조회와 국외 이전</h2>
 <p>앱에서 온라인 이용에 동의하면 실시간 공항 자료, 환승 예고와 면세환율 등을 불러옵니다. 접속 시마다 IP 주소, 요청 시각과 경로, 조회 날짜와 매장·시설 검색어 등 요청 조건, 기기·브라우저 관련 통신 정보를 HTTPS로 전송합니다. 화면과 자료 전송, 부정 접속 방지, 장애 대응에 필요한 정보입니다.</p>
 <p>위탁받는 곳은 Cloudflare, Inc.입니다. 개인정보 연락처는 privacyquestions@cloudflare.com입니다. <a href="https://www.cloudflare.com/trust-hub/south-korea-pipa/">한국 이용자 안내</a>에 따르면 접속 메타데이터는 미국과 유럽에서 처리됩니다. 유럽에는 룩셈부르크 등 처리 거점이 있으며 접속 위치에 따라 <a href="https://www.cloudflare.com/network/">전 세계 전송망</a>을 사용합니다. 특정 국가에만 저장되도록 제한하는 서비스는 아닙니다.</p>
-<p>서비스 설정에서 자동 호출 로그는 끄고 진단 기록에서는 주소의 조회 문자열을 가립니다. <a href="https://developers.cloudflare.com/workers/observability/logs/workers-logs/#limits">Workers 진단 로그</a>의 최대 보관 기간은 7일입니다. 별도 보안 기록에는 이 기간이 적용되지 않습니다. Cloudflare는 전송·보안 업무에 필요한 기간 동안 처리하며 위탁 데이터의 삭제와 반환에는 <a href="https://www.cloudflare.com/cloudflare-customer-dpa/">데이터 처리 조건</a>이 적용됩니다.</p>
+<p>서비스 설정에서 자동 호출 로그는 끄고 진단 기록에서는 주소의 조회 문자열을 가립니다. Cloudflare 무료 요금제에서 <a href="https://developers.cloudflare.com/observability/pricing/">Workers 진단 로그</a>는 최대 7일, <a href="https://developers.cloudflare.com/waf/analytics/security-events/">보안 이벤트</a>와 <a href="https://developers.cloudflare.com/waf/analytics/security-analytics/">보안 분석</a> 화면의 기록은 각각 최대 31일 동안 보관됩니다. 그 밖의 보안 기록은 Cloudflare가 전송과 보안에 필요한 기간 동안 처리합니다. 위탁 데이터의 삭제와 반환에는 <a href="https://www.cloudflare.com/cloudflare-customer-dpa/">데이터 처리 조건</a>이 적용됩니다.</p>
 <p>국외 이전은 개인정보 보호법 제28조의8 제1항 제1호에 따른 별도 동의를 근거로 합니다. 첫 연결 전에 거부하거나 앱의 ‘더보기 → 온라인 연결 설정’에서 동의 철회를 선택할 수 있습니다. 이후 온라인 조회를 중단하며 기존 저장본과 기기 내 기능은 계속 이용할 수 있습니다. 기기에 당일 자료가 없으면 새로 연결하기 전까지 예보가 표시되지 않습니다.</p>
 <h2>메일로 문의할 때</h2>
 <p>문의는 선택 사항입니다. 문의 링크를 누르고 별도 동의 후 메일 앱에서 직접 보내는 경우에만 발신 주소와 표시 이름, 문의 내용 및 직접 함께 보낸 파일을 받습니다. 메일 앱을 여는 것만으로 전송되지 않습니다. 문의를 보내지 않아도 앱을 쓸 수 있습니다.</p>
-<p>문의 접수와 회신을 위해 Google LLC의 Gmail을 사용합니다. 메일을 보내거나 답장을 받을 때 인터넷을 통해 미국·대만·싱가포르·아일랜드·네덜란드·덴마크·핀란드 등 <a href="https://datacenters.google/locations/">Google 데이터센터가 있는 국가</a>에서 처리될 수 있습니다. 이 목록은 운영 중인 시설의 예시이며 모든 메일이 이 국가 전부로 전송되는 것은 아닙니다. 국외 이전의 근거는 위와 같은 별도 동의입니다. <a href="https://support.google.com/policies/troubleshooter/7575787?hl=ko">Google 개인정보 문의</a>를 이용할 수 있습니다.</p>
+<p>문의 접수와 회신을 위해 Google LLC의 Gmail을 사용합니다. 메일을 보내거나 답장을 받을 때 인터넷을 통해 미국·대만·싱가포르·아일랜드·네덜란드·덴마크·핀란드 등 <a href="https://datacenters.google/locations/">Google 데이터센터가 있는 국가</a>에서 처리될 수 있습니다. 이 목록은 운영 중인 시설의 예시이며 모든 메일이 이 국가 전부로 전송되는 것은 아닙니다. 국외 이전의 근거는 위와 같은 별도 동의입니다. <a href="https://support.google.com/policies/troubleshooter/7575787?hl=ko">Google 개인정보 보호 고객센터</a>를 이용할 수 있습니다.</p>
 <p>문의가 끝나면 운영자 메일함의 수신·발신 메일과 함께 보낸 파일은 휴지통에서도 지체 없이 삭제합니다. 법령에 따른 보관 의무가 있으면 필요한 범위에서 해당 기간 동안 별도로 보관합니다. <a href="https://policies.google.com/technologies/retention?hl=ko">Google의 삭제 절차</a>는 일반적으로 약 2개월이며 별도 백업에는 최대 6개월간 남을 수 있습니다.</p>
 <h2>이용자 권리와 보호 조치</h2>
 <p>이용자와 법정대리인은 열람, 정정, 삭제, 처리 정지 및 동의 철회를 아래 연락처로 요청할 수 있습니다. 필요한 경우 본인 또는 대리인 확인에 필요한 최소 정보를 요청하고 처리 결과를 안내합니다. 기기에만 저장된 기록은 운영자가 열람하거나 대신 삭제할 수 없습니다.</p>

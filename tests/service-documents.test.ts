@@ -204,3 +204,31 @@ test('iPhone policy is independent of the web draft and uses only public contact
   assert.match(web,/data-policy="information"/);
   assert.match(web,/href="\/privacy\/iphone"/);
 });
+
+test('the iPhone notice and first-use controls distinguish dashboard retention from other logs', async () => {
+  const html = await (await serviceDocument('iphone-privacy',null,'help@gmail.com','공개 담당자')).text();
+  const app = await readFile('native/iphone/Koretail.swift','utf8');
+  const notice = html.replace(/<[^>]+>/g, '');
+  for (const text of [notice,app]) {
+    assert.match(text,/Workers 진단 로그는 최대 7일/);
+    assert.match(text,/보안 이벤트와 보안 분석 화면의 기록은 각각 최대 31일/);
+    assert.ok(text.includes('그 밖의 보안 기록'));
+    assert.match(text,/약 2개월.{0,25}백업.{0,8}최대 6개월/);
+  }
+  for (const path of ['observability/pricing/', 'waf/analytics/security-events/', 'waf/analytics/security-analytics/']) {
+    assert.ok(html.includes('href="https://developers.cloudflare.com/' + path + '"'), path);
+  }
+  const help='https://support.google.com/policies/troubleshooter/7575787?hl=ko';
+  assert.ok(html.includes('href="'+help+'"') && app.includes(help));
+  assert.ok(app.includes('동의 안 하고 오프라인 사용') && app.includes('동의 철회하고 오프라인 사용'));
+  assert.match(app,/if connection == \.online && !UserDefaults\.standard\.bool\(forKey: Self\.noticeKey\) \{ connection = nil \}/);
+  assert.ok(app.includes('set(next == .online, forKey: Self.noticeKey)'));
+  const offline = app.slice(app.indexOf('if showingSaved && action.navigationType == .linkActivated && action.sourceFrame.isMainFrame'), app.indexOf('if BridgePolicy.site(url) {'));
+  assert.match(offline,/https:\/\/koretaildata\.com\/privacy\/iphone"\s*\{\s*decisionHandler\(\.cancel\)\s*readLocalNotice\(\)\s*return/);
+  assert.match(offline,/if connection != \.online \{\s*decisionHandler\(\.cancel\)/);
+  assert.doesNotMatch(offline,/webView\.load\(|openOutside\(/);
+  assert.ok(app.indexOf('#selector(readLocalNotice)') > 0 && app.indexOf('#selector(readLocalNotice)') < app.indexOf('#selector(chooseOnline)'));
+  const reader = app.slice(app.indexOf('@objc private func readLocalNotice()'),app.indexOf('@objc private func closeLocalNotice()'));
+  assert.ok(reader.includes('BridgePolicy.localResource("privacy.txt")'));
+  assert.doesNotMatch(reader,/selectConnection|openOutside|URLRequest|WKWebView|preparePage/);
+});

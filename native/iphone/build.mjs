@@ -3,9 +3,16 @@ import {build} from 'vite';
 import {readFile,writeFile,mkdir,copyFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
+import {tsImport} from 'tsx/esm/api';
+import {offlinePrivacyText} from './privacy-text.mjs';
 const root=fileURLToPath(new URL('.',import.meta.url)), repo=resolve(root,'../..');
 const generated=resolve(root,'generated'), web=resolve(generated,'Web'), icons=resolve(generated,'AppIcon.xcassets');
 await mkdir(resolve(web,'worker-preview'),{recursive:true});
+// The operator and mailbox are the public contacts on /privacy/iphone.
+// Render locally from the same version as this app, without a remote fetch.
+const {serviceDocument}=await tsImport('../../lib/service-documents.ts',import.meta.url);
+const policy=await serviceDocument('iphone-privacy',null,'gaeo1016@gmail.com','이경호');
+await writeFile(resolve(web,'privacy.txt'),offlinePrivacyText(await policy.text()));
 await mkdir(resolve(icons,'AppIcon.appiconset'),{recursive:true});
 const info={author:'xcode',version:1};
 await writeFile(resolve(icons,'Contents.json'), JSON.stringify({info}));

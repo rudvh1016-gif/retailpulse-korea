@@ -25,7 +25,7 @@ test "$(read_key DTPlatformName)" = iphoneos
 test -n "$(read_key CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName)"
 plutil -lint "$app/PrivacyInfo.xcprivacy"
 test "$(plutil -extract NSPrivacyTracking raw -o - "$app/PrivacyInfo.xcprivacy")" = false
-for resource in Assets.car Web/device.js Web/offline.html Web/react-LICENSE.txt Web/ionicons-MIT.txt; do
+for resource in Assets.car Web/device.js Web/offline.html Web/privacy.txt Web/react-LICENSE.txt Web/ionicons-MIT.txt; do
   test -s "$app/$resource"
 done
 if grep -aE -- '-CheckTab|-CheckOfflineCopy|-CheckDecline|-CheckReconnect|tab-ready' "$app/Koretail" >/dev/null; then
