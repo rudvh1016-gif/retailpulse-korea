@@ -98,7 +98,7 @@ export class WaitAlerts {
   this.expireLimits(now);
   if(request.method==='GET'&&new URL(request.url).pathname==='/api/checkpoint-waits'){
    const batches=await Promise.all((['T1','T2'] as const).map(t=>this.fast.read(t)));
-   return reply({rows:batches.flatMap(b=>b.rows.filter(r=>Date.now()-Date.parse(r.observedAt)<1200000)),
+   return reply({status:batches.map(b=>b.status),rows:batches.flatMap(b=>b.rows.filter(r=>Date.now()-Date.parse(r.observedAt)<1200000)),
     refreshMs:Math.max(30000,Math.min(tick,Math.min(...batches.map(b=>b.next))-Date.now()+1000))});
   }
   if(request.method==='GET')return reply({key:this.keys.publicKey});
