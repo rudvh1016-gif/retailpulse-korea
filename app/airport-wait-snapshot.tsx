@@ -2,7 +2,10 @@ import {useSyncExternalStore} from 'react';
 import {activeCheckpointWaits,isLongWait,LONG_WAIT_MINUTES,queueKey} from '../lib/airport-queue-representatives';
 import {friendlyCheckpointName} from '../lib/airport-today-summary';
 import {kstNowIsoOf} from '../lib/kst';
-import type {QueueHeatReading} from '../lib/airport-queue-heat';
+import {checkpointLayout} from '../lib/airport-checkpoint-layout';
+import {CHECKPOINT_OFFICIAL_WAIT_URLS} from '../lib/airport-home-wait';
+import {displayedQueueMinutes} from '../lib/airport-queue-representatives';
+import {queueHeat,type QueueHeatReading} from '../lib/airport-queue-heat';
 import type {GlanceScope} from '../lib/airport-glance';
 import type {Lang} from './retailpulse-data';
 import {AirportShiftLink,SellerVisitChoice} from './shift-entry';
@@ -28,16 +31,19 @@ export function CheckpointRanking({rows,now,scope,lang,day,empty}:{
  const stamp=(ms:number)=>kstNowIsoOf(new Date(ms).toISOString()).slice(11,16);
  const start=stamp(Math.min(...times)),end=stamp(Math.max(...times));
  const observedTime=start===end?start:start+'–'+end;
+ const age=Math.floor((now-Math.min(...times))/60_000);
  const alerts=readings.filter(({minutes})=>isLongWait(minutes)).length;
  const notice=alerts>0&&lang==='ko'?<strong className="wait-alert-count">{LONG_WAIT_MINUTES}분 이상 {alerts}곳</strong>:null;
  // Terminal view follows the physical order, even when a reading disappears.
  if(lang==='ko')return <div className="checkpoint-ranking checkpoint-map">
-   <p><span>{observedTime} 관측{readings.length===1?'':' · '+readings.length+'곳'}</span>{notice}</p>
+   <p><span>{observedTime} 관측{age>=5?' · '+age+'분 전':readings.length===1?'':' · '+readings.length+'곳'}</span>{notice}</p>
    {(['T1','T2'] as const).map(terminal=>{
      const current=readings.filter(item=>item.row.terminal===terminal);
      const values=new Map(current.map(item=>[shortName(item.row.zone),item]));
      if(!current.length)return null;
      const order=[...lines[terminal],...[...values.keys()].filter(key=>!lines[terminal].includes(key)).sort()];
+     const expired=checkpointLayout(terminal,rows,true).flat().filter(({row,key})=>
+       row&&!values.has(key)&&queueHeat(row,now).state==='stale'&&isLongWait(displayedQueueMinutes(row)));
      const longest=current[0].minutes;
      const highlight=current.some(item=>item.minutes!==longest);
      return <div className="checkpoint-terminal" key={terminal}>
@@ -56,6 +62,9 @@ export function CheckpointRanking({rows,now,scope,lang,day,empty}:{
           </li>;
         })}
        </ol>
+       {expired.length>0&&<p className="home-checkpoint-note">
+        {expired.map(cell=>cell.key).join('·')} 재확인 중 · <a href={CHECKPOINT_OFFICIAL_WAIT_URLS[terminal]} target="_blank" rel="noopener noreferrer">{terminal} 공식 대기시간 ↗</a>
+       </p>}
      </div>;
    })}
  </div>;

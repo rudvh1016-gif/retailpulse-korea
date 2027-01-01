@@ -39,3 +39,10 @@ test('restricts provider, device keys and write origin before storage',async()=>
  assert.equal((await waitRoute(new Request(url,{method:'POST'}),ns)).status,403);
  assert.equal((await waitRoute(new Request(url,{method:'POST',headers:{origin:new URL(url).origin,'content-type':'application/json','content-length':'4097'}}),ns)).status,413);
 });
+
+test('a 15-minute-old high cannot trigger or replay an alert despite LIVE metadata',()=>{
+ const high=rows(now,'59');
+ assert.equal(observeWait('T2',high,now+6*60000)?.wait,'59분');
+ assert.equal(observeWait('T2',high,now+6*60000+1),undefined);
+ assert.equal(observeWait('T2',high,now+15*60000),undefined);
+});

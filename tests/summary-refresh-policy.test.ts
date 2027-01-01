@@ -85,3 +85,9 @@ test('delay and failure backoff are finite and bounded', () => {
   for (const delay of [NaN, -1, 0]) assert.equal(summaryRefreshDelay(summary(), NOW, delay), 60_000);
   assert.equal(summaryRefreshDelay(summary(), NOW, 999_999), 300_000);
 });
+
+test('refresh around the next A4 publication, not five minutes after it',()=>{
+ const batch=withRows(checkpoint(14*60000,{retrievedAt:iso(14*60000)}));
+ assert.equal(summaryRefreshDelay(batch,NOW,300000),75000);
+ assert.equal(summaryRefreshDelay({...batch,generatedAt:iso(-80000)},NOW+80000,300000),60000);
+});

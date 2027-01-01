@@ -84,3 +84,20 @@ test('home uses terminal-specific official links and does not invent a missing o
  await expect(t2.locator('time')).toHaveCount(0);
  await expect(t2.getByRole('link')).toHaveAttribute('href','https://business.airport.kr/ap_ko/6652/subview.do');
 });
+
+test('old 2A warning disappears independently of 2B on mobile',async({page})=>{
+ const summary=structuredClone(SUMMARY_FIXTURE),base=summary.airport.congestion.find(r=>r.terminal==='T2')!;
+ const now=Date.parse(summary.generatedAt);
+ summary.airport.congestion=['59','7'].map((raw,i)=>({...base,zone:i?'DG2_B':'DG2_A',
+  observedAt:new Date(now-15*60000).toISOString(),waitTimeMinutes:Number(raw),waitTimeRaw:raw}));
+ await page.clock.setFixedTime(new Date(now));
+ await page.setViewportSize({width:320,height:900});
+ await page.route('**/api/**',r=>r.fulfill({status:503,json:{}}));
+ await page.route('**/api/live/summary*',r=>r.fulfill({json:summary}));
+ await page.goto('/ko',{waitUntil:'domcontentloaded'});
+ const table=page.locator('.k-waits .checkpoint-ranking');
+ await expect(table).toContainText('2A 재확인 중');
+ await expect(table).toContainText('7분');
+ await expect(table).not.toContainText('59분');
+ await expect(table.locator('[data-wait-alert]')).toHaveCount(0);
+});

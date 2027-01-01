@@ -12,7 +12,7 @@ test('projection preserves original zero, raw range and provider clocks without 
  assert.equal(out.observedAt,row.observedAt);assert.equal(out.retrievedAt,row.retrievedAt);assert.equal(out.freshness,'LIVE');assert.equal(queueHeat(out,now).level,'very-busy');
 });
 for(const [minutes,status] of [[20,'LIVE'],[20+1/60_000,'STALE']] as const)test(`20-minute exact boundary ${minutes}`,()=>{
- const observedAt=new Date(now-minutes*60_000).toISOString(),[out]=projectDepartureCongestion([{...row,observedAt}],[{...source,eventAt:observedAt}],now);
+ const observedAt=new Date(now-minutes*60_000).toISOString(),[out]=projectDepartureCongestion([{...row,waitTimeMinutes:44,waitTimeRaw:'44',observedAt}],[{...source,eventAt:observedAt}],now);
  assert.equal(out.freshness,status);assert.equal(queueHeat(out,now).state,status==='LIVE'?'current':'stale');
 });
 for(const status of ['ERROR','DEGRADED','MISSING','NEEDS_KEY','PARTIAL'])test(`known ${status} cannot supply current wait, color or longest`,()=>{
@@ -40,4 +40,17 @@ test('missing health is unknown, and a failed T1 does not downgrade T2',()=>{
 test('existing client readings age out without requiring another HTTP response',()=>{
  const [out]=projectDepartureCongestion([row],[source],now);
  assert.equal(queueHeat(out,now).state,'current');assert.equal(queueHeat(out,now+20*60_000).state,'stale');
+});
+
+test('T2 2A high expires independently, a later 2A replaces it without borrowing 2B',()=>{
+ const high={...row,zone:'DG2_A',waitTimeRaw:'59',waitTimeMinutes:59};
+ const low={...row,zone:'DG2_B',waitTimeRaw:'7',waitTimeMinutes:7};
+ const later=now+14*60000;
+ const [before]=projectDepartureCongestion([high],[source],now);
+ const [old,other]=projectDepartureCongestion([high,low],[source],later);
+ assert.equal(old.collectionStatus,'STALE');
+ assert.equal(other.collectionStatus,'LIVE');
+ assert.equal(queueHeat(before,later).state,'stale');
+ const next={...before,observedAt:new Date(later).toISOString(),waitTimeMinutes:17,waitTimeRaw:'17'};
+ assert.equal(longestCheckpoint('T2',[other,next,before],later).value,17);
 });
