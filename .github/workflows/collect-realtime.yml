@@ -85,7 +85,7 @@ jobs:
     outputs:
       missing: ${{ steps.check.outputs.missing }}
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 3
     steps:
       - uses: actions/checkout@v4
         with:
@@ -95,6 +95,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           DAILY_WATCH_UTC: ${{ inputs.daily_watch_utc }}
+      - if: steps.check.outputs.recheck == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.13.1
+      - if: steps.check.outputs.recheck == 'true'
+        run: node scripts/check-airport-home.mjs
 
   recover_missing_daily:
     needs: check_missing_daily

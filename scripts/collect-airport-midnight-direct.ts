@@ -1,5 +1,6 @@
 /** Runs only inside the reviewed A1 reusable child, after its concurrency wait. */
 import { CloudflareD1RestDatabase } from '../lib/d1-rest';
+import { airportFetch } from './airport-transport';
 import { airportMidnightRecoveryActivation } from '../lib/airport-midnight-recovery';
 import { airportDirectContext, executeAirportMidnightDirect } from '../lib/airport-midnight-direct-recovery';
 import { runSelectedProductionSources } from '../lib/production-runner';
@@ -26,7 +27,7 @@ if (!gate.allowed) {
     const result = await executeAirportMidnightDirect({
       ...airportMidnightReaders(db), env: process.env, now: () => new Date().toISOString(),
       collectA1: async () => {
-        const [source] = await runSelectedProductionSources({ DB: database,
+        const [source] = await runSelectedProductionSources({ DB: database, AIRPORT_FETCH: airportFetch(),
           DATA_GO_KR_SERVICE_KEY: process.env.DATA_GO_KR_SERVICE_KEY,
           A1_SHARED_REQUEST_BUDGET: true, A1_MAX_REQUESTS: 125, A1_RESCAN_TODAY: false,
           A1_EXPECTED_TARGET_DATE: process.env.RPK_A1_EXPECTED_TARGET_DATE }, ['airport_recent']);

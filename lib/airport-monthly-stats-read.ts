@@ -29,7 +29,7 @@ export interface AirportStatsMonth {
   completeness?: "COMPLETE" | "TOTAL_NOT_PROVIDED";
 }
 
-function previousMonthOf(month: string): string {
+export function previousMonthOf(month: string): string {
   const [year, value] = month.split("-").map(Number);
   const index = year * 12 + value - 2;
   return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`;

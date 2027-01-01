@@ -122,7 +122,8 @@ permissions:
 
 jobs:
   collect:
-    runs-on: ubuntu-latest
+    # Separate only the one-shot T1/T2 retry from the original x64 pool.
+    runs-on: ${{ inputs.handoff_mode == 'realtime' && inputs.attempt == 2 && inputs.a4_max_attempts_per_request == '1' && github.event.repository.visibility == 'public' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     timeout-minutes: ${{ inputs.timeout_minutes }}
     environment: production
     outputs:

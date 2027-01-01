@@ -258,9 +258,10 @@ export async function collectAirportMonthlyStats(
 }
 
 // Daily collection still checks revisions. Supplemental reads fill only missing operations.
+export const LAST_PUBLICATION_CHECK_DAY = 8;
 export function publicationSlot(now:Date) {
  const kst=new Date(now.getTime()+9*3600000);
- return kst.getUTCDate()>=5 && kst.getUTCDate()<=8 &&
+ return kst.getUTCDate()>=5 && kst.getUTCDate()<=LAST_PUBLICATION_CHECK_DAY &&
    [11,15,19].includes(kst.getUTCHours()) && kst.getUTCMinutes()<22;
 }
 export async function recoverAirportPublication(env:CollectorEnv,now:Date,fetchImpl=env.AIRPORT_FETCH) {
