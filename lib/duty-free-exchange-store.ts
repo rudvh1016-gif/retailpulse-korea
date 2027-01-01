@@ -80,7 +80,10 @@ export async function saveDutyFreeSuccess(db: Store, observation: DutyFreeObserv
     .bind(current?1:0,verifiedAt,vendor,kstExchangeDate(at),hourly,next,vendor,leaseId,vendor,observation.serviceDateKst,hashes[0]));
   const results=await db.batch(statements);
   if(results.some(result=>!result.success))throw new Error('D1_SAVE_FAILED');
-  return {changedRows:results.slice(0,rows.length).reduce((sum,result)=>sum+(result.meta?.changes??0),0),leaseOwned:results.at(-1)?.meta?.changes===1};
+  // The optional current upsert follows every daily row. A prepublished day can
+  // become current without changing a single daily row, and vice versa.
+  const changedCurrentDay=current&&results[rows.length].meta?.changes===1?current.serviceDateKst:null;
+  return {changedCurrentDay,changedRows:results.slice(0,rows.length).reduce((sum,result)=>sum+(result.meta?.changes??0),0),leaseOwned:results.at(-1)?.meta?.changes===1};
 }
 
 export async function saveDutyFreeFailure(db: Store, vendor: DutyFreeVendor, leaseId: string, at: Date, errorCode: string, blocked: boolean, retryAfterAt: string | null = null) {

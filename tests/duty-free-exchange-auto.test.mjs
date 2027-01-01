@@ -201,6 +201,22 @@ for(const [clock,expectedCache] of [[now,'public, max-age=60, s-maxage=300'],[Da
  await mf.dispatchFetch('http://localhost/api/live/duty-free-exchange?x=ignored');assert.equal(calls,1);
 });
 
+test('reference comparison follows the current upsert even when tomorrow was already published',async t=>{
+ const {db}=localDb(t);
+ let clock=Date.parse('2026-10-08T15:07:00Z');
+ const read=async widgets=>(await collectDutyFreeExchange(db,{fetchImpl:async()=>html(widgets),now:()=>new Date(clock)}))[0];
+ const widgets=shilla('1,339.20')+shilla('1,338.00').replace('오늘의 환율','2026-10-10 익일 환율');
+ assert.equal((await read(widgets)).changedCurrentDay,'2026-10-09');
+ clock+=3_600_001;
+ const tomorrowOnly=await read(widgets.replace('1,338.00','1,338.20'));
+ assert.equal(tomorrowOnly.changedRows,1);
+ assert.equal(tomorrowOnly.changedCurrentDay,null);
+ clock=Date.parse('2026-10-09T15:07:00Z');
+ const next=await read(shilla('1,338.20'));
+ assert.equal(next.changedRows,0);
+ assert.equal(next.changedCurrentDay,'2026-10-10');
+});
+
 test('real SQL retains yesterday and dated tomorrow without replacing today or inventing history',async t=>{
  const {db,sql}=localDb(t);let clock=now;
  await collectDutyFreeExchange(db,{fetchImpl:async()=>html(shilla('1,340.00')),now:()=>new Date(clock)});

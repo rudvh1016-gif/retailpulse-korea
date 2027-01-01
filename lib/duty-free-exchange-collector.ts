@@ -127,7 +127,7 @@ async function readHtml(response: Response, nowMs: number) {
 
 export async function collectDutyFreeExchange(db: Pick<D1Database,'prepare'|'batch'>, options:{fetchImpl?:typeof fetch;now?:()=>Date;vendors?:DutyFreeVendor[]}={}) {
   const fetchImpl=options.fetchImpl??fetch,clock=options.now??(()=>new Date());
-  const outcomes:Array<{vendor:DutyFreeVendor;status:string;providerRequests:number;changedRows:number|null;errorCode?:string}>=[];
+  const outcomes:Array<{vendor:DutyFreeVendor;status:string;providerRequests:number;changedRows:number|null;changedCurrentDay?:string|null;errorCode?:string}>=[];
   const vendors=options.vendors??activeDutyFreeVendors;
   if(vendors.some(vendor=>!activeDutyFreeVendors.some(active=>active===vendor)))throw new Error('INACTIVE_VENDOR');
   for(const vendor of vendors) {
@@ -150,7 +150,7 @@ export async function collectDutyFreeExchange(db: Pick<D1Database,'prepare'|'bat
       if(requestDay!==serviceDateKst&&parsed.some(row=>row.dateEvidence==='CURRENT_WIDGET'))throw new RateFailure('SOURCE_DATE_ROLLOVER',false);
       const rows=parsed.map(row=>({...row,vendor,currency:'USD' as const,verifiedAt,sourceUrl:dutyFreeSources[vendor],verified:true as const,scope:'INTERNET_SHOP' as const}));
       const saved=await saveDutyFreeSuccess(db,rows[0],lease,rows.slice(1));
-      outcomes.push({vendor,status:saved.leaseOwned?'SUCCESS':'SUPERSEDED',providerRequests,changedRows:saved.changedRows});
+      outcomes.push({vendor,status:saved.leaseOwned?'SUCCESS':'SUPERSEDED',providerRequests,changedRows:saved.changedRows,changedCurrentDay:saved.changedCurrentDay});
     }catch(error){
       const failure=error instanceof RateFailure?error:new RateFailure(providerRequests?'NETWORK_OR_STORAGE_ERROR':'STORAGE_UNAVAILABLE',false);
       let recorded=false;try{recorded=await saveDutyFreeFailure(db,vendor,lease,clock(),failure.code,failure.blocked,failure.retryAfterAt);}catch{/* No extra provider call and no rate mutation. */}
