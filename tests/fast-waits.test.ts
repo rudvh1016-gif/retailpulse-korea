@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {FastWaits} from '../worker/fast-waits';
+import {FastWaits,publicWaitBatch} from '../worker/fast-waits';
 function setup(){
  const memory=new Map<string,unknown>();
  const storage={async get<T>(key:string){return structuredClone(memory.get(key)) as T|undefined;},
@@ -22,6 +22,13 @@ test('browser and alarm share a durable reservation per source, including after 
  const {calls,make,settings}=setup(),cache=make();
  const values=await Promise.all(Array.from({length:80},()=>cache.read('T2')));
  assert.equal(values[0].status,'ok');
+ const fresh=publicWaitBatch(values[0],Date.now());
+ assert.equal(fresh.health.reservedKst,1);
+ assert.equal(fresh.health.live,true);
+ const old=publicWaitBatch(values[0],Date.now()+360000);
+ assert.equal(old.health.live,false);
+ assert.equal(old.rows.length,0);
+ assert.equal(old.health.observedAt,fresh.health.observedAt);
  assert.equal(values[0].rows[0]?.zone,'DG2_A');
  assert.equal(values[0].rows[0].waitTimeMinutes,7);
  assert.equal((await make().read('T1')).rows[0]?.zone,'DG2_E');
