@@ -5,7 +5,7 @@ test('a full-day airport close leads with terminal movement and loads passengers
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.clock.setFixedTime(new Date(SUMMARY_FIXTURE.generatedAt));
-  const dates = ['2026-08-30', '2026-08-29', '2026-08-23'];
+  const dates = ['2026-08-31', '2026-08-30', '2026-08-24'];
   const airport = (total: number) => ({
     total,
     east: total - 5,
@@ -75,6 +75,7 @@ test('a full-day airport close leads with terminal movement and loads passengers
   await page.setViewportSize({width:320,height:680});
   const period = dialog.locator('.kr-option.sand small');
   await expect(dialog.locator('.kr-choice > button')).toHaveCount(2);
+  await expect(dialog.locator('.kr-option').first()).toContainText('8/31 예정 · 8/30 마감 대비');
   await expect(period).toHaveText('8/30 MTD · 월 선택');
   expect(await period.evaluate(el=>el.scrollWidth<=el.clientWidth && el.clientHeight<=parseFloat(getComputedStyle(el).lineHeight)+1)).toBe(true);
   await page.setViewportSize({width:390,height:844});
@@ -299,7 +300,7 @@ test('missing destination matrix never blocks totals, passenger detail or copy, 
  await page.setViewportSize({width:320,height:720});
  await page.clock.setFixedTime(new Date(SUMMARY_FIXTURE.generatedAt));
  await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async(s:string)=>document.body.dataset.copied=s}}));
- const dates=['2026-08-30','2026-08-29','2026-08-23'];
+ const dates=['2026-08-31','2026-08-30','2026-08-24'];
  let fixed=false;
  const hours=dates.map(()=>({T1:[100,200,300,400,500,600],T2:[101,201,301,401,501,601]}));
  await page.route('**/api/**',r=>{
@@ -387,7 +388,7 @@ test('MTD keeps daily averages and T2 integration keeps hours when route evidenc
 test('a missing terminal stays excluded on all three tabs and in copied text',async({page})=>{
  await page.clock.setFixedTime(new Date(SUMMARY_FIXTURE.generatedAt));
  await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async(s:string)=>document.body.dataset.copied=s}}));
- const dates=['2026-08-30','2026-08-29','2026-08-23'];
+ const dates=['2026-08-31','2026-08-30','2026-08-24'];
  const flight=(total:number)=>({total,east:total,west:0,countries:null,zones:{routes:{CN:[total,0,0]}}});
  const days=dates.map((day,i)=>i?{day,flights:{T1:flight(314),T2:flight(263)}}:
   {day,flights:null,assigned:{excluded:1,flights:{T1:flight(312),T2:flight(262)}}});
@@ -396,7 +397,7 @@ test('a missing terminal stays excluded on all three tabs and in copied text',as
  await page.route('**/api/**',async r=>{
   const u=new URL(r.request().url());
   if(u.pathname.endsWith('/summary'))return r.fulfill({json:SUMMARY_FIXTURE});
-  if(u.pathname.endsWith('/airport-close')&&!u.search){await hold;return r.fulfill({json:{day:dates[0],days,waiting:false}})}
+  if(u.pathname.endsWith('/airport-close')&&u.searchParams.get('basis')==='today'&&!u.searchParams.has('view')){await hold;return r.fulfill({json:{day:dates[0],days,waiting:false}})}
   return r.fulfill({json:{status:'UNAVAILABLE'}});
  });
  await page.goto('/ko?terminal=T1&date=2026-08-31');
@@ -472,21 +473,21 @@ test('after 03:00 KST a failed first close read is retryable and never reports a
 });
 
 
-test('12/24 assigned-only close survives legacy rows without destination matrices on the home card and in the report', async ({page}) => {
+test('12/25 assigned-only close survives legacy rows without destination matrices on the home card and in the report', async ({page}) => {
   await page.clock.setFixedTime(new Date('2026-12-25T20:50:00+09:00'));
   const flights=(a:number,b:number,east:number,west:number)=>({
     T1:{total:a,east:87,west:93,countries:null}, T2:{total:b,east,west,countries:null},
   });
   const days=[
-    {day:'2026-12-24',flights:null,assigned:{flights:flights(312,262,124,155),excluded:1}},
-    {day:'2026-12-23',flights:flights(314,263,131,151)},
-    {day:'2026-12-17',flights:null,issue:'missing'},
+    {day:'2026-12-25',flights:null,assigned:{flights:flights(312,262,124,155),excluded:1}},
+    {day:'2026-12-24',flights:flights(314,263,131,151)},
+    {day:'2026-12-18',flights:null,issue:'missing'},
   ];
   let reads=0;
   await page.route('**/api/**',r=>{
     const u=new URL(r.request().url());
     if(u.pathname.endsWith('/summary'))return r.fulfill({json:{...SUMMARY_FIXTURE,todayKst:"2026-12-25",serviceDateKst:"2026-12-25",generatedAt:"2026-12-25T11:50:00Z"}});
-    if(u.pathname.endsWith('/airport-close')&&!u.search){
+    if(u.pathname.endsWith('/airport-close')&&u.searchParams.get('basis')==='today'&&!u.searchParams.has('view')){
       reads++;
       return r.fulfill({json:{day:days[0].day,days,waiting:false}});
     }
@@ -527,9 +528,9 @@ test('an unavailable close identifies the reason, retries once after cache expir
   await page.route('**/api/**',r=>{
     const u=new URL(r.request().url());
     if(u.pathname.endsWith('/summary'))return r.fulfill({json:{...SUMMARY_FIXTURE,todayKst:"2026-12-25",serviceDateKst:"2026-12-25",generatedAt:"2026-12-25T11:50:00Z"}});
-    if(u.pathname.endsWith('/airport-close')&&!u.search){
+    if(u.pathname.endsWith('/airport-close')&&u.searchParams.get('basis')==='today'&&!u.searchParams.has('view')){
       reads++;
-      const days=['2026-12-24','2026-12-23','2026-12-17'].map((day,index)=>index||reads>2
+      const days=['2026-12-25','2026-12-24','2026-12-18'].map((day,index)=>index||reads>2
         ?{day,flights:{T1:flight,T2:flight}}
         :{day,flights:null,issue:reads===1?'incomplete':'invalid',retrievedAt:'2026-12-24T13:16:00Z'});
       return r.fulfill({json:{day:days[0].day,days,waiting:false}});

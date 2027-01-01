@@ -50,6 +50,7 @@ type Props = {
   destinations?: {country:string|null;flights:number}[];
   flightDate?: string | null;
   verifiedFlightDay?: string;
+  comparisonFlights?:import('../lib/airport-departure-map').MapFlight[];
   scheduled?: number | null;
   transfers?: number | null;
   interrupted?: boolean;
@@ -199,10 +200,7 @@ export function DepartureOverview(props:Props) {
         {searchButton}
       </div>
       {props.scopeNote&&scope==='CONCOURSE'&&<p className="k-scope-hint" data-testid="glance-shared-processing">{props.scopeNote}</p>}
-      {props.scopeNote&&lang==='ko'&&props.isToday&&<AirportClose
-        scan={props.comparisonContext?.exactFlightScan && !props.comparisonContext.retainedFlightAt
-          ? props.comparisonContext.weekReference?.selectedCardSnapshot : undefined}
-        prepared={props.closeMonth} scope={scope==='CONCOURSE'?'T1':scope} today={day}/>}
+      {props.scopeNote&&lang==='ko'&&props.isToday&&<AirportClose flights={props.comparisonFlights} collected={props.flightDate} prepared={props.closeMonth} scope={scope==='CONCOURSE'?'T1':scope} today={day}/>}
       <div className="k-grid">
         <div className="k-hero">
           <div className="k-mascot" aria-hidden="true"/>

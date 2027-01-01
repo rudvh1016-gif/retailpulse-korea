@@ -15,7 +15,7 @@ export function glanceFlights(date:string,rows:readonly MapFlightRow[],scope:Gla
  const countryCounts=new Map<string|null,number>();
  for(const flight of selected.flights){const country=flight.destination?.country??null;countryCounts.set(country,(countryCounts.get(country)??0)+1);}
  const countries=[...countryCounts].map(([country,flights])=>({country,flights})).sort((a,b)=>b.flights-a.flights||(a.country??'').localeCompare(b.country??''));
- return {departures:selected.flights,countries,total:selected.flights.length,hours,buildings:buildingZoneCounts(whole),unverifiedBuilding:whole.unknownBuilding};
+ return {allDepartures:whole.flights,departures:selected.flights,countries,total:selected.flights.length,hours,buildings:buildingZoneCounts(whole),unverifiedBuilding:whole.unknownBuilding};
 }
 /** Destinations whose included-day daily means can be compared month to month (an absent month cannot). */
 function comparableDailyChanges(current:AirportFlightMonth|undefined,previous:AirportFlightMonth|undefined,scope:MonthScope){

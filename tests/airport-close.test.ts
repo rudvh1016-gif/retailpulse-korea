@@ -631,19 +631,26 @@ test('missing gates keep totals and verified routes in both terminals and in all
  assert.equal(unknown.flights?.T2?.east,null);
  assert.equal(dayWindow(unknown,'all'),null);
 });
-test('New Year schedule and yesterday close use matching scopes and distinct civil days',async()=>{
- const {scheduleAgainstClose,closeDates}=await import('../lib/airport-close');
- const today='2027-01-01';
- const scan={day:today,retrievedAt:'2026-12-31T22:23:50Z',provisional:true as const,totals:{all:591,T1:169,T2:273,CONCOURSE:149}};
- const flight=(total:number)=>({total,east:null,west:null,countries:null});
- const closed={day:'2026-12-31',flights:{T1:flight(310),T2:flight(258)}};
- assert.deepEqual(closeDates(closed.day),['2026-12-31','2026-12-30','2026-12-24']);
- assert.deepEqual(scheduleAgainstClose(today,'T2',scan,closed),{scheduled:273,prior:258,delta:15});
- assert.deepEqual(scheduleAgainstClose(today,'T1',scan,closed),{scheduled:318,prior:310,delta:8});
- assert.deepEqual(scheduleAgainstClose(today,'all',scan,closed),{scheduled:591,prior:568,delta:23});
- assert.equal(scheduleAgainstClose(today,'all',scan,{...closed,day:'2026-12-30'}),null);
- assert.equal(scheduleAgainstClose(today,'T1',{...scan,day:closed.day},closed),null);
- assert.equal(scheduleAgainstClose(today,'T2',scan,{...closed,assigned:{flights:closed.flights,excluded:1}}),null);
- assert.equal(scheduleAgainstClose(today,'all',{...scan,totals:{...scan.totals,all:1}},closed),null);
- assert.equal(scheduleAgainstClose(today,'T2',undefined,closed),null);
+import { comparisonClock, scheduledDay } from '../lib/airport-close';
+import { glanceFlights } from '../lib/airport-glance';
+
+test('전일 비교는 자정에 한국 날짜가 바뀌며 월말 마감과 별도로 오늘, 어제, 전주를 조회한다',()=>{
+ assert.deepEqual(comparisonClock('2026-12-31T14:59:59Z').keys,['2026-12-31','2026-12-30','2026-12-24']);
+ assert.deepEqual(comparisonClock('2026-12-31T15:00:00Z').keys,['2027-01-01','2026-12-31','2026-12-25']);
+ assert.deepEqual(comparisonClock('2028-03-01T12:00:00+09:00').keys,['2028-03-01','2028-02-29','2028-02-23']);
+ assert.equal(closeClock('2026-12-31T18:00:00Z').day,'2026-12-31');
+});
+test('당일 비교는 동일한 실제 운항편을 한 번만 세고 결항과 다른 날짜를 제외한다',()=>{
+ const date='2027-01-01',stamp='2027-01-01T01:00:00Z';
+ const rows=['T1','CONCOURSE','T2','T2'].map((terminal,i)=>({
+  terminal,scheduledAt:date+'T12:00:00+09:00',retrievedAt:stamp,physicalFlightId:'id'+i,
+  direction:'departure',flightNumber:'KE'+i,airportCode:'NRT',gate:['25','101','250','251'][i],status:i===3?'cancelled':'scheduled',
+ }));
+ const live=glanceFlights(date,[...rows,rows[2]],'T2').allDepartures;
+ const actual=scheduledDay(date,live,stamp);
+ assert.equal(actual?.flights?.T1?.total,2);
+ assert.equal(actual?.flights?.T2?.total,1);
+ assert.equal(actual?.flights?.T2?.countries?.JP,1);
+ assert.equal(scheduledDay(date,live,'2026-12-31T01:00:00Z'),null);
+ assert.equal(scheduledDay(date,[],stamp),null);
 });

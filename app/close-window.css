@@ -263,9 +263,3 @@ dialog.kr-modal::backdrop{background:#10203b66}
 .kr-picker input[type=checkbox]{accent-color:var(--blue);vertical-align:middle;width:18px;height:18px}
 .kr-picker button.kr-apply{background:#086bf1;color:white;min-height:50px;border-radius:14px;width:100%;margin:14px 0 0}
 @media(max-width:360px){.kr-range small>span{font-size:12px}.kr-range small strong{padding:0 11px}.kr-compare-dates b{font-size:14px}.kr-fields input{padding:2px}.kr-picker .kr-presets button{padding:2px;font-size:12px}}
-.kr-modal .kr-live-close{display:grid;grid-template-columns:1fr 1fr 1.12fr;gap:6px 0;padding:12px 6px;text-align:center}
-.kr-live-close div+div{border-inline-start:1px solid var(--line)}
-.kr-live-close span,.kr-live-close small{font-size:12px;color:var(--muted);white-space:nowrap}
-.kr-live-close strong{display:block;font-size:16px;white-space:nowrap;font-variant-numeric:tabular-nums}
-.kr-live-close small{grid-column:1/-1}
-@media(max-width:359px){.kr-live-close strong{font-size:14px}.kr-live-close span{font-size:11px}}
