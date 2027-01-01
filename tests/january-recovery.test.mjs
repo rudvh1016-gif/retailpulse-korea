@@ -135,9 +135,15 @@ test('the later watcher distinguishes verification-only failure from failed coll
   assert.equal(await watchDailyRun(alarm,at,normal,24),expected==='RECOVERY_PRESENT'?'PRESENT':expected);
  }
 });
-test('the bounded A4 retry uses an independent standard pool and other jobs keep their pool',()=>{
+test('bounded retries alternate standard pools only on a one-shot congestion or target-locked forecast handoff',()=>{
  const yaml=readFileSync('.github/workflows/collect-attempt.yml','utf8');
- assert.match(yaml,/runs-on: .*handoff_mode == 'realtime'.*attempt == 2.*ubuntu-24.04-arm.*ubuntu-latest/);
+ const pool=yaml.slice(yaml.indexOf('runs-on:'),yaml.indexOf('timeout-minutes:')).replace(/\s+/g,' ');
+ assert.match(pool,/visibility == 'public' && inputs.attempt == 2 &&/);
+ assert.match(pool,/handoff_mode == 'realtime' && inputs.a4_max_attempts_per_request == '1'/);
+ assert.match(pool,/handoff_mode == 'weather' && inputs.expected_issuance != ''/);
+ assert.match(pool,/handoff_mode == 'forecast' && inputs.expected_forecast_date != ''/);
+ assert.match(pool,/&& 'ubuntu-24.04-arm' \|\| 'ubuntu-latest'/);
+ assert.doesNotMatch(pool,/daily|weekly|attempt == [13]/);
  for(const script of ['collect-airport-midnight-direct','recover-airport-publication']){
   assert.match(readFileSync('scripts/'+script+'.ts','utf8'),/AIRPORT_FETCH:\s*airportFetch\(\)/);
  }

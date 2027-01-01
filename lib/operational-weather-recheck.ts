@@ -12,10 +12,11 @@ type Row = Record<string,unknown>;
 // recovery. A later primary can also verify a previous execution error. Never turn the
 // earlier recovery attempt into a success after the fact.
 export async function recheckWeatherPublication(db:D1Database, prior:Incident, m:SourceMeasurement,
-  recoveryId:string, get:typeof fetch=fetch) {
+  recoveryId:string, get:typeof fetch=fetch, afterRecovery=false) {
   const {run,health,sample,observedAt:at}=m;
-  const primary=prior.failureClass==='EXECUTION_ERROR' && timestamp(prior.lastSeen)<timestamp(health?.last_retrieved_at);
-  if (prior.sourceId!==source || (!primary && prior.failureClass!=='PARTIAL_DATA') || prior.logicalJob!=='collect-weather.yml' ||
+  const execution=prior.failureClass==='EXECUTION_ERROR' && timestamp(prior.lastSeen)<timestamp(health?.last_retrieved_at);
+  const primary=execution && !afterRecovery;
+  if (prior.sourceId!==source || (!execution && prior.failureClass!=='PARTIAL_DATA') || prior.logicalJob!=='collect-weather.yml' ||
     !['OPEN','DEGRADED'].includes(prior.currentState) || prior.contractVersion!==contract ||
     m.sourceId!==source || m.contractVersion!==contract || m.failureClass || !m.dataValid || !m.storageValid ||
     m.coverage!=='COMPLETE' || !m.runId || !run || !health || run.status!=='SUCCESS' || health.status!=='LIVE' ||

@@ -51,6 +51,22 @@ test('a new primary closes a prior weather transport error only with a current p
   }
 });
 
+test('the scheduled weather repair and an attempt-two handoff can verify an earlier execution error without rewriting it',async t=>{
+  for(const retry of [false,true]){
+    const f=await fixture(t,false),memory=new OperationalMemory(f.db);
+    await memory.recordEvent({parts:{...parts,failureClass:'EXECUTION_ERROR'},kind:'FAILURE',runId:'old',at:at('31:12'),evidence:'timeout'});
+    if(retry){
+      Object.assign(f.result,{source:'weather',mode:'PRIMARY'});
+      f.context.attempt=2;
+    }
+    await f.observe();
+    assert.equal(f.calls.length,1);
+    assert.equal((await memory.incidents(source))[0].currentState,'RESOLVED');
+    assert.equal(f.db.raw.prepare('SELECT verified FROM operational_recovery_attempts').get().verified,0);
+    assert.equal(f.db.raw.prepare("SELECT count(*) n FROM operational_incident_events WHERE kind='FAILURE'").get().n,1);
+  }
+});
+
 test('a 20:31 gap closes only with four current published weather readings and a preserved failure',async t=>{
   const f=await fixture(t);
   await f.observe();

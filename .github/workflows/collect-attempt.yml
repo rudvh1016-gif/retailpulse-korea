@@ -122,8 +122,14 @@ permissions:
 
 jobs:
   collect:
-    # Separate only the one-shot T1/T2 retry from the original x64 pool.
-    runs-on: ${{ inputs.handoff_mode == 'realtime' && inputs.attempt == 2 && inputs.a4_max_attempts_per_request == '1' && github.event.repository.visibility == 'public' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    # On the shared public gateway, move only the first approved retry to
+    # another standard pool. Primary and any third attempt stay on x64.
+    runs-on: >-
+      ${{ github.event.repository.visibility == 'public' && inputs.attempt == 2 &&
+        ((inputs.handoff_mode == 'realtime' && inputs.a4_max_attempts_per_request == '1') ||
+         (inputs.handoff_mode == 'weather' && inputs.expected_issuance != '') ||
+         (inputs.handoff_mode == 'forecast' && inputs.expected_forecast_date != '')) &&
+        'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     timeout-minutes: ${{ inputs.timeout_minutes }}
     environment: production
     outputs:

@@ -30,7 +30,7 @@ jobs:
         with:
           node-version: 22.13.1
       - run: npm ci --ignore-scripts
-      - run: node --experimental-sqlite --import tsx --test tests/airport-transport.test.mjs tests/congestion-retry.test.mjs tests/airport-t2-forecast.test.mjs
+      - run: node --experimental-sqlite --import tsx --test tests/airport-transport.test.mjs tests/congestion-retry.test.mjs tests/airport-t2-forecast.test.mjs tests/operational-weather-recheck.test.mjs tests/collection-recovery.test.mjs
 
   verify:
     runs-on: ubuntu-latest

@@ -1,9 +1,33 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { airportFetch, connectTimeout } from '../scripts/airport-transport.ts';
-import { fetchOfficialJson, DATA_GO_KR_LOW_CALL_POLICY } from '../lib/source-adapters.ts';
+import { airportFetch, connectTimeout, weatherFetch, weatherConnectTimeout } from '../scripts/airport-transport.ts';
+import { fetchOfficialJson, DATA_GO_KR_LOW_CALL_POLICY, KMA_GRID_RETRY_POLICY } from '../lib/source-adapters.ts';
+import { collectWeatherForecasts } from '../lib/collector.ts';
 import { collectAirportFacilities } from '../lib/airport-facilities.ts';
 import { collectAirportMonthlyStats } from '../lib/airport-monthly-stats.ts';
+
+test('weather retry still spends one request per grid, with a scoped socket deadline below the grid deadline',async t=>{
+  const fallback=t.mock.method(globalThis,'fetch',async()=>new Response('',{status:403}));
+  const calls=[];
+  const transport=weatherFetch(async(input,init)=>{
+    calls.push(init);
+    throw new TypeError('unreachable',{cause:{code:'UND_ERR_CONNECT_TIMEOUT'}});
+  });
+  const result=await collectWeatherForecasts({KMA_SERVICE_KEY:'test',KMA_ATTEMPT_LIMIT:1,KMA_FETCH:transport},
+    new Date('2027-01-01T05:10:00Z'));
+  assert.equal(result.status,'ERROR');
+  assert.equal(result.providerRequests,4);
+  assert.equal(calls.length,4);
+  assert.equal(fallback.mock.callCount(),0);
+  assert.ok(weatherConnectTimeout>10_000 && weatherConnectTimeout<KMA_GRID_RETRY_POLICY.timeoutMs);
+  assert.ok(calls.every(call=>call.signal instanceof AbortSignal && typeof call.dispatcher?.dispatch==='function'));
+  const outside={signal:AbortSignal.timeout(500)};
+  for(const url of ['https://apis.data.go.kr/B551177/x','https://apis.data.go.kr/1360000/other',
+    'https://apis.data.go.kr.example.com/1360000/VilageFcstInfoService_2.0/getVilageFcst']){
+    await assert.rejects(transport(url,outside));
+    assert.equal(calls.at(-1),outside);
+  }
+});
 
 test('the facility and monthly clients also use the scoped transport and stop on an auth error',async t=>{
   const fallback=t.mock.method(globalThis,'fetch',async()=>new Response('',{status:403}));

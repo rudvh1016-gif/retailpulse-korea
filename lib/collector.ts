@@ -129,6 +129,7 @@ function a4DeclaredCount(value:unknown):number|null {
 
 export interface CollectorEnv {
   AIRPORT_FETCH?: typeof fetch;
+  KMA_FETCH?: typeof fetch;
   DB?: D1Database;
   A4_OVERFLOW_DB?: D1Database;
   DATA_GO_KR_SERVICE_KEY?: string;
@@ -1622,7 +1623,7 @@ export async function collectWeatherForecasts(
   let requestCount = 0;
   const countedFetch: typeof fetch = (input, init) => {
     requestCount += 1;
-    return fetch(input, init);
+    return (env.KMA_FETCH ?? fetch)(input, init);
   };
   const collectGrid = async (grid: (typeof grids)[number]) => {
     const url = buildDataGoKrUrl(

@@ -120,9 +120,13 @@ export async function recordExistingCompletion(db:D1Database,result:ProductionSo
       statements.push(memory.eventStatement({parts,kind:'RECOVERY_RESULT',runId:context.runId,at:context.completedAt,evidence:outcome.reason,verification:measured}));
     }
     await db.batch(statements);
-    if(prior?.failureClass==='PARTIAL_DATA' && result.source==='weather_recovery' && result.mode==='RECOVERY' &&
-      (result.status==='SUCCESS'||result.status==='SKIPPED_ALREADY_HEALTHY')) {
-      await recheckWeatherPublication(db,prior,measured,context.runId,options.fetchImpl);
+    const weatherRecovery=result.source==='weather_recovery' && result.mode==='RECOVERY';
+    if(prior && ((prior.failureClass==='PARTIAL_DATA' && weatherRecovery &&
+      (result.status==='SUCCESS'||result.status==='SKIPPED_ALREADY_HEALTHY')) ||
+      (prior.failureClass==='EXECUTION_ERROR' && result.status==='SUCCESS' &&
+       (weatherRecovery || (result.source==='weather' && context.attempt===2)) &&
+       Date.parse(String(measured.run?.started_at))>=Date.parse(context.startedAt)))) {
+      await recheckWeatherPublication(db,prior,measured,context.runId,options.fetchImpl,true);
     }
   }
   return {state:'PERSISTED',sourceCount:ids.length};
