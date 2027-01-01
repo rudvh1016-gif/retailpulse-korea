@@ -7,7 +7,7 @@ export const scopes = ['all', 'T1', 'T2'] as const;
 export type CloseScope = (typeof scopes)[number];
 export type Building = Exclude<CloseScope, 'all'>;
 type Count = number | null;
-export type Flights = { total: number; countries: Record<string, number> | null; east: Count; west: Count; zones?: Zones; unverifiedGates?: number };
+export type Flights = { total: number; routeCount?:number; countries: Record<string, number> | null; east: Count; west: Count; zones?: Zones; unverifiedGates?: number };
 export type Pair<T> = Record<Building, T | null>;
 export type CloseDay = {
   day: string;
@@ -44,7 +44,8 @@ export const longDate = (day: string) =>
   ')';
 // Use the same non-cancelled physical flights as the destination list.
 // T1 total includes the concourse, while gate comparisons cover the main building.
-export function scheduledDay(day:string,rows:readonly import('./airport-departure-map').MapFlight[],retrievedAt?:string|null):CloseDay|null {
+export type CurrentScan=import('./glance-week-comparison').GlanceWeekReference['selectedCardSnapshot'];
+export function scheduledDay(day:string,rows:readonly import('./airport-departure-map').MapFlight[],retrievedAt?:string|null,scan?:CurrentScan):CloseDay|null {
   if(!rows.length||!retrievedAt||!Number.isFinite(Date.parse(retrievedAt))||kstDayOf(retrievedAt)!==day)return null;
   function area():Flights{return {total:0,east:0,west:0,countries:{},zones:{routes:{}}}}
   const flights={T1:area(),T2:area()};
@@ -69,6 +70,19 @@ export function scheduledDay(day:string,rows:readonly import('./airport-departur
   }
   if(!flights.T1.total||!flights.T2.total)return null;
   for(const f of Object.values(flights))if(f.zones&&!Object.keys(f.zones.routes).length)delete f.zones;
+  // A newer full manifest can drop rows still present in the stored route list.
+  if(!excluded && scan?.provisional && scan.day===day && scan.retrievedAt===retrievedAt){
+    const {T1,T2,CONCOURSE,all}=scan.totals;
+    if([T1,T2,CONCOURSE,all].every(n=>Number.isSafeInteger(n)&&n>0)&&T1+T2+CONCOURSE===all){
+      for(const key of ['T1','T2'] as const){
+        const scheduled=key==='T1'?T1+CONCOURSE:T2;
+        if(scheduled!==flights[key].total){
+          flights[key].routeCount=flights[key].total;
+          flights[key].total=scheduled;
+        }
+      }
+    }
+  }
   return excluded?{day,retrievedAt,flights:null,assigned:{flights,excluded}}:{day,retrievedAt,flights};
 }
 

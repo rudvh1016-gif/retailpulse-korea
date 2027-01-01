@@ -530,7 +530,7 @@ test('an unavailable close identifies the reason, retries once after cache expir
     if(u.pathname.endsWith('/summary'))return r.fulfill({json:{...SUMMARY_FIXTURE,todayKst:"2026-12-25",serviceDateKst:"2026-12-25",generatedAt:"2026-12-25T11:50:00Z"}});
     if(u.pathname.endsWith('/airport-close')&&u.searchParams.get('basis')==='today'&&!u.searchParams.has('view')){
       reads++;
-      const days=['2026-12-25','2026-12-24','2026-12-18'].map((day,index)=>index||reads>2
+      const days=['2026-12-25','2026-12-24','2026-12-18'].map((day,index)=>index!==1||reads>2
         ?{day,flights:{T1:flight,T2:flight}}
         :{day,flights:null,issue:reads===1?'incomplete':'invalid',retrievedAt:'2026-12-24T13:16:00Z'});
       return r.fulfill({json:{day:days[0].day,days,waiting:false}});

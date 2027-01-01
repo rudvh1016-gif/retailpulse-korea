@@ -141,10 +141,10 @@ function useBrief(today: string, open: boolean) {
           if (signal.aborted) return;
           if (Date.now() >= clock.next || result.days.some((d, i) => d.day !== clock.keys[i]))
             throw Error('stale');
-          const complete = result.days.slice(1).every(settledCloseDay);
+          const complete = !result.days[0].issue && result.days.slice(1).every(settledCloseDay);
           // One quick recovery just after the 30s partial cache expires, then
           // return to the normal interval. Never poll when the tab is hidden.
-          const missing=!settledCloseDay(result.days[1]);
+          const missing=!!result.days[0].issue || !settledCloseDay(result.days[1]);
           const recheck=missing&&checkedOnce.current!==day;
           checkedOnce.current=missing?day:'';
           setData(result);
@@ -431,7 +431,7 @@ function Movement({n,prior}:{n:number;prior:number}){
   {display(n)}<small> ({rate})</small>
  </b>;
 }
-export function AirportClose({scope,today,prepared,flights,collected}:{flights?:Parameters<typeof scheduledDay>[1];collected?:string|null;scope:CloseScope;today:string;prepared?:CloseMonth}){
+export function AirportClose({scope,today,prepared,flights,collected,scan}:{scan?:import('../lib/airport-close').CurrentScan;flights?:Parameters<typeof scheduledDay>[1];collected?:string|null;scope:CloseScope;today:string;prepared?:CloseMonth}){
  const [view,setView]=useState<'closed'|'choose'|'summary'|'report'|'passengers'>('closed');
  const [period,setPeriod]=useState('day');
  const [tab,setTab]=useState(scope);
@@ -462,7 +462,7 @@ export function AirportClose({scope,today,prepared,flights,collected}:{flights?:
  const open=view!=='closed',report=view==='report',passengers=view==='passengers',daily=period==='day',reading=report||passengers||view==='summary';
  const day=today,yesterday=shiftKstDay(today,-1),current=today.slice(0,7),last=previousFlightMonth(current);
  const {data,pax,failed,paxFailed,reload,retryHours}=useBrief(today,reading&&daily);
- const currentFlights=useMemo(()=>flights?scheduledDay(today,flights,collected):null,[today,flights,collected]);
+ const currentFlights=useMemo(()=>flights?scheduledDay(today,flights,collected,scan):null,[today,flights,collected,scan]);
  const dayLabel=shortDate(today).replace('/0','/'),priorLabel=shortDate(yesterday).replace('/0','/');
  const ready=data&&!data.waiting&&data.days.length===3?{...data,days:data.days.map((row,i)=>{
   const d=i===0&&currentFlights?currentFlights:row;
@@ -470,9 +470,9 @@ export function AirportClose({scope,today,prepared,flights,collected}:{flights?:
  const excluded=ready?.days.slice(0,2).flatMap(d=>d.assigned?[shortDate(d.day)+' 미배정 '+count(d.assigned.excluded)+'편 제외']:[]).join(' · ');
  const route=ready&&!gateExclusion(ready.days,scope)?topRoute(ready.days,scope):null;
  const home=ready?flightLines(ready,scope):null;
- const emptyDay=ready&&!ready.days[0].flights?ready.days[0]:null;
+ const emptyDay=ready?.days.slice(0,2).find(d=>!d.flights);
  const lastRead=lastCollection(emptyDay?.retrievedAt);
- const dailyIssue=failed?'전일 비교를 불러오지 못했어요':unavailable(emptyDay??undefined);
+ const dailyIssue=failed?'전일 비교를 불러오지 못했어요':emptyDay?.day===yesterday&&!emptyDay.issue?'전일 마감 확인 중':unavailable(emptyDay);
  const [chosen,select]=useState<{today:string;value?:Period}>();
  const custom=chosen?.today===today&&reading&&period==='integration'?chosen.value:undefined;
  const month=useMonths(today,reading&&!daily?period:null,prepared,custom);
@@ -507,11 +507,15 @@ export function AirportClose({scope,today,prepared,flights,collected}:{flights?:
  const reference=custom?custom.start+'~'+custom.before+' 대비':integration?before+' 대비':daily?priorLabel+' 대비':monthLabel(today,previousFlightMonth(period))+' 대비';
  const omitted=daily&&ready?gateExclusion(ready.days,scopeTab):
   integration&&month.review?.unverifiedGates?'두 기간 탑승구 미확인\u00a0'+count(month.review.unverifiedGates)+'편':'';
- const scopeNote='중앙은 양쪽에 포함'+(scopeTab==='T2'?'':' · T1 구역은 본관 기준')+(omitted?' · '+omitted+' 구역 비교에서만 제외':'');
+ const routeCount=daily&&currentFlights?.flights?(['T1','T2'] as const).reduce((sum,k)=>{
+  const f=currentFlights.flights?.[k];
+  return sum+(scopeTab==='all'||scopeTab===k?f?.routeCount??f?.total??0:0);
+ },0):0;
+ const scopeNote=(routeCount&&stats&&routeCount!==stats.current?'오늘 구역·노선은 수집 목록 '+count(routeCount)+'편 기준 · ':'')+'중앙은 양쪽에 포함'+(scopeTab==='T2'?'':' · T1 구역은 본관 기준')+(omitted?' · '+omitted+' 구역 비교에서만 제외':'');
  const caption=integration?'T2 대한항공·아시아나 통합 변화':daily?longDate(day)+' 예정':periodTitle+' · 일평균';
  const detail=stats&&report?reportDetail(stats):null;
  const lines=stats&&detail?closeText(stats,caption+' · '+(integration?afterName+' '+(custom?custom.launch+'~'+custom.end:after)+' 일평균':label(tab))+' · '+reference,!daily,detail,scopeNote):[];
- const missing=metrics.length?(metrics[0].delta===null?'비교일 출발편 확인 중':metrics.length<3?'구역별 배정 확인 중':'목적지별 증감 확인 중'):daily&&ready?dailyIssue:'출발편 집계 확인 중';
+ const missing=metrics.length?(metrics[0].delta===null?(emptyDay?.issue?dailyIssue:'비교일 출발편 확인 중'):metrics.length<3?'구역별 배정 확인 중':'목적지별 증감 확인 중'):daily&&ready?dailyIssue:'출발편 집계 확인 중';
  if(report&&!stats&&canReport){
   lines.push(caption+' · '+label(scopeTab)+' · '+reference,
    ...metrics.map(r=>[r.name,units(r.now),r.label,r.rate==='—'?'':'('+r.rate+')'].filter(Boolean).join('\u00a0')),missing);
@@ -554,7 +558,7 @@ export function AirportClose({scope,today,prepared,flights,collected}:{flights?:
  return <>
   <button ref={card} type="button" className="ac-notice" aria-haspopup="dialog" onClick={()=>{if(!open){t2Seen.current.clear();trackFeature('airport_close','open');setTab(scope);setView('choose')}}}>
    <span className="ac-first"><span className="inktitle"><InkStar/>공항 마감 리포트</span><span className="ac-action">전일 · 월별</span></span>
-   <span className="ac-summary" key={scope}>{route?<RouteLead route={route}/>:home?.result.now!=null?<Lead home={home}/>:data?.waiting?'전일 비교는 오전 3시에 열려요':ready||failed?dailyIssue:'전일 마감 확인 중'}</span>
+   <span className="ac-summary" key={scope}>{route?<RouteLead route={route}/>:emptyDay?.issue?dailyIssue:home?.result.now!=null?<Lead home={home}/>:data?.waiting?'전일 비교는 오전 3시에 열려요':ready||failed?dailyIssue:'전일 비교 확인 중'}</span>
    <span className="ac-meta"><span>{dayLabel} 예정 · {label(scope)} · {priorLabel} 대비</span>{home?.result.now!=null?<span className="ac-move">{excluded?'배정 확인':'총'} {count(home.result.now)}편</span>:lastRead&&<span className="ac-move">{lastRead}</span>}</span>
    <span className="ac-explore">노선별 증감과 시간대별 여객 보기<GlanceIcon name="right" size={16}/></span>
   </button>

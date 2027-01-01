@@ -651,6 +651,11 @@ test('당일 비교는 동일한 실제 운항편을 한 번만 세고 결항과
  assert.equal(actual?.flights?.T1?.total,2);
  assert.equal(actual?.flights?.T2?.total,1);
  assert.equal(actual?.flights?.T2?.countries?.JP,1);
+ const scan={day:date,retrievedAt:stamp,provisional:true as const,totals:{all:4,T1:2,T2:1,CONCOURSE:1}};
+ const reconciled=scheduledDay(date,live,stamp,scan);
+ assert.equal(reconciled?.flights?.T1?.total,3);
+ assert.equal(reconciled?.flights?.T1?.routeCount,2);
+ assert.equal(scheduledDay(date,live,stamp,{...scan,day:'2026-12-31'})?.flights?.T1?.total,2);
  assert.equal(scheduledDay(date,live,'2026-12-31T01:00:00Z'),null);
  assert.equal(scheduledDay(date,[],stamp),null);
 });
