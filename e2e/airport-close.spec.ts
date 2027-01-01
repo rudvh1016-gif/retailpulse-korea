@@ -248,13 +248,18 @@ test('yesterday MTD and T2 integration share the report without leaking scope or
  await expect(tiny).toHaveCount(2);
  for(const width of [320,390]){
   await page.setViewportSize({width,height:680});
-  expect(await tiny.evaluateAll(nodes=>nodes.every(node=>{
+  await page.evaluate(()=>document.fonts.ready);
+  await expect.poll(()=>tiny.evaluateAll(nodes=>nodes.map(node=>{
+   const cell=node.closest('td')!.getBoundingClientRect();
    const range=document.createRange();
-   range.selectNodeContents(node);
-   const text=range.getBoundingClientRect(), cell=node.closest('td')!.getBoundingClientRect();
-   return text.left>=cell.left-1 && text.right<=cell.right+1 &&
-    text.height<parseFloat(getComputedStyle(node).fontSize)*1.6 && node.textContent?.includes('%');
-  }))).toBe(true);
+   range.selectNodeContents(node.firstChild!);
+   const value=range.getBoundingClientRect();
+   range.selectNodeContents(node.querySelector('small')!);
+   const rate=range.getBoundingClientRect();
+   const inline=value.left>=cell.left-1 && rate.right<=cell.right+1 &&
+    rate.left>=value.right-1 && Math.abs(value.bottom-rate.bottom)<4;
+   return inline ? 'inline' : {value,rate,cell};
+  }))).toEqual(['inline','inline']);
  }
  await page.setViewportSize({width:320,height:680});
  await expect(dialog.locator('.kr-compare-dates')).toContainText('12/17~12/21');

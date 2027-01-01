@@ -204,7 +204,8 @@ dialog.kr-modal::backdrop{background:#10203b66}
 .kr-modal .kr-hour-report .kr-highlights span{display:flex;flex-wrap:wrap;gap:0 3px}
 .kr-modal .kr-hour-report .kr-highlights b{white-space:nowrap}
 @media(max-width:359px){
- .kr-modal .kr-month-routes{padding-inline:9px}
+ .kr-modal .kr-month-routes{padding-inline:8px}
+ .kr-modal .kr-month-routes td b{letter-spacing:-.05em;gap:1px}
  .kr-modal .kr-month-routes td,.kr-modal .kr-month-routes th{font-size:12px}
  .kr-modal .kr-month-routes td small{font-size:11px}
  .kr-modal .kr-hour-report>button{font-size:15px}
