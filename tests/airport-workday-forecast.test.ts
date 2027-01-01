@@ -46,12 +46,12 @@ test('requires a verified per-terminal retrieval within 30 hours, never a retain
 });
 const row=(terminal:'T1'|'T2',observedAt:string,extra:Partial<QueueHeatReading>={}):QueueHeatReading=>({terminal,zone:terminal==='T1'?'DG2_W':'DG1_A',waitTimeMinutes:5,observedAt,freshness:'LIVE',...extra});
 test('home fallback shows latest stale provider time only, no false clock for missing, invalid or failed',()=>{
- const at='2026-11-23T11:49:59+09:00';
+ const at='2026-11-23T12:03:59+09:00';
  const rows=[row('T1',at),row('T1','2026-11-23T09:05:00+09:00'),row('T2','2026-11-23T12:11:00+09:00')];
  assert.deepEqual(homeCheckpointFallback('T1',rows,Date.parse(now)),{observedAt:at});
  assert.deepEqual(homeCheckpointFallback('T2',rows,Date.parse(now)),{observedAt:null});
  assert.deepEqual(homeCheckpointFallback('T2',[row('T2','bad'),row('T2','2026-11-23')],Date.parse(now)),{observedAt:null});
  assert.deepEqual(homeCheckpointFallback('T2',[row('T2',at,{collectionStatus:'FAILED'})],Date.parse(now)),{observedAt:null});
- assert.equal(homeCheckpointFallback('T1',[...rows,row('T1','2026-11-23T11:50:00+09:00')],Date.parse(now)),null);
+ assert.equal(homeCheckpointFallback('T1',[...rows,row('T1','2026-11-23T12:04:00+09:00')],Date.parse(now)),null);
  assert.deepEqual(CHECKPOINT_OFFICIAL_WAIT_URLS,{T1:'https://www.airport.kr/ap_ko/6651/subview.do',T2:'https://business.airport.kr/ap_ko/6652/subview.do'});
 });
