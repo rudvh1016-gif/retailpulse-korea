@@ -198,7 +198,7 @@ jobs:
           node-version: 22.13.1
           cache: npm
       - run: npm ci --ignore-scripts
-      - name: Refresh official duty-free exchange snapshots
+      - name: Check the stored duty-free reference and collect the bank publication when due
         run: node --import tsx scripts/collect-duty-free-exchange.ts
         env:
           ENABLE_PRODUCTION_COLLECTOR: 'true'

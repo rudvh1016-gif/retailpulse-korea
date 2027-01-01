@@ -1,14 +1,21 @@
 /** Public rate evidence and client-safe validation; provider reads live only in the collector. */
 export const dutyFreeSources = {
+  koreaexim: 'https://www.koreaexim.go.kr/wg/HPHKWG057M01',
   shilla: 'https://www.shilladfs.com/estore/kr/ko/',
   shinsegae: 'https://www.ssgdfs.com/kr/main/initMain/',
 } as const;
 export type DutyFreeVendor = keyof typeof dutyFreeSources;
-export const activeDutyFreeVendors = ['shilla'] as const;
+export const activeDutyFreeVendors = ['koreaexim'] as const;
+// The archived shop reader is for historical replay only. It cannot enter the live cache.
+export const archivedShopVendors = ['shilla'] as const;
+function snapshotVendors(snapshot:DutyFreeExchangeSnapshot) {
+  return snapshot.collectionMode==='ARCHIVED' ? archivedShopVendors : activeDutyFreeVendors;
+}
 export type DutyFreeObservation = {
   vendor: DutyFreeVendor; serviceDateKst: string; currency: 'USD'; krwPerUnit: number;
-  verifiedAt: string; sourceUrl: string; verified: boolean; scope: 'INTERNET_SHOP';
-  dateEvidence?: 'CURRENT_WIDGET' | 'EXPLICIT_SOURCE_DATE';
+  verifiedAt: string; sourceUrl: string; verified: boolean; scope: 'INTERNET_SHOP' | 'DUTY_FREE_REFERENCE';
+  dateEvidence?: 'CURRENT_WIDGET' | 'EXPLICIT_SOURCE_DATE' | 'PREVIOUS_PUBLICATION';
+  publicationDateKst?: string;
 };
 export const DUTY_FREE_CURRENT_MAX_AGE_MS = 24 * 3_600_000;
 export type DutyFreeAttemptStatus = 'SUCCESS' | 'ERROR' | 'BLOCKED' | 'RUNNING' | 'NEVER';
@@ -19,7 +26,7 @@ export type DutyFreeSourceSnapshot = {
   errorCode: string | null; nextAttemptAt: string | null;
 };
 export type DutyFreeExchangeSnapshot = {
-  mode: 'duty-free-exchange'; collectionMode: 'AUTOMATED';
+  mode: 'duty-free-exchange'; collectionMode: 'AUTOMATED' | 'ARCHIVED';
   generatedAt: string; todayKst: string; sources: DutyFreeSourceSnapshot[];
 };
 export function kstExchangeDate(nowMs: number): string | null {
@@ -40,10 +47,19 @@ export function verifiedDutyFreeObservation(input: unknown, nowMs: number): Duty
   if(!input||typeof input!=='object'||!Number.isFinite(nowMs))return null;
   const row=input as DutyFreeObservation,at=Date.parse(row.verifiedAt);
   if(!Object.hasOwn(dutyFreeSources,row.vendor)||row.sourceUrl!==dutyFreeSources[row.vendor]
-    ||row.verified!==true||row.scope!=='INTERNET_SHOP'||row.currency!=='USD'
+    ||row.verified!==true||row.currency!=='USD'
     ||!Number.isFinite(row.krwPerUnit)||row.krwPerUnit<=0||!Number.isFinite(at)||at>nowMs
     ||!shiftExchangeDate(row.serviceDateKst,0))return null;
   const checkedDay=kstExchangeDate(at)!;
+  if(row.vendor==='koreaexim'){
+    const published=row.publicationDateKst;
+    if(row.scope!=='DUTY_FREE_REFERENCE'||row.dateEvidence!=='PREVIOUS_PUBLICATION'
+      ||row.serviceDateKst!==checkedDay||!published||!shiftExchangeDate(published,0)
+      ||published>=row.serviceDateKst||published<shiftExchangeDate(row.serviceDateKst,-10)!
+      ||Number(row.krwPerUnit.toFixed(2))!==row.krwPerUnit)return null;
+    return row;
+  }
+  if(row.scope!=='INTERNET_SHOP'||row.dateEvidence==='PREVIOUS_PUBLICATION'||row.publicationDateKst!==undefined)return null;
   if(row.serviceDateKst!==checkedDay) {
     if(row.dateEvidence!=='EXPLICIT_SOURCE_DATE'||row.serviceDateKst>shiftExchangeDate(checkedDay,1)!)return null;
   }
@@ -53,7 +69,7 @@ export function dutyFreeDatedPresentation(snapshot: DutyFreeExchangeSnapshot|nul
   const today=kstExchangeDate(nowMs);
   if(!snapshot||!today)return [];
   const earliest=shiftExchangeDate(today,-1)!,latest=shiftExchangeDate(today,1)!;
-  return activeDutyFreeVendors.flatMap(vendor=>{
+  return snapshotVendors(snapshot).flatMap(vendor=>{
     const source=snapshot.sources.find(value=>value.vendor===vendor);
     if(!source)return [];
     const byDate=new Map<string,DutyFreeObservation>();
@@ -72,7 +88,7 @@ export function dutyFreeDatedPresentation(snapshot: DutyFreeExchangeSnapshot|nul
 export function dutyFreePresentation(snapshot:DutyFreeExchangeSnapshot|null,nowMs:number,selectedDate?:string|null) {
   const today=kstExchangeDate(nowMs);
   if(!snapshot||!today||(selectedDate&&selectedDate!==today))return [];
-  return activeDutyFreeVendors.flatMap(vendor=>{
+  return snapshotVendors(snapshot).flatMap(vendor=>{
     const source=snapshot.sources.find(row=>row.vendor===vendor);
     const observation=verifiedDutyFreeObservation(source?.observation,nowMs);
     if(!source||!observation||observation.vendor!==vendor)return [];
@@ -92,12 +108,12 @@ export function currentDutyFreeExchange(records:readonly unknown[],nowMs:number,
   }
   return (Object.keys(dutyFreeSources) as DutyFreeVendor[]).flatMap(vendor=>byVendor.has(vendor)?[byVendor.get(vendor)!]:[]);
 }
-export const DUTY_FREE_CACHE_KEY='koretail:duty-free:verified-days:v1';
+export const DUTY_FREE_CACHE_KEY='koretail:duty-free:exim-days:v2';
 /** Keep at most yesterday/today/tomorrow, without rewriting dates or verification clocks. */
 export function mergeDutyFreeSnapshot(previous:DutyFreeExchangeSnapshot|null,next:DutyFreeExchangeSnapshot,nowMs:number):DutyFreeExchangeSnapshot {
   const older=dutyFreeDatedPresentation(previous,nowMs);
   const newer=dutyFreeDatedPresentation(next,nowMs);
-  const sources=next.sources.filter(source=>activeDutyFreeVendors.some(vendor=>vendor===source.vendor)).map(source=>{
+  const sources=next.sources.filter(source=>snapshotVendors(next).some(vendor=>vendor===source.vendor)).map(source=>{
     const byDate=new Map<string,DutyFreeObservation>();
     for(const row of [...older,...newer].filter(row=>row.vendor===source.vendor)) {
       const existing=byDate.get(row.serviceDateKst);
@@ -114,9 +130,8 @@ export function validDutyFreeSnapshot(input:unknown):input is DutyFreeExchangeSn
   if(!input||typeof input!=='object')return false;
   const row=input as DutyFreeExchangeSnapshot;
   return row.mode==='duty-free-exchange'&&row.collectionMode==='AUTOMATED'&&Array.isArray(row.sources)
-    &&row.sources.length>=1&&row.sources.length<=Object.keys(dutyFreeSources).length
-    &&new Set(row.sources.map(source=>source?.vendor)).size===row.sources.length
-    &&row.sources.every(source=>source&&Object.hasOwn(dutyFreeSources,source.vendor)
+    &&row.sources.length===1
+    &&row.sources.every(source=>source&&source.vendor==='koreaexim'
       &&(!source.observations||(Array.isArray(source.observations)&&source.observations.length<=3)));
 }
 /** Stored API only: all fast paths share twelve reads per mounted KST day. Never fetches a provider. */
@@ -132,7 +147,7 @@ export function dutyFreeReadDelay(nowMs:number,hasToday:boolean,failures:number,
 /** A separate read-only witness: execution success / cooldown skip is not data freshness. */
 export function dutyFreeCoverage(snapshot: DutyFreeExchangeSnapshot, nowMs: number) {
   const rows=dutyFreeDatedPresentation(snapshot,nowMs);
-  return activeDutyFreeVendors.map(vendor=>{
+  return snapshotVendors(snapshot).map(vendor=>{
     const source=snapshot.sources.find(row=>row.vendor===vendor);
     const observation=rows.filter(row=>row.vendor===vendor&&row.serviceDateKst<=kstExchangeDate(nowMs)!).at(-1);
     return {vendor,todayKst:kstExchangeDate(nowMs),state:observation?.current?'CURRENT':observation?'LAST_GOOD':'MISSING',

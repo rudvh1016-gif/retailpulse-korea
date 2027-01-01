@@ -574,6 +574,13 @@ approvedCanonicalPatches['app/live-signals.tsx'].unshift(
   ["    <p className=\"airport-month-readout\" aria-live=\"polite\">\n      <button type=\"button\" aria-label={{ko:'이전 날짜',en:'Previous day',zh:'前一天',ja:'前日'}[lang]} disabled={shown===0} onClick={()=>{setActive(days[shown-1].date);}}>‹</button>\n      <span>{shortDay(shownDay.date)}</span>","    <p className=\"airport-month-readout\" aria-live=\"polite\">\n      <button type=\"button\" aria-label={{ko:'이전 날짜',en:'Previous day',zh:'前一天',ja:'前日'}[lang]} disabled={shown===0} onClick={()=>{setActive(days[shown-1].date);scroller.current?.querySelectorAll('button')[shown-1]?.scrollIntoView({block:'nearest',inline:'nearest'});}}>‹</button>\n      <span>{shortDay(shownDay.date)}</span>"],
   ["      <small>{mtdCopy.cumulative[lang]} {cumulative[shown] === null ? airportTodayText.unavailable[lang] : `${Math.round(cumulative[shown]!).toLocaleString(numberLocale)}${unit}`}</small>\n      <button type=\"button\" aria-label={{ko:'다음 날짜',en:'Next day',zh:'后一天',ja:'翌日'}[lang]} disabled={shown===days.length-1} onClick={()=>{setActive(days[shown+1].date);}}>›</button>\n    </p>","      <small>{mtdCopy.cumulative[lang]} {cumulative[shown] === null ? airportTodayText.unavailable[lang] : `${Math.round(cumulative[shown]!).toLocaleString(numberLocale)}${unit}`}</small>\n      <button type=\"button\" aria-label={{ko:'다음 날짜',en:'Next day',zh:'后一天',ja:'翌日'}[lang]} disabled={shown===days.length-1} onClick={()=>{setActive(days[shown+1].date);scroller.current?.querySelectorAll('button')[shown+1]?.scrollIntoView({block:'nearest',inline:'nearest'});}}>›</button>\n    </p>"],
 );
+// Only the translated exchange source descriptions change. Preserve all previous SEO hashes.
+approvedCanonicalPatches["app/seo-config.ts"].unshift(
+  ["한국수출입은행 자료로 계산한 참고용 면세환율을 확인하세요.","신라 인터넷 면세환율을 확인하세요."],
+  ["passenger trends by destination, indicative duty-free rates based on Export-Import Bank of Korea data and duty-free allowances.","passenger trends by destination, exchange rates and duty-free allowances."],
+  ["查看仁川机场T1主楼、卫星厅和T2的出发航班、目的地、出境区等候时间及根据韩国进出口银行数据计算的免税参考汇率。","一览仁川机场T1主楼、卫星厅和T2的出发航班、目的地及官方出境区等候。"],
+  ["仁川空港のT1本館・搭乗棟・T2の出発便、目的地、出国場の待ち時間と、韓国輸出入銀行のデータから算出した免税参考レートを確認できます。","仁川空港のT1本館・搭乗棟・T2の出発便、目的地と公式出国場の待ち時間を一覧で確認できます。"],
+);
 function protectedUiBytes(file){
  const bytes=readFileSync(file);if(!approvedCanonicalPatches[file])return bytes;
  let source=bytes.toString('utf8');

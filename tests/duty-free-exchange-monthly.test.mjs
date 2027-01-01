@@ -12,8 +12,9 @@ function fixture(t){
  const sql=new DatabaseSync(':memory:');t.after(()=>sql.close());
  sql.exec(readFileSync(new URL('../drizzle/0022_duty_free_exchange.sql',import.meta.url),'utf8'));
  sql.exec(readFileSync(new URL('../drizzle/0024_duty_free_exchange_daily.sql',import.meta.url),'utf8'));
+ sql.exec(readFileSync(new URL('../drizzle/0039_duty_free_exim.sql',import.meta.url),'utf8'));
  const db={prepare(text){return {bind(...args){return {async all(){return {success:true,results:sql.prepare(text).all(...args)};}};}};}};
- const insert=(date,rate,vendor='shilla',url=dutyFreeSources.shilla)=>sql.prepare(`INSERT INTO duty_free_exchange_daily VALUES (?,?,'USD',?,'2026-10-21T00:00:00Z',?,'INTERNET_SHOP','CURRENT_WIDGET','hash')`).run(vendor,date,rate,url);
+ const insert=(date,rate,vendor='shilla',url=dutyFreeSources.shilla)=>sql.prepare(`INSERT INTO duty_free_exchange_daily VALUES (?,?,'USD',?,?,?,'INTERNET_SHOP','CURRENT_WIDGET','hash')`).run(vendor,date,rate,`${date}T00:00:00Z`,url);
  return {sql,db,insert};
 }
 test('six KST calendar months include current partial month across year and UTC boundary',()=>{
@@ -40,7 +41,8 @@ test('empty storage is six genuine gaps, storage failure is not empty history',a
 test('monthly aggregate uses PK vendor/date range not full scan and no writes',t=>{
  const {sql}=fixture(t);const plan=sql.prepare(`EXPLAIN QUERY PLAN ${DUTY_FREE_MONTHLY_SQL}`).all('2026-05-01','2026-10-21',dutyFreeSources.shilla);
  assert.ok(plan.some(row=>/SEARCH duty_free_exchange_daily USING INDEX .*vendor=\? AND service_date_kst>\? AND service_date_kst<\?/.test(row.detail)));
- assert.ok(!plan.some(row=>/SCAN duty_free_exchange_daily/.test(row.detail)));
+ assert.ok(plan.some(row=>/SEARCH duty_free_exim_daily USING INDEX .*service_date_kst>\? AND service_date_kst<\?/.test(row.detail)));
+ assert.ok(!plan.some(row=>/SCAN duty_free_(?:exchange|exim)_daily/.test(row.detail)));
 });
 test('monthly cache bounded to midnight, normalized path and safe methods only',()=>{
  assert.equal(dutyFreeMonthlyCacheControl(now.getTime()),'public, max-age=300, s-maxage=3600');
@@ -111,4 +113,59 @@ test('archive cannot mask storage failure or validate unsafe provenance',async t
  assert.equal(validDutyFreeMonthly(mismatch),false);
  const duplicate=structuredClone(result);duplicate.archive.skippedLiveDates.push(duplicate.archive.used[0].observedDateKst);
  assert.equal(validDutyFreeMonthly(duplicate),false);
+});
+test('bank > Shilla > archive uses unique service dates and reports source counts for monthly means',async t=>{
+ const {db,sql,insert}=fixture(t);
+ insert('2026-10-14',9999);insert('2026-10-21',1400.31);
+ const bank=sql.prepare('INSERT INTO duty_free_exim_daily(service_date_kst,publication_date_kst,krw_per_unit,first_verified_at) VALUES (?,?,?,?)');
+ bank.run('2026-10-14','2026-10-13',1300.25,'2026-10-14T00:00:00Z');
+ bank.run('2026-10-22','2026-10-21',8888,'2026-10-22T00:00:00Z');
+ const data=await readDutyFreeMonthly(db,now);
+ assert.equal(validDutyFreeMonthly(data),true);assert.equal(data.vendor,'mixed');assert.equal(data.scope,'MIXED');assert.equal(data.sourceUrl,null);
+ assert.deepEqual(data.archive.skippedLiveDates,['2026-10-14']);assert.equal(data.archive.used.length,23);
+ const archived=data.archive.used.find(row=>row.observedDateKst.startsWith('2026-10'));
+ assert.equal(data.months[5].observedDays,3);assert.equal(data.months[5].averageKrwPerUsd,(1300.25+1400.31+archived.krwPerUsd)/3);
+ assert.deepEqual(data.months[5].sourceDays,{shilla:2,koreaexim:1});
+ assert.deepEqual(data.months[0].sourceDays,{shilla:8,koreaexim:0});
+ for(const change of [
+  d=>{d.sourceUrl=dutyFreeSources.shilla;},d=>{delete d.months[5].sourceDays;},
+  d=>{d.months[5].sourceDays.koreaexim=3;},d=>{d.months[5].sourceDays={shilla:0,koreaexim:3};},
+  d=>{d.months[5].sourceDays={shilla:-1,koreaexim:4};},d=>{d.months[5].sourceDays={shilla:1.5,koreaexim:1.5};},
+  d=>{d.months[5].sourceDays={shilla:3,koreaexim:0};}
+ ]){const bad=structuredClone(data);change(bad);assert.equal(validDutyFreeMonthly(bad),false,String(change));}
+ assert.deepEqual(await readDutyFreeMonthly(db,now),data);
+});
+test('bank-only monthly history excludes out-of-range dates and verifies publication evidence',async t=>{
+ const {db,sql}=fixture(t);
+ const bank=sql.prepare('INSERT INTO duty_free_exim_daily(service_date_kst,publication_date_kst,krw_per_unit,first_verified_at) VALUES (?,?,?,?)');
+ bank.run('2027-01-01','2026-12-31',1300.15,'2026-12-31T15:00:00Z');
+ bank.run('2026-07-31','2026-07-30',9999,'2026-07-31T00:00:00Z');
+ const at=new Date('2027-01-01T00:00:00Z'),data=await readDutyFreeMonthly(db,at,[]);
+ assert.equal(validDutyFreeMonthly(data),true);assert.equal(data.vendor,'koreaexim');assert.equal(data.scope,'DUTY_FREE_REFERENCE');
+ assert.equal(data.sourceUrl,dutyFreeSources.koreaexim);assert.deepEqual(data.months.map(row=>row.observedDays),[0,0,0,0,0,1]);
+ assert.deepEqual(data.months[5].sourceDays,{koreaexim:1,shilla:0});assert.equal(data.months[5].averageKrwPerUsd,1300.15);
+ await assert.rejects(()=>readDutyFreeMonthly({prepare(){return {bind(){return {all:async()=>({success:true,results:[{
+   date:'2027-01-01',vendor:'koreaexim',publicationDateKst:'2027-01-01',rate:1301,verifiedAt:'2027-01-01T00:00:00Z',evidence:'PREVIOUS_PUBLICATION'
+ }]})};}};}},at,[]),/INVALID_OBSERVATION/);
+});
+test('monthly history rejects a current-widget observation verified on a different KST date',async t=>{
+ const {db,sql,insert}=fixture(t);insert('2026-10-01',1310.25);
+ sql.exec("UPDATE duty_free_exchange_daily SET first_verified_at='2026-10-02T00:00:00Z'");
+ await assert.rejects(()=>readDutyFreeMonthly(db,now,[]),/INVALID_OBSERVATION/);
+});
+test('a full 184-day range does not truncate the last service day when both sources overlap',async t=>{
+ const {db,sql,insert}=fixture(t);
+ const bank=sql.prepare('INSERT INTO duty_free_exim_daily(service_date_kst,publication_date_kst,krw_per_unit,first_verified_at) VALUES (?,?,?,?)');
+ const day=i=>new Date(Date.UTC(2026,6,1+i)).toISOString().slice(0,10);
+ for(let i=0;i<184;i++){
+  if(i!==183)insert(day(i),1300);
+  if(i!==0)bank.run(day(i),day(i-1),1400,day(i)+'T00:00:00Z');
+ }
+ const at=new Date('2026-12-31T04:00:00Z'),data=await readDutyFreeMonthly(db,at,[]);
+ assert.equal(validDutyFreeMonthly(data),true);
+ assert.deepEqual(data.months.map(row=>row.observedDays),[31,31,30,31,30,31]);
+ assert.deepEqual(data.months[0].sourceDays,{shilla:1,koreaexim:30});
+ assert.equal(data.months[0].averageKrwPerUsd,(1300+1400*30)/31);
+ assert.deepEqual(data.months[5].sourceDays,{shilla:0,koreaexim:31});
+ assert.equal(data.months[5].averageKrwPerUsd,1400);
 });

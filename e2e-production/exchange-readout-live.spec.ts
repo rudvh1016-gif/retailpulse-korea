@@ -1,5 +1,5 @@
 import {test,expect,type Page,type TestInfo} from '@playwright/test';
-import {dutyFreeDatedPresentation,kstExchangeDate,validDutyFreeSnapshot} from '../lib/duty-free-exchange';
+import {dutyFreeDatedPresentation,dutyFreeSources,kstExchangeDate,validDutyFreeSnapshot} from '../lib/duty-free-exchange';
 import {expectedExchangeTime,initialExchangeQuote} from './exchange-evidence';
 import {validDutyFreeRecent,type DutyFreeRecent} from '../lib/duty-free-recent';
 
@@ -10,6 +10,8 @@ async function openPanel(page:Page){
  const received=await response,snapshot=await received.json().catch(()=>null);
  const panel=page.getByTestId('airport-duty-free-exchange');await panel.locator('.duty-free-rate-sources>summary').click();
  await expect(panel.locator('[data-rate-day="today"]')).toBeVisible();
+ await expect(panel.locator('.duty-free-origin a')).toHaveAttribute('href',dutyFreeSources.koreaexim);
+ await expect(panel.locator('.duty-free-origin')).toContainText('실제 결제 금액은 매장에 따라 다를 수 있습니다.');
  // Previous verified evidence has its own dated line when today's quote is absent.
  // It must never appear in the current-day field or as an undated amount.
  const now=Date.now(),today=kstExchangeDate(now)!;
@@ -86,6 +88,8 @@ test('live exchange summary shows only genuine today evidence',async({page},info
    const expected=expectedExchangeTime({day:current.serviceDateKst,amount,verifiedAt:current.verifiedAt},initial,{
     age:await received.headerValue('age'),date:await received.headerValue('date'),
    });
+   expect(current.vendor).toBe('koreaexim');
+   await expect(today.locator('.duty-free-publication time')).toHaveAttribute('datetime',current.publicationDateKst!);
    const checked=today.locator('.duty-free-day-basis time');
    await expect(checked).toBeVisible();
    await expect(checked).toHaveAttribute('datetime',expected);

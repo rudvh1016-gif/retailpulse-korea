@@ -1,3 +1,4 @@
+import {collectDutyFreeExim} from '../scripts/duty-free-reference.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFileSync} from 'node:fs';
@@ -123,7 +124,7 @@ test('406 has one request, no retry or workaround, 24-hour guard, and preserves 
  clock+=3_600_000;await collectDutyFreeExchange(db,options);assert.equal(calls,1);
 });
 
-test('retired Shinsegae records are preserved while collection, API and presentation use only Shilla',async t=>{
+test('historical replay keeps retired Shinsegae records separate from previous Shilla observations',async t=>{
  const {db,sql}=localDb(t);
  await claimDutyFreeAttempt(db,'shinsegae',new Date(now),'historical');
  await saveDutyFreeSuccess(db,observation('shinsegae',now,1344.5),'historical');
@@ -189,32 +190,20 @@ for(const [clock,expectedCache] of [[now,'public, max-age=60, s-maxage=300'],[Da
  const compiled=await build({stdin:{contents:`import { GET } from "./app/api/live/duty-free-exchange/route.ts"; const clock=${clock}; globalThis.Date=class extends Date {constructor(...args){super(...(args.length?args:[clock]));} static now(){return clock;}}; export default {fetch:GET};`,resolveDir:fileURLToPath(new URL('../',import.meta.url)),loader:'ts'},bundle:true,write:false,format:'esm',platform:'browser',external:['cloudflare:workers']});
  const mf=new Miniflare({modules:true,script:compiled.outputFiles[0].text,compatibilityDate:'2026-05-22',d1Databases:['DB']});t.after(()=>mf.dispose());
  const db=await mf.getD1Database('DB');
- for(const sql of readFileSync(new URL('../drizzle/0022_duty_free_exchange.sql',import.meta.url),'utf8').split('--> statement-breakpoint'))if(sql.trim())await db.prepare(sql).run();
- for(const sql of readFileSync(new URL('../drizzle/0024_duty_free_exchange_daily.sql',import.meta.url),'utf8').split('--> statement-breakpoint'))if(sql.trim())await db.prepare(sql).run();
+ for(const sql of readFileSync(new URL('../drizzle/0039_duty_free_exim.sql',import.meta.url),'utf8').split('--> statement-breakpoint'))if(sql.trim())await db.prepare(sql).run();
  const at=new Date(clock);let calls=0;
- const results=await collectDutyFreeExchange(db,{now:()=>at,fetchImpl:async url=>{calls++;return html(url===dutyFreeSources.shilla?shilla():ssg());}});
+ const results=await collectDutyFreeExim(db,{now:()=>at,read:async day=>{
+  calls++;assert.equal(day,'2026-10-07');
+  return ['환율정보','기준일 : '+day,'통화,국명,전신환(송금)받으실때,전신환(송금)보내실때,매매기준율,장부가격,서울외국환중개 매매기준율,서울외국환중개 장부가격',
+    'USD,미국 달러,0,0,1400,1400,1343.4,1343'].join('\n');
+ }});
  assert.ok(results.every(result=>result.status==='SUCCESS'));assert.equal(calls,1);
  const response=await mf.dispatchFetch('http://localhost/api/live/duty-free-exchange');assert.equal(response.status,200);
  const snapshot=await response.json();assert.equal(snapshot.collectionMode,'AUTOMATED');assert.equal(snapshot.sources.length,1);
- assert.deepEqual(dutyFreePresentation(snapshot,clock).map(row=>row.krwPerUnit),[1343.4]);
+ assert.deepEqual(dutyFreePresentation(snapshot,clock).map(row=>[row.vendor,row.krwPerUnit,row.publicationDateKst]),[['koreaexim',1343.4,'2026-10-07']]);
+ assert.equal(snapshot.sources[0].observation.scope,'DUTY_FREE_REFERENCE');
  assert.equal(response.headers.get('cache-control'),expectedCache);
  await mf.dispatchFetch('http://localhost/api/live/duty-free-exchange?x=ignored');assert.equal(calls,1);
-});
-
-test('reference comparison follows the current upsert even when tomorrow was already published',async t=>{
- const {db}=localDb(t);
- let clock=Date.parse('2026-10-08T15:07:00Z');
- const read=async widgets=>(await collectDutyFreeExchange(db,{fetchImpl:async()=>html(widgets),now:()=>new Date(clock)}))[0];
- const widgets=shilla('1,339.20')+shilla('1,338.00').replace('오늘의 환율','2026-10-10 익일 환율');
- assert.equal((await read(widgets)).changedCurrentDay,'2026-10-09');
- clock+=3_600_001;
- const tomorrowOnly=await read(widgets.replace('1,338.00','1,338.20'));
- assert.equal(tomorrowOnly.changedRows,1);
- assert.equal(tomorrowOnly.changedCurrentDay,null);
- clock=Date.parse('2026-10-09T15:07:00Z');
- const next=await read(shilla('1,338.20'));
- assert.equal(next.changedRows,0);
- assert.equal(next.changedCurrentDay,'2026-10-10');
 });
 
 test('real SQL retains yesterday and dated tomorrow without replacing today or inventing history',async t=>{
@@ -257,7 +246,7 @@ test('explicit tomorrow date is required; conflicts and invalid calendars never 
  assert.equal(parseDutyFreeDatedHtml('shilla',shilla().replace('오늘의 환율','2026.10.09 익일 환율'),'2026-10-08')[0].serviceDateKst,'2026-10-09');
 });
 test('validated local retention keeps original dates/clocks, drops stale rows, and bounds midnight reads',()=>{
- const base={mode:'duty-free-exchange',collectionMode:'AUTOMATED',generatedAt:new Date(now).toISOString(),todayKst:'2026-10-08',
+ const base={mode:'duty-free-exchange',collectionMode:'ARCHIVED',generatedAt:new Date(now).toISOString(),todayKst:'2026-10-08',
   sources:[{vendor:'shilla',observation:observation('shilla'),lastAttemptStatus:'SUCCESS',lastAttemptAt:null,errorCode:null,nextAttemptAt:null}]};
  const failed={...base,sources:[{...base.sources[0],observation:null,lastAttemptStatus:'ERROR'}]};
  assert.equal(mergeDutyFreeSnapshot(base,failed,now).sources[0].observation.verifiedAt,new Date(now).toISOString());
@@ -458,4 +447,15 @@ test('Shilla rejects a non-HTML 200 before parsing and releases the response wit
  assert.equal(cancelled,true);
  const [skip]=await collectDutyFreeExchange(db,{now:()=>new Date(now+86_400_001),fetchImpl:async()=>{throw new Error('too early');}});
  assert.equal(skip.providerRequests,0);
+});
+
+test('rollout verifies the first bank day before switching the reader and has no shop fallback',async()=>{
+ const deploy=readFileSync('.github/workflows/deploy-cloudflare.yml','utf8');
+ const prime=deploy.indexOf('scripts/collect-duty-free-exchange.ts --prime');
+ assert.ok(prime>deploy.indexOf('operational-migration-preflight.ts --after')&&prime<deploy.indexOf('run: npm run deploy:cloudflare'));
+ const runner=readFileSync('scripts/collect-duty-free-exchange.ts','utf8');
+ assert.match(runner,/collectDutyFreeExim\(db/);
+ assert.match(runner,/FIRST_BANK_RATE_UNAVAILABLE/);
+ assert.doesNotMatch(runner,/collectDutyFreeExchange\(|shilladfs/);
+ await assert.rejects(collectDutyFreeExchange({}),/SHOP_SOURCE_RETIRED/);
 });

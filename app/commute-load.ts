@@ -16,14 +16,16 @@ export async function loadCommute(kind:string,recent?:DutyFreeRecent,localOnly=f
  ]);
  const schedule=gateSnapshot(day,flights?.status==='OK'?flights.payload:undefined,kind==='store'?storage:undefined);
  const days=validDutyFreeRecent(rates)&&rates.asOfDateKst===day?rates.days:[];
- let krw=days[6]?.krwPerUsd??null,verifiedAt=days[6]?.verifiedAt??'';
+ // Archive dates remain available for comparisons, never as today's calculator input.
+ const current=days[6]?.vendor==='koreaexim'&&Date.parse(days[6].verifiedAt??'')<=Date.now()?days[6]:null;
+ let krw=current?.krwPerUsd??null,verifiedAt=current?.verifiedAt??'';
  try{
   const cache=kind==='brief'?JSON.parse(storage?.getItem(DUTY_FREE_CACHE_KEY)||'null'):null;
   if(validDutyFreeSnapshot(cache)){
    const row=dutyFreeDatedPresentation(cache,Date.now()).at(-1);
-   if(row&&(!verifiedAt||Date.parse(row.verifiedAt)>Date.parse(verifiedAt))){
+   if(row?.current&&row.serviceDateKst===day&&(!verifiedAt||Date.parse(row.verifiedAt)>Date.parse(verifiedAt))){
     verifiedAt=row.verifiedAt;
-    if(row.current&&row.serviceDateKst===day)krw=row.krwPerUnit;
+    krw=row.krwPerUnit;
    }
   }
  }catch{/* use only validated recent records */}

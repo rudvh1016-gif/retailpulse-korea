@@ -18,8 +18,8 @@ const summary = {
 };
 const exchange = {
  mode:'duty-free-exchange',collectionMode:'AUTOMATED',
- sources:[{vendor:'shilla',lastAttemptStatus:'SUCCESS',observation:{vendor:'shilla',serviceDateKst:day,currency:'USD',scope:'INTERNET_SHOP',
-  krwPerUnit:1315.2,verifiedAt:checked,verified:true,sourceUrl:'https://www.shilladfs.com/estore/kr/ko/'}}],
+ sources:[{vendor:'koreaexim',lastAttemptStatus:'SUCCESS',observation:{vendor:'koreaexim',serviceDateKst:day,currency:'USD',scope:'DUTY_FREE_REFERENCE',publicationDateKst:'2026-12-08',dateEvidence:'PREVIOUS_PUBLICATION',
+  krwPerUnit:1315.2,verifiedAt:checked,verified:true,sourceUrl:'https://www.koreaexim.go.kr/wg/HPHKWG057M01'}}],
 };
 const monthly = {
  status:'READY', current:{ROUTE_COUNTRY_PASSENGERS:{operationId:'ROUTE_COUNTRY_PASSENGERS',month:'2026-11',retrievedAt:checked,rows:[
@@ -30,13 +30,14 @@ const monthly = {
  ]}},
 };
 
-test('projects date-qualified forecasts, uncapped schedules, checkpoints, Shilla and comparable official route rows',()=>{
+test('projects date-qualified forecasts, uncapped schedules, checkpoints, Exim Bank and comparable official route rows',()=>{
  const result=projectAirportTravelSnapshot(summary,exchange,monthly,now);
  assert.deepEqual(result.passengers,{day,checkedAt:checked,value:91316});
  assert.deepEqual(result.flights,{day,checkedAt:checked,value:545,basis:'OFFICIAL_DEPARTURE_SCHEDULE'});
  assert.equal(result.wait?.value,60);
  assert.equal(result.wait?.lowerBound,true);
  assert.equal(result.rate?.value,1315.2);
+ assert.equal(result.rate?.publicationDateKst,'2026-12-08');
  assert.deepEqual(result.routes?.rows,[{code:'JP',label:'일본',departures:714000,previousDepartures:700000}]);
 });
 

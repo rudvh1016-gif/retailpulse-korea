@@ -1,18 +1,21 @@
 import {test,expect,type Page} from '@playwright/test';
 import {SUMMARY_FIXTURE} from './summary-fixture';
-import {dutyFreeSources} from '../lib/duty-free-exchange';
-import {recentFxFixture} from './duty-free-recent-fixture';
+import {bankFxObservation,recentFxFixture} from './duty-free-recent-fixture';
 const asOf='2026-10-21',at='2026-10-21T05:00:00Z';
 async function setup(page:Page){
  await page.clock.setFixedTime(new Date(at));await page.emulateMedia({reducedMotion:'reduce'});
  await page.route('**/api/**',r=>r.fulfill({status:503,json:{status:'UNAVAILABLE'}}));await page.route('**/api/live/summary*',r=>r.fulfill({json:SUMMARY_FIXTURE}));
- const observation={vendor:'shilla',serviceDateKst:asOf,currency:'USD',krwPerUnit:1332.1,verifiedAt:at,sourceUrl:dutyFreeSources.shilla,scope:'INTERNET_SHOP',verified:true,dateEvidence:'CURRENT_WIDGET'};
- await page.route('**/api/live/duty-free-exchange',r=>r.fulfill({json:{mode:'duty-free-exchange',collectionMode:'AUTOMATED',generatedAt:at,todayKst:asOf,sources:[{vendor:'shilla',observation,lastAttemptAt:at,lastAttemptStatus:'SUCCESS',errorCode:null,nextAttemptAt:null}]}}));
+ const observation=bankFxObservation(asOf,1332.1,at);
+ await page.route('**/api/live/duty-free-exchange',r=>r.fulfill({json:{mode:'duty-free-exchange',collectionMode:'AUTOMATED',generatedAt:at,todayKst:asOf,sources:[{vendor:observation.vendor,observation,lastAttemptAt:at,lastAttemptStatus:'SUCCESS',errorCode:null,nextAttemptAt:null}]}}));
 }
-for(const lang of ['ko','en','zh','ja'])for(const width of [360,1280])test(`FX seven dated observations, gaps, pointer and keyboard ${lang} ${width}`,async({page})=>{
- await page.setViewportSize({width,height:900});await setup(page);let reads=0;const data=recentFxFixture();await page.route('**/api/live/duty-free-exchange/recent',r=>{reads++;return r.fulfill({json:data});});
+for(const lang of ['ko','en','zh','ja'] as const)for(const width of [360,1280])test(`FX seven dated observations, gaps, pointer and keyboard ${lang} ${width}`,async({page})=>{
+ await page.setViewportSize({width,height:900});await setup(page);let reads=0;const data=recentFxFixture(asOf,undefined,4);await page.route('**/api/live/duty-free-exchange/recent',r=>{reads++;return r.fulfill({json:data});});
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(`/${lang}/airport`);const strip=page.getByTestId('airport-duty-free-exchange');await expect(strip).toHaveAttribute('data-state','VERIFIED_TODAY');expect(reads).toBe(0);
  await strip.locator('.duty-free-rate-sources>summary').click();const toggle=strip.locator('.duty-free-monthly-toggle');expect((await toggle.boundingBox())!.height).toBeGreaterThanOrEqual(44);await toggle.click();
+ const history=strip.getByTestId('duty-free-shop-history');
+ await expect(history).toContainText(({ko:'신라인터넷면세점',en:'Shilla Online Duty Free',zh:'新罗网上免税店',ja:'新羅オンライン免税店'})[lang]);
+ await expect(history.locator('time')).toHaveText(['10/15','10/16','10/18','10/19','10/20','10/21']);
+ await expect(history).not.toContainText('10/17');
  const chart=strip.locator('.duty-free-monthly-chart'),slider=chart.getByRole('slider'),readout=chart.locator('[aria-live]');await expect(chart.locator('circle')).toHaveCount(6);await expect(chart.locator('[data-rate-segment]')).toHaveCount(4);await expect(chart.locator('figcaption')).toContainText('6/7');await expect(chart.locator('figcaption')).toContainText('KRW / USD');
  await slider.focus();await page.keyboard.press('Home');await expect(readout).toHaveText('2026/10/15 · 1,400.25 KRW / USD');await expect(slider).toHaveAttribute('aria-valuenow','0');
  const point=chart.locator('[data-rate-date="2026-10-15"]'),bubble=chart.getByRole('tooltip');await expect(point).toHaveAttribute('r','4');
@@ -87,13 +90,14 @@ test.describe('complete seven-day chart',()=>{
  test.use({hasTouch:true,viewport:{width:390,height:844}});
  test('hover reads full dates without changing a touch selection',async({page})=>{
   await setup(page);
-  const recent=recentFxFixture(asOf,[1400.25,1401.12,1401.2,1402.34,1403.56,1404.78,1332.1]);
+  const recent=recentFxFixture(asOf,[1400.25,1401.12,1401.2,1402.34,1403.56,1404.78,1332.1],6);
   await page.route('**/api/live/duty-free-exchange/recent',r=>r.fulfill({json:recent}));
   await page.goto('/ko/airport');
   const strip=page.getByTestId('airport-duty-free-exchange');
   await expect(strip).toHaveAttribute('data-state','VERIFIED_TODAY');
   await strip.locator('.duty-free-rate-sources>summary').click();
   await strip.locator('.duty-free-monthly-toggle').click();
+  await expect(strip.getByTestId('duty-free-shop-history')).toContainText('코리테일 계산값 · 10/21');
   const chart=strip.locator('.home6'),stage=chart.locator('.k6stage');
   await expect(chart).toHaveAccessibleName(/2026\/10\/15 ~ 2026\/10\/21 KST/);
   await stage.scrollIntoViewIfNeeded();

@@ -29,8 +29,11 @@ test('today uses its own dated evidence and prior verification stays below the h
  assert.doesNotMatch(current+summary,/data-rate-day="previous"|data-rate-day="next"|words.nextMissing|words.caution/);
  assert.match(component,/previous&&<p className="prep-note" data-rate-day="previous"[\s\S]*?dateTime=\{previous.day\}[\s\S]*?dateTime=\{previous.checkedAt\}/);
  assert.doesNotMatch(component,/data-rate-day="next"/);
- assert.match(component,/words.internet/);
- assert.match(component,/href=\{dutyFreeSources.shilla\}/);
+ assert.match(component,/words.basis/);
+ assert.match(component,/href=\{dutyFreeSources.koreaexim\}/);
+ assert.doesNotMatch(component,/dutyFreeSources.shilla|인터넷점 참고/);
+ assert.match(component,/서울외국환중개 매매기준율/);
+ assert.match(component,/실제 결제 금액/);
 });
 test('chart has edge-clamped nonintercepting hover readout, keyboard and touch cancellation',()=>{
  const chart=readFileSync(new URL('../app/duty-free-monthly-trend.tsx',import.meta.url),'utf8');

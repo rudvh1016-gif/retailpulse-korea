@@ -2,20 +2,19 @@ import {test,expect} from '@playwright/test';
 import {SUMMARY_FIXTURE} from './summary-fixture';
 import {tofuCharacters} from './font-glyphs';
 import observations from '../config/duty-free-exchange-observations.json' with {type:'json'};
-import {DUTY_FREE_CACHE_KEY} from '../lib/duty-free-exchange';
+import {DUTY_FREE_CACHE_KEY,dutyFreeSources} from '../lib/duty-free-exchange';
 
-const autoSnapshot={mode:'duty-free-exchange',collectionMode:'AUTOMATED',generatedAt:'2026-10-08T03:00:00Z',todayKst:'2026-10-08',
- sources:observations.observations.filter(observation=>observation.vendor==='shilla').map(observation=>({vendor:observation.vendor,observation,lastAttemptAt:observation.verifiedAt,lastAttemptStatus:'SUCCESS',errorCode:null,nextAttemptAt:null}))};
+import {testBankSnapshot as autoSnapshot} from './duty-free-recent-fixture';
 
 async function fixtures(page:import('@playwright/test').Page){
  await page.route('**/api/live/duty-free-exchange',r=>r.fulfill({json:autoSnapshot}));
  await page.route('**/api/live/summary*',r=>r.fulfill({json:SUMMARY_FIXTURE}));
  await page.route('**/api/live/flights*',r=>r.fulfill({json:{mode:'live-flights',serviceDateKst:'2026-08-31',flights:[],truncated:false,retrievedAt:null}}));
 }
-for(const lang of ['ko','en','zh','ja'] as const)for(const width of[360,390,430,1280])test(`verified dated duty-free strip fits and cites only Shilla ${lang} ${width}`,async({page},info)=>{
+for(const lang of ['ko','en','zh','ja'] as const)for(const width of[360,390,430,1280])test(`verified dated duty-free strip fits and cites only the bank ${lang} ${width}`,async({page},info)=>{
  await page.setViewportSize({width,height:900});await page.emulateMedia({reducedMotion:'reduce'});await page.clock.setFixedTime(new Date('2026-10-08T03:00:00Z'));await fixtures(page);
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
- const vendorRequests:string[]=[];page.on('request',r=>{if(/shilladfs|ssgdfs|hddfs/.test(r.url()))vendorRequests.push(r.url());});
+ const vendorRequests:string[]=[];page.on('request',r=>{if(/shilladfs|ssgdfs|hddfs|koreaexim/.test(r.url()))vendorRequests.push(r.url());});
  await page.goto(`/${lang}/airport`);const strip=page.getByTestId('airport-duty-free-exchange');
  await expect(strip).toHaveAttribute('data-state','VERIFIED_TODAY');await expect(strip.getByTestId('duty-free-rate')).toHaveText(lang==='ko'?'1 USD = 1,343.40원':'1 USD = 1,343.40 KRW');
   if(lang==='ko'&&width<=600){
@@ -64,8 +63,12 @@ for(const lang of ['ko','en','zh','ja'] as const)for(const width of[360,390,430,
   if(width<=820){expect(installBox.width).toBeGreaterThanOrEqual(44);expect(installBox.height).toBeGreaterThanOrEqual(44);if(lang!=='ko')expect((await install.locator('.install-app-compact-label').boundingBox())!.height).toBeLessThan(32);}
  await strip.locator('summary').focus();await page.keyboard.press('Enter');await expect(strip.locator('details')).toHaveAttribute('open');
   const detailBox=await strip.locator('.duty-free-rate-detail').boundingBox();expect(detailBox).not.toBeNull();expect(detailBox!.x).toBeGreaterThanOrEqual(0);expect(detailBox!.x+detailBox!.width).toBeLessThanOrEqual(width+1);
- await expect(strip.locator('a[href="https://www.shilladfs.com/estore/kr/ko/"]')).toHaveCount(1);await expect(strip.locator('a[href="https://www.ssgdfs.com/kr/main/initMain/"]')).toHaveCount(0);
- await expect(strip.locator('.duty-free-rate-detail time')).toHaveCount(2);expect(await tofuCharacters(strip)).toEqual([]);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);expect(errors).toEqual([]);expect(vendorRequests).toEqual([]);
+ await expect(strip.locator('.duty-free-origin a')).toHaveAttribute('href',dutyFreeSources.koreaexim);
+ await expect(strip.locator('.duty-free-origin a')).toHaveText({ko:'한국수출입은행',en:'Export-Import Bank of Korea',zh:'韩国进出口银行',ja:'韓国輸出入銀行'}[lang]);
+ await expect(strip.locator('.duty-free-origin')).toContainText({ko:'실제 결제 금액은 매장에 따라 다를 수 있습니다.',en:'Your checkout amount may differ.',zh:'实际结算金额可能有所不同。',ja:'実際の決済額とは異なる場合があります。'}[lang]);
+ await expect(strip.locator('a[href="https://www.shilladfs.com/estore/kr/ko/"]')).toHaveCount(0);await expect(strip.locator('a[href="https://www.ssgdfs.com/kr/main/initMain/"]')).toHaveCount(0);
+ await expect(strip.locator('.duty-free-publication time')).toHaveAttribute('datetime','2026-10-07');
+ await expect(strip.locator('.duty-free-rate-detail time')).toHaveCount(3);expect(await tofuCharacters(strip)).toEqual([]);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);expect(errors).toEqual([]);expect(vendorRequests).toEqual([]);
   if(lang==='ko')await strip.locator('.duty-free-rate-detail').screenshot({path:info.outputPath(`duty-free-sources-${width}.png`)});
   await page.keyboard.press('Escape');await expect(strip.locator('details')).not.toHaveAttribute('open');await expect(strip.locator('summary')).toBeFocused();
   // Native summary supports repeated keyboard and pointer opening; close returns focus.
@@ -118,7 +121,7 @@ test('unverified future observations are withheld and history selection keeps to
 test('stored API rates refresh while mounted and repeated focus makes no extra reads',async({page})=>{
  await page.clock.install({time:new Date('2026-10-08T03:00:00Z')});await fixtures(page);let reads=0;
  await page.route('**/api/live/duty-free-exchange',r=>{reads++;const value=reads===1?1343.4:1348.27;return r.fulfill({json:{...autoSnapshot,sources:autoSnapshot.sources.map(source=>({...source,observation:{...source.observation,krwPerUnit:value}}))}});});
- const providerRequests:string[]=[];page.on('request',r=>{if(/shilladfs|ssgdfs|hddfs/.test(r.url()))providerRequests.push(r.url());});
+ const providerRequests:string[]=[];page.on('request',r=>{if(/shilladfs|ssgdfs|hddfs|koreaexim/.test(r.url()))providerRequests.push(r.url());});
  await page.goto('/ko/airport');const strip=page.getByTestId('airport-duty-free-exchange');await expect(strip.getByTestId('duty-free-rate')).toHaveText('1 USD = 1,343.40원');
  await page.evaluate(()=>{for(let i=0;i<5;i++)window.dispatchEvent(new Event('focus'));});expect(reads).toBe(1);
  await page.clock.runFor(15*60_000+100);await expect(strip.getByTestId('duty-free-rate')).toHaveText('1 USD = 1,348.27원');expect(reads).toBe(2);expect(providerRequests).toEqual([]);
@@ -126,7 +129,7 @@ test('stored API rates refresh while mounted and repeated focus makes no extra r
 
 for(const lang of ['ko','en','zh','ja'] as const)test(`failed collection never presents previous evidence as today ${lang}`,async({page})=>{
  await page.setViewportSize({width:390,height:844});await page.clock.setFixedTime(new Date('2026-10-08T03:00:00Z'));await fixtures(page);
- const older={...autoSnapshot,sources:autoSnapshot.sources.map(source=>({...source,lastAttemptStatus:'BLOCKED',lastAttemptAt:'2026-10-08T02:30:00Z',errorCode:'HTTP_406',observation:{...source.observation,serviceDateKst:'2026-10-07',verifiedAt:'2026-10-07T02:00:00Z'}}))};
+ const older={...autoSnapshot,sources:autoSnapshot.sources.map(source=>({...source,lastAttemptStatus:'BLOCKED',lastAttemptAt:'2026-10-08T02:30:00Z',errorCode:'HTTP_406',observation:{...source.observation,serviceDateKst:'2026-10-07',publicationDateKst:'2026-10-06',verifiedAt:'2026-10-07T02:00:00Z'}}))};
  await page.route('**/api/live/duty-free-exchange',r=>r.fulfill({json:older}));await page.goto(`/${lang}/airport`);
  const strip=page.getByTestId('airport-duty-free-exchange');await expect(strip).toHaveAttribute('data-state','TODAY_PENDING');await expect(strip).toContainText({ko:'새 환율을 가져오지 못했어요',en:'We couldn’t collect the latest rate',zh:'未能获取最新汇率',ja:'最新のレートを取得できませんでした'}[lang]);await expect(strip.locator('summary')).not.toContainText('1,343');await strip.locator('summary').click();await expect(strip.locator('[data-rate-day="today"]')).toBeVisible();
  await expect(strip.locator('[data-rate-day="today"] time[datetime="2026-10-07T02:00:00Z"]')).toHaveCount(0);
@@ -142,14 +145,16 @@ for(const failure of ['network','storage'] as const)test(`API ${failure} failure
  await expect(strip.locator('[role=status]')).toContainText('새 환율을 불러오지 못해');await expect(strip.locator('.duty-free-rate-detail time[datetime="2026-10-08T02:49:39.401Z"]')).toHaveCount(1);
 });
 
-test('legacy two-source cached payload keeps Shilla current and omits retired vendor evidence',async({page})=>{
+test('legacy shop cache never fills today and yields to a fresh bank read',async({page})=>{
  await page.clock.setFixedTime(new Date('2026-10-08T03:00:00Z'));await fixtures(page);
- const legacy=observations.observations.find(observation=>observation.vendor==='shinsegae')!;
- await page.route('**/api/live/duty-free-exchange',r=>r.fulfill({json:{...autoSnapshot,sources:[...autoSnapshot.sources,
-  {vendor:'shinsegae',observation:legacy,lastAttemptAt:legacy.verifiedAt,lastAttemptStatus:'NEVER',errorCode:'STORAGE_UNAVAILABLE',nextAttemptAt:null}]}}));
+ const legacy={...autoSnapshot,sources:observations.observations.map(observation=>({vendor:observation.vendor,observation:{...observation,krwPerUnit:999.11},lastAttemptAt:observation.verifiedAt,lastAttemptStatus:'SUCCESS',errorCode:null,nextAttemptAt:null}))};
+ await page.addInitScript(({key,data})=>localStorage.setItem(key,JSON.stringify(data)),{key:DUTY_FREE_CACHE_KEY,data:legacy});
+ await page.route('**/api/live/duty-free-exchange',r=>r.fulfill({json:legacy}),{times:1});
  await page.goto('/ko/airport');const strip=page.getByTestId('airport-duty-free-exchange');
+ await expect(strip.locator('summary')).toContainText('환율을 불러오지 못했어요');await expect(strip).not.toContainText('999.11');
+ await page.evaluate(()=>window.dispatchEvent(new Event('online')));
  await expect(strip).toHaveAttribute('data-state','VERIFIED_TODAY');await expect(strip.getByTestId('duty-free-rate')).toHaveText('1 USD = 1,343.40원');
- await strip.locator('summary').click();await expect(strip.locator('a')).toHaveCount(1);await expect(strip.locator('a')).toHaveText('신라');
+ await strip.locator('summary').click();await expect(strip.locator('a')).toHaveCount(1);await expect(strip.locator('a')).toHaveText('한국수출입은행');await expect(strip).not.toContainText('신라');
  await expect(strip).not.toContainText('신세계');await expect(strip.locator('[role=status]')).toHaveCount(0);
 });
 
@@ -161,14 +166,19 @@ test('verified today survives reload during API outage, while stale cached days 
  await strip.locator('summary').click();await expect(strip.locator('[role=status]')).toBeVisible();
  await page.clock.setFixedTime(new Date('2026-10-09T03:00:00Z'));await page.reload();await expect(strip).toHaveAttribute('data-state','TODAY_PENDING');await expect(strip.locator('summary')).not.toContainText('1,343');
 });
-test('tomorrow is withheld from today-only panel, then explicit dated evidence promotes at midnight',async({page})=>{
+test('a future bank quote cannot promote at midnight without a same-day read',async({page})=>{
  await page.clock.install({time:new Date('2026-10-08T14:59:50Z')});await page.clock.pauseAt(new Date('2026-10-08T14:59:50Z'));await fixtures(page);
- const future={...autoSnapshot.sources[0].observation,serviceDateKst:'2026-10-09',krwPerUnit:1338,verifiedAt:'2026-10-08T14:00:00Z',dateEvidence:'EXPLICIT_SOURCE_DATE'};
+ const future={...autoSnapshot.sources[0].observation,serviceDateKst:'2026-10-09',krwPerUnit:1338,verifiedAt:'2026-10-08T14:00:00Z',publicationDateKst:'2026-10-08'};
  await page.route('**/api/live/duty-free-exchange',r=>r.fulfill({json:{...autoSnapshot,sources:autoSnapshot.sources.map(source=>({...source,observations:[future]}))}}));
  await page.goto('/ko/airport');const strip=page.getByTestId('airport-duty-free-exchange');await expect(strip).toHaveAttribute('data-state','VERIFIED_TODAY');await expect(strip.locator('summary')).not.toContainText('1,338');
  await strip.locator('summary').focus();await page.keyboard.press('Enter');await expect(strip.locator('[data-rate-day="next"]')).toHaveCount(0);
  await expect(strip.locator('[data-rate-day="today"]')).not.toContainText('1,338.00');
- await page.clock.runFor(10051);await expect(strip.locator('summary')).toContainText('1,338.00');await expect(strip).toHaveAttribute('data-state','VERIFIED_TODAY');
+ const rollover=page.waitForResponse(r=>r.url().endsWith('/duty-free-exchange'));
+ await page.clock.runFor(10051);await (await rollover).finished();
+ await expect(strip).toHaveAttribute('data-state','TODAY_PENDING');await expect(strip).not.toContainText('1,338.00');
+ const verifiedAt='2026-10-08T15:00:00Z';
+ await page.route('**/api/live/duty-free-exchange',r=>r.fulfill({json:{...autoSnapshot,generatedAt:verifiedAt,todayKst:future.serviceDateKst,sources:autoSnapshot.sources.map(source=>({...source,lastAttemptAt:verifiedAt,observation:{...future,verifiedAt}}))}}));
+ await page.clock.runFor(60_100);await expect(strip.locator('summary')).toContainText('1,338.00');await expect(strip).toHaveAttribute('data-state','VERIFIED_TODAY');
 });
 test('midnight stored reads are bounded at twelve, and recover on an existing scheduled read',async({page})=>{
  await page.clock.install({time:new Date('2026-10-08T15:00:00Z')});await page.clock.pauseAt(new Date('2026-10-08T15:00:00Z'));await fixtures(page);
@@ -184,7 +194,7 @@ test('midnight stored reads are bounded at twelve, and recover on an existing sc
  for(let i=0;i<11;i++){await page.clock.runFor(60_100);await expect.poll(()=>reads).toBe(i+2);await expect(page.locator('html')).toHaveAttribute('data-rate-reads-completed',String(i+2));}
  await page.clock.runFor(3*60_000);expect(reads).toBe(12);
  await strip.locator('summary').click();await expect(strip.locator('[data-rate-day="today"]')).toBeVisible();await expect(strip.locator('[data-rate-day="today"]')).toContainText('확인된 환율 없음');
- await page.route('**/api/live/duty-free-exchange',r=>{reads++;return r.fulfill({json:{...autoSnapshot,sources:autoSnapshot.sources.map(source=>({...source,observation:{...source.observation,serviceDateKst:'2026-10-09',verifiedAt:'2026-10-08T15:10:00Z'}}))}});});
+ await page.route('**/api/live/duty-free-exchange',r=>{reads++;return r.fulfill({json:{...autoSnapshot,sources:autoSnapshot.sources.map(source=>({...source,observation:{...source.observation,serviceDateKst:'2026-10-09',publicationDateKst:'2026-10-08',verifiedAt:'2026-10-08T15:10:00Z'}}))}});});
  await page.clock.runFor(12*60_000+100);await expect(strip).toHaveAttribute('data-state','VERIFIED_TODAY');expect(reads).toBe(13);
 });
 test('blocked browser storage still reads today and retains it in memory after failure',async({page})=>{
@@ -200,7 +210,7 @@ test('daytime missing stored data gets three short rechecks then the ordinary ca
  await page.clock.install({time:new Date('2026-10-08T03:00:00Z')});await page.clock.pauseAt(new Date('2026-10-08T03:00:00Z'));await fixtures(page);
  let reads=0;const missing={...autoSnapshot,sources:autoSnapshot.sources.map(source=>({...source,observation:null,lastAttemptStatus:'NEVER'}))};
  await page.route('**/api/live/duty-free-exchange',r=>{reads++;return r.fulfill({json:missing});});
- const providerRequests:string[]=[];page.on('request',r=>{if(/shilladfs|ssgdfs|hddfs/.test(r.url()))providerRequests.push(r.url());});
+ const providerRequests:string[]=[];page.on('request',r=>{if(/shilladfs|ssgdfs|hddfs|koreaexim/.test(r.url()))providerRequests.push(r.url());});
  const storedReply=()=>page.waitForResponse(response=>new URL(response.url()).pathname==='/api/live/duty-free-exchange');
  const initialReply=storedReply();await page.goto('/ko/airport');await (await initialReply).finished();await expect.poll(()=>reads).toBe(1);await expect(page.getByTestId('airport-duty-free-exchange')).toHaveAttribute('data-collection-status','NEVER');
  for(const [delay,count] of [[30_100,2],[60_100,3],[120_100,4]]){
@@ -216,7 +226,7 @@ test('daytime missing stored data gets three short rechecks then the ordinary ca
 
 test('known selector block is a visible failure with its next eligibility, not an endless checking claim',async({page})=>{
  await page.clock.install({time:new Date('2026-10-08T03:00:00Z')});await page.clock.pauseAt(new Date('2026-10-08T03:00:00Z'));await fixtures(page);
- let reads=0;const blocked={...autoSnapshot,sources:autoSnapshot.sources.map(source=>({...source,lastAttemptStatus:'BLOCKED',errorCode:'SELECTOR_UNVERIFIED',nextAttemptAt:'2026-10-09T02:30:00Z',observation:{...source.observation,serviceDateKst:'2026-10-07',verifiedAt:'2026-10-07T02:00:00Z'}}))};
+ let reads=0;const blocked={...autoSnapshot,sources:autoSnapshot.sources.map(source=>({...source,lastAttemptStatus:'BLOCKED',errorCode:'SELECTOR_UNVERIFIED',nextAttemptAt:'2026-10-09T02:30:00Z',observation:{...source.observation,serviceDateKst:'2026-10-07',publicationDateKst:'2026-10-06',verifiedAt:'2026-10-07T02:00:00Z'}}))};
  await page.route('**/api/live/duty-free-exchange',r=>{reads++;return r.fulfill({json:blocked});});
  await page.goto('/ko/airport');const strip=page.getByTestId('airport-duty-free-exchange');
  await expect(strip.locator('summary')).toContainText('새 환율을 가져오지 못했어요');await expect(strip.locator('summary')).not.toContainText('확인 중');
@@ -265,7 +275,7 @@ for (const width of [320, 393, 1440]) test(`home header shows a dated rate witho
   await page.clock.setFixedTime(new Date('2026-10-09T03:00:00Z'));
   await page.reload();
   await expect(summary.getByTestId('previous-duty-free-rate')).toHaveText('1 USD = 1,343.40원');
-  await expect(summary).toContainText('적용일 2026/10/08');
+  await expect(summary).toContainText('기준일 2026/10/08');
   await expect(summary).toContainText('11:49 KST');
   await expect(summary.getByTestId('duty-free-rate')).toHaveCount(0);
 });
