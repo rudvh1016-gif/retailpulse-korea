@@ -1,7 +1,13 @@
+import {writeFileSync,unlinkSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {randomUUID} from 'node:crypto';
 import { spawnSync } from "node:child_process";
 import { readCloudflareConfig } from "./validate-cloudflare-environment.mjs";
 import { IndexNowFailure, prepareIndexNow, submitRelease } from "./release-indexnow.mjs";
 
+const checkpointKey=process.env.CHECKPOINT_SOURCE_KEY;
+delete process.env.CHECKPOINT_SOURCE_KEY;
 const stage = process.env.RPK_DEPLOYMENT_STAGE?.trim();
 if (stage !== "staging" && stage !== "production") {
   console.error("RPK_DEPLOYMENT_STAGE must be staging or production.");
@@ -41,7 +47,15 @@ try {
 // All schema actions continue to use the original pinned config.
 if (stage === "production") run("node", ["--import", "tsx", "scripts/resolve-history-bindings.ts"]);
 const deployConfig = stage === "production" ? "wrangler.history.generated.jsonc" : "wrangler.production.jsonc";
-run("npx", ["--no-install", "wrangler", "deploy", "--config", deployConfig, "--env", stage], {
+// Never include the key in build inputs, the repository or command arguments.
+const secretArgs=[];
+if(stage==="production"&&checkpointKey){
+ const file=join(tmpdir(),randomUUID()+".json");
+ writeFileSync(file,JSON.stringify({CHECKPOINT_SOURCE_KEY:checkpointKey}),{flag:'wx',mode:0o600});
+ process.once('exit',()=>unlinkSync(file));
+ secretArgs.push('--secrets-file',file);
+}
+run("npx", ["--no-install", "wrangler", "deploy", "--config", deployConfig, "--env", stage,...secretArgs], {
   CLOUDFLARE_ENV: stage,
 });
 if (notification) {

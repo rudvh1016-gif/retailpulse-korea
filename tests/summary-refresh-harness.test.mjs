@@ -35,6 +35,8 @@ function harness(read) {
     setTimeout(fn) { timers.add(fn); return fn; },
     clearTimeout(fn) { timers.delete(fn); },
     require(name) {
+      // This VM tests the base cache without mounting any React subscribers.
+      if (name === './fast-waits') return {useFastWaits: value => value};
       if (name.endsWith('/demand-presentation')) return {kstDay: kstDayOf};
       if (name.endsWith('/summary-recheck')) return {shortensSummaryRecheck};
       if (name.endsWith('/summary-start')) return initialSummary;

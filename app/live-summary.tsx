@@ -1,4 +1,5 @@
 "use client";
+import {useFastWaits} from './fast-waits';
 // The official summary reader shared by every screen, with the two small pieces
 // every screen's frame shows from it (the load message and the header date chip).
 // Moved verbatim from ./live-signals, which re-exports all four, so the home and
@@ -219,7 +220,7 @@ export function useLiveSummary(date: string | null = null, availabilityMonth?: s
   useEffect(() => watchSummary(date, availabilityMonth, key, next => {
     setState(previous => previous.key === next.key && previous.value === next.value ? previous : next);
   }), [date, availabilityMonth, key]);
-  return state.key === key ? state.value : undefined;
+  return useFastWaits(state.key === key ? state.value : undefined);
 }
 
 export function LiveLoadMessage({ loading, lang }: { loading: boolean; lang: Lang }) {

@@ -63,6 +63,7 @@ const worker = {
 
     const url = new URL(request.url);
 
+    if (url.pathname === '/api/checkpoint-waits' && request.method === 'GET') return waitRoute(request, env.WAIT_ALERTS);
     if (url.pathname === '/api/wait-alerts') return waitRoute(request, env.WAIT_ALERTS);
 
     if (url.pathname === "/_vinext/image") {
