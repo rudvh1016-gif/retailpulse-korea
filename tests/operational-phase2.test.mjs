@@ -581,6 +581,7 @@ approvedCanonicalPatches["app/seo-config.ts"].unshift(
   ["查看仁川机场T1主楼、卫星厅和T2的出发航班、目的地、出境区等候时间及根据韩国进出口银行数据计算的免税参考汇率。","一览仁川机场T1主楼、卫星厅和T2的出发航班、目的地及官方出境区等候。"],
   ["仁川空港のT1本館・搭乗棟・T2の出発便、目的地、出国場の待ち時間と、韓国輸出入銀行のデータから算出した免税参考レートを確認できます。","仁川空港のT1本館・搭乗棟・T2の出発便、目的地と公式出国場の待ち時間を一覧で確認できます。"],
 );
+approvedCanonicalPatches["app/live-summary.tsx"].unshift(...[["import {useFastWaits} from './fast-waits';\n",""],["return useFastWaits(state.key === key ? state.value : undefined);","return state.key === key ? state.value : undefined;"]]);
 function protectedUiBytes(file){
  const bytes=readFileSync(file);if(!approvedCanonicalPatches[file])return bytes;
  let source=bytes.toString('utf8');

@@ -2191,7 +2191,10 @@ export async function collectAirportCongestionT2(env: CollectorEnv, overflowOpti
         env.DATA_GO_KR_SERVICE_KEY,
         { pageNo: String(pageNo), numOfRows: String(A4_T2_PAGE_SIZE), type: "json" },
       );
-      const payload = await fetchOfficialJson(url, {...boundedA4Policy(DATA_GO_KR_PAGED_POLICY, env, pageNo === 1),fetchImpl:countedFetch});
+      // Four requests across all pages plus one possible fresh runner.
+      const policy=boundedA4Policy(DATA_GO_KR_PAGED_POLICY, env, pageNo === 1);
+      if(providerRequests>=4)throw new Error("congestion_t2_page_budget");
+      const payload = await fetchOfficialJson(url, {...policy,maxAttempts:Math.min(policy.maxAttempts,4-providerRequests),fetchImpl:countedFetch});
       const root = payload as { response?: { header?: { resultCode?: string }; body?: { items?: unknown[] | { item?: unknown[] | unknown }; totalCount?: unknown } } };
       const resultCode = root?.response?.header?.resultCode;
       if (resultCode !== "00") throw new Error(`congestion_t2_result_${String(resultCode ?? "missing")}`);

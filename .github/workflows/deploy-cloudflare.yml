@@ -105,6 +105,7 @@ jobs:
           CLOUDFLARE_D1_WRITE_TOKEN: ${{ secrets.CLOUDFLARE_D1_WRITE_TOKEN }}
       - run: npm run deploy:cloudflare
         env:
+          CHECKPOINT_SOURCE_KEY: ${{ secrets.DATA_GO_KR_SERVICE_KEY }}
           NEXT_PUBLIC_SITE_ORIGIN: ${{ vars.NEXT_PUBLIC_SITE_ORIGIN }}
           NEXT_PUBLIC_GA4_MEASUREMENT_ID: ${{ vars.NEXT_PUBLIC_GA4_MEASUREMENT_ID }}
           NEXT_PUBLIC_GA4_ENABLED: ${{ vars.NEXT_PUBLIC_GA4_ENABLED }}
