@@ -11,7 +11,7 @@ test('projection preserves original zero, raw range and provider clocks without 
  assert.deepEqual(row,frozen);assert.equal(out.waitingCount,0);assert.equal(out.waitTimeMinutes,null);assert.equal(out.waitTimeRaw,'60+');
  assert.equal(out.observedAt,row.observedAt);assert.equal(out.retrievedAt,row.retrievedAt);assert.equal(out.freshness,'LIVE');assert.equal(queueHeat(out,now).level,'very-busy');
 });
-for(const [minutes,status] of [[20,'LIVE'],[20+1/60_000,'STALE']] as const)test(`20-minute exact boundary ${minutes}`,()=>{
+for(const [minutes,status] of [[6,'LIVE'],[6+1/60_000,'STALE']] as const)test(`6-minute exact boundary ${minutes}`,()=>{
  const observedAt=new Date(now-minutes*60_000).toISOString(),[out]=projectDepartureCongestion([{...row,waitTimeMinutes:44,waitTimeRaw:'44',observedAt}],[{...source,eventAt:observedAt}],now);
  assert.equal(out.freshness,status);assert.equal(queueHeat(out,now).state,status==='LIVE'?'current':'stale');
 });
@@ -49,7 +49,7 @@ test('T2 2A high expires independently, a later 2A replaces it without borrowing
  const [before]=projectDepartureCongestion([high],[source],now);
  const [old,other]=projectDepartureCongestion([high,low],[source],later);
  assert.equal(old.collectionStatus,'STALE');
- assert.equal(other.collectionStatus,'LIVE');
+ assert.equal(other.collectionStatus,'STALE');
  assert.equal(queueHeat(before,later).state,'stale');
  const next={...before,observedAt:new Date(later).toISOString(),waitTimeMinutes:17,waitTimeRaw:'17'};
  assert.equal(longestCheckpoint('T2',[other,next,before],later).value,17);

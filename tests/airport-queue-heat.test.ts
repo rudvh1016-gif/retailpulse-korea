@@ -26,7 +26,7 @@ test('absent, closed, stale, future and malformed observations never indicate co
     [{waitTimeMinutes:80,waitTimeRaw:'운영 안 함'},'closed'],
     [{waitTimeMinutes:80,waitTimeRaw:'closed'},'closed'],
     [{waitTimeMinutes:80,waitTimeRaw:'80',freshness:'STALE'},'stale'],
-    [{observedAt:'2026-10-06T12:49:59Z'},'stale'],
+    [{observedAt:'2026-10-06T13:03:59Z'},'stale'],
     [{observedAt:'2026-10-06T13:10:01Z'},'unavailable'],
     [{observedAt:'unreadable'},'unavailable'],
     [{freshness:'ERROR'},'unavailable'],
@@ -35,7 +35,7 @@ test('absent, closed, stale, future and malformed observations never indicate co
     [{waitTimeMinutes:80,waitTimeRaw:'20–40'},'missing'],
   ];
   for(const [patch,state] of cases) assert.deepEqual(queueHeat({...reading,...patch},at),{level:'neutral',state});
-  assert.equal(queueHeat({...reading,observedAt:'2026-10-06T12:50:00Z'},at).level,'clear');
+  assert.equal(queueHeat({...reading,observedAt:'2026-10-06T13:04:00Z'},at).level,'clear');
 });
 
 test('T1 and unverified checkpoint IDs do not inherit T2 categories', () => {

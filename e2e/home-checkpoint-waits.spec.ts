@@ -89,7 +89,7 @@ test('old 2A warning disappears independently of 2B on mobile',async({page})=>{
  const summary=structuredClone(SUMMARY_FIXTURE),base=summary.airport.congestion.find(r=>r.terminal==='T2')!;
  const now=Date.parse(summary.generatedAt);
  summary.airport.congestion=['59','7'].map((raw,i)=>({...base,zone:i?'DG2_B':'DG2_A',
-  observedAt:new Date(now-15*60000).toISOString(),waitTimeMinutes:Number(raw),waitTimeRaw:raw}));
+  observedAt:new Date(now-(i?1:15)*60000).toISOString(),waitTimeMinutes:Number(raw),waitTimeRaw:raw}));
  await page.clock.setFixedTime(new Date(now));
  await page.setViewportSize({width:320,height:900});
  await page.route('**/api/**',r=>r.fulfill({status:503,json:{}}));

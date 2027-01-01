@@ -25,7 +25,15 @@ export function CheckpointRanking({rows,now,scope,lang,day,empty}:{
  rows:QueueHeatReading[]; now:number; scope:GlanceScope; lang:Lang; day?:string; empty:string;
 }){
  const readings=activeCheckpointWaits(rows,now,scope);
- if(!readings.length)return <p className="k-note">{empty}</p>;
+ if(!readings.length){
+  const last=Math.max(...rows.filter(r=>scope==='all'||r.terminal===(scope==='CONCOURSE'?'T1':scope))
+   .map(r=>Date.parse(r.observedAt)).filter(at=>Number.isFinite(at)&&at<=now));
+  if(lang==='ko'&&Number.isFinite(last)){
+   const stamp=kstNowIsoOf(new Date(last).toISOString()).slice(5,16).replace('T',' ');
+   return <p className="k-note" role="status">현재 대기시간 확인 중 · 마지막 관측 {stamp}</p>;
+  }
+  return <p className="k-note">{empty}</p>;
+ }
  const [order,unit,observed]=labels[lang];
  const times=readings.map(({row})=>Date.parse(row.observedAt));
  const stamp=(ms:number)=>kstNowIsoOf(new Date(ms).toISOString()).slice(11,16);

@@ -10,7 +10,7 @@ export interface QueueHeatReading {
   collectionStatus?: import('./airport-congestion-observation').CongestionCollectionStatus;
 }
 
-import {checkpointLifetime} from './airport-congestion-observation';
+import {CHECKPOINT_FRESH_MS} from './airport-congestion-observation';
 
 /**
  * T2 contract: <20 / 20–<40 / 40–<60 / >=60 minutes (docs/DATA_SOURCES.md).
@@ -24,7 +24,7 @@ export function queueHeat(reading: QueueHeatReading, now: number): { level: Queu
   if (!Number.isFinite(age) || age < 0 || !['LIVE','STALE'].includes(reading.freshness)) return {level:'neutral', state:'unavailable'};
   if(reading.collectionStatus==='FAILED')return {level:'neutral',state:'failed'};
   if(reading.collectionStatus==='UNKNOWN')return {level:'neutral',state:'unavailable'};
-  if (reading.freshness === 'STALE' || reading.collectionStatus === 'STALE' || age > checkpointLifetime(reading)) {
+  if (reading.freshness === 'STALE' || reading.collectionStatus === 'STALE' || age > CHECKPOINT_FRESH_MS) {
     return {level:'neutral', state:'stale'};
   }
   if (/^(?:운영\s*안\s*함|미운영|운영\s*종료|closed|not\s+operating)$/i.test(raw)) return {level:'neutral',state:'closed'};

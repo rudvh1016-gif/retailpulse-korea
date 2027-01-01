@@ -1,6 +1,6 @@
 import {useMemo,useSyncExternalStore} from 'react';
 import type {LiveSummary,LiveCongestionRow} from './live-signals';
-import {checkpointLifetime} from '../lib/airport-congestion-observation';
+import {CHECKPOINT_FRESH_MS} from '../lib/airport-congestion-observation';
 import {summarizeCurrentBusiestDepartureHalls} from '../lib/airport-today-summary';
 
 const listeners=new Set<()=>void>();
@@ -54,7 +54,7 @@ export function useFastWaits(value:LiveSummary|null|undefined){
    const stamp=Date.parse(batch[0]?.observedAt);
    if(!Number.isFinite(stamp)||stamp>now||now-stamp>1200000||
     congestion.some(r=>r.terminal===t&&Date.parse(r.observedAt)>=stamp))continue;
-   congestion=congestion.filter(r=>r.terminal!==t).concat(batch.map(r=>now-stamp>checkpointLifetime(r)?
+   congestion=congestion.filter(r=>r.terminal!==t).concat(batch.map(r=>now-stamp>CHECKPOINT_FRESH_MS?
     {...r,freshness:'STALE' as const,collectionStatus:'STALE'}:r));
   }
   if(congestion===value.airport.congestion)return value;
