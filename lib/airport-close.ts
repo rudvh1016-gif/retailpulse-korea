@@ -1,3 +1,4 @@
+import type {GlanceWeekReference} from './glance-week-comparison';
 import { formatChangeRate, formatCountChange } from './change-rate';
 import { kstDayOf, kstNowIsoOf, shiftKstDay } from './kst';
 import { dailyZones, tracking, closesMonth, type Zones, type MonthReview } from './close-zones';
@@ -42,12 +43,28 @@ export const longDate = (day: string) =>
   '일(' +
   '일월화수목금토'[new Date(day + 'T00:00:00Z').getUTCDay()] +
   ')';
+export const closeDates=(day:string)=>[day,shiftKstDay(day,-1),shiftKstDay(day,-7)];
+
+export function scheduleAgainstClose(today:string,scope:CloseScope,scan:GlanceWeekReference['selectedCardSnapshot'],closed?:CloseDay) {
+  if(!scan?.provisional || scan.day!==today || !Number.isFinite(Date.parse(scan.retrievedAt)) ||
+     kstDayOf(scan.retrievedAt)!==today || closed?.day!==shiftKstDay(today,-1) || !closed.flights || closed.assigned) return null;
+  const {all,T1,T2,CONCOURSE}=scan.totals;
+  if(![all,T1,T2,CONCOURSE].every(n=>Number.isSafeInteger(n)&&n>=0)||all!==T1+T2+CONCOURSE)return null;
+  const scheduled=scope==='T1'?T1+CONCOURSE:scan.totals[scope];
+  const parts=scope==='all'?[closed.flights.T1,closed.flights.T2]:[closed.flights[scope]];
+  let prior=0;
+  for(const part of parts){
+    if(!part||!Number.isSafeInteger(part.total)||part.total<0)return null;
+    prior+=part.total;
+  }
+  return {scheduled,prior,delta:scheduled-prior};
+}
 export function closeClock(iso: string) {
   const today = kstDayOf(iso),
     day = shiftKstDay(today, -1);
   const waiting = Number(kstNowIsoOf(iso).slice(11, 13)) < 3;
   const next = Date.parse((waiting ? today : shiftKstDay(today, 1)) + (waiting ? 'T03' : 'T00') + ':00:00+09:00');
-  return { day, waiting, next, keys: [day, shiftKstDay(day, -1), shiftKstDay(day, -7)] };
+  return { day, waiting, next, keys: closeDates(day) };
 }
 // Assigned-only reports are stable when both terminal matrices are verified.
 // The legacy whole-airport total still stays null if a terminal is unknown.

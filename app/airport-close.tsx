@@ -3,7 +3,7 @@ import {T2Dates} from './t2-dates';
 import {periodKey,type Period} from '../lib/t2-period';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
-  closeClock,
+  closeClock, closeDates, scheduleAgainstClose,
   settledCloseDay,
   closeHeadline,
   count,
@@ -66,6 +66,7 @@ async function load<T extends Brief | Forecast>(path: string, day: string, signa
   const value = await (primed??reportRead<T>(path,day,force)) as T;
   if(signal.aborted)throw Error("cancelled");
   if (value.day !== day || !Array.isArray(value.days) || value.days.length !== 3) throw Error('not-ready');
+  if(path===endpoint && closeDates(day).some((date,i)=>(value as Brief).days[i]?.day!==date)) throw Error('close-date-mismatch');
   return value;
 }
 function useBrief(today: string, open: boolean) {
@@ -430,7 +431,7 @@ function Movement({n,prior}:{n:number;prior:number}){
   {display(n)}<small> ({rate})</small>
  </b>;
 }
-export function AirportClose({scope,today,prepared}:{scope:CloseScope;today:string;prepared?:CloseMonth}){
+export function AirportClose({scope,today,prepared,scan}:{scan?:Parameters<typeof scheduleAgainstClose>[2];scope:CloseScope;today:string;prepared?:CloseMonth}){
  const [view,setView]=useState<'closed'|'choose'|'summary'|'report'|'passengers'>('closed');
  const [period,setPeriod]=useState('day');
  const [tab,setTab]=useState(scope);
@@ -465,6 +466,9 @@ export function AirportClose({scope,today,prepared}:{scope:CloseScope;today:stri
   !d.flights&&d.assigned?{...d,flights:d.assigned.flights}:d)}:null;
  const excluded=ready?.days.slice(0,2).flatMap(d=>d.assigned?[shortDate(d.day)+' 미배정 '+count(d.assigned.excluded)+'편 제외']:[]).join(' · ');
  const route=ready&&!gateExclusion(ready.days,scope)?topRoute(ready.days,scope):null;
+ const live=scheduleAgainstClose(today,tab,scan,data?.days[0]);
+ const todayLabel=shortDate(today).replace('/0','/');
+ const baseline=shortDate(shiftKstDay(day,-1));
  const home=ready?flightLines(ready,scope):null;
  const emptyDay=ready&&!ready.days[0].flights?ready.days[0]:null;
  const lastRead=lastCollection(emptyDay?.retrievedAt);
@@ -500,7 +504,7 @@ export function AirportClose({scope,today,prepared}:{scope:CloseScope;today:stri
  const loading=!stats&&!metrics.length&&!(daily?data?.waiting||failed||ready:month.error||month.reply||month.review);
  const canReport=!loading&&(!!stats||!!metrics.length||hours?.total.now!=null);
  const asOf=daily?undefined:integration?month.review?.asOf:month.reply?.calculatedAt??month.reply?.lastPreparedAt;
- const reference=custom?custom.start+'~'+custom.before+' 대비':integration?before+' 대비':daily?shortDate(shiftKstDay(day,-1))+' 대비':monthLabel(today,previousFlightMonth(period))+' 대비';
+ const reference=custom?custom.start+'~'+custom.before+' 대비':integration?before+' 대비':daily?baseline+' 대비':monthLabel(today,previousFlightMonth(period))+' 대비';
  const omitted=daily&&ready?gateExclusion(ready.days,scopeTab):
   integration&&month.review?.unverifiedGates?'두 기간 탑승구 미확인\u00a0'+count(month.review.unverifiedGates)+'편':'';
  const scopeNote='중앙은 양쪽에 포함'+(scopeTab==='T2'?'':' · T1 구역은 본관 기준')+(omitted?' · '+omitted+' 구역 비교에서만 제외':'');
@@ -550,7 +554,7 @@ export function AirportClose({scope,today,prepared}:{scope:CloseScope;today:stri
   <button ref={card} type="button" className="ac-notice" aria-haspopup="dialog" onClick={()=>{if(!open){t2Seen.current.clear();trackFeature('airport_close','open');setTab(scope);setView('choose')}}}>
    <span className="ac-first"><span className="inktitle"><InkStar/>공항 마감 리포트</span><span className="ac-action">전일 · 월별</span></span>
    <span className="ac-summary" key={scope}>{route?<RouteLead route={route}/>:home?.result.now!=null?<Lead home={home}/>:data?.waiting?'전일 마감은 오전 3시에 열려요':ready||failed?dailyIssue:'전일 마감 확인 중'}</span>
-   <span className="ac-meta"><span>{shortDate(day)} · {label(scope)}{route?' · 전일 대비':''}</span>{home?.result.now!=null?<span className="ac-move">{excluded?'배정 확인':'총'} {count(home.result.now)}편</span>:lastRead&&<span className="ac-move">{lastRead}</span>}</span>
+   <span className="ac-meta"><span>{shortDate(day)} 마감 · {label(scope)}{home?.result.prior!=null?' · '+baseline+' 대비':''}</span>{home?.result.now!=null?<span className="ac-move">{excluded?'배정 확인':'총'} {count(home.result.now)}편</span>:lastRead&&<span className="ac-move">{lastRead}</span>}</span>
    <span className="ac-explore">노선별 증감과 시간대별 여객 보기<GlanceIcon name="right" size={16}/></span>
   </button>
   <dialog className="kr-modal" ref={dialog} data-sheet={view==='choose'} aria-label="공항 마감 리포트" onKeyDown={e=>{
@@ -560,7 +564,7 @@ export function AirportClose({scope,today,prepared}:{scope:CloseScope;today:stri
    }} onCancel={e=>{e.preventDefault();back()}} onClick={e=>{if(e.target===dialog.current)close()}}>
    {view==='choose'?<div className="kr-choice">
     <div className="kr-head"><h2 tabIndex={-1} data-heading="subsection"><span className="heading-marker" aria-hidden="true"/>공항 마감 리포트</h2><SheetClose onClose={close}/></div>
-    <button className="kr-option" onClick={()=>choose('day')}><i className="kr-note"/><span>전일 마감<small>{longDate(day)}</small></span><GlanceIcon name="right" size={19}/></button>
+    <button className="kr-option" onClick={()=>choose('day')}><i className="kr-note"/><span>전일 마감<small>{live?todayLabel+' 예정 · '+shortDate(day)+' 마감 대비':shortDate(day)+' 마감 · '+baseline+' 대비'}</small></span><GlanceIcon name="right" size={19}/></button>
     <button className="kr-option sand" onClick={()=>choose(first?last:current)}><i className="kr-bag"/><span>전월 마감<small>{first?monthLabel(today,last):shortDate(day)+' MTD'} · 월 선택</small></span><GlanceIcon name="right" size={19}/></button>
     {dates&&<button className="kr-option kr-integration" onPointerDown={month.startIntegration} onClick={()=>choose('integration')}><i className="kr-pass"/><span>T2 대한항공·아시아나 통합 변화<small>{before} 대비 {after}</small></span><GlanceIcon name="right" size={19}/></button>}
    </div>:reading&&<div className="kr-page">
@@ -575,6 +579,12 @@ export function AirportClose({scope,today,prepared}:{scope:CloseScope;today:stri
      </div>}
      {daily&&excluded&&!passengers&&<p className="kr-fine">터미널 배정 확인분 기준 · {excluded}</p>}
      <div key={tab+view+period} className="kr-reveal">
+     {daily && view==='summary' && live && <section className="kr-card kr-live-close">
+      <div><span>{todayLabel} 출발 예정</span><strong>{count(live.scheduled)}편</strong></div>
+      <div><span>{shortDate(day)} 마감</span><strong>{count(live.prior)}편</strong></div>
+      <div><span>전일 마감 대비</span><strong data-tone={tint(live.delta)}>{changeLabel(live.delta)}</strong></div>
+      <small>{tab==='T1'?'탑승동 포함 · ':''}{scan&&kstNowIsoOf(scan.retrievedAt).slice(11,16)} 수집 · 마감 전 변동 가능</small>
+     </section>}
      {passengers?<PassengerView forecast={pax} scope={tab} base={base} setBase={setBase} failed={paxFailed} retry={retryHours}/>:loading?<div className="kr-loading" role="status" aria-label="마감 리포트 불러오는 중"><div/><div/></div>:!stats&&canReport?<>
       <section className="kr-card kr-partial">
        <div className="kr-line"><strong>{caption} · {label(scopeTab)}</strong><small>{reference}</small></div>
@@ -605,7 +615,7 @@ export function AirportClose({scope,today,prepared}:{scope:CloseScope;today:stri
       {daily&&tab==='T2'&&tracking(day)&&<p>{pax?.baseline??'통합 전 4주 같은 요일 평균 확인 중'}</p>}
       {manual===text&&<textarea readOnly aria-label="복사할 보고 문구" value={text} onFocus={e=>e.target.select()}/>}</section>
      :<>
-      <section className={'kr-hero '+(integration?'kr-integration':daily?'':'sand')}><div><small>{daily?longDate(day)+' · '+reference:(integration?'T2 일평균 출발 · ':'일평균 출발 · ')+windows?.[0]?.days+'일 기준'}</small>
+      <section className={'kr-hero '+(integration?'kr-integration':daily?'':'sand')}><div><small>{daily?shortDate(day)+' 마감 · '+reference:(integration?'T2 일평균 출발 · ':'일평균 출발 · ')+windows?.[0]?.days+'일 기준'}</small>
        <div className="kr-flight-value">{daily&&'출발 '}<strong>{units(stats.current).slice(0,-1)}<span>편</span></strong> <Movement n={stats.delta} prior={stats.prior}/></div>
        {!daily&&<small>{custom?'기준 기간':integration?'통합 전':Number(previousFlightMonth(period).slice(5))+'월'} 일평균 {units(stats.prior)} · {windows?.[1]?.days}일 기준</small>}</div><i className={integration?'kr-pass':daily?'kr-note':'kr-bag'}/></section>
       {!daily&&<div className="kr-card kr-month-hours">{hourBlock}</div>}

@@ -631,3 +631,19 @@ test('missing gates keep totals and verified routes in both terminals and in all
  assert.equal(unknown.flights?.T2?.east,null);
  assert.equal(dayWindow(unknown,'all'),null);
 });
+test('New Year schedule and yesterday close use matching scopes and distinct civil days',async()=>{
+ const {scheduleAgainstClose,closeDates}=await import('../lib/airport-close');
+ const today='2027-01-01';
+ const scan={day:today,retrievedAt:'2026-12-31T22:23:50Z',provisional:true as const,totals:{all:591,T1:169,T2:273,CONCOURSE:149}};
+ const flight=(total:number)=>({total,east:null,west:null,countries:null});
+ const closed={day:'2026-12-31',flights:{T1:flight(310),T2:flight(258)}};
+ assert.deepEqual(closeDates(closed.day),['2026-12-31','2026-12-30','2026-12-24']);
+ assert.deepEqual(scheduleAgainstClose(today,'T2',scan,closed),{scheduled:273,prior:258,delta:15});
+ assert.deepEqual(scheduleAgainstClose(today,'T1',scan,closed),{scheduled:318,prior:310,delta:8});
+ assert.deepEqual(scheduleAgainstClose(today,'all',scan,closed),{scheduled:591,prior:568,delta:23});
+ assert.equal(scheduleAgainstClose(today,'all',scan,{...closed,day:'2026-12-30'}),null);
+ assert.equal(scheduleAgainstClose(today,'T1',{...scan,day:closed.day},closed),null);
+ assert.equal(scheduleAgainstClose(today,'T2',scan,{...closed,assigned:{flights:closed.flights,excluded:1}}),null);
+ assert.equal(scheduleAgainstClose(today,'all',{...scan,totals:{...scan.totals,all:1}},closed),null);
+ assert.equal(scheduleAgainstClose(today,'T2',undefined,closed),null);
+});
