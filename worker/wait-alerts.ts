@@ -1,3 +1,4 @@
+import { FastWaits } from './fast-waits';
 import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
 import { createWitnessedA4Reader,projectOverflowA4 } from '../lib/a4-overflow-public-read';
@@ -20,7 +21,7 @@ interface AlarmStorage {
  deleteAlarm():Promise<void>;
 }
 interface WaitState {storage:AlarmStorage;blockConcurrencyWhile(fn:()=>Promise<void>):Promise<void>}
-type Bindings={DB:D1Database;A4_OVERFLOW_DB?:D1Database;RPK_A4_OVERFLOW_READS?:string};
+type Bindings={CHECKPOINT_SOURCE_KEY?:string;DB:D1Database;A4_OVERFLOW_DB?:D1Database;RPK_A4_OVERFLOW_READS?:string};
 type Row={id:string;sub:string;scope:string;expires:number;tested:number};
 const reply=(data:object,status=200)=>Response.json(data,{status,headers:{'cache-control':'private, no-store','x-content-type-options':'nosniff'}});
 const hash=(v:string)=>createHash('sha256').update(v).digest('hex');
@@ -63,8 +64,10 @@ export async function readings(env:Bindings,t:Terminal,now:number):Promise<Queue
 export class WaitAlerts {
  private sql:AlarmStorage['sql'];
  private keys!:Vapid;
+ private fast:FastWaits;
  private recent=new Map<string,{until:number;n:number}>();
  constructor(private state:WaitState,private env:Bindings){
+  this.fast=new FastWaits(state.storage,env.CHECKPOINT_SOURCE_KEY);
   this.sql=state.storage.sql;
   this.sql.exec(`CREATE TABLE IF NOT EXISTS devices(id TEXT PRIMARY KEY,sub TEXT NOT NULL,scope TEXT NOT NULL,
    expires INTEGER NOT NULL,tested INTEGER DEFAULT 0,T1 INTEGER DEFAULT 0,T2 INTEGER DEFAULT 0,
@@ -93,6 +96,11 @@ export class WaitAlerts {
  async fetch(request:Request){
   const now=Date.now();
   this.expireLimits(now);
+  if(request.method==='GET'&&new URL(request.url).pathname==='/api/checkpoint-waits'){
+   const batches=await Promise.all((['T1','T2'] as const).map(t=>this.fast.read(t)));
+   return reply({rows:batches.flatMap(b=>b.rows.filter(r=>Date.now()-Date.parse(r.observedAt)<1200000)),
+    refreshMs:Math.max(30000,Math.min(tick,Math.min(...batches.map(b=>b.next))-Date.now()+1000))});
+  }
   if(request.method==='GET')return reply({key:this.keys.publicKey});
   const client=hash(request.headers.get('cf-connecting-ip')??'local');
   const rate=this.recent.get(client);
@@ -144,7 +152,8 @@ export class WaitAlerts {
   }
   let more=false;
   for(const t of ['T1','T2'] as const){
-   const rows=await readings(this.env,t,now).catch(()=>[]);
+   const [base,fast]=await Promise.all([readings(this.env,t,now).catch(()=>[]),this.fast.read(t).catch(()=>null)]);
+   const rows=fast?.rows.length&&Date.parse(fast.rows[0].observedAt)>Math.max(0,...base.map(r=>Date.parse(r.observedAt)))?fast.rows:base;
    const previous=await storage.get<Episode>(t);
    const event=observeWait(t,rows,now,previous);
    if(event===previous) {
