@@ -285,7 +285,7 @@ test('a quick round trip across tabs reuses only successful same-day airport dat
   }
   if(u.pathname.endsWith('/airport-close')){
    reports++;
-   const days=['2026-10-07','2026-10-06','2026-09-30'].map(day=>({day,flights:{T1:flight,T2:flight}}));
+   const days=['2026-10-08','2026-10-07','2026-10-01'].map(day=>({day,flights:{T1:flight,T2:flight}}));
    return r.fulfill({json:{day:days[0].day,days,waiting:false}});
   }
   return r.fulfill({json:{status:'UNAVAILABLE'}});

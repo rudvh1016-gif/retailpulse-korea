@@ -559,7 +559,7 @@ export function AirportClose({scope,today,prepared,flights,collected,scan}:{scan
   <button ref={card} type="button" className="ac-notice" aria-haspopup="dialog" onClick={()=>{if(!open){t2Seen.current.clear();trackFeature('airport_close','open');setTab(scope);setView('choose')}}}>
    <span className="ac-first"><span className="inktitle"><InkStar/>공항 마감 리포트</span><span className="ac-action">전일 · 월별</span></span>
    <span className="ac-summary" key={scope}>{route?<RouteLead route={route}/>:emptyDay?.issue?dailyIssue:home?.result.now!=null?<Lead home={home}/>:data?.waiting?'전일 비교는 오전 3시에 열려요':ready||failed?dailyIssue:'전일 비교 확인 중'}</span>
-   <span className="ac-meta"><span>{dayLabel} 예정 · {label(scope)} · {priorLabel} 대비</span>{home?.result.now!=null?<span className="ac-move">{excluded?'배정 확인':'총'} {count(home.result.now)}편</span>:lastRead&&<span className="ac-move">{lastRead}</span>}</span>
+   <span className="ac-meta"><span>{dayLabel} 예정 · {label(scope)} · {priorLabel} 대비</span>{lastRead?<span className="ac-move">{lastRead}</span>:home?.result.now!=null&&<span className="ac-move">{excluded?'배정 확인':'총'} {count(home.result.now)}편</span>}</span>
    <span className="ac-explore">노선별 증감과 시간대별 여객 보기<GlanceIcon name="right" size={16}/></span>
   </button>
   <dialog className="kr-modal" ref={dialog} data-sheet={view==='choose'} aria-label="공항 마감 리포트" onKeyDown={e=>{
