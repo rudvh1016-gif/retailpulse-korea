@@ -39,7 +39,7 @@ test('empty storage is six genuine gaps, storage failure is not empty history',a
  await assert.rejects(()=>readDutyFreeMonthly({prepare(){return {bind(){return {all:async()=>({success:false})};}};}},now),/D1_READ_FAILED/);
 });
 test('monthly aggregate uses PK vendor/date range not full scan and no writes',t=>{
- const {sql}=fixture(t);const plan=sql.prepare(`EXPLAIN QUERY PLAN ${DUTY_FREE_MONTHLY_SQL}`).all('2026-05-01','2026-10-21',dutyFreeSources.shilla);
+ const {sql}=fixture(t);const plan=sql.prepare(`EXPLAIN QUERY PLAN ${DUTY_FREE_MONTHLY_SQL}`).all('2026-05-01','2026-10-21',dutyFreeSources.shilla,'2026-05-01','2026-10-21');
  assert.ok(plan.some(row=>/SEARCH duty_free_exchange_daily USING INDEX .*vendor=\? AND service_date_kst>\? AND service_date_kst<\?/.test(row.detail)));
  assert.ok(plan.some(row=>/SEARCH duty_free_exim_daily USING INDEX .*service_date_kst>\? AND service_date_kst<\?/.test(row.detail)));
  assert.ok(!plan.some(row=>/SCAN duty_free_(?:exchange|exim)_daily/.test(row.detail)));

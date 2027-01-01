@@ -4,18 +4,18 @@ import {dutyFreeHistorySource,recentDutyFreeDates,validDutyFreeHistoryDay,type D
 // One indexed read. A bank observation replaces only that same service date, never an adjacent gap.
 export const DUTY_FREE_HISTORY_SQL=`SELECT service_date_kst AS date,krw_per_unit AS rate,first_verified_at AS verifiedAt,
  date_evidence AS evidence,'shilla' AS vendor,NULL AS publicationDateKst
- FROM duty_free_exchange_daily WHERE vendor='shilla' AND service_date_kst BETWEEN ?1 AND ?2
- AND currency='USD' AND scope='INTERNET_SHOP' AND source_url=?3
+ FROM duty_free_exchange_daily WHERE vendor='shilla' AND service_date_kst BETWEEN ? AND ?
+ AND currency='USD' AND scope='INTERNET_SHOP' AND source_url=?
  AND krw_per_unit>0 AND krw_per_unit<1e308 AND date_evidence IN ('CURRENT_WIDGET','EXPLICIT_SOURCE_DATE')
  AND NOT EXISTS (SELECT 1 FROM duty_free_exim_daily WHERE service_date_kst=duty_free_exchange_daily.service_date_kst)
  UNION ALL
  SELECT service_date_kst,krw_per_unit,first_verified_at,'PREVIOUS_PUBLICATION','koreaexim',publication_date_kst
- FROM duty_free_exim_daily WHERE service_date_kst BETWEEN ?1 AND ?2
+ FROM duty_free_exim_daily WHERE service_date_kst BETWEEN ? AND ?
  ORDER BY date`;
 export const DUTY_FREE_RECENT_SQL=DUTY_FREE_HISTORY_SQL+' LIMIT 7';
 type HistoryRow={date:string;rate:number;verifiedAt:string;evidence:NonNullable<DutyFreeRecentDay['dateEvidence']>;vendor:'shilla'|'koreaexim';publicationDateKst:string|null};
 export async function readDutyFreeHistory(db:Pick<D1Database,'prepare'>,query:string,start:string,end:string,nowMs:number){
- const result=await db.prepare(query).bind(start,end,dutyFreeSources.shilla).all<HistoryRow>();
+ const result=await db.prepare(query).bind(start,end,dutyFreeSources.shilla,start,end).all<HistoryRow>();
  if(!result.success||!Array.isArray(result.results))throw Error('D1_READ_FAILED');
  const seen=new Set<string>();
  return result.results.map(row=>{
