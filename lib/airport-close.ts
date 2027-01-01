@@ -34,7 +34,7 @@ export const countries = {
 };
 export const bands = [0, 6, 9, 11, 16, 21, 24];
 export const count = (n: number) => n.toLocaleString('ko-KR');
-export const shortDate = (day: string) => Number(day.slice(5, 7)) + '/' + day.slice(-2);
+export const shortDate = (day: string) => Number(day.slice(5, 7)) + '/' + Number(day.slice(-2));
 export const longDate = (day: string) =>
   Number(day.slice(5, 7)) +
   '월 ' +

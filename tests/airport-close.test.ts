@@ -2,7 +2,7 @@ import {parsePeriod,periodKey,presets,sameWeekdays} from '../lib/t2-period';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
-import { change, closeClock, closeHeadline, flightLines, forecastLines, reportFor, type Brief } from '../lib/airport-close';
+import { shortDate, change, closeClock, closeHeadline, flightLines, forecastLines, reportFor, type Brief } from '../lib/airport-close';
 import { closeDayFromPayload, integrationHoursSQL,readIntegration,integrationSQL,readMonthHours,monthHoursSQL,createCloseReader, closeSQL, hoursSQL, readBrief, readForecast } from '../lib/airport-close-read';
 import { dayCounts, dayWindow, partialMetrics, topRoute } from '../lib/close-window';
 import { AIRPORT_MONTH_VERSION } from '../lib/airport-monthly-flights';
@@ -619,7 +619,7 @@ test('missing gates keep totals and verified routes in both terminals and in all
   assert.equal(window?.total,scope==='all'?5:scope==='T1'?3:2);
   const verified=scope==='all'?2:1;
   assert.equal(window?.routes.JP.reduce((a,b)=>a+b,0),verified);
-  assert.equal(gateExclusion(days,scope),'10/01 탑승구 미확인\u00a0'+verified+'편');
+  assert.equal(gateExclusion(days,scope),'10/1 탑승구 미확인\u00a0'+verified+'편');
   assert.equal(gateExclusion(days.slice(1),scope),'');
  }
  const health=airportCloseHealth(new Date('2026-10-02T03:00:00+09:00'),records);
@@ -658,4 +658,10 @@ test('당일 비교는 동일한 실제 운항편을 한 번만 세고 결항과
  assert.equal(scheduledDay(date,live,stamp,{...scan,day:'2026-12-31'})?.flights?.T1?.total,2);
  assert.equal(scheduledDay(date,live,'2026-12-31T01:00:00Z'),null);
  assert.equal(scheduledDay(date,[],stamp),null);
+});
+
+test('report dates use unpadded month and day across year and leap boundaries',()=>{
+ for(const [date,label] of [['2027-01-01','1/1'],['2027-01-09','1/9'],['2027-10-01','10/1'],['2026-12-31','12/31'],['2028-02-29','2/29']]){
+  assert.equal(shortDate(date),label);
+ }
 });
