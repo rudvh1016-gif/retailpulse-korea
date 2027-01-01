@@ -230,7 +230,7 @@ test('yesterday MTD and T2 integration share the report without leaking scope or
   if(u.pathname.endsWith('/summary'))return r.fulfill({json:{...SUMMARY_FIXTURE,todayKst:'2026-12-22',serviceDateKst:'2026-12-22',generatedAt:'2026-12-22T01:00:00.000Z'}});
   if(u.searchParams.get('view')==='t2-integration'){
    reads++;
-   const w=(days:number,n:number)=>({total:days*n,days,area:[days*n,0],routes:{CN:[days*n,0,0]}});
+   const w=(days:number,n:number)=>({total:days*n,days,area:[days*n,0],routes:{CN:[days*n-3,0,0],US:days===5?[2,1,0]:[7,3,0]}});
    return r.fulfill({json:{day:'2026-12-21',period:u.searchParams.get('period')??undefined,windows:[w(5,12),w(16,10)],cohort:null,
     forecast:{day:'2026-12-21',days:[{T2:[12,6,6,6,6,6]},{T2:[10,6,6,6,6,6]}]}}});
   }
@@ -244,6 +244,19 @@ test('yesterday MTD and T2 integration share the report without leaking scope or
  await dialog.locator('.kr-integration').click();
  await expect(dialog.locator('.kr-hero')).toContainText('12편');
  await expect(dialog.locator('.kr-hero')).toContainText('+20.0%');
+ const tiny=dialog.locator('.kr-month-routes td b').filter({hasText:'0.1편 미만'});
+ await expect(tiny).toHaveCount(2);
+ for(const width of [320,390]){
+  await page.setViewportSize({width,height:680});
+  expect(await tiny.evaluateAll(nodes=>nodes.every(node=>{
+   const range=document.createRange();
+   range.selectNodeContents(node);
+   const text=range.getBoundingClientRect(), cell=node.closest('td')!.getBoundingClientRect();
+   return text.left>=cell.left-1 && text.right<=cell.right+1 &&
+    text.height<parseFloat(getComputedStyle(node).fontSize)*1.6 && node.textContent?.includes('%');
+  }))).toBe(true);
+ }
+ await page.setViewportSize({width:320,height:680});
  await expect(dialog.locator('.kr-compare-dates')).toContainText('12/17~12/21');
  await expect(dialog.locator('.kr-tabs')).toHaveCount(0);
  await expect(dialog.locator('.kr-range')).toContainText('통합 기준일 2026.12.17');

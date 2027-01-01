@@ -427,7 +427,7 @@ function Movement({n,prior}:{n:number;prior:number}){
  const rate=percent(n,prior);
  const label=changeLabel(n);
  return <b data-tone={tint(n)} aria-label={label+' · '+(prior>0?rate.replace('△ ','감소 '):'비교 기준 0편')}>
-  {display(n).replace('0.1편 미만','<0.1편')}<small> ({rate})</small>
+  {display(n)}<small> ({rate})</small>
  </b>;
 }
 export function AirportClose({scope,today,prepared}:{scope:CloseScope;today:string;prepared?:CloseMonth}){
